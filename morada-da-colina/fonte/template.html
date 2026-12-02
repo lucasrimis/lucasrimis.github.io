@@ -69,6 +69,16 @@
   body.nojump #btnJump{display:none!important}
   #liteAsk{position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:30;display:none;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;font-family:'VT323',monospace;font-size:20px;color:#fff;padding:10px 12px;width:min(460px,92vw);text-align:center}
   #liteAsk span{flex:1 1 100%}
+  /* chegada guiada (Portela) e dicas */
+  #tour{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:25;display:none;width:min(520px,94vw);padding:12px 14px 10px;font-family:'VT323',monospace;font-size:21px;line-height:1.1;color:#fff;background:rgba(22,18,30,.95);border:3px solid #ffd84a}
+  #tour.on{display:block}
+  #tour .who{font-family:'Silkscreen',monospace;font-size:12px;color:#ffd84a;letter-spacing:1px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  #tour .who canvas{width:36px;height:36px;image-rendering:pixelated;border:2px solid #0d1018;background:#8fb8d8}
+  #tour .ft{display:flex;align-items:center;gap:8px;margin-top:10px} #tour .dots{flex:1;font-family:'Silkscreen',monospace;font-size:11px;opacity:.7}
+  #tour .tbtn{margin:0}
+  .pulse{animation:pulse 1s ease-in-out infinite} @keyframes pulse{50%{box-shadow:0 0 0 4px #ffd84a,inset 0 0 0 2px #39415a;transform:scale(1.12)}}
+  #dica{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:24;opacity:0;pointer-events:none;transition:opacity .4s,transform .4s;width:max-content;max-width:min(440px,74vw);padding:8px 12px;font-family:'VT323',monospace;font-size:20px;color:#fff;background:rgba(22,26,38,.92);border:3px solid #0d1018;box-shadow:inset 0 0 0 2px #39415a;text-align:center}
+  #dica.on{opacity:1;transform:translate(-50%,0)} #dica b{color:#ffd84a;font-weight:normal}
   #liteAsk.on{display:flex}
   #help{position:fixed;left:12px;bottom:12px;font-size:19px;line-height:1.15;max-width:330px;transition:opacity .4s}
   #help.hide{opacity:0;pointer-events:none}
@@ -245,6 +255,8 @@
   <div class="gopts"><button class="tbtn" data-jump="1">MOSTRAR</button><button class="tbtn" data-jump="0">ESCONDER</button></div>
   <div class="gl">VISÃO</div><div class="gn">Aproxime a câmera ao máximo (pinça ou roda do mouse) para entrar em 1ª pessoa; afaste para voltar.</div>
 </div>
+<div id="tour"><div class="who"><canvas id="tourFace" width="12" height="12"></canvas><span>PORTELA, O PORTEIRO</span></div><div id="tourTxt"></div><div class="ft"><span class="dots" id="tourDots"></span><button class="tbtn" id="tourSkip">PULAR</button><button class="tbtn" id="tourNext">PRÓXIMO ▸</button></div></div>
+<div id="dica"></div>
 <div id="liteAsk" class="panel"><span>O jogo está lento neste aparelho. Ligar o modo leve?</span><button class="tbtn" id="liteYes">LIGAR</button><button class="tbtn" id="liteNo">NÃO</button></div>
 <div id="help" class="panel">
   <div class="h">CONTROLES</div>

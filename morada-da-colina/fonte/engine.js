@@ -5068,10 +5068,60 @@ function liteWatch(now) {
 document.getElementById('liteYes').addEventListener('click', e => { e.stopPropagation(); window.__setLite && window.__setLite(true); document.getElementById('liteAsk').classList.remove('on'); });
 document.getElementById('liteNo').addEventListener('click', e => { e.stopPropagation(); document.getElementById('liteAsk').classList.remove('on'); });
 for (const id of ['liteYes', 'liteNo']) document.getElementById(id).addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+// ---------------- chegada guiada (primeira vez) e dicas no lugar certo ----------------
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+const GUIDE = window.__guide = { tour: lsGet('mdc_tour', '0') === '1', step: -1, done: (() => { try { return new Set(JSON.parse(lsGet('mdc_dicas', '[]'))); } catch (e) { return new Set(); } })(),
+  playT: 0, walk: 0, lx: null, lz: null, camYaw: null, camMoved: false, showing: null, hideAt: 0, nextT: 0, shownN: {} };
+{ // rostinho do Portela em pixel (12×12): boné azul de porteiro, pele, bigode
+  const g = document.getElementById('tourFace').getContext('2d'), P_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  P_(0, 0, 12, 12, '#8fb8d8'); P_(2, 1, 8, 3, '#1f3f7a'); P_(1, 3, 10, 1, '#1f3f7a'); P_(5, 2, 2, 1, '#ffd84a'); P_(3, 4, 6, 6, '#c68b5e'); P_(4, 6, 1, 1, '#1a1210'); P_(7, 6, 1, 1, '#1a1210'); P_(4, 8, 4, 1, '#3a2418'); P_(2, 10, 8, 2, '#2f4f8f'); }
+const TOUR = () => [
+  `E aí${player.n ? ', ' + esc(player.n) : ''}! Sou o Portela, o porteiro. Bem-vindo à Morada da Colina! ` + (TOUCH ? 'Para andar, arraste o dedo no <b>lado esquerdo</b> da tela (empurre até o fim para correr). Para girar a câmera, arraste no <b>lado direito</b>.' : 'Para andar, use <b>WASD</b> ou as <b>setas</b> (<b>Shift</b> corre). Para girar a câmera, <b>arraste o mouse</b>.'),
+  'Pelo bairro tem <b>fotos e fitas VHS</b> da galera escondidas. Procure um <b>brilho dourado no chão</b> e chegue perto para ver.',
+  'Tudo o que você achar vai para o <b>álbum 📔</b> lá em cima' + (TOUCH ? '' : ' (ou tecla <b>B</b>)') + '. O <b>mapa grande</b> abre ' + (TOUCH ? 'tocando no mapinha' : 'no mapinha ou com <b>M</b>') + '. Boa volta pelo bairro!'];
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function tourShow(i) {
+  GUIDE.step = i; const el = document.getElementById('tour'), steps = TOUR();
+  document.getElementById('btnAlbum').classList.toggle('pulse', i === 2);
+  if (i >= steps.length) { el.classList.remove('on'); GUIDE.tour = true; lsSet('mdc_tour', 1); GUIDE.nextT = GUIDE.playT + 25; return; }
+  document.getElementById('tourTxt').innerHTML = steps[i]; document.getElementById('tourDots').textContent = (i + 1) + ' / ' + steps.length;
+  document.getElementById('tourNext').textContent = i === steps.length - 1 ? 'VALEU! ✓' : 'PRÓXIMO ▸'; el.classList.add('on');
+  document.getElementById('help').classList.add('hide');   // o Portela já explica os controles
+  if (i === 0) { GUIDE.tourWalk0 = GUIDE.walk; }
+}
+document.getElementById('tourNext').addEventListener('click', e => { e.stopPropagation(); tourShow(GUIDE.step + 1); });
+document.getElementById('tourSkip').addEventListener('click', e => { e.stopPropagation(); tourShow(99); });
+for (const id of ['tourNext', 'tourSkip', 'tour']) document.getElementById(id).addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+// dicas: aparecem uma vez quando servem e somem de vez quando a pessoa usa
+const DICAS = [
+  { k: 'correr', when: G => G.playT > 25 && G.walk > 60 && !player.car, used: () => player.running, t: () => TOUCH ? 'Dica: empurre o joystick <b>até o fim</b> para correr' : 'Dica: segure <b>Shift</b> para correr' },
+  { k: 'bike', when: G => G.playT > 45 && G.walk > 120, used: () => player.car, t: () => TOUCH ? 'Dica: toque no <b>🚲</b> para andar de bicicleta' : 'Dica: aperte <b>C</b> para andar de bicicleta' },
+  { k: 'camera', when: G => !TOUCH && G.playT > 35 && !G.camMoved, used: G => G.camMoved, t: () => 'Dica: <b>arraste o mouse</b> (ou <b>Q</b>/<b>E</b>) para girar a câmera' },
+  { k: 'mapa', when: G => G.playT > 80, used: () => document.getElementById('mini').classList.contains('big'), t: () => TOUCH ? 'Dica: toque no <b>mapinha</b> para abrir o mapa grande' : 'Dica: aperte <b>M</b> para abrir o mapa grande' },
+  { k: 'album', when: () => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } }, used: () => typeof ALBUM !== 'undefined' && ALBUM.open, t: () => 'Sua memória foi para o <b>álbum 📔</b>' + (TOUCH ? ' — toque nele lá em cima' : ' — abra com <b>B</b>') },
+  { k: 'online', when: G => G.playT > 240 && !(window.__net && window.__net.online), used: () => !!(window.__net && window.__net.online), t: () => 'Dica: toque em <b>ENTRAR</b> para jogar online com a galera' },
+];
+function guideFrame(dt) {
+  if (document.getElementById('lobby').style.display !== 'none') return;
+  const G = GUIDE, nowR = performance.now(); G.playT += Math.min(1, (nowR - (G.lastR || nowR)) / 1000); G.lastR = nowR;   // tempo real (não o do jogo, que anda devagar em aparelho lento)
+  if (G.lx !== null && !player.car) G.walk += Math.min(5, Math.hypot(player.x - G.lx, player.z - G.lz)); G.lx = player.x; G.lz = player.z;
+  if (G.camYaw === null) G.camYaw = cam.yaw; else if (Math.abs(cam.yaw - G.camYaw) > 0.6) G.camMoved = true;
+  if (!G.tour && G.step < 0 && G.playT > 1.2) tourShow(0);
+  if (G.step === 0 && G.walk - (G.tourWalk0 || 0) > 12) tourShow(1);   // já andou: passa sozinho para o próximo
+  // marca como feitas as dicas cujo gesto a pessoa já usou (mesmo antes de aparecerem)
+  for (const d of DICAS) if (!G.done.has(d.k) && d.used(G)) { G.done.add(d.k); lsSet('mdc_dicas', JSON.stringify([...G.done])); if (G.showing === d.k) G.hideAt = 0; }
+  const el = document.getElementById('dica');
+  if (G.showing && (G.playT > G.hideAt || G.done.has(G.showing))) { el.classList.remove('on'); G.showing = null; G.nextT = G.playT + 20; }
+  if (!G.tour || G.showing || G.playT < G.nextT || document.getElementById('tour').classList.contains('on')) return;
+  for (const d of DICAS) {
+    if (G.done.has(d.k) || (G.shownN[d.k] || 0) >= 2 || !d.when(G)) continue;
+    G.shownN[d.k] = (G.shownN[d.k] || 0) + 1; G.showing = d.k; G.hideAt = G.playT + 7; el.innerHTML = '💡 ' + d.t(); el.classList.add('on'); break;
+  }
+}
 function frame_() {
   const now = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  liteWatch(now);
+  liteWatch(now); guideFrame(dt);
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
