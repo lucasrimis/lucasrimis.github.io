@@ -2560,7 +2560,7 @@ function skyState() {
   const ambC = mixv(mixv([1, 1, 1], [1.02, 0.86, 0.8], gold), [0.6, 0.66, 0.92], night);
   const fog = mixv(mixv(FOG, [0.94, 0.72, 0.56], gold * 0.9), [0.19, 0.23, 0.36], night);
   const tint = mixv(mixv([1, 1, 1], [0.95, 0.72, 0.62], gold), [0.38, 0.44, 0.62], night);
-  return { h, e, sunDir, moonDir, lightDir, sunC, ambC, fog, tint, night, gold, shadowK: day > 0.35 ? 1 : (me > 0.1 ? 0.6 : 0) };
+  return wxSky({ h, e, sunDir, moonDir, lightDir, sunC, ambC, fog, tint, night, gold, shadowK: day > 0.35 ? 1 : (me > 0.1 ? 0.6 : 0) });
 }
 function drawSky(B, eye, S) {   // sol, lua, estrelas e luz dos postes
   const disc = (dir, dist, r, col, segs) => {
@@ -2573,9 +2573,10 @@ function drawSky(B, eye, S) {   // sol, lua, estrelas e luz dos postes
       B.tri(c, p(a0), p(a1), [-dir[0], -dir[1], -dir[2]], col, F_GLOW);
     }
   };
-  if (S.e > -0.25) disc(S.sunDir, 2250, 62, mixv([255, 246, 205], [255, 170, 80], S.gold).map(Math.round), 12);
-  if (S.night > 0.05) {
-    const mf = S.night;
+  const cl = S.cloud || 0;
+  if (S.e > -0.25 && cl < 0.6) disc(S.sunDir, 2250, 62, mixv([255, 246, 205], [255, 170, 80], S.gold).map(Math.round), 12);
+  if (S.night > 0.05 && cl < 0.7) {
+    const mf = S.night * (1 - cl);
     disc(S.moonDir, 2200, 44, [Math.round(150 + 90 * mf), Math.round(155 + 90 * mf), Math.round(170 + 85 * mf)], 10);
     if (mf > 0.3) { let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
       for (let k = 0; k < 90; k++) { const a = rnd() * Math.PI * 2, el = 0.12 + rnd() * 1.3, d = [Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a)], b = Math.round(120 + 135 * mf * (0.5 + 0.5 * rnd())); disc(d, 2150, 4 + rnd() * 3, [b, b, Math.min(255, b + 10)], 4); } }
@@ -2775,11 +2776,13 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
   const mark = () => { G.querySelectorAll('[data-px]').forEach(b => b.classList.toggle('sel', +b.dataset.px === pixel));
     G.querySelectorAll('[data-lite]').forEach(b => b.classList.toggle('sel', (b.dataset.lite === '1') === LITE));
     G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
-    G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump'))); };
+    G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump')));
+    G.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('sel', (b.dataset.amb === '1') === AMB.on)); };
   window.__setLite = v => { LITE = !!v; lsSet('mdc_lite', LITE ? 1 : 0); shadowsOn = shadowOK && !LITE; resize(); mark(); };
   G.querySelectorAll('[data-lite]').forEach(b => b.addEventListener('click', () => window.__setLite(b.dataset.lite === '1')));
   G.querySelectorAll('[data-ctl]').forEach(b => b.addEventListener('click', () => { CTL = +b.dataset.ctl; lsSet('mdc_ctl', CTL); document.documentElement.style.setProperty('--ctl', CTL); mark(); }));
   G.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => { document.body.classList.toggle('nojump', b.dataset.jump === '0'); lsSet('mdc_jump', b.dataset.jump); mark(); }));
+  G.querySelectorAll('[data-amb]').forEach(b => b.addEventListener('click', () => { ambInit(); ambSet(b.dataset.amb === '1'); mark(); }));
   btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); });
   document.getElementById('gearClose').addEventListener('click', () => G.classList.remove('on'));
   G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); }));
@@ -5219,6 +5222,146 @@ function guideFrame(dt) {
     G.shownN[d.k] = (G.shownN[d.k] || 0) + 1; G.showing = d.k; G.hideAt = G.playT + 7; el.innerHTML = '💡 ' + d.t(); el.classList.add('on'); break;
   }
 }
+// ---------------- tempo: dia nublado e chuva fina de vez em quando (igual para todo mundo: sai do relógio) ----------------
+const WX = { cloud: 0, rain: 0, wet: 0, puddles: null };
+const wxHash = x => { x = Math.imul((x | 0) ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+function wxTarget() {
+  if (typeof window.__rain === 'number') return { cloud: Math.min(1, window.__rain * 1.5), rain: window.__rain };
+  const B = 12 * 60, s = nowMs() / 1000, blk = Math.floor(s / B), f = s / B - blk;   // blocos de 12 min (meio dia do jogo); ~1 em 4 tem chuva
+  if (wxHash(blk) > 0.25) return { cloud: 0, rain: 0 };
+  const k = 0.5 + 0.5 * wxHash(blk * 7 + 3);
+  return { cloud: sstepC(0.04, 0.18, f) * (1 - sstepC(0.82, 0.96, f)), rain: k * sstepC(0.16, 0.3, f) * (1 - sstepC(0.72, 0.86, f)) };
+}
+function wxFrame(dt) {
+  const T = wxTarget(), a = Math.min(1, dt * 0.4);
+  WX.cloud += (T.cloud - WX.cloud) * a; WX.rain += (T.rain - WX.rain) * a;
+  WX.wet = Math.max(0, Math.min(1, WX.wet + (WX.rain > 0.08 ? dt * WX.rain / 35 : -dt / 160)));   // poças enchem com a chuva e secam devagar depois
+}
+function wxSky(S) {
+  const r = WX.cloud; S.cloud = r; if (r < 0.002) return S;
+  const gr = mixv([0.6, 0.63, 0.67], [0.14, 0.16, 0.21], S.night);
+  S.fog = mixv(S.fog, gr, r * 0.85);
+  S.sunC = S.sunC.map(v => v * (1 - 0.72 * r));
+  S.ambC = mixv(S.ambC, [0.84, 0.88, 0.96], r * 0.7);
+  S.tint = mixv(S.tint, mixv([0.74, 0.77, 0.82], [0.36, 0.4, 0.52], S.night), r * 0.7);
+  S.gold *= 1 - r; if (r > 0.55) S.shadowK = 0;
+  return S;
+}
+function wxPuddles() {   // poças nas ruas: posições fixas, sorteadas uma vez
+  const out = []; let i = 0;
+  for (const s of SEGS) {
+    const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l = Math.hypot(dx, dz); if (l < 4) continue;
+    const nx = -dz / l, nz = dx / l, cnt = Math.floor(l / 8 + wxHash(++i * 13));
+    for (let k = 0; k < cnt; k++) {
+      const t = wxHash(++i * 17), side = (wxHash(++i * 19) - 0.5) * 2.6, cx = s.a[0] + dx * t + nx * side, cz = s.a[1] + dz * t + nz * side;
+      const r = 0.5 + wxHash(++i * 23) * 0.8, cy = surfAt(cx, cz), vs = []; let ok = true;
+      for (let j = 0; j < 8; j++) { const ang = j / 8 * Math.PI * 2, rr = r * (0.7 + 0.5 * wxHash(++i * 29)) * (j % 2 ? 1 : 1.25), vx = cx + Math.cos(ang) * rr, vz = cz + Math.sin(ang) * rr * 0.7, vy = surfAt(vx, vz);
+        const rs = roadSurf(vx, vz); if (!rs || rs.e > 0 || rs.foot || rs.ec > -0.1 || Math.abs(vy - cy) > 0.05 + 0.18 * rr) { ok = false; break; } vs.push([vx, vy, vz]); }
+      if (ok) out.push({ x: cx, y: cy, z: cz, vs, th: wxHash(++i * 31) * 0.6 });
+    }
+  }
+  return out;
+}
+function wxDraw(B, S) {
+  if (WX.wet > 0.03) {
+    if (!WX.puddles) WX.puddles = wxPuddles();
+    const col = S.night > 0.5 ? [40, 48, 66] : [64, 76, 98];
+    for (const p of WX.puddles) {
+      if (Math.abs(p.x - player.x) > 50 || Math.abs(p.z - player.z) > 50) continue;
+      const s = Math.min(1, Math.max(0, (WX.wet - p.th * 0.5) * 2)); if (s < 0.05) continue;
+      const v = p.vs.map(q => [p.x + (q[0] - p.x) * s, p.y + (q[1] - p.y) * s + 0.035, p.z + (q[2] - p.z) * s]), c = [p.x, p.y + 0.035, p.z];
+      for (let j = 0; j < 8; j++) B.tri(c, v[j], v[(j + 1) % 8], UP, col, F_WATER);
+    }
+  }
+  const r = WX.rain; if (r < 0.03) return;
+  const n = Math.round((LITE ? 170 : 460) * r), R = 20, Hh = 15, t = performance.now() / 1000, gy = groundAt(player.x, player.z);
+  const sx = Math.cos(cam.yaw), sz = -Math.sin(cam.yaw), w = 0.045, L = 0.8, wind = 0.12;
+  const col = mixv([196, 204, 218], [96, 106, 128], S.night).map(Math.round), up = [0, 1, 0];
+  const md = (a, m) => a - Math.floor(a / m) * m;
+  for (let k = 0; k < n; k++) {
+    const x = player.x - R + md(wxHash(k * 3 + 1) * 977 - player.x - R, 2 * R) , z = player.z - R + md(wxHash(k * 3 + 2) * 977 - player.z - R, 2 * R);
+    const y = gy - 3 + md(wxHash(k * 3 + 3) * Hh - t * 12, Hh);
+    B.quad([x - sx * w, y, z - sz * w], [x + sx * w, y, z + sz * w], [x + sx * w + wind, y + L, z + sz * w], [x - sx * w + wind, y + L, z - sz * w], up, col, F_UNLIT);
+  }
+}
+// ---------------- sons do bairro (WebAudio, tudo sintetizado): cachorro ao longe, cigarra, grilo, carro passando, sino, chuva ----------------
+const AMB = { ac: null, on: lsGet('mdc_amb', '1') !== '0', m: null, rainG: null, patG: null, nx: {}, hour: -1, tick: 0 };
+function ambInit() {
+  if (AMB.ac) { if (AMB.ac.state === 'suspended' && !document.hidden) AMB.ac.resume(); return; }
+  try { AMB.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const ac = AMB.ac; AMB.m = ac.createGain(); AMB.m.gain.value = AMB.on ? 1 : 0; AMB.m.connect(ac.destination);
+  const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = nb.getChannelData(0);
+  let b0 = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b0 = 0.97 * b0 + 0.03 * w; d[i] = w * 0.6 + b0 * 2; }
+  AMB.noise = nb;
+  const bed = (lo, hi, g) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; s.loopStart = Math.random(); const h = ac.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = lo; const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = hi; const G = ac.createGain(); G.gain.value = 0; s.connect(h); h.connect(l); l.connect(G); G.connect(AMB.m); s.start(); return G; };
+  AMB.rainG = bed(500, 5200, 0); AMB.patG = bed(120, 900, 0);   // chuva fina + o tamborilar grave no telhado
+  const now = ac.currentTime; AMB.nx = { dog: now + 12 + Math.random() * 20, car: now + 20 + Math.random() * 30, cig: now + 3, cri: [now + 1, now + 1.7, now + 2.6] };
+}
+window.__wx = WX; window.__amb = AMB; window.__snd = { sndDog, sndCar, sndCigarra, sndGrilo, sndSino };
+addEventListener('pointerdown', ambInit, { passive: true }); addEventListener('keydown', ambInit);
+document.addEventListener('visibilitychange', () => { if (!AMB.ac) return; if (document.hidden) AMB.ac.suspend(); else AMB.ac.resume(); });
+function ambSet(on) { AMB.on = !!on; lsSet('mdc_amb', on ? 1 : 0); if (AMB.m) AMB.m.gain.setTargetAtTime(on ? 1 : 0, AMB.ac.currentTime, 0.1); }
+function ambOut(pan) { const ac = AMB.ac; if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan || 0; p.connect(AMB.m); return p; } return AMB.m; }
+function ambNoise(t, dur, f, q, vol, dest) {
+  const ac = AMB.ac, s = ac.createBufferSource(); s.buffer = AMB.noise; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(bp); bp.connect(g); g.connect(dest || AMB.m); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+}
+function ambTone(t, f0, f1, dur, vol, type, dest, att) {
+  const ac = AMB.ac, o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (att || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest || AMB.m); o.start(t); o.stop(t + dur + 0.05);
+}
+function sndDog(t, vol) {   // latido distante: abafado pela distância
+  const ac = AMB.ac, lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.connect(ambOut(Math.random() * 1.6 - 0.8));
+  const f = 260 + Math.random() * 160, n = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) { const tt = t + i * (0.32 + Math.random() * 0.12); ambTone(tt, f * 1.5, f, 0.13, vol, 'sawtooth', lp, 0.012); ambNoise(tt, 0.1, f * 2.2, 2, vol * 0.8, lp); }
+}
+function sndCar(t, vol, wet) {   // carro passando na rua de baixo: chega, passa e some
+  const ac = AMB.ac, dur = 5.5, s = ac.createBufferSource(); s.buffer = AMB.noise; s.loop = true;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(260, t); lp.frequency.linearRampToValueAtTime(wet ? 2400 : 900, t + dur * 0.5); lp.frequency.linearRampToValueAtTime(220, t + dur);
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let out = AMB.m; if (ac.createStereoPanner) { const p = ac.createStereoPanner(), d = Math.random() < 0.5 ? 1 : -1; p.pan.setValueAtTime(-0.9 * d, t); p.pan.linearRampToValueAtTime(0.9 * d, t + dur); p.connect(AMB.m); out = p; }
+  s.connect(lp); lp.connect(g); g.connect(out); s.start(t); s.stop(t + dur + 0.1);
+  const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(62, t); o.frequency.linearRampToValueAtTime(74, t + dur * 0.45); o.frequency.linearRampToValueAtTime(52, t + dur);   // ronco do motor (efeito Doppler)
+  og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(vol * 0.35, t + dur * 0.5); og.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const olp = ac.createBiquadFilter(); olp.type = 'lowpass'; olp.frequency.value = 300; o.connect(olp); olp.connect(og); og.connect(out); o.start(t); o.stop(t + dur + 0.1);
+}
+function sndCigarra(t, vol) {   // a cigarra: zumbido que vai subindo e chiando
+  const ac = AMB.ac, dur = 5 + Math.random() * 4, o = ac.createOscillator(), bp = ac.createBiquadFilter(), am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain();
+  o.type = 'sawtooth'; const f = 3900 + Math.random() * 900; o.frequency.setValueAtTime(f * 0.92, t); o.frequency.linearRampToValueAtTime(f, t + dur * 0.6);
+  bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 6;
+  lfo.frequency.value = 70 + Math.random() * 40; lg.gain.value = 0.5; am.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * 0.4, t + 1.2); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(bp); bp.connect(am); am.connect(g); g.connect(ambOut(Math.random() * 1.4 - 0.7)); o.start(t); lfo.start(t); o.stop(t + dur + 0.1); lfo.stop(t + dur + 0.1);
+}
+function sndGrilo(t, vol, f, pan) {   // cri-cri-cri
+  const out = ambOut(pan);
+  for (let c = 0; c < 4; c++) for (let i = 0; i < 3; i++) ambTone(t + c * (0.55 + Math.random() * 0.1) + i * 0.05, f, f * 0.98, 0.03, vol, 'sine', out, 0.004);
+}
+function sndSino(t, vol, n) {   // sino da igreja: parciais desafinadas, como sino de bronze
+  const P = [[0.5, 1, 4.5], [1, 0.8, 3.2], [1.19, 0.45, 2.4], [1.5, 0.35, 2], [2, 0.3, 1.6], [2.52, 0.18, 1.2], [3.01, 0.12, 0.9]], f = 248;
+  for (let k = 0; k < n; k++) for (const [m, a, d] of P) ambTone(t + k * 2.4, f * m, f * m * 0.998, d, vol * a, 'sine', AMB.m, 0.006);
+}
+function ambFrame(dt, S) {
+  const ac = AMB.ac; if (!ac || !AMB.on || ac.state !== 'running') return;
+  const now = ac.currentTime, lobby = document.getElementById('lobby').style.display !== 'none';
+  const r = WX.rain; AMB.rainG.gain.setTargetAtTime(lobby ? 0 : r * 0.22, now, 0.5); AMB.patG.gain.setTargetAtTime(lobby ? 0 : r * r * 0.35, now, 0.5);
+  if (lobby) return;
+  AMB.tick -= dt; if (AMB.tick > 0) return; AMB.tick = 0.2;
+  if (r > 0.08) for (let i = 0, n = Math.round(r * 5); i < n; i++) ambNoise(now + Math.random() * 0.2, 0.025, 1500 + Math.random() * 3000, 3, 0.03 + Math.random() * 0.05 * r);   // pingos batendo no telhado e na calha
+  const h = S.h, N = AMB.nx;
+  if (now > N.dog) { if (r < 0.5) sndDog(now, 0.035 + Math.random() * 0.03); N.dog = now + 30 + Math.random() * 55; }
+  if (now > N.car) { if (!player.car) sndCar(now, (h > 6 && h < 23 ? 0.05 : 0.03), WX.wet > 0.3); N.car = now + (h > 6 && h < 22 ? 35 : 80) + Math.random() * 50; }
+  if (now > N.cig) { if (h > 11.5 && h < 17.5 && S.cloud < 0.4) sndCigarra(now, 0.016 + Math.random() * 0.012); N.cig = now + 9 + Math.random() * 18; }
+  if (S.night > 0.6 && r < 0.6) for (let i = 0; i < 3; i++) if (now > N.cri[i]) { sndGrilo(now, 0.012 * (1 - r), 4200 + i * 320, [-0.7, 0.1, 0.8][i]); N.cri[i] = now + 2.6 + Math.random() * 3; }
+  const hh = Math.floor(h);
+  if (AMB.hour >= 0 && hh !== AMB.hour && hh >= 6 && hh <= 21) {   // sino na hora cheia (o dia do jogo dura 24 min): 1 badalada, 3 às 6h, 12h e 18h
+    const ig = PLACES.find(p => p.n === 'Igreja'), d = ig ? Math.hypot(ig.x - player.x, ig.z - player.z) : 300;
+    sndSino(now + 0.1, 0.09 * Math.max(0.12, 1 - d / 700), hh % 6 === 0 ? 3 : 1);
+  }
+  AMB.hour = hh;
+}
 function doEmote(k) {
   if (!EMOTES[k] || player.sit) return;
   const N = window.__net; if (N && N.hunt && N.hunt.myProp) return;   // escondido no esconde-esconde: nada de se entregar
@@ -5247,7 +5390,7 @@ function emoteLabels(VP) {
 function frame_() {
   const now = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  liteWatch(now); guideFrame(dt); visitFrame(dt);
+  liteWatch(now); wxFrame(dt); guideFrame(dt); visitFrame(dt);
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
@@ -5293,7 +5436,7 @@ function frame_() {
       if (p.k === 'luminaria') box(dynB, T, 1.42, 2.08, 6.52, 6.6, -0.22, 0.22, c, c, F_GLOW);
       else { box(dynB, T, 2.4, 3.0, 7.48, 7.57, -0.19, 0.19, c, c, F_GLOW); box(dynB, T, 2.47, 2.93, 7.42, 7.48, -0.14, 0.14, c, c, F_GLOW); }
     }
-    drawSky(dynB, [player.x, groundAt(player.x, player.z) + 2, player.z], SKY); }
+    drawSky(dynB, [player.x, groundAt(player.x, player.z) + 2, player.z], SKY); wxDraw(dynB, SKY); ambFrame(dt, SKY); }
   for (const c of traffic) carMesh(dynB, groundFrame(c.x, c.z, c.a_, 0.0), c.col);
   skyMB.reset(); skyMsgFrame(skyMB, t);
   if (skyMB.n) { gl.bindBuffer(gl.ARRAY_BUFFER, skyMVBO); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(skyMB.buf, 0, skyMB.n * 20), gl.DYNAMIC_DRAW); }
@@ -5326,7 +5469,8 @@ function frame_() {
   if (window.__vhsProj) window.__vhsProj(VP);
   if (window.__skyProj) window.__skyProj(VP);
   let fogR = cam.fp ? [220, 760] : [Math.max(220, cam.dist * 3), Math.max(760, cam.dist * 6)];
-  if (LITE) fogR = [fogR[0] * 0.55, fogR[1] * 0.55];   // modo leve: neblina mais perto = muito menos coisa desenhada
+  if (LITE) fogR = [fogR[0] * 0.55, fogR[1] * 0.55];
+  if (WX.rain > 0.02) fogR = [fogR[0] * (1 - 0.45 * WX.rain), fogR[1] * (1 - 0.3 * WX.rain)];   // chuva: tudo mais enevoado   // modo leve: neblina mais perto = muito menos coisa desenhada
 
   // shadow pass
   const SR = Math.min(170, 70 + cam.dist * 1.2);
