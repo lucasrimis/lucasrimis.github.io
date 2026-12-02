@@ -3605,8 +3605,8 @@ function firstName(n) { return String(n || '').normalize('NFD').replace(/[̀-ͯ]
 // bike de cada um: o Bruno anda de BMX prateada; os outros numa bicicleta comum igual à do Portela, da cor da camisa
 const BIKE_PSC = PSC / 0.95;   // a do Portela, na escala do jogador
 const BIKES = {
-  bmx: { seat: [-0.22, 0.72], hip: [-0.22, 0.72 + 0.6 * VX * PSC], ped: [-0.05, 0.27], pr: 0.1, bar: [0.26, 0.98, 0.3], lean: 0.32, ank: 2.4, wr: 0.25 },
-  city: { hip: [-0.2 * BIKE_PSC, 0.86 * BIKE_PSC], ped: [-0.05 * BIKE_PSC, 0.33 * BIKE_PSC], pr: 0.17 * BIKE_PSC, bar: [0.38 * BIKE_PSC, 1.12 * BIKE_PSC, 0.28 * BIKE_PSC], lean: 0.42, ank: 2.6, wr: 0.33 * BIKE_PSC }
+  bmx: { seat: [-0.22, 0.72], hip: [-0.22, 0.72 + 0.6 * VX * PSC], ped: [-0.05, 0.27], pr: 0.1, bar: [0.26, 0.98, 0.3], lean: 0.32, ank: 3.1, wr: 0.25 },
+  city: { hip: [-0.2 * BIKE_PSC, 0.86 * BIKE_PSC], ped: [-0.05 * BIKE_PSC, 0.33 * BIKE_PSC], pr: 0.17 * BIKE_PSC, bar: [0.38 * BIKE_PSC, 1.12 * BIKE_PSC, 0.28 * BIKE_PSC], lean: 0.42, ank: 3.1, wr: 0.33 * BIKE_PSC }
 };
 function bikeKind(p) { return firstName(p === player ? player.n : p.n) === 'bruno' ? 'bmx' : 'city'; }
 function bikeColor(p, look) {   // cor da camisa que aparece no personagem
@@ -3644,10 +3644,19 @@ function bikeMesh(B, p, look) {
   for (const sv of [-S.bar[2], S.bar[2]]) beam(B, P(K, S.bar[0], S.bar[1], sv), P(K, S.bar[0] - 0.06, S.bar[1], sv), 0.045, tire);
   pedals(S.ped[0], S.ped[1], S.pr, 0.08);
 }
-function bikeRig(p) {   // em cubinhos (escala PSC): quadril no selim, pés nos pedais, mãos no guidão
-  const S = BIKES[bikeKind(p)], u = 1 / (VX * PSC), hipY = S.hip[1] * u, hipZ = S.hip[0] * u, lean = S.lean, ped = p.ped || 0;
-  const legs = [-1, 1].map(sd => { const a = ped + (sd > 0 ? 0 : Math.PI), py = (S.ped[1] - Math.sin(a) * S.pr) * u + S.ank, pz = (S.ped[0] + Math.cos(a) * S.pr) * u;
-    const [th, al, kb] = ik2(6, 3, pz - hipZ, py - hipY); return [th + al, kb, kb - (th + al)]; });
+function bikeRig(p) {   // em cubinhos (escala PSC): quadril no selim, bola do pé no pedal (ponta do pé desce no fundo da pedalada), mãos no guidão
+  const kind = bikeKind(p), S = BIKES[kind], u = 1 / (VX * PSC), hipZ = S.hip[0] * u, lean = S.lean, ped = p.ped || 0, FB = 1.5, REACH = 6 + 3 - 0.25;
+  const ankAt = a => { const ph = 0.12 + 0.38 * Math.max(0, Math.sin(a)), c = Math.cos(ph), s = Math.sin(ph);   // ph: ponta do pé para baixo
+    const pz = (S.ped[0] + Math.cos(a) * S.pr) * u, py = (S.ped[1] - Math.sin(a) * S.pr) * u;   // onde está o pedal
+    return [pz - (FB * c - S.ank * s), py + (FB * s + S.ank * c), ph]; };
+  if (S.hipY === undefined) {   // abaixa o quadril o necessário para o pé alcançar o pedal lá embaixo
+    let hy = S.hip[1] * u;
+    for (let k = 0; k < 40; k++) { let mx = 0; for (let q = 0; q < 24; q++) { const [z, y] = ankAt(q / 24 * Math.PI * 2); mx = Math.max(mx, Math.hypot(z - hipZ, y - hy)); } if (mx <= REACH) break; hy -= 0.1; }
+    S.hipY = hy;
+  }
+  const hipY = S.hipY;
+  const legs = [-1, 1].map(sd => { const a = ped + (sd > 0 ? Math.PI : 0), [az, ay, ph] = ankAt(a);   // o lado +x do boneco fica no lado -v da bicicleta (vxDraw): perna esquerda = pedal de fase ped+π
+    const [th, al, kb] = ik2(6, 3, az - hipZ, ay - hipY); return [th + al, kb, kb - (th + al) - ph]; });
   const sy = hipY + 3 + 6 * Math.cos(lean), sz = hipZ + 6 * Math.sin(lean), [ath, aal, akb] = ik2(4.5, 5, S.bar[0] * u - sz, S.bar[1] * u - sy);
   return { y: hipY, z: hipZ, lean, legs, sw: ath - aal + lean, el: akb };
 }
@@ -5474,8 +5483,12 @@ function step(dt) {
   // traffic
   for (const c of traffic) {
     placeCar(c);
-    let block = false;   // para se tiver alguém (qualquer jogador) logo à frente
-    for (const p of allPlayers()) { const dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz < 81 && (dx * Math.cos(c.a_) + dz * Math.sin(c.a_)) > 0) { block = true; break; } }
+    let block = false;   // só para se alguém (qualquer jogador) estiver na frente dele, dentro da faixa, no leito da rua (quem está na calçada não conta)
+    { const fx = Math.cos(c.a_), fz = Math.sin(c.a_), reach = 4 + Math.max(0, c.v) * 0.9;
+      for (const p of allPlayers()) { const dx = p.x - c.x, dz = p.z - c.z, along = dx * fx + dz * fz;
+        if (along <= 0 || along > reach || Math.abs(dx * fz - dz * fx) > 1.4) continue;
+        const rs = roadSurf(p.x, p.z); if (!rs || rs.e > 0 || rs.foot || rs.ec > 0) continue;
+        block = true; break; } }
     if (c.corr) { const k = Math.min(1, dt * 3), m = c.corr * k; c.s += m; c.corr -= m; if (Math.abs(c.corr) < 0.01) c.corr = 0; }
     const vmax = c.t === 'secondary' ? c.vmax0 : Math.min(c.vmax0, 10);
     // não entra no carro da frente: mantém distância de quem está na mesma faixa (ou atravessando logo à frente)
@@ -5927,7 +5940,7 @@ function ambFrame(dt, S) {
   if (AMB.hour >= 0 && hh !== AMB.hour && hh >= 6 && hh <= 21) sndSino(now + 0.1, 1, hh % 6 === 0 ? 3 : 1);   // sino na hora cheia (o dia do jogo dura 24 min): 1 badalada, 3 às 6h, 12h e 18h
   AMB.hour = hh;
 }
-window.__snd = { traffic, ambCars, ambSteps, bikeBell, play, BIRDS, sndDog, sndCigarra, sndGrilo, sndSino, sndSapo, birdFlock, ambRand };
+window.__snd = { roadSurf, traffic, ambCars, ambSteps, bikeBell, play, BIRDS, sndDog, sndCigarra, sndGrilo, sndSino, sndSapo, birdFlock, ambRand };
 function doEmote(k) {
   if (!EMOTES[k] || player.sit) return;
   const N = window.__net; if (N && N.hunt && N.hunt.myProp) return;   // escondido no esconde-esconde: nada de se entregar
@@ -6126,7 +6139,7 @@ window.__game = { botico: () => BOTICO, floorAt: (x, z) => floorAt(x, z), player
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261202173437";
+  const BUILD = "v20261202180739";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
