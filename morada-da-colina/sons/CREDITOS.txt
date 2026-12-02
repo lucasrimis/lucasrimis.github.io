@@ -1,3 +1,5 @@
 passos-v1.mp3 — passos gravados (concreto, grama, madeira e neve/terra) do pacote
 "Impact Sounds" de Kenney (kenney.nl), licença CC0 1.0 (domínio público).
 Os demais sons do jogo são sintetizados no próprio navegador.
+
+bike-v1.mp3 — pneu de bicicleta em paralelepípedo molhado, gerado no ElevenLabs e enviado pelo Lucas; trecho do meio com volume nivelado, tocado em grãos sorteados.
