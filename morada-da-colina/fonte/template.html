@@ -62,6 +62,14 @@
   #gearPanel .gopts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   #gearPanel .gopts .tbtn.sel{background:#2f8f4c;color:#fff}
   #gearPanel .gn{font-size:14px;opacity:.8;margin-top:6px;line-height:1.2}
+  #gearPanel .gopts.g3{grid-template-columns:1fr 1fr 1fr}
+  #gearPanel{max-height:calc(100vh - 100px);overflow-y:auto}
+  :root{--ctl:1}
+  #joy{transform:scale(var(--ctl))} #tbtns{transform:scale(var(--ctl));transform-origin:100% 100%}
+  body.nojump #btnJump{display:none!important}
+  #liteAsk{position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:30;display:none;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;font-family:'VT323',monospace;font-size:20px;color:#fff;padding:10px 12px;width:min(460px,92vw);text-align:center}
+  #liteAsk span{flex:1 1 100%}
+  #liteAsk.on{display:flex}
   #help{position:fixed;left:12px;bottom:12px;font-size:19px;line-height:1.15;max-width:330px;transition:opacity .4s}
   #help.hide{opacity:0;pointer-events:none}
   #help b{color:#ffd84a;font-weight:normal}
@@ -228,8 +236,16 @@
   <div class="gl">ALTERAR GRÁFICO</div>
   <div class="gopts"><button class="tbtn" data-px="4">PIXELADO</button><button class="tbtn" data-px="3">NORMAL</button><button class="tbtn" data-px="2">NÍTIDO</button><button class="tbtn" data-px="1.5">MÁXIMO</button></div>
   <div class="gn">Mais nítido deixa o jogo mais pesado em celulares simples.</div>
+  <div class="gl">MODO LEVE (CELULAR FRACO)</div>
+  <div class="gopts"><button class="tbtn" data-lite="0">DESLIGADO</button><button class="tbtn" data-lite="1">LIGADO</button></div>
+  <div class="gn">Sem sombras, menos coisas ao longe e imagem mais leve: roda mais liso em aparelho simples.</div>
+  <div class="gl">TAMANHO DOS CONTROLES</div>
+  <div class="gopts g3"><button class="tbtn" data-ctl="0.82">P</button><button class="tbtn" data-ctl="1">M</button><button class="tbtn" data-ctl="1.25">G</button></div>
+  <div class="gl">BOTÃO DE PULAR</div>
+  <div class="gopts"><button class="tbtn" data-jump="1">MOSTRAR</button><button class="tbtn" data-jump="0">ESCONDER</button></div>
   <div class="gl">VISÃO</div><div class="gn">Aproxime a câmera ao máximo (pinça ou roda do mouse) para entrar em 1ª pessoa; afaste para voltar.</div>
 </div>
+<div id="liteAsk" class="panel"><span>O jogo está lento neste aparelho. Ligar o modo leve?</span><button class="tbtn" id="liteYes">LIGAR</button><button class="tbtn" id="liteNo">NÃO</button></div>
 <div id="help" class="panel">
   <div class="h">CONTROLES</div>
   <div class="kb"><b>WASD / setas</b> andar · <b>Shift</b> correr<br><b>C</b> subir/descer da bicicleta · <b>Espaço</b> pular<br><b>Arrastar mouse</b> / <b>Q E</b> girar câmera<br><b>Roda do mouse</b> zoom (aproxime ao máximo para 1ª pessoa)<br><b>M</b> ou clique no mapa: mapa grande · <b>⚙</b> alterar gráfico<br><b>V</b> primeira/terceira pessoa (clique para travar o mouse)<br><b>L</b> sombras · <b>H</b> esconder ajuda<br><b>Enter</b> falar no chat (online)<br><b>F</b> assistir a fita VHS (perto dela) · <b>C</b> coçar o beagle · <b>X</b> sentar no banco<br><b>Espaço</b> virar/atirar · <b>T</b> travar · <b>G</b> provocar (esconde-esconde)</div>

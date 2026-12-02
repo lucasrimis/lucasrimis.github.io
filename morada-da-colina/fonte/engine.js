@@ -2606,7 +2606,12 @@ function setFP(on) {
   try { localStorage.setItem('mdc_fp', cam.fp ? '1' : '0'); } catch (e) {}
 }
 cam.yaw = Math.atan2(-Math.cos(player.a), -Math.sin(player.a));
-let pixel = (() => { try { const v = parseFloat(localStorage.getItem('mdc_px')); if (v) return v; } catch (e) {} return matchMedia('(pointer:coarse)').matches ? 2 : 3; })(), shadowsOn = shadowOK;   // celular começa mais nítido
+let pixel = (() => { try { const v = parseFloat(localStorage.getItem('mdc_px')); if (v) return v; } catch (e) {} return matchMedia('(pointer:coarse)').matches ? 2 : 3; })(), shadowsOn = shadowOK;
+// modo leve (celular fraco) e preferências dos controles, guardados no aparelho
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+let LITE = lsGet('mdc_lite', '0') === '1', CTL = parseFloat(lsGet('mdc_ctl', '1')) || 1;
+if (LITE) shadowsOn = false;
+document.documentElement.style.setProperty('--ctl', CTL); if (lsGet('mdc_jump', '1') === '0') document.body.classList.add('nojump');   // celular começa mais nítido
 const keys = {};
 function segDist(x, z, s) {
   const ax = s.a[0], az = s.a[1], dx = s.b[0] - ax, dz = s.b[1] - az, L = dx * dx + dz * dz;
@@ -2678,7 +2683,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') { pixel = pixel === 2 ? 3 : pixel === 3 ? 4 : 2; try { localStorage.setItem('mdc_px', String(pixel)); } catch (er) {} resize(); }
   if (e.code === 'KeyM') document.getElementById('mini').classList.toggle('big');
   if (e.code === 'KeyH') document.getElementById('help').classList.toggle('hide');
-  if (e.code === 'KeyL') shadowsOn = !shadowsOn && shadowOK;
+  if (e.code === 'KeyL') shadowsOn = !shadowsOn && shadowOK && !LITE;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -2728,7 +2733,7 @@ cv.addEventListener('touchstart', e => {
 }, { passive: false });
 cv.addEventListener('touchmove', e => {
   for (const t of e.touches) {
-    if (t.identifier === joy.id) { let dx = t.clientX - joy.x, dy = t.clientY - joy.y; const l = Math.hypot(dx, dy); const R = 60; if (l > R) { dx *= R / l; dy *= R / l; } joy.dx = dx / R; joy.dy = dy / R; jKnob.style.transform = `translate(${dx}px,${dy}px)`; jEl.classList.toggle('run', Math.hypot(joy.dx, joy.dy) > 0.82); }
+    if (t.identifier === joy.id) { let dx = t.clientX - joy.x, dy = t.clientY - joy.y; const l = Math.hypot(dx, dy); const R = 60 * CTL; if (l > R) { dx *= R / l; dy *= R / l; } joy.dx = dx / R; joy.dy = dy / R; jKnob.style.transform = `translate(${dx / CTL}px,${dy / CTL}px)`; jEl.classList.toggle('run', Math.hypot(joy.dx, joy.dy) > 0.82); }
     else if (t.identifier === look.id) {
       const t2 = [...e.touches].find(q => q.identifier === pinch.id2);
       if (t2) { const d = Math.hypot(t.clientX - t2.clientX, t.clientY - t2.clientY); if (pinch.d) { if (cam.fp) { if (d < pinch.d * 0.75) { setFP(false); cam.dist = 7.5; pinch.d = d; } } else { const nd = cam.dist * pinch.d / d; if (nd < 7 && cam.dist <= 7.05) { pinch.zin = (pinch.zin || 1) * d / pinch.d; if (pinch.zin > 1.35) { pinch.zin = 1; setFP(true); } } else pinch.zin = 1; cam.dist = Math.max(7, Math.min(260, nd)); } } if (!cam.fp || !pinch.d) pinch.d = d; }
@@ -2759,7 +2764,14 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
 { const m = document.getElementById('mini'); m.addEventListener('click', e => { e.stopPropagation(); m.classList.toggle('big'); }); m.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
 // engrenagem: configurações (gráfico)
 { const G = document.getElementById('gearPanel'), btn = document.getElementById('btnGear');
-  const mark = () => G.querySelectorAll('[data-px]').forEach(b => b.classList.toggle('sel', +b.dataset.px === pixel));
+  const mark = () => { G.querySelectorAll('[data-px]').forEach(b => b.classList.toggle('sel', +b.dataset.px === pixel));
+    G.querySelectorAll('[data-lite]').forEach(b => b.classList.toggle('sel', (b.dataset.lite === '1') === LITE));
+    G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
+    G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump'))); };
+  window.__setLite = v => { LITE = !!v; lsSet('mdc_lite', LITE ? 1 : 0); shadowsOn = shadowOK && !LITE; resize(); mark(); };
+  G.querySelectorAll('[data-lite]').forEach(b => b.addEventListener('click', () => window.__setLite(b.dataset.lite === '1')));
+  G.querySelectorAll('[data-ctl]').forEach(b => b.addEventListener('click', () => { CTL = +b.dataset.ctl; lsSet('mdc_ctl', CTL); document.documentElement.style.setProperty('--ctl', CTL); mark(); }));
+  G.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => { document.body.classList.toggle('nojump', b.dataset.jump === '0'); lsSet('mdc_jump', b.dataset.jump); mark(); }));
   btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); });
   document.getElementById('gearClose').addEventListener('click', () => G.classList.remove('on'));
   G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); }));
@@ -4300,8 +4312,9 @@ function buildNPC(B, n, t) {
 }
 // ---------------- resize ----------------
 function resize() {
-  cv.width = Math.max(160, Math.floor(innerWidth / pixel));
-  cv.height = Math.max(120, Math.floor(innerHeight / pixel));
+  const px = LITE ? Math.max(pixel, 3) : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
+  cv.width = Math.max(160, Math.floor(innerWidth / px));
+  cv.height = Math.max(120, Math.floor(innerHeight / px));
 }
 addEventListener('resize', resize); resize();
 
@@ -5044,9 +5057,21 @@ function step(dt) {
     let guard = 0; while (c.s >= c.L && guard++ < 8) { const over = c.s - c.L; carNext(c); c.s = over; }
   }
 }
+// jogo lento (média abaixo de 24 quadros/s por ~15 s, depois de começar a jogar): oferece o modo leve, uma vez só
+const LITEQ = { n: 0, t: 0, asked: lsGet('mdc_lite_asked', '0') === '1' };
+function liteWatch(now) {
+  if (LITE || LITEQ.asked || document.hidden || document.getElementById('lobby').style.display !== 'none') { LITEQ.n = 0; LITEQ.t = now; return; }
+  LITEQ.n++; if (now - LITEQ.t < 15000) return;
+  const fps = LITEQ.n * 1000 / (now - LITEQ.t); LITEQ.n = 0; LITEQ.t = now;
+  if (fps < 24) { LITEQ.asked = true; lsSet('mdc_lite_asked', 1); document.getElementById('liteAsk').classList.add('on'); }
+}
+document.getElementById('liteYes').addEventListener('click', e => { e.stopPropagation(); window.__setLite && window.__setLite(true); document.getElementById('liteAsk').classList.remove('on'); });
+document.getElementById('liteNo').addEventListener('click', e => { e.stopPropagation(); document.getElementById('liteAsk').classList.remove('on'); });
+for (const id of ['liteYes', 'liteNo']) document.getElementById(id).addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 function frame_() {
   const now = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  liteWatch(now);
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
@@ -5124,7 +5149,8 @@ function frame_() {
   const VP = mul(proj, lookAt(eye, tgt, [0, 1, 0]));
   if (window.__vhsProj) window.__vhsProj(VP);
   if (window.__skyProj) window.__skyProj(VP);
-  const fogR = cam.fp ? [220, 760] : [Math.max(220, cam.dist * 3), Math.max(760, cam.dist * 6)];
+  let fogR = cam.fp ? [220, 760] : [Math.max(220, cam.dist * 3), Math.max(760, cam.dist * 6)];
+  if (LITE) fogR = [fogR[0] * 0.55, fogR[1] * 0.55];   // modo leve: neblina mais perto = muito menos coisa desenhada
 
   // shadow pass
   const SR = Math.min(170, 70 + cam.dist * 1.2);
