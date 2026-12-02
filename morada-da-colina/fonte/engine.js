@@ -2828,7 +2828,63 @@ function drawMini() {
   mctx.fillStyle = '#ffffff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 6;
   mctx.beginPath(); mctx.moveTo(26, 0); mctx.lineTo(-16, 15); mctx.lineTo(-8, 0); mctx.lineTo(-16, -15); mctx.closePath(); mctx.stroke(); mctx.fill();
   mctx.restore();
+  if (mini.classList.contains('big')) bigMapOverlay(s);
 }
+// ---------------- mapa grande: memórias, lugares visitados, amigos online e viagem rápida ----------------
+const PLACES = (() => {
+  const out = [], lmF = (f, u, v) => { const L = (W.landmarks || []).find(f); return L && L.u ? [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v] : null; }, poi = n => { const p = POIS.find(q => q.n === n); return p ? [p.x, p.z] : null; };
+  const add = (n, p) => { if (p) out.push({ n, x: p[0], z: p[1] }); };
+  add('Parque Colina', poi('Parque Colina')); add('Campo de futebol', poi('Campo')); add('Igreja', poi('Igreja'));
+  add('Padóca', lmF(l => l.type === 'padoca', 20, 2)); add('Casa 116', lmF(l => l.type === 'casa127', 7.5, 1)); add('Casa da Layca', SOB9_FOTOS && SOB9_FOTOS[1]);
+  add('Casa da Pantufa', lmF(l => l.id === '389', 8, 2)); add('Portaria (Portela)', poi('Portela')); add('Lago', poi('Lago')); add('Pracinha do alto', [-15.7, 121.9]);
+  add('Alto do morro', [-208, 515]); add('AEDB · Dom Bosco', poi('AEDB · Dom Bosco'));
+  return out;
+})();
+const VISIT = { set: (() => { try { return new Set(JSON.parse(lsGet('mdc_visitados', '[]'))); } catch (e) { return new Set(); } })(), t: 0 };
+function visitFrame(dt) {   // marca os lugares por onde a pessoa já passou (a viagem rápida só vai para eles)
+  if ((VISIT.t += dt) < 1) return; VISIT.t = 0;
+  for (const p of PLACES) if (!VISIT.set.has(p.n) && Math.hypot(player.x - p.x, player.z - p.z) < 30) { VISIT.set.add(p.n); lsSet('mdc_visitados', JSON.stringify([...VISIT.set])); if (document.getElementById('mapSide').classList.contains('on')) mapSideRender(); }
+}
+const jit2 = (k, a) => { const h = Math.sin(k * 91.7 + a * 13.1) * 43758.5; return (h - Math.floor(h)) * 2 - 1; };
+function bigMapOverlay(s) {
+  const g = mctx, X = x => (x - EX0) * s, Z = z => (z - EZ0) * s, fF = photosFound(), fT = tapesFound();
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const mem = [...PHOTOS.map(o => ({ ok: fF.has(photoId(o)), k: 'f', p: o.pos })), ...VHS.tapes.filter(o => vhsPos(o)).map(o => ({ ok: fT.has(tapeId(o)), k: 'v', p: vhsPos(o) }))];
+  mem.forEach(({ ok, k, p }, i) => {
+    if (!ok) {   // ainda escondida: um "?" numa região de ~70 m, com o centro deslocado para não entregar o lugar exato
+      const cx = X(p[0] + jit2(i, 1) * 22), cz = Z(p[1] + jit2(i, 2) * 22), r = 36 * s;
+      g.setLineDash([8, 7]); g.lineWidth = 4; g.strokeStyle = 'rgba(255,216,74,0.9)'; g.fillStyle = 'rgba(255,216,74,0.16)'; g.beginPath(); g.arc(cx, cz, r, 0, Math.PI * 2); g.fill(); g.stroke(); g.setLineDash([]);
+      g.font = 'bold 30px monospace'; g.lineWidth = 6; g.strokeStyle = '#0d1018'; g.strokeText('?', cx, cz); g.fillStyle = '#ffd84a'; g.fillText('?', cx, cz); return;
+    }
+    const x = X(p[0]), z = Z(p[1]);
+    if (k === 'f') { g.fillStyle = '#0d1018'; g.fillRect(x - 13, z - 13, 26, 26); g.fillStyle = '#d8b24a'; g.fillRect(x - 10, z - 10, 20, 20); g.fillStyle = '#5a8fc2'; g.fillRect(x - 6, z - 6, 12, 8); g.fillStyle = '#5e9b3b'; g.fillRect(x - 6, z + 2, 12, 4); }
+    else { g.fillStyle = '#0d1018'; g.fillRect(x - 15, z - 10, 30, 20); g.fillStyle = '#1b1b1e'; g.fillRect(x - 12, z - 7, 24, 14); g.fillStyle = '#f1ede2'; g.fillRect(x - 10, z - 7, 20, 5); g.fillStyle = '#9aa0a6'; g.beginPath(); g.arc(x - 5, z + 3, 3, 0, 7); g.arc(x + 5, z + 3, 3, 0, 7); g.fill(); }
+  });
+  g.font = 'bold 20px monospace';
+  for (const p of PLACES) if (VISIT.set.has(p.n)) { const x = X(p.x), z = Z(p.z); g.fillStyle = '#fff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 7, 0, 7); g.stroke(); g.fill(); g.lineWidth = 5; g.strokeText(p.n, x, z - 20); g.fillText(p.n, x, z - 20); }
+  if (window.__net && window.__net.online && window.__net.others) for (const o of window.__net.others.values()) {   // amigos online
+    const x = X(o.x), z = Z(o.z); g.fillStyle = '#4fd1ff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 11, 0, 7); g.stroke(); g.fill();
+    g.font = 'bold 22px monospace'; g.lineWidth = 6; g.strokeText(o.n || '?', x, z - 24); g.fillStyle = '#bff0ff'; g.fillText(o.n || '?', x, z - 24);
+  }
+  g.restore();
+}
+function travelTo(x, z, n) {   // viagem rápida: procura um lugar livre por perto e aparece lá
+  for (let r = 1.5; r < 14; r += 1.5) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (freeAt(px, pz, 0.45)) { player.car = false; player.sit = null; player.x = px; player.z = pz; player.speed = 0; mini.classList.remove('big'); const d = document.getElementById('dica'); d.innerHTML = '📍 ' + esc(n); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 2500); return; } }
+}
+function mapSideRender() {
+  const el = document.getElementById('mapSide'), on = mini.classList.contains('big'); el.classList.toggle('on', on); if (!on) return;
+  let h = '<div class="gl">📍 IR PARA</div>';
+  PLACES.forEach((p, i) => { const ok = VISIT.set.has(p.n); h += '<button class="tbtn' + (ok ? '' : ' off') + '" data-go="' + i + '">' + (ok ? esc(p.n) : '??? (ainda não visitado)') + '</button>'; });
+  if (window.__net && window.__net.online && window.__net.others && window.__net.others.size) { h += '<div class="gl">👥 AMIGOS ONLINE</div>'; for (const [k, o] of window.__net.others) h += '<button class="tbtn" data-friend="' + esc(k) + '">ir até ' + esc(o.n || '?') + '</button>'; }
+  const fF = photosFound(), fT = tapesFound();
+  h += '<div class="gl">MEMÓRIAS</div><div class="lg">🖼 ' + PHOTOS.filter(o => fF.has(photoId(o))).length + '/' + PHOTOS.length + ' fotos · 📼 ' + VHS.tapes.filter(o => fT.has(tapeId(o))).length + '/' + VHS.tapes.length + ' fitas<br><span style="color:#ffd84a">?</span> = ainda escondida por ali (pista no álbum 📔)</div>';
+  el.innerHTML = h;
+  el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const p = PLACES[+b.dataset.go]; travelTo(p.x, p.z, p.n); }));
+  el.querySelectorAll('[data-friend]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const o = window.__net.others.get(b.dataset.friend); if (o) travelTo(o.x, o.z, 'Perto de ' + (o.n || 'seu amigo')); }));
+}
+document.getElementById('mapSide').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+new MutationObserver(() => mapSideRender()).observe(mini, { attributes: true, attributeFilter: ['class'] });
 
 // ---------------- labels ----------------
 const SAYS = ['Opa! Boa tarde! Tudo tranquilo por aqui.', 'Bem-vindo ao Morada da Colina!', 'Cuidado ao atravessar a avenida, hein!', 'Essa bicicleta aí é minha, viu?', 'O cachorro tá dormindo na casinha, não acorda ele não.', 'Vai dar uma volta no bairro? Bom passeio!'];
@@ -3640,6 +3696,9 @@ const VHS = { open: false, near: false, vis: false, cur: null, tapes: [
   { video: 'adz-ePj0Oy8', pos: SOB9_TAPE_A },   // um pouco à esquerda da anterior, junto ao mesmo muro   // sobrado da esquina: dentro do terreno, junto ao muro da esquerda
   { video: '437DR4XdGjU', more: ['YVNCtyXO51Q', '4gY35lBxOII'], u: 9, v: 28.15 },   // lista: toca um depois do outro    // no muro do fundo, do lado de dentro, junto da hera
 ].map(o => Object.assign(o, { pos: o.pos || null, sx: -1e4, sy: -1e4, vis: false, near: false })) };
+['na calçada em frente ao terreno vazio, ao lado da casa 116', 'no fundo do quintal da casa 116', 'no meio da colina do sul, entre as árvores', 'na calçada da Av. Darcy Ribeiro, na entrada oeste do bairro',
+ 'no terreno baldio', 'ao lado do banco da praça da rotatória', 'no terreno do sobrado da Layca, junto ao muro', 'colada na outra fita, no mesmo muro da Layca', 'no muro do fundo da casa 116, junto da hera']
+  .forEach((h, i) => { if (VHS.tapes[i]) VHS.tapes[i].hint = h; });
 function vhsPos(o = VHS.tapes[0]) {
   if (o.pos) return o.pos;
   const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null;
@@ -3746,6 +3805,13 @@ const PHOTOS = [
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 12, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA, caption: '' },   // quintal da frente da casa 389 (casa da Pantufa), logo depois do portão de madeira, longe do cantinho onde ela dorme
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 8.2, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA2, caption: '' },   // segunda foto no quintal da frente da casa 389, no meio, entre a porta e o portão
 ].filter(o => o.pos).map(o => Object.assign(o, { near: false, px: null }));
+// pistas do álbum para cada foto ainda escondida
+{ const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
+    'praca.jpg': 'na pracinha redonda do alto do bairro, perto do banco', 'sobrado-layca.jpg': 'no terreno do sobrado da Layca, perto das fitas', 'carro.jpg': 'na calçada da frente da casa da Layca',
+    'pao-de-queijo.jpg': 'no jardim da frente do sobrado da Layca (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa 116, à direita do portão',
+    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'atrás da casa 116, no quintal', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
+    'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão' };
+  for (const o of PHOTOS) o.hint = H[String(o.src).split('/').pop()] || ''; }
 const PH = { open: false, cur: null };
 const thumb = (src, cb) => { const im = new Image(); im.onload = () => { const land = im.width > im.height, w = land ? 16 : 12, h = land ? 12 : 16, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h).data, px = { w, h, c: [] }; for (let i = 0; i < w * h; i++) px.c.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map(v => Math.min(255, v * 1.6 + 20))); cb(px); }; im.src = src; };
@@ -3832,14 +3898,14 @@ function albumRender() {
   if (ALBUM.tab === 'fotos') PHOTOS.forEach((o, i) => {
     const ok = fF.has(photoId(o)), d = document.createElement('div'), rot = ((i * 37) % 9 - 4) * 0.8;
     d.className = 'pola' + (ok ? '' : ' locked'); d.style.transform = 'rotate(' + rot + 'deg)';
-    d.innerHTML = '<span class="tp"></span>' + (ok ? '<img alt="Foto ' + (i + 1) + '">' : '<div class="lk">?</div>') + '<div class="nm">' + (ok ? '' : 'ainda não encontrada') + '</div>';
+    d.innerHTML = '<span class="tp"></span>' + (ok ? '<img alt="Foto ' + (i + 1) + '">' : '<div class="lk">?</div>') + '<div class="nm">' + (ok ? '' : '💡 ' + (o.hint || 'ainda não encontrada')) + '</div>';
     if (ok) { d.querySelector('img').src = o.src; d.addEventListener('click', () => photoOpen(o)); }
     g.appendChild(d);
   });
   else VHS.tapes.forEach((o, i) => {
     const ok = fT.has(tapeId(o)), d = document.createElement('div');
     d.className = 'fita' + (ok ? '' : ' locked');
-    d.innerHTML = (ok ? '<img alt="Fita ' + (i + 1) + '">' : '<div class="lk">?</div>') + '<div class="lb">' + (ok ? 'FITA ' + String(i + 1).padStart(2, '0') : 'ainda não encontrada') + '</div><div class="rl"><i></i><i></i></div>';
+    d.innerHTML = (ok ? '<img alt="Fita ' + (i + 1) + '">' : '<div class="lk">?</div>') + '<div class="lb">' + (ok ? 'FITA ' + String(i + 1).padStart(2, '0') : '💡 ' + (o.hint || 'ainda não encontrada')) + '</div><div class="rl"><i></i><i></i></div>';
     if (ok) { const im = d.querySelector('img'); im.onerror = () => { im.style.visibility = 'hidden'; }; im.src = 'https://i.ytimg.com/vi/' + o.video + '/mqdefault.jpg'; d.addEventListener('click', () => vhsOpen(o)); }
     g.appendChild(d);
   });
@@ -5121,7 +5187,7 @@ function guideFrame(dt) {
 function frame_() {
   const now = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  liteWatch(now); guideFrame(dt);
+  liteWatch(now); guideFrame(dt); visitFrame(dt);
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
