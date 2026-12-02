@@ -2677,6 +2677,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && window.__net && window.__net.online) { e.preventDefault(); window.__net.openChat(); return; }
   if (!e.repeat && window.__hunt && window.__hunt.key(e.code)) { e.preventDefault(); return; }
   keys[e.code] = true;
+  if ((e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') && !e.repeat) { doEmote(['acenar', 'rir', 'dancar'][+e.code.slice(5) - 1]); return; }
   if (e.code === 'KeyC') toggleCar();
   if (e.code === 'Space' && !e.repeat) playerJump();
   if (e.code === 'KeyV') setFP(!cam.fp);
@@ -2758,6 +2759,13 @@ function playerJump() {
   player.jv = JUMP_V; player.jt = Date.now() + CLOCK_OFF; if (window.__net) window.__net.force = true;
 }
 function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V * tSec - 0.5 * JUMP_G * tSec * tSec : 0; }
+{ const be = document.getElementById('btnEmo'), bar = document.getElementById('emoBar');
+  if (be && bar) {
+    be.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const r = be.getBoundingClientRect(); bar.style.right = Math.round(innerWidth - r.left + 8) + 'px'; bar.style.bottom = Math.round(innerHeight - r.bottom - 6) + 'px'; bar.classList.toggle('on'); });
+    bar.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('button'); if (b) doEmote(b.dataset.emo); });
+    addEventListener('pointerdown', e => { if (bar.classList.contains('on') && !bar.contains(e.target) && e.target !== be) bar.classList.remove('on'); });
+  }
+}
 { const bj = document.getElementById('btnJump'); if (bj) bj.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); playerJump(); }); }
 
 try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 0); } catch (e) {}
@@ -2938,6 +2946,26 @@ function vxDraw(B, Tb, parts) {   // espaço do modelo: x = esquerda do personag
     for (const q of runs) box(B, T, q.z0 - 0.5, q.z1 + 0.5, q.y0, q.y1 + 1, -q.x1 - 0.5, -q.x0 + 0.5, q.c, q.c);
   }
 }
+// ---- emotes rápidos: acenar, rir, dançar ----
+const EMOTES = { acenar: { ic: '👋', d: 3.2 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 } };
+function emoteOf(p) {
+  if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;
+  const t = (performance.now() - (p.emT || 0)) / 1000, d = EMOTES[p.em].d;
+  if (t < 0 || t > d || (p.speed || 0) > 1.2) return null;
+  return { k: p.em, t, f: Math.max(0, Math.min(1, t * 5, (d - t) * 4)) };
+}
+function emoteRoot(E, root) {
+  if (!E) return; const t = E.t, f = E.f;
+  if (E.k === 'dancar') { root.R = vMM(root.R, vMM(vRy(Math.sin(t * 4) * 0.55 * f), vRz(Math.sin(t * 8) * 0.08 * f))); root.t[1] += Math.abs(Math.sin(t * 8)) * 0.9 * f; root.t[0] += Math.sin(t * 4) * 0.5 * f; }
+  if (E.k === 'rir') { root.R = vMM(root.R, vRx((0.2 + 0.07 * Math.sin(t * 28)) * f)); root.t[1] += Math.abs(Math.sin(t * 14)) * 0.25 * f; }
+}
+function emoteArm(E, sd, sw, el) {   // devolve [sw, el, rz extra]
+  if (!E) return [sw, el, 0]; const t = E.t, f = E.f, L = (a, b) => a + (b - a) * f;
+  if (E.k === 'acenar') return sd < 0 ? [L(sw, 2.75), L(el, 0.35 + 0.45 * Math.sin(t * 11)), sd * 0.35 * f] : [sw, el, 0];
+  if (E.k === 'rir') return [L(sw, 0.55), L(el, 1.75), -sd * 0.1 * f];
+  if (E.k === 'dancar') return [L(sw, 2.3 + 0.6 * Math.sin(t * 8 + (sd > 0 ? Math.PI : 0))), L(el, 0.9), sd * 0.4 * f];
+  return [sw, el, 0];
+}
 function vxHash(s) { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
 function buildPlayerVox(B, p, look, sk, SKN) {
   const SH = look.shirt, SH2 = shade(SH, 0.8), JE = SHORTS, JE2 = shade(SHORTS, 0.82), SK2 = shade(SKN, 0.85), HR = HAIR, WH = hex('#ffffff'), PU = hex('#1a1a1a'), BR = shade(HAIR, 0.8), MO = hex('#6a3424');
@@ -3046,6 +3074,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const bob = w * (-0.55 + 0.55 * Math.abs(c_)) + br * 0.08 - (p.land > 0 ? Math.sin(p.land / 0.2 * Math.PI) * 1.1 : 0);   // amortece a queda
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
+  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root);
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * 0.22), vRx(-0.06 * w + br * 0.015)));
   out.push([torso, tor]);
@@ -3066,9 +3095,10 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     if (p.sit) { sw = 0.35; el = 0.6; }
     else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); sw = sw * (1 - k) - 0.55 * k; el = el * (1 - k) + 0.9 * k; }   // braços sobem no ar
     if (BK) { sw = BK.sw; el = BK.el; }
+    let erz = 0; if (!armed && !bib) [sw, el, erz] = emoteArm(EM, sd, sw, el);
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
-    const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br))));
+    const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
@@ -3145,6 +3175,7 @@ function rigVox(B, p, Pt, shX) {
   const bob = w * (-0.55 + 0.55 * Math.abs(c_)) + br * 0.08 - (p.land > 0 ? Math.sin(p.land / 0.2 * Math.PI) * 1.1 : 0);   // amortece a queda
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
+  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root);
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * 0.22), vRx(-0.06 * w + br * 0.02)));
   out.push([torso, tor]);
@@ -3165,8 +3196,9 @@ function rigVox(B, p, Pt, shX) {
     if (p.sit) { sw = 0.35; el = 0.6; }
     else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); sw = sw * (1 - k) - 0.55 * k; el = el * (1 - k) + 0.9 * k; }   // braços sobem no ar
     if (BK) { sw = BK.sw; el = BK.el; }
+    let erz = 0; if (!armed) [sw, el, erz] = emoteArm(EM, sd, sw, el);
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
-    const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br))));
+    const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
@@ -4464,6 +4496,8 @@ window.__net = (function () {
       if (o.sh !== undefined && v.sh && v.sh !== o.sh) H.onShot(s.key, o, v.sh);
       o.sh = v.sh || '';
       o.pr = v.pr || ''; o.pa = typeof v.pa === 'number' ? v.pa : 0; o.pc = typeof v.pc === 'string' && v.pc ? v.pc.split(',').map(Number) : null; o.ps = v.ps || 1; o.hp = typeof v.hp === 'number' ? v.hp : undefined; o.tt = v.tt || 0; o.s = typeof v.s === 'string' ? v.s : '';
+      if (o.et !== undefined && v.et && v.et !== o.et && typeof v.em === 'string' && EMOTES[v.em]) { o.em = v.em; o.emT = performance.now(); }
+      o.et = typeof v.et === 'number' ? v.et : 0;
       o.tx = v.x; o.tz = v.z; o.ta = v.a || 0; o.jt = typeof v.jt === 'number' ? v.jt : 0; o.car = !!v.car; o.n = String(v.n || '?').slice(0, 16); o.look = LOOKS[(v.c | 0) % LOOKS.length] || LOOKS[0]; o.t = v.t || 0;
       o.el.textContent = o.n; o.el.style.borderColor = LOOK_CSS[(v.c | 0) % LOOK_CSS.length];
     };
@@ -4597,9 +4631,9 @@ window.__net = (function () {
   N.frame = (B, dt) => {
     const now = performance.now();
     if (N.online && now - lastSend > 125) {
-      const st = Object.assign({ x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0 }, H.fields());
+      const st = Object.assign({ x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0 }, H.fields());
       const hk = JSON.stringify(H.fields());
-      const moved = N.force || !lastSent || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.jt !== lastSent.jt || hk !== lastSent.hk;
+      const moved = N.force || !lastSent || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.jt !== lastSent.jt || st.et !== lastSent.et || hk !== lastSent.hk;
       if (moved || now - lastSend > 5000) { N.force = false; const path = N.base + 'players/' + N.uid; st.t = firebase.database.ServerValue.TIMESTAMP; N.db.ref(path).update(st).catch(() => N.online && N.db.ref(path).set(N.full())); lastSent = Object.assign({ hk }, st); lastSend = now; }
     }
     const serverNow = Date.now() + N.offset;
@@ -5165,6 +5199,7 @@ const DICAS = [
   { k: 'camera', when: G => !TOUCH && G.playT > 35 && !G.camMoved, used: G => G.camMoved, t: () => 'Dica: <b>arraste o mouse</b> (ou <b>Q</b>/<b>E</b>) para girar a câmera' },
   { k: 'mapa', when: G => G.playT > 80, used: () => document.getElementById('mini').classList.contains('big'), t: () => TOUCH ? 'Dica: toque no <b>mapinha</b> para abrir o mapa grande' : 'Dica: aperte <b>M</b> para abrir o mapa grande' },
   { k: 'album', when: () => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } }, used: () => typeof ALBUM !== 'undefined' && ALBUM.open, t: () => 'Sua memória foi para o <b>álbum 📔</b>' + (TOUCH ? ' — toque nele lá em cima' : ' — abra com <b>B</b>') },
+  { k: 'emote', when: G => G.playT > 150, used: () => !!player.emN, t: () => TOUCH ? 'Dica: toque no <b>😀</b> para acenar, rir ou dançar' : 'Dica: aperte <b>1</b>, <b>2</b> ou <b>3</b> para acenar, rir ou dançar' },
   { k: 'online', when: G => G.playT > 240 && !(window.__net && window.__net.online), used: () => !!(window.__net && window.__net.online), t: () => 'Dica: toque em <b>ENTRAR</b> para jogar online com a galera' },
 ];
 function guideFrame(dt) {
@@ -5182,6 +5217,31 @@ function guideFrame(dt) {
   for (const d of DICAS) {
     if (G.done.has(d.k) || (G.shownN[d.k] || 0) >= 2 || !d.when(G)) continue;
     G.shownN[d.k] = (G.shownN[d.k] || 0) + 1; G.showing = d.k; G.hideAt = G.playT + 7; el.innerHTML = '💡 ' + d.t(); el.classList.add('on'); break;
+  }
+}
+function doEmote(k) {
+  if (!EMOTES[k] || player.sit) return;
+  const N = window.__net; if (N && N.hunt && N.hunt.myProp) return;   // escondido no esconde-esconde: nada de se entregar
+  if (player.car) toggleCar();
+  player.em = k; player.emT = performance.now(); player.emN = (player.emN || 0) + 1;
+  const bar = document.getElementById('emoBar'); if (bar) bar.classList.remove('on');
+}
+function emoteLabels(VP) {
+  const put = (p, y) => {
+    const E = emoteOf(p);
+    if (!E) { if (p.emEl) p.emEl.style.display = 'none'; return; }
+    if (!p.emEl) { p.emEl = document.createElement('div'); p.emEl.className = 'lbl emo'; document.getElementById('labels').appendChild(p.emEl); }
+    const ic = EMOTES[E.k].ic; if (p.emEl.textContent !== ic) p.emEl.textContent = ic;
+    const q = xform(VP, [p.x, y + 0.15 * Math.abs(Math.sin(E.t * 6)), p.z]);
+    if (q[3] > 0 && Math.abs(q[0]) < 1.2 && Math.abs(q[1]) < 1.2) { p.emEl.style.display = 'block'; p.emEl.style.opacity = Math.min(1, E.f * 1.5); p.emEl.style.transform = `translate(${(q[0] * 0.5 + 0.5) * innerWidth}px,${(-q[1] * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; }
+    else p.emEl.style.display = 'none';
+  };
+  if (!cam.fp) put(player, surfAt(player.x, player.z) + 2.75);
+  const N = window.__net; if (!N || !N.others) return;
+  for (const [uid, o] of N.others) {
+    const vis = N.hunt && N.hunt.vis ? N.hunt.vis(uid, o) : 'person';
+    if (o.stale || vis !== 'person' || Math.hypot(o.x - player.x, o.z - player.z) > 120) { if (o.emEl) o.emEl.style.display = 'none'; continue; }
+    put(o, surfAt(o.x, o.z) + 2.9);
   }
 }
 function frame_() {
@@ -5340,6 +5400,7 @@ function frame_() {
     else d.el.style.display = 'none';
   }
   if (window.__net) window.__net.labels(VP);
+  emoteLabels(VP);
   hudT += dt; if (hudT > 0.2) { hudT = 0; updateHUD(); drawMini(); }
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps'; }
   requestAnimationFrame(frame_);

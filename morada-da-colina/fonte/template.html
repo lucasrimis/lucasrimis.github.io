@@ -217,6 +217,11 @@
   .tbtn:disabled{opacity:.45}
   #lobbyMsg{margin-top:10px;font-size:19px;color:#ffb0a0;min-height:20px}
   .lbl.player{border-color:#ffd84a;color:#fff;font-size:12px}
+  .lbl.emo{font-family:system-ui,sans-serif;font-size:22px;background:#fffbea;color:#b5532f;border:3px solid #0d1018;padding:2px 8px;box-shadow:3px 3px 0 rgba(0,0,0,.35);font-weight:bold}
+  #emoBar{position:fixed;right:84px;bottom:calc(240px + env(safe-area-inset-bottom));display:none;gap:8px;z-index:6;background:rgba(22,26,38,.85);border:3px solid #0d1018;padding:8px}
+  #emoBar.on{display:flex}
+  #emoBar button{font-size:28px;width:64px;height:64px;border:3px solid #0d1018;background:#fffbea;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+  #emoBar button span{font-family:'Silkscreen',monospace;font-size:9px;color:#1a1f2e}
   .lbl.dog{border-color:#ffd65a;color:#fff3c4;font-size:12px}
   #touch{display:none}
   #joy{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.35);display:none;pointer-events:none}
@@ -238,6 +243,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="labels"></div>
+<div id="emoBar"><button data-emo="acenar">👋<span>ACENAR</span></button><button data-emo="rir">😂<span>RIR</span></button><button data-emo="dancar">💃<span>DANÇAR</span></button></div>
 <div id="hud" class="panel">
   <div class="t">MORADA DA COLINA</div>
   <div class="s">RESENDE · RJ · DADOS OPENSTREETMAP</div>
@@ -273,7 +279,7 @@
 </div>
 <div id="touch">
   <div id="joy"><div id="knob"></div></div>
-  <div id="tbtns"><button class="tbtn rb big2 act" id="btnAct" style="display:none">🎭<span>VIRAR</span></button><button class="tbtn rb" id="btnLock" style="display:none">🔓<span>TRAVAR</span></button><button class="tbtn rb" id="btnTaunt" style="display:none">📣<span>PROVOCAR</span></button><button class="tbtn rb" id="btnChat" style="display:none">💬<span>CHAT</span></button><button class="tbtn rb" id="btnJump" aria-label="Pular">⤴️<span>PULAR</span></button><button class="tbtn rb big2" id="btnCar" aria-label="Bicicleta">🚲</button></div>
+  <div id="tbtns"><button class="tbtn rb big2 act" id="btnAct" style="display:none">🎭<span>VIRAR</span></button><button class="tbtn rb" id="btnLock" style="display:none">🔓<span>TRAVAR</span></button><button class="tbtn rb" id="btnTaunt" style="display:none">📣<span>PROVOCAR</span></button><button class="tbtn rb" id="btnEmo" aria-label="Emotes">😀<span>EMOTE</span></button><button class="tbtn rb" id="btnChat" style="display:none">💬<span>CHAT</span></button><button class="tbtn rb" id="btnJump" aria-label="Pular">⤴️<span>PULAR</span></button><button class="tbtn rb big2" id="btnCar" aria-label="Bicicleta">🚲</button></div>
 </div>
 <div id="online" class="panel" style="display:none"><span id="onlineTxt"></span><button id="btnLeave">SAIR</button></div>
 <div id="chatLog"></div>
