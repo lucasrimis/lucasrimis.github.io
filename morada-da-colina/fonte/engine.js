@@ -3541,6 +3541,7 @@ function buildBotico(B, n, t) {
     arms: [[-sw * 0.8 + 0.05, 0.3, 0.06], [-2.75, -1.9, 0.15, 0]],   // braço esquerdo balança; o direito segura o saco por cima do ombro
     extra: [[sack, tor => ({ R: tor.R, t: vMV(tor.R, [4, 8, -5]).map((v, i) => v + tor.t[i]) })]] });
 }
+const BOTICO_MORRO = [-210, 515], BOTICO_R = 120;   // centro do morro: foto do alto do morro e a fita entre as árvores
 const BOTICO = { n: null, inT: 0, hills: false, st: 'off', tx: 0, tz: 0 };
 function boticoAlt(x, z) { return (DEM ? DEM.base : 0) + groundAt(x, z); }
 function boticoStep(n, tx, tz, sp, dt) {   // anda em direção ao alvo, desviando de casas e muros
@@ -3556,7 +3557,8 @@ function boticoStep(n, tx, tz, sp, dt) {   // anda em direção ao alvo, desvian
 function boticoFrame(dt) {
   const R = BOTICO; if (!R.n) return;
   const n = R.n, a = boticoAlt(player.x, player.z);
-  if (!R.hills && a >= 428) R.hills = true; else if (R.hills && a < 424) R.hills = false;   // folga para não ficar entrando/saindo na borda
+  const dm = Math.hypot(player.x - BOTICO_MORRO[0], player.z - BOTICO_MORRO[1]);   // só no morro atrás do bairro (onde ficam a foto e a fita), não no parque do alto
+  if (!R.hills && a >= 428 && dm < BOTICO_R) R.hills = true; else if (R.hills && (a < 424 || dm > BOTICO_R + 15)) R.hills = false;   // folga para não ficar entrando/saindo na borda
   R.inT = R.hills ? R.inT + dt : 0;
   if (R.hills && R.inT >= 15 && (R.st === 'off' || R.st === 'leave')) {
     if (R.st === 'off') {   // surge a ~30 m, de preferência atrás da câmera, num lugar livre do alto
