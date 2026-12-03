@@ -5443,19 +5443,28 @@ function mkSteps(kind) {   // reserva sintética (macia) até as gravações car
     else { thud(d, sr, 0, kind === 'madeira' ? 180 : 200, 0.018, 0.9); thud(d, sr, toe, 240, 0.014, 0.5); }
   }));
 }
-function loadSteps() {   // passos gravados de verdade (Kenney, domínio público CC0): concreto, grama, madeira e terra
-  fetch('sons/passos-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {
+function loadSprite(url, n, done) {   // um arquivo com vários sons separados por silêncio → lista de buffers
+  fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {
     const d = buf.getChannelData(0), sr = buf.sampleRate, seg = []; let st = -1, quiet = 0;
     for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]);
       if (st < 0) { if (a > 0.01) { st = Math.max(0, i - 30); quiet = 0; } }
       else if (a < 0.003) { if (++quiet > 0.09 * sr) { seg.push([st, i - quiet]); st = -1; } } else quiet = 0; }
     if (st >= 0) seg.push([st, d.length]);
-    if (seg.length !== 19) return;
-    const cut = ([a, b]) => { const o = AMB.ac.createBuffer(1, b - a, sr); o.copyToChannel ? o.copyToChannel(d.subarray(a, b), 0) : o.getChannelData(0).set(d.subarray(a, b)); return o; };
-    const B = seg.map(cut), con = B.slice(0, 5);
-    Object.assign(AMB.steps, { asfalto: con, calcada: con, grama: B.slice(5, 10), madeira: B.slice(10, 15), terra: B.slice(15, 19) });
-    AMB.realSteps = true;
+    if (seg.length !== n) return;
+    done(seg.map(([a, b]) => { const o = AMB.ac.createBuffer(1, b - a, sr); o.getChannelData(0).set(d.subarray(a, b)); return o; }));
   }).catch(() => {});
+}
+function loadSteps() {   // passos gravados de verdade (domínio público, CC0)
+  loadSprite('sons/passos-v1.mp3', 19, B => { const con = B.slice(0, 5); Object.assign(AMB.steps, { asfalto: con, calcada: con, grama: B.slice(5, 10), madeira: B.slice(10, 15), terra: B.slice(15, 19) }); AMB.realSteps = true; });
+  loadSprite('sons/passos-chuva-v1.mp3', 9, B => { AMB.wetSteps = { wet: B.slice(0, 3), splash: B.slice(3, 5), mud: B.slice(5, 9) }; });   // chão molhado, poça e lama
+}
+function stepLayers(k) {   // que sons tocar numa pisada: [lista de buffers, volume]
+  const W = AMB.wetSteps, wet = WX.wet > 0.35;
+  if (W && k === 'agua') return [[W.splash, 0.2], [W.wet, 0.16]];
+  if (W && wet && (k === 'asfalto' || k === 'calcada')) return [[W.wet, 0.24]];
+  if (W && wet && (k === 'grama' || k === 'terra')) return [[AMB.steps[k], 0.16], [W.mud, 0.1 * WX.wet]];
+  if (k === 'agua') k = 'asfalto';
+  return [[AMB.steps[k], k === 'grama' ? 0.22 : k === 'madeira' ? 0.16 : 0.2]];
 }
 function loadBike() {   // gravação do pneu da bicicleta (enviada pelo Lucas); tocada em grãos sorteados para nunca soar repetida
   fetch('sons/bike-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.bikeBuf = buf; }).catch(() => {});
@@ -5635,10 +5644,9 @@ function ambSteps(now, dt) {
   if (!player.car && !player.sit) {
     const idx = Math.floor(((player.walk || 0) - Math.PI / 2) / Math.PI);   // pé no chão quando a perna está mais à frente
     if (idx !== AMB.step) { if (AMB.step >= 0 && player.speed > 0.6 && !(player.jy > 0)) { const k = surfKind(player.x, player.z), run = player.speed > 6, L = AMB.steps[k];
-        play(L[Math.floor(Math.random() * L.length)], now, (run ? 0.3 : 0.2) * (k === 'grama' ? 1.1 : k === 'madeira' ? 0.8 : 1), AMB.bus, (run ? 1.04 : 0.94) + Math.random() * 0.1);
-        if (WX.wet > 0.4 && k !== 'agua' && k !== 'madeira') play(AMB.steps.agua[Math.floor(Math.random() * 4)], now, 0.08 * WX.wet, AMB.bus, 1); }
+        for (const [Ls, v] of stepLayers(k)) play(Ls[Math.floor(Math.random() * Ls.length)], now, v * (run ? 1.45 : 1), AMB.bus, (run ? 1.04 : 0.94) + Math.random() * 0.1); }
       AMB.step = idx; }
-    if ((player.land || 0) > AMB.land + 0.05) { const k = surfKind(player.x, player.z); play(AMB.steps[k][0], now, 0.35, AMB.bus, 0.8); play(AMB.steps[k][2], now + 0.03, 0.25, AMB.bus, 0.85); }
+    if ((player.land || 0) > AMB.land + 0.05) { const k = surfKind(player.x, player.z); for (const [Ls, v] of stepLayers(k)) { play(Ls[0], now, v * 1.7, AMB.bus, 0.85); play(Ls[Ls.length - 1], now + 0.03, v * 1.2, AMB.bus, 0.9); } }
   }
   AMB.land = player.land || 0;
   // bicicleta: zumbido do pneu, vento nos ouvidos, corrente ao pedalar, catraca na banguela, freio, tranco no meio-fio
@@ -5715,7 +5723,7 @@ function ambFrame(dt, S) {
   if (AMB.hour >= 0 && hh !== AMB.hour && hh >= 6 && hh <= 21) sndSino(now + 0.1, 1, hh % 6 === 0 ? 3 : 1);   // sino na hora cheia (o dia do jogo dura 24 min): 1 badalada, 3 às 6h, 12h e 18h
   AMB.hour = hh;
 }
-window.__snd = { roadSurf, traffic, ambCars, ambSteps, bikeBell, play, BIRDS, sndDog, sndCigarra, sndGrilo, sndSino, sndSapo, birdFlock, ambRand };
+window.__snd = { stepLayers, roadSurf, traffic, ambCars, ambSteps, bikeBell, play, BIRDS, sndDog, sndCigarra, sndGrilo, sndSino, sndSapo, birdFlock, ambRand };
 function doEmote(k) {
   if (!EMOTES[k] || player.sit) return;
   const N = window.__net; if (N && N.hunt && N.hunt.myProp) return;   // escondido no esconde-esconde: nada de se entregar
