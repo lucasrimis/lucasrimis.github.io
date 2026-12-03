@@ -68,6 +68,14 @@
   #gearPanel .gl{font-family:'Silkscreen',monospace;font-size:12px;color:#ffd84a;margin:10px 0 6px}
   #gearPanel .gopts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   #gearPanel .gopts .tbtn.sel{background:#2f8f4c;color:#fff}
+  #cloudBox .cst{font-size:15px;line-height:1.25;margin-bottom:6px}
+  #cloudBox .cst small{opacity:.7}
+  #cloudBox .ccode{font-family:'Silkscreen',monospace;color:#ffd84a;letter-spacing:1px;user-select:all;-webkit-user-select:all}
+  #cloudBox .cbtns{grid-template-columns:1fr 1fr}
+  #cloudBox .cbtns [data-cl=google]{grid-column:1/3}
+  #cloudBox .cuse{display:none;gap:6px;margin-top:6px}
+  #cloudBox.using .cuse{display:flex}
+  #cloudBox .cuse input{flex:1;min-width:0;font-family:'Silkscreen',monospace;font-size:15px;padding:6px 8px;border:3px solid #0d1018;background:#fffbea;color:#1a1f2e;text-transform:uppercase}
   #gearPanel .gn{font-size:14px;opacity:.8;margin-top:6px;line-height:1.2}
   #gearPanel .gopts.g3{grid-template-columns:1fr 1fr 1fr}
   #gearPanel{max-height:calc(100vh - 100px);overflow-y:auto}
@@ -266,6 +274,11 @@
   <div class="gopts g3"><button class="tbtn" data-ctl="0.82">P</button><button class="tbtn" data-ctl="1">M</button><button class="tbtn" data-ctl="1.25">G</button></div>
   <div class="gl">BOTÃO DE PULAR</div>
   <div class="gopts"><button class="tbtn" data-jump="1">MOSTRAR</button><button class="tbtn" data-jump="0">ESCONDER</button></div>
+  <div class="gl" id="cloudGl">SALVAR PROGRESSO</div>
+  <div id="cloudBox"><div class="cst"></div>
+    <div class="gopts cbtns"><button class="tbtn" data-cl="google">ENTRAR COM GOOGLE</button><button class="tbtn" data-cl="new">CRIAR CÓDIGO</button><button class="tbtn" data-cl="use">USAR UM CÓDIGO</button><button class="tbtn" data-cl="off">SAIR</button></div>
+    <div class="cuse"><input id="cloudCode" maxlength="16" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="tbtn" data-cl="go">OK</button></div>
+    <div class="gn cmsg"></div></div>
   <div class="gl">SONS DO BAIRRO</div>
   <div class="gopts"><button class="tbtn" data-amb="1">LIGADO</button><button class="tbtn" data-amb="0">DESLIGADO</button></div>
   <div class="gn">Cachorro latindo ao longe, cigarra à tarde, grilo à noite, carro passando, sino da igreja e chuva.</div>

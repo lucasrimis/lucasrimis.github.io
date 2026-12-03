@@ -2783,8 +2783,15 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
   G.querySelectorAll('[data-lite]').forEach(b => b.addEventListener('click', () => window.__setLite(b.dataset.lite === '1')));
   G.querySelectorAll('[data-ctl]').forEach(b => b.addEventListener('click', () => { CTL = +b.dataset.ctl; lsSet('mdc_ctl', CTL); document.documentElement.style.setProperty('--ctl', CTL); mark(); }));
   G.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => { document.body.classList.toggle('nojump', b.dataset.jump === '0'); lsSet('mdc_jump', b.dataset.jump); mark(); }));
+  { const box = document.getElementById('cloudBox'), C = () => window.__net && window.__net.cloud;
+    if (box) box.addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (!b || !C()) return; e.stopPropagation(); const k = b.dataset.cl;
+      if (k === 'google') C().google(); else if (k === 'new') C().newCode(); else if (k === 'off') C().off();
+      else if (k === 'use') { box.classList.toggle('using'); if (box.classList.contains('using')) document.getElementById('cloudCode').focus(); }
+      else if (k === 'go') { C().useCode(document.getElementById('cloudCode').value).then(() => { if (C().mode === 'code') box.classList.remove('using'); }); } });
+    const ci = document.getElementById('cloudCode'); if (ci) ci.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') box.querySelector('[data-cl=go]').click(); });
+  }
   G.querySelectorAll('[data-amb]').forEach(b => b.addEventListener('click', () => { ambInit(); ambSet(b.dataset.amb === '1'); mark(); }));
-  btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); });
+  btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); if (window.__net && window.__net.cloud) window.__net.cloud.ui(); });
   document.getElementById('gearClose').addEventListener('click', () => G.classList.remove('on'));
   G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); }));
   for (const el of [btn, G]) el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
@@ -3928,6 +3935,10 @@ function photoFound(o) {
   if (ALBUM.open) albumRender();
 }
 const ALBUM = { open: false, tab: 'fotos' };
+window.__cloudApplied = d => {   // progresso que veio da nuvem: atualiza o que está na memória e na tela
+  PH.found = d.f.slice(); VHS.found = d.v.slice(); for (const n of d.l) VISIT.set.add(n);
+  if (ALBUM.open) albumRender(); if (typeof mapSideRender === 'function') try { mapSideRender(); } catch (e) {}
+};
 function albumCounts() {
   const fF = photosFound(), fT = tapesFound();
   const ph = PHOTOS.filter(o => fF.has(photoId(o))).length, tp = VHS.tapes.filter(o => fT.has(tapeId(o))).length;
@@ -4476,7 +4487,9 @@ window.__net = (function () {
     const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
     if (!window.firebase) { await load(V + 'firebase-app-compat.js'); await load(V + 'firebase-auth-compat.js'); await load(V + 'firebase-database-compat.js'); }
     if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(CFG);
-    if (!N.uid) { const cred = await firebase.auth().signInAnonymously(); N.uid = cred.user.uid; }
+    if (!N.uid) {   // reaproveita quem já entrou (conta Google ou anônima); só cria anônimo se não houver ninguém
+      const A = firebase.auth(), cur = await new Promise(ok => { const off = A.onAuthStateChanged(u => { off(); ok(u); }); });
+      N.uid = cur ? cur.uid : (await A.signInAnonymously()).user.uid; }
     if (!N.db) { N.db = firebase.database(); N.db.ref('.info/serverTimeOffset').on('value', s => { N.offset = s.val() || 0; if (N.online && window.__world) window.__world.setClock(N.offset); }); }
   };
   async function connect(name, base) {
@@ -5044,6 +5057,88 @@ window.__net = (function () {
     try { W.child('h').off(); W.child('d').off(); W.child('c').off(); W.child('e').off(); if (N.isHost) { W.child('h').onDisconnect().cancel(); W.child('h').remove(); } } catch (e) { console.error(e); }
     N.isHost = false; N.W = null; window.__world.puppet(false); window.__world.setClock(0);
   };
+  // ---------------- progresso salvo na nuvem: conta Google ou código de recuperação ----------------
+  // o que é salvo: fotos e fitas encontradas, lugares visitados e o perfil (nome e boneco). Configurações ficam em cada aparelho.
+  const CL = N.cloud = { mode: null, code: '', last: '', busy: false };
+  try { const s = JSON.parse(localStorage.getItem('mdc_cloud') || 'null'); if (s && (s.m === 'google' || (s.m === 'code' && /^[2-9A-HJ-NP-Z]{12}$/.test(s.c)))) { CL.mode = s.m; CL.code = s.c || ''; } } catch (e) {}
+  const clSave = () => { try { localStorage.setItem('mdc_cloud', JSON.stringify(CL.mode ? { m: CL.mode, c: CL.code } : null)); } catch (e) {} };
+  const jget = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const localData = () => { let p = {}; try { p = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; } catch (e) {}
+    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p }; };
+  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c }), t: firebase.database.ServerValue.TIMESTAMP });
+  const unpack = o => { const j = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
+    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}) } : null; };
+  function applyLocal(d) {   // grava no aparelho e atualiza o que está na tela
+    try { localStorage.setItem('mdc_fotos', JSON.stringify(d.f)); localStorage.setItem('mdc_fitas', JSON.stringify(d.v)); localStorage.setItem('mdc_visitados', JSON.stringify(d.l));
+      if (d.p && d.p.n) { const cur = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; if (!cur.n) localStorage.setItem('mdc_profile', JSON.stringify(Object.assign(cur, d.p))); } } catch (e) {}
+    if (window.__cloudApplied) window.__cloudApplied(d);
+  }
+  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}) }; };
+  const ref = () => CL.mode === 'google' ? N.db.ref('saves/' + N.uid) : N.db.ref('recov/' + CL.code);
+  async function sync() {   // junta o que está na nuvem com o que está aqui (nada se perde) e grava dos dois lados
+    if (!CL.mode || !CFG) return;
+    await N.ready(); if (CL.mode === 'google' && !(firebase.auth().currentUser && !firebase.auth().currentUser.isAnonymous)) { CL.mode = null; clSave(); clUi(); return; }
+    const snap = await ref().once('value'), m = merge(localData(), unpack(snap.val()) || { f: [], v: [], l: [], p: {} });
+    applyLocal(m); await ref().set(pack(m)); CL.last = JSON.stringify(m); clUi();
+  }
+  CL.sync = () => sync().catch(e => { console.error(e); clUi('Não consegui sincronizar agora (' + (e.code || e.message || e) + ').'); });
+  setInterval(() => {   // achou algo novo? sobe sozinho (a cada 5 s, só se mudou)
+    if (!CL.mode || !N.db || CL.busy) return; const d = localData(), s = JSON.stringify(d); if (s === CL.last) return;
+    CL.last = s; ref().set(pack(d)).catch(e => { CL.last = ''; console.error(e); });
+  }, 5000);
+  const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', codeFmt = c => c.replace(/(.{4})(?=.)/g, '$1-');
+  CL.google = async () => {
+    if (!CFG) return; CL.busy = true; clUi('Abrindo o login do Google…');
+    try {
+      await N.ready(); const A = firebase.auth(), prov = new firebase.auth.GoogleAuthProvider(), before = N.uid;
+      try { await A.currentUser.linkWithPopup(prov); }   // mesma pessoa de antes, agora com conta
+      catch (e) { if (e.code === 'auth/credential-already-in-use' && e.credential) await A.signInWithCredential(e.credential);   // já entrou com essa conta em outro aparelho
+                  else if (e.code === 'auth/provider-already-linked') {} else throw e; }
+      N.uid = A.currentUser.uid; CL.mode = 'google'; CL.code = ''; clSave(); CL.busy = false; await sync();
+      clUi('Pronto! Seu progresso agora fica salvo na sua conta Google.');
+      if (N.online && before !== N.uid) setTimeout(() => location.reload(), 1500);   // trocou de identidade no meio do online: recarrega para entrar com a nova
+    } catch (e) { CL.busy = false; console.error(e);
+      const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent);
+      clUi(e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? 'Login cancelado.'
+        : inApp || e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/web-storage-unsupported'
+        ? 'Este navegador não deixa entrar com o Google. Abra o jogo no Chrome ou no Safari, ou use um código de recuperação.'
+        : e.code === 'auth/operation-not-allowed' || e.code === 'auth/unauthorized-domain' ? 'O login com Google ainda não foi ativado no jogo. Por enquanto, use um código de recuperação.'
+        : 'Não consegui entrar (' + (e.code || e.message || e) + ').'); }
+  };
+  CL.newCode = async () => {
+    if (!CFG) return; clUi('Criando código…');
+    try { await N.ready(); const r = new Uint32Array(12); crypto.getRandomValues(r); CL.code = [...r].map(x => ALPH[x % 32]).join(''); CL.mode = 'code'; clSave(); await sync(); clUi('Anote o código e guarde. É com ele que você recupera o progresso em outro aparelho.'); }
+    catch (e) { console.error(e); CL.mode = null; CL.code = ''; clSave(); clUi('Não consegui criar o código (' + (e.code || e.message || e) + ').'); }
+  };
+  CL.useCode = async raw => {
+    const c = String(raw || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[I1]/g, 'L');
+    if (!/^[2-9A-HJ-NP-Z]{12}$/.test(c)) { clUi('Esse código não parece certo: são 12 letras e números, como ' + codeFmt('K7QM2XPA9RTD') + '.'); return; }
+    clUi('Procurando…');
+    try { await N.ready(); const s = await N.db.ref('recov/' + c).once('value'); if (!s.exists()) { clUi('Não achei esse código. Confira as letras.'); return; }
+      CL.mode = 'code'; CL.code = c; clSave(); await sync(); clUi('Progresso recuperado! O álbum e o mapa já estão com o que você tinha encontrado.'); }
+    catch (e) { console.error(e); clUi('Não consegui buscar o código (' + (e.code || e.message || e) + ').'); }
+  };
+  CL.off = async () => {   // para de sincronizar; o que já está no aparelho continua
+    const wasG = CL.mode === 'google'; CL.mode = null; CL.code = ''; clSave();
+    if (wasG && window.firebase && firebase.auth) { try { await firebase.auth().signOut(); N.uid = null; if (N.online) setTimeout(() => location.reload(), 800); } catch (e) {} }
+    clUi('Pronto. O progresso continua neste aparelho, mas não é mais salvo na nuvem.');
+  };
+  function clUi(msg) {
+    const box = document.getElementById('cloudBox'); if (!box) return;
+    if (!CFG) { box.style.display = 'none'; const gl = document.getElementById('cloudGl'); if (gl) gl.style.display = 'none'; return; }
+    const st = box.querySelector('.cst'), u = window.firebase && firebase.auth && firebase.auth().currentUser;
+    st.innerHTML = CL.mode === 'google' ? '☁️ Salvo na sua conta Google' + (u && u.email ? ' <small>(' + esc(u.email) + ')</small>' : '') + ' — sincroniza sozinho.'
+      : CL.mode === 'code' ? '☁️ Salvo com o código <b class="ccode">' + codeFmt(CL.code) + '</b> — sincroniza sozinho.'
+      : 'Seu progresso (fotos, fitas e lugares) está salvo só neste aparelho.';
+    box.querySelector('[data-cl=google]').style.display = CL.mode ? 'none' : '';
+    box.querySelector('[data-cl=new]').style.display = CL.mode ? 'none' : '';
+    box.querySelector('[data-cl=use]').style.display = CL.mode === 'google' ? 'none' : '';
+    box.querySelector('[data-cl=off]').style.display = CL.mode ? '' : 'none';
+    box.querySelector('[data-cl=off]').textContent = CL.mode === 'google' ? 'SAIR DA CONTA' : 'PARAR DE USAR O CÓDIGO';
+    const m = box.querySelector('.cmsg'); if (msg !== undefined) m.textContent = msg;
+  }
+  CL.ui = clUi;
+  window.addEventListener('load', () => { clUi(); if (CL.mode) setTimeout(CL.sync, 1500); });
   N.worldEvent = ev => { if (N.W) N.W.child('e').set(Object.assign({ u: N.uid, t: Date.now() + N.offset }, ev)).catch(() => {}); };
   return N;
 })();
