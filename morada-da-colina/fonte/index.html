@@ -386,6 +386,9 @@ const aedbLoc = (x, z) => { const dx = x - AEDB_O[0], dz = z - AEDB_O[1], c = Ma
 const aedbWallU = b => b < 80 ? 198.5 - (b - 27.5) * 0.933 : 149.5 - (b - 80) * 0.882;   // linha do muro do lado da R. Um
 const AEDB_H = 6.6;   // o terreno da faculdade é plano (altura em relação à base do DEM)
 const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [AEDB_O[0] + u * c - b * s, AEDB_O[1] + u * s + b * c]; };
+// lugares com bola (AEDB, campo do Parque Colina): cada um tem seu referencial local u/b, cestas, gols e bolas
+const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], hoops: [], goals: [] }, extra); };
+const BOLA_SITES = [];
 { const inside = (x, z, m) => { const [u, b] = aedbLoc(x, z); if (b < -1 || u < 4) return false;
     return (u < 28 + m && b < 48 + m) || (u > 26 - m && u < 150 && b < 114 + m && u < 150 - (b > 92 ? (b - 92) * 0.9 : 0)); };
   W.houses = W.houses.filter(h => !inside(h[0], h[1], 2));
@@ -2424,7 +2427,8 @@ for (const a of W.areas) if (a.t === 'island') {
     window.AEDB_SPORT = { yAt: (u, b) => G(u, b),
       hoops: [{ u: 156 + 2.05, b: 15, y: yC + 3.05, bu: 156 + 1.6 }, { u: 181 - 2.05, b: 15, y: yC + 3.05, bu: 181 - 1.6 }],
       goals: [{ ue: 158, sg: 1, back: 157.05, bm: 15, half: 1.5, h: 2.0, y: yC + 0.15 }, { ue: 179, sg: -1, back: 179.95, bm: 15, half: 1.5, h: 2.0, y: yC + 0.15 },
-              { ue: 92.9, sg: 1, back: 91.8, bm: 17, half: 1.6, h: 2.0, y: yF + 0.07 }, { ue: 139.1, sg: -1, back: 140.2, bm: 17, half: 1.6, h: 2.0, y: yF + 0.07 }] }; }
+              { ue: 92.9, sg: 1, back: 91.8, bm: 17, half: 1.6, h: 2.0, y: yF + 0.07 }, { ue: 139.1, sg: -1, back: 140.2, bm: 17, half: 1.6, h: 2.0, y: yF + 0.07 }] };
+    BOLA_SITES.push(bolaSite(AEDB_O[0], AEDB_O[1], AEDB_ANG, { hoops: AEDB_SPORT.hoops, goals: AEDB_SPORT.goals, balls: [['bb', 163, 10], ['fs', 168.5, 15], ['fs', 116, 17]], box: [4, 192, -1, 116], near: [-20, 210, -20, 130] })); }
   // campo de futebol de grama no gramado da frente, onde ficava a quadra
   { const u0 = 92, u1 = 140, b0 = 6, b1 = 28, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), LN = hex('#eef2ea');
     for (let k = 0; k < 8; k++) ground(u0 + (u1 - u0) * k / 8, u0 + (u1 - u0) * (k + 1) / 8, b0, b1, 0.07, k % 2 ? hex('#5f9c41') : hex('#6cab4a'));   // faixas da grama cortada
@@ -2664,13 +2668,33 @@ for (const lm of (W.landmarks || [])) {
   for (let k = 0; k < 20; k++) { const a0 = k / 20 * Math.PI * 2, a1 = (k + 1) / 20 * Math.PI * 2; const c = (a) => [29 + Math.cos(a) * 4, VC + Math.sin(a) * 4]; const p0 = c(a0), p1 = c(a1); beamFlat(WP(...p0), WP(...p1), gA(...p0) + 0.1, gA(...p1) + 0.1); }
   function beamFlat(q0, q1, y0, y1) { const dx = q1[0] - q0[0], dz = q1[2] - q0[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l * 0.08, nz = dx / l * 0.08; B.quad([q0[0] - nx, y0, q0[2] - nz], [q1[0] - nx, y1, q1[2] - nz], [q1[0] + nx, y1, q1[2] + nz], [q0[0] + nx, y0, q0[2] + nz], UP, LC, F_PLAIN); }
   for (const [uL, uB] of [[9.5, 15], [48.5, 43]]) { lineU(Math.min(uL, uB), Math.max(uL, uB), VC - 5.5, 0.08, 0.1, LC); lineU(Math.min(uL, uB), Math.max(uL, uB), VC + 5.5, 0.08, 0.1, LC); lineV(VC - 5.5, VC + 5.5, uB, 0.08, 0.1, LC); }
-  // goals (futebol society)
+  // gols de society (5 m × 2,2 m): traves e travessão brancos de seção quadrada, cantoneiras de fundo no chão,
+  // suportes inclinados atrás e rede de malha (teto, fundo e laterais) presa na armação
+  const PGOALS = [];
   for (const [u, dir] of [[9.5, -1], [48.5, 1]]) {
-    const G = at(u, VC, 0, 0), W2 = hex('#f2f2f2');
-    box(B, G, -0.08, 0.08, 0, 2.2, -2.6, -2.44, W2, W2); box(B, G, -0.08, 0.08, 0, 2.2, 2.44, 2.6, W2, W2); box(B, G, -0.08, 0.08, 2.1, 2.26, -2.6, 2.6, W2, W2);
-    box(B, G, dir * 1.2 - 0.04, dir * 1.2 + 0.04, 0, 1.2, -2.6, 2.6, WIRE, WIRE);
-    beam(B, P(G, 0, 2.2, -2.5), P(G, dir * 1.2, 1.2, -2.5), 0.05, W2); beam(B, P(G, 0, 2.2, 2.5), P(G, dir * 1.2, 1.2, 2.5), 0.05, W2);
+    const G = at(u, VC, 0, 0), W2 = hex('#f4f4f1'), SH = hex('#c9ccc8'), NT = hex('#e6e9ea'), GH = 2.2, HW = 2.5, DT = 0.8, DB = 1.8, HB = 1.35;
+    const Q = (x, y, z) => P(G, dir * x, y, z), BAR = (a, b, w, c) => beam(B, a, b, w || 0.018, c || NT);
+    for (const z of [-HW, HW]) { box(B, G, -0.06, 0.06, 0, GH, z - 0.06 + (z > 0 ? 0.06 : -0.06), z + 0.06 + (z > 0 ? 0.06 : -0.06), W2, SH); }   // traves (por fora da linha da meta)
+    box(B, G, -0.06, 0.06, GH - 0.12, GH, -HW - 0.12, HW + 0.12, W2, SH);                                                                         // travessão
+    for (const z of [-HW - 0.06, HW + 0.06]) {
+      BAR(Q(0, GH - 0.06, z), Q(DT, GH - 0.25, z), 0.035, W2);                 // braço do teto
+      BAR(Q(DT, GH - 0.25, z), Q(DB, 0.04, z), 0.035, W2);                     // suporte inclinado até o chão
+      BAR(Q(0.02, 0.03, z), Q(DB, 0.03, z), 0.035, W2); }                       // cantoneira do chão
+    BAR(Q(DB, 0.03, -HW - 0.06), Q(DB, 0.03, HW + 0.06), 0.035, W2);           // barra do fundo no chão
+    BAR(Q(DT, GH - 0.25, -HW - 0.06), Q(DT, GH - 0.25, HW + 0.06), 0.03, W2);   // barra do fundo no alto
+    // rede: malha de ~25 cm
+    const nz = 20; for (let k = 0; k <= nz; k++) { const z = -HW + 2 * HW * k / nz; BAR(Q(0.04, GH - 0.1, z), Q(DT, GH - 0.25, z)); BAR(Q(DT, GH - 0.25, z), Q(DB, 0.05, z)); }   // fios do teto e do fundo (de frente para trás)
+    const back = (t) => [DT + (DB - DT) * t, GH - 0.25 - (GH - 0.3) * t];        // ponto do fundo inclinado (t=0 alto, 1 chão)
+    for (let k = 1; k < 4; k++) { const x = 0.04 + (DT - 0.04) * k / 4, y = GH - 0.1 - 0.15 * k / 4; BAR(Q(x, y, -HW), Q(x, y, HW)); }                                       // fios transversais do teto
+    for (let k = 1; k < 8; k++) { const [x, y] = back(k / 8); BAR(Q(x, y, -HW), Q(x, y, HW)); }                                                                                 // fios transversais do fundo
+    for (const z of [-HW, HW]) {   // laterais: malha triangular entre trave, teto e fundo
+      for (let k = 1; k < 9; k++) { const y = GH * k / 9, t = Math.max(0, Math.min(1, (GH - 0.25 - y) / (GH - 0.3))), xb = y > GH - 0.25 ? DT * (GH - y) / 0.25 : back(t)[0]; BAR(Q(0.04, y, z), Q(Math.max(0.05, xb), y, z)); }
+      for (let k = 1; k < 7; k++) { const x = DB * k / 7, yt = x < DT ? GH - 0.1 - 0.15 * x / DT : GH - 0.25 - (GH - 0.3) * (x - DT) / (DB - DT); BAR(Q(x, 0.05, z), Q(x, yt, z)); } }
+    for (const z of [-HW - 0.06, HW + 0.06]) maskRect(G, Math.min(0, dir * DB) - 0.08, Math.max(0, dir * DB) + 0.08, z - 0.1, z + 0.1);   // não atravessa as laterais
+    maskRect(G, dir * DB - 0.1, dir * DB + 0.1, -HW - 0.1, HW + 0.1);                                                                       // nem o fundo
+    PGOALS.push({ ue: u, sg: -dir, back: u + dir * (DB - 0.15), bm: VC, half: HW + 0.06, h: GH - 0.12, y: gA(u, VC) });
   }
+  BOLA_SITES.push(bolaSite(lm.x, lm.z, lm.ang, { goals: PGOALS, balls: [['fs', 29, VC + 1.5]], box: [7.5, 50.5, 7.4, FE - 0.4], near: [-6, 60, -6, FE + 10] }));
   // volleyball court: rope lines + net
   const RC = hex('#2a5fb0');
   lineV(9, 25, 14.75, 0.05, 0.1, RC); lineV(9, 25, 22.75, 0.05, 0.1, RC); lineU(14.75, 22.75, 9, 0.05, 0.1, RC); lineU(14.75, 22.75, 25, 0.05, 0.1, RC);
@@ -6525,13 +6549,12 @@ function emoteLabels(VP) {
 // física simples no referencial local da AEDB (u ao longo da estrada, b para dentro do terreno, y altura). Mira automática; o jogador controla a força.
 const BOLA = { balls: [], held: null, charge: -1, chT: 0, streak: 0, rec: (() => { try { return JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) { return {}; } })(), fx: [], last: 0 };
 function bolaInit() {
-  const S = AEDB_SPORT; if (!S || BOLA.balls.length) return;
-  for (const [k, u, b] of [['bb', 163, 10], ['fs', 168.5, 15], ['fs', 116, 17]]) BOLA.balls.push({ k, home: [u, b], u, b, y: S.yAt(u, b) + 0.12, vu: 0, vb: 0, vy: 0, r: k === 'bb' ? 0.12 : 0.11, spin: 0, idle: 0, shot: false });
+  if (BOLA.balls.length) return;
+  for (const S of BOLA_SITES) for (const [k, u, b] of S.balls) { const o = { S, k, home: [u, b], u, b, y: 0, vu: 0, vb: 0, vy: 0, r: k === 'bb' ? 0.12 : 0.11, spin: 0, idle: 0, shot: false }; o.y = bolaFloor(o); BOLA.balls.push(o); }
 }
-const bolaW = (u, b) => aedbWorld(u, b);
-function bolaFloor(o) { const p = bolaW(o.u, o.b); return floorAt(p[0], p[1]) + o.r; }
+function bolaFloor(o) { const p = o.S.world(o.u, o.b); return floorAt(p[0], p[1]) + o.r; }
 function bolaSnd(kind, o, v) {   // sons curtos, mais baixos quanto mais longe
-  if (!AMB.ac || !AMB.on || !AMB.bus) return; const p = bolaW(o.u, o.b), d = Math.hypot(p[0] - player.x, p[1] - player.z), vol = Math.min(1, v) / (1 + d / 6); if (vol < 0.01) return;
+  if (!AMB.ac || !AMB.on || !AMB.bus) return; const p = o.S.world(o.u, o.b), d = Math.hypot(p[0] - player.x, p[1] - player.z), vol = Math.min(1, v) / (1 + d / 6); if (vol < 0.01) return;
   const t = AMB.ac.currentTime, out = AMB.bus;
   if (kind === 'quica') { tone(t, 0.14, o.k === 'bb' ? [120, 78] : [95, 60], 0.35 * vol, out, { at: 0.003 }); ambNoiseHit(t, 0.05 * vol); }
   else if (kind === 'aro') { tone(t, 0.35, [620, 600], 0.08 * vol, out, { at: 0.002 }); tone(t, 0.25, [1460, 1420], 0.04 * vol, out, { at: 0.002 }); }
@@ -6549,14 +6572,14 @@ function bolaScore(o, txt, pts, emo) {
   bolaSnd('rede', o, 1);
 }
 function bolaPhys(o, dt) {
-  const S = AEDB_SPORT, g = 9.8, py = o.y, pu = o.u, pb = o.b;
+  const S = o.S, g = 9.8, py = o.y, pu = o.u, pb = o.b;
   o.vy -= g * dt;
   let nu = o.u + o.vu * dt, nb = o.b + o.vb * dt; o.y += o.vy * dt;
   // grade, muro, traves (máscara de colisão), só quando a bola está baixa
   const fl0 = bolaFloor(o);
-  if (o.y - fl0 < 2.3) { const W1 = bolaW(nu, nb);
+  if (o.y - fl0 < 2.3) { const W1 = o.S.world(nu, nb);
     if (!freeAt(W1[0], W1[1], o.r * 0.8)) { const inNet = S.goals.some(G => Math.abs(nb - G.bm) < G.half + 0.3 && (nu - G.ue) * G.sg < 0.2 && (nu - G.back) * G.sg > -0.3), e = inNet ? 0.12 : 0.45;
-      const Wu = bolaW(nu, o.b), Wb = bolaW(o.u, nb);
+      const Wu = o.S.world(nu, o.b), Wb = o.S.world(o.u, nb);
       if (!freeAt(Wu[0], Wu[1], o.r * 0.8)) { o.vu = -o.vu * e; nu = o.u; } if (!freeAt(Wb[0], Wb[1], o.r * 0.8)) { o.vb = -o.vb * e; nb = o.b; } if (nu !== o.u && nb !== o.b) { o.vu = -o.vu * e; o.vb = -o.vb * e; nu = o.u; nb = o.b; }
       if (Math.hypot(o.vu, o.vb) > 2) bolaSnd('quica', o, 0.4); } }
   o.u = nu; o.b = nb;
@@ -6587,20 +6610,20 @@ function bolaPhys(o, dt) {
   const fl = bolaFloor(o);
   if (o.y < fl) { o.y = fl; if (o.vy < 0) { const imp = -o.vy; o.vy = imp * (o.k === 'bb' ? 0.78 : 0.55); if (o.vy < 0.7) o.vy = 0; if (imp > 1) bolaSnd('quica', o, imp / 5);
       if (o.shot === true) { o.shot = false; if (o.k === 'bb' && o.mine) BOLA.streak = 0; } } }
-  if (o.y <= fl + 0.002 && o.vy === 0) { const p = bolaW(o.u, o.b), ground = groundAt(p[0], p[1]), grass = fl - o.r - ground < 0.1, k = Math.exp(-(o.k === 'bb' ? 0.7 : grass ? 1.3 : 0.8) * dt); o.vu *= k; o.vb *= k; }
+  if (o.y <= fl + 0.002 && o.vy === 0) { const p = o.S.world(o.u, o.b), ground = groundAt(p[0], p[1]), grass = fl - o.r - ground < 0.1, k = Math.exp(-(o.k === 'bb' ? 0.7 : grass ? 1.3 : 0.8) * dt); o.vu *= k; o.vb *= k; }
   o.spin += Math.hypot(o.vu, o.vb) * dt / o.r;
 }
 function bolaNear() {   // bola mais perto do jogador (para pegar)
-  const [pu, pb] = aedbLoc(player.x, player.z); let best = null, bd = 1.5;
-  for (const o of BOLA.balls) { if (o === BOLA.held) continue; const d = Math.hypot(o.u - pu, o.b - pb); if (d < bd && o.y - bolaFloor(o) < 1.2) { bd = d; best = o; } }
+  let best = null, bd = 1.5;
+  for (const o of BOLA.balls) { if (o === BOLA.held) continue; const [pu, pb] = o.S.loc(player.x, player.z), d = Math.hypot(o.u - pu, o.b - pb); if (d < bd && o.y - bolaFloor(o) < 1.2) { bd = d; best = o; } }
   return best;
 }
 function bolaPick() { const o = bolaNear(); if (!o || player.car || player.sit) return; BOLA.held = o; o.vu = o.vb = o.vy = 0; o.shot = false; o.mine = true; }
-function bolaDrop() { const o = BOLA.held; if (!o) return; BOLA.held = null; BOLA.charge = -1; const f = [Math.cos(player.a), Math.sin(player.a)], fl = aedbDir(f); o.vu = fl[0] * 1.5; o.vb = fl[1] * 1.5; o.vy = 0.5; }
+function bolaDrop() { const o = BOLA.held; if (!o) return; BOLA.held = null; BOLA.charge = -1; const f = [Math.cos(player.a), Math.sin(player.a)], fl = o.S.dir(f); o.vu = fl[0] * 1.5; o.vb = fl[1] * 1.5; o.vy = 0.5; }
 const aedbDir = v => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [v[0] * c + v[1] * s, -v[0] * s + v[1] * c]; };   // direção do mundo → local
 function bolaShoot(p) {
-  const o = BOLA.held, S = AEDB_SPORT; if (!o) return; BOLA.held = null; BOLA.charge = -1;
-  const [pu, pb] = aedbLoc(player.x, player.z), fw = aedbDir([Math.cos(player.a), Math.sin(player.a)]), g = 9.8, sweet = 1 - Math.min(1, Math.abs(p - 0.72) / 0.28);
+  const o = BOLA.held; if (!o) return; const S = o.S; BOLA.held = null; BOLA.charge = -1;
+  const [pu, pb] = S.loc(player.x, player.z), fw = S.dir([Math.cos(player.a), Math.sin(player.a)]), g = 9.8, sweet = 1 - Math.min(1, Math.abs(p - 0.72) / 0.28);
   o.shot = true; o.mine = true;
   if (o.k === 'bb') {
     let H = null, hd = 14; for (const h of S.hoops) { const d = Math.hypot(h.u - pu, h.b - pb); if (d < hd) { hd = d; H = h; } }
@@ -6626,12 +6649,12 @@ function drawBall(B, x, y, z, k, spin, r) {
   else { for (const [du, dy, db] of [[r, 0, 0], [-r, 0, 0], [0, 0, r], [0, 0, -r], [0, r, 0], [0, -r, 0]]) box(B, T, du - (du ? 0.006 : 0.04) + du * 0.02, du + (du ? 0.006 : 0.04) + du * 0.02, y + dy - (dy ? 0.006 : 0.04) + dy * 0.02, y + dy + (dy ? 0.006 : 0.04) + dy * 0.02, db - (db ? 0.006 : 0.04) + db * 0.02, db + (db ? 0.006 : 0.04) + db * 0.02, C2, C2); }
 }
 function bolaFrame(B, dt) {
-  if (!window.AEDB_SPORT) return; bolaInit();
-  const now = performance.now(), [pu, pb] = aedbLoc(player.x, player.z), nearCampus = pu > -20 && pu < 210 && pb > -20 && pb < 130;
-  if (BOLA.held && (player.car || player.sit || !nearCampus)) bolaDrop();
+  if (!BOLA_SITES.length) return; bolaInit();
+  const now = performance.now();
+  if (BOLA.held) { const S = BOLA.held.S, [pu, pb] = S.loc(player.x, player.z), nb = S.near; if (player.car || player.sit || pu < nb[0] || pu > nb[1] || pb < nb[2] || pb > nb[3]) bolaDrop(); }
   const H = BOLA.held;
   if (H) {   // na mão (basquete, quicando) ou nos pés (futsal/futebol, conduzindo)
-    const fw = aedbDir([Math.cos(player.a), Math.sin(player.a)]), sd = [-fw[1], fw[0]], t = now / 1000, mv = Math.min(1, (player.speed || 0) / 4);
+    const [pu, pb] = H.S.loc(player.x, player.z), fw = H.S.dir([Math.cos(player.a), Math.sin(player.a)]), sd = [-fw[1], fw[0]], t = now / 1000, mv = Math.min(1, (player.speed || 0) / 4);
     if (H.k === 'bb') { if (BOLA.charge >= 0) { H.u = pu + fw[0] * 0.25; H.b = pb + fw[1] * 0.25; H.y = bolaFloor(H) + 2.05; }
       else { const ph = Math.abs(Math.sin(t * (6 + 3 * mv))); player.bph = ph; H.u = pu + fw[0] * (0.35 + 0.2 * mv) + sd[0] * 0.28; H.b = pb + fw[1] * (0.35 + 0.2 * mv) + sd[1] * 0.28; const ny = bolaFloor(H) + ph * 0.85;
         if (ny < H.y - 0.3 && ph < 0.15 && !H.dq) { H.dq = 1; bolaSnd('quica', H, 0.35); } if (ph > 0.5) H.dq = 0; H.y = ny; } }
@@ -6642,8 +6665,8 @@ function bolaFrame(B, dt) {
     const n = Math.min(8, Math.ceil(dt / (1 / 120))); for (let i = 0; i < n; i++) bolaPhys(o, Math.min(dt, 0.06) / n);
     const away = Math.hypot(o.u - o.home[0], o.b - o.home[1]), still = Math.hypot(o.vu, o.vb, o.vy) < 0.05;
     o.idle = still && away > 4 ? o.idle + dt : 0;
-    if (o.u < 4 || o.u > 192 || o.b < -1 || o.b > 116 || o.idle > 90 || !isFinite(o.y)) { o.u = o.home[0]; o.b = o.home[1]; o.y = bolaFloor(o) + 0.5; o.vu = o.vb = o.vy = 0; o.idle = 0; o.mine = false; } }
-  for (const o of BOLA.balls) { const p = bolaW(o.u, o.b), d = Math.hypot(p[0] - player.x, p[1] - player.z); if (d > 140) continue; drawBall(B, p[0], o.y, p[1], o.k, o.spin, o.r);
+    const bx = o.S.box; if (o.u < bx[0] || o.u > bx[1] || o.b < bx[2] || o.b > bx[3] || o.idle > 90 || !isFinite(o.y)) { o.u = o.home[0]; o.b = o.home[1]; o.y = bolaFloor(o) + 0.5; o.vu = o.vb = o.vy = 0; o.idle = 0; o.mine = false; } }
+  for (const o of BOLA.balls) { const p = o.S.world(o.u, o.b), d = Math.hypot(p[0] - player.x, p[1] - player.z); if (d > 140) continue; drawBall(B, p[0], o.y, p[1], o.k, o.spin, o.r);
     const fl = bolaFloor(o) - o.r, sh = Math.max(0.05, o.r * (1.2 - Math.min(1, (o.y - fl) / 4))); box(B, frame(p[0], 0, p[1], 0), -sh, sh, fl + 0.012, fl + 0.016, -sh, sh, hex('#3d5a33'), hex('#3d5a33')); }   // sombrinha
   // bolas dos outros jogadores (online)
   const N = window.__net; if (N && N.others) for (const o of N.others.values()) { if (!o.bl || o.stale) continue; const q = o.blP || (o.blP = o.bl.slice()); for (let i = 0; i < 3; i++) q[i] += (o.bl[i] - q[i]) * Math.min(1, dt * 12); drawBall(B, q[0], q[1], q[2], o.bl[3] ? 'bb' : 'fs', now / 300, o.bl[3] ? 0.12 : 0.11); }
@@ -6651,7 +6674,7 @@ function bolaFrame(B, dt) {
 }
 function bolaNet() {   // o que vai para o online: a bola que eu estou usando (na mão ou voando depois do meu chute)
   const o = BOLA.held || BOLA.balls.find(b => b.mine && Math.hypot(b.vu, b.vb, b.vy) > 0.05); if (!o) return 0;
-  const p = bolaW(o.u, o.b); return [+p[0].toFixed(2), +o.y.toFixed(2), +p[1].toFixed(2), o.k === 'bb' ? 1 : 0];
+  const p = o.S.world(o.u, o.b); return [+p[0].toFixed(2), +o.y.toFixed(2), +p[1].toFixed(2), o.k === 'bb' ? 1 : 0];
 }
 function bolaUi(now) {
   const btn = document.getElementById('btnBola'), bar = document.getElementById('shotBar'), drop = document.getElementById('btnBolaDrop'), fx = document.getElementById('bolaFx');
@@ -6671,7 +6694,7 @@ function bolaUi(now) {
     for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); bolaKey(false); });
     b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
   if (d) { d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bolaDrop(); }); d.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); } }
-window.__bola = { BOLA, bolaPick, bolaShoot, bolaPhys, bolaFloor, aedbWorld };
+window.__bola = { BOLA, bolaPick, bolaShoot, bolaPhys, bolaFloor, aedbWorld, BOLA_SITES };
 function bolaKey(down) {
   if (down) { if (BOLA.held) { if (BOLA.charge < 0) { BOLA.charge = 0; BOLA.chT = performance.now(); } } else bolaPick(); }
   else if (BOLA.held && BOLA.charge >= 0) { const t = (performance.now() - BOLA.chT) / 1300; BOLA.lastP = 1 - Math.abs((t % 2) - 1); bolaShoot(BOLA.lastP); }
@@ -6849,7 +6872,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203181428";
+  const BUILD = "v20261203182113";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
