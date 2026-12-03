@@ -1997,10 +1997,10 @@ for (const a of W.areas) if (a.t === 'island') {
   // jardins internos: palmeiras e arvoretas
   for (const [u, b] of [[52, 62], [60, 74], [68, 86], [54, 92], [70, 64], [102, 96], [108, 84]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], u % 2 ? 3 : 1, 0.9, true); }
   // árvores do gramado da frente e da fileira junto à R. Um (satélite)
-  for (const [u, b, k, sc] of [[30, 16, 2, 1.1], [50, 6, 2, 1.2], [56, 15, 1, 1], [88, 8, 2, 1.3], [88, 24, 1, 1.1], [144, 12, 1, 1], [144, 24, 2, 1.1], [156, 14, 1, 1.1], [168, 6, 2, 1.2],
+  for (const [u, b, k, sc] of [[30, 16, 2, 1.1], [50, 6, 2, 1.2], [56, 15, 1, 1], [88, 8, 2, 1.3], [88, 24, 1, 1.1], [144, 12, 1, 1], [144, 24, 2, 1.1], [150, 2.5, 1, 0.9], [183, 28, 2, 0.9],
     [146, 40, 1, 1], [148, 56, 2, 1.1], [146, 72, 1, 1], [128, 97, 2, 1], [20, 52, 1, 0.9], [4, 30, 3, 0.9]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], k, sc, true); }
-  // quadra poliesportiva no fundo, entre a ala do meio e a ala leste (cerca de tela com postes amarelos)
-  { const u0 = 89.5, u1 = 114.5, b0 = 59, b1 = 77, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), YE = hex('#e3bd2e');
+  // quadra poliesportiva na frente do terreno, ao lado do campo, junto ao muro do lado leste (cerca de tela com postes amarelos)
+  { const u0 = 156, u1 = 181, b0 = 6, b1 = 24, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), YE = hex('#e3bd2e');
     ground(u0, u1, b0, b1, 0.13, hex('#4e7fa8')); ground(u0 + 2, u1 - 2, b0 + 2, b1 - 2, 0.145, hex('#5d8fb8'));
     for (const [a0, a1, c0, c1] of [[u0 + 2, u1 - 2, b0 + 2, b0 + 2.1], [u0 + 2, u1 - 2, b1 - 2.1, b1 - 2], [u0 + 2, u0 + 2.1, b0 + 2, b1 - 2], [u1 - 2.1, u1 - 2, b0 + 2, b1 - 2], [um - 0.05, um + 0.05, b0 + 2, b1 - 2]]) box(Bk, T, a0, a1, y + 0.15, y + 0.16, c0, c1, WHITE, WHITE);
     for (const u of [u0 + 2.5, u1 - 2.5]) { box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, bm - 1.2, bm - 1.1, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, bm + 1.1, bm + 1.2, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y + 2.0, y + 2.1, bm - 1.2, bm + 1.2, WHITE, WHITE); }
@@ -2025,7 +2025,7 @@ for (const a of W.areas) if (a.t === 'island') {
   }
   // carros parados no estacionamento da frente
   { const cols = ['#c9ccd1', '#2b2f36', '#8b1e22', '#e8e8e8', '#3b5a8c', '#6d7077'].map(hex);
-    [[36.6, 22], [41.8, 22], [49.6, 22], [57.4, 22], [39.2, 30.5], [46.9, 30.5], [54.7, 30.5], [62.5, 30.5], [92, 86], [102, 87], [110, 86], [131, 64]].forEach(([u, b], i) => {
+    [[36.6, 22], [41.8, 22], [49.6, 22], [57.4, 22], [39.2, 30.5], [46.9, 30.5], [54.7, 30.5], [62.5, 30.5], [92, 70], [102, 80], [110, 62], [131, 64]].forEach(([u, b], i) => {
       const Bk = CB(u, b), y = G(u, b), D = TT(u, b), col = cols[i % cols.length], vert = u > 88;
       const [w, l] = vert ? [2.1, 4.2] : [1.8, 4.2], A = vert ? [-w / 2, w / 2, -l / 2, l / 2] : [-w / 2, w / 2, -l / 2, l / 2];
       const bx_ = (u0, u1, y0, y1, b0, b1, cc) => vert ? box(Bk, D, b0, b1, y + y0, y + y1, u0, u1, cc, cc) : box(Bk, D, u0, u1, y + y0, y + y1, b0, b1, cc, cc);
