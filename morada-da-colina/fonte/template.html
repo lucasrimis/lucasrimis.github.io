@@ -150,6 +150,10 @@
   #shotBar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ffd84a;mix-blend-mode:screen}
   #bolaFx{position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:7;display:none;font-family:'Silkscreen',monospace;font-size:44px;color:#ffd84a;text-shadow:4px 4px 0 #0d1018,-2px -2px 0 #0d1018;pointer-events:none;white-space:nowrap;text-align:center}
   #bolaFx small{display:block;font-family:'VT323',monospace;font-size:20px;color:#fff;text-shadow:2px 2px 0 #0d1018}
+  #bolaRec{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:none;font-family:'VT323',monospace;font-size:19px;color:#fff;background:rgba(13,16,24,.78);border:2px solid #0d1018;padding:2px 10px;white-space:nowrap;pointer-events:none}
+  #bolaRec b{color:#ffd84a;font-weight:normal}
+  @media (max-width:1150px){ #bolaRec{top:calc(128px + env(safe-area-inset-top));font-size:17px} }
+  #bolaFx.miss{color:#ff8a7a;font-size:30px}
   @media (pointer:coarse){ #btnBola .k,#btnBolaDrop .k{display:none} }
   #btnSit{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#86592f;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018}
   #btnSit .k{opacity:.6}
@@ -339,7 +343,7 @@
 <div id="skyNote">✦ Mensagem do criador, olhe para o céu. ✦<span>⬆</span></div>
 <button id="btnSit" class="tbtn" style="display:none">🪑 SENTAR <span class="k">(X)</span></button>
 <button id="btnBola" class="tbtn" style="display:none"></button><button id="btnBolaDrop" class="tbtn" style="display:none">SOLTAR <span class="k">(Q)</span></button>
-<div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div>
+<div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div><div id="bolaRec"></div>
 <button id="btnPet" class="tbtn" style="display:none">🐾 COÇAR O BUMBUM <span class="k">(C)</span></button>
 <button id="btnVhs" class="tbtn" style="display:none">📼 ASSISTIR <span class="k">(F)</span></button>
 <button id="btnFoto" class="tbtn" style="display:none">🖼 VER FOTO <span class="k">(F)</span></button>

@@ -150,6 +150,10 @@
   #shotBar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ffd84a;mix-blend-mode:screen}
   #bolaFx{position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:7;display:none;font-family:'Silkscreen',monospace;font-size:44px;color:#ffd84a;text-shadow:4px 4px 0 #0d1018,-2px -2px 0 #0d1018;pointer-events:none;white-space:nowrap;text-align:center}
   #bolaFx small{display:block;font-family:'VT323',monospace;font-size:20px;color:#fff;text-shadow:2px 2px 0 #0d1018}
+  #bolaRec{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:none;font-family:'VT323',monospace;font-size:19px;color:#fff;background:rgba(13,16,24,.78);border:2px solid #0d1018;padding:2px 10px;white-space:nowrap;pointer-events:none}
+  #bolaRec b{color:#ffd84a;font-weight:normal}
+  @media (max-width:1150px){ #bolaRec{top:calc(128px + env(safe-area-inset-top));font-size:17px} }
+  #bolaFx.miss{color:#ff8a7a;font-size:30px}
   @media (pointer:coarse){ #btnBola .k,#btnBolaDrop .k{display:none} }
   #btnSit{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#86592f;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018}
   #btnSit .k{opacity:.6}
@@ -339,7 +343,7 @@
 <div id="skyNote">✦ Mensagem do criador, olhe para o céu. ✦<span>⬆</span></div>
 <button id="btnSit" class="tbtn" style="display:none">🪑 SENTAR <span class="k">(X)</span></button>
 <button id="btnBola" class="tbtn" style="display:none"></button><button id="btnBolaDrop" class="tbtn" style="display:none">SOLTAR <span class="k">(Q)</span></button>
-<div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div>
+<div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div><div id="bolaRec"></div>
 <button id="btnPet" class="tbtn" style="display:none">🐾 COÇAR O BUMBUM <span class="k">(C)</span></button>
 <button id="btnVhs" class="tbtn" style="display:none">📼 ASSISTIR <span class="k">(F)</span></button>
 <button id="btnFoto" class="tbtn" style="display:none">🖼 VER FOTO <span class="k">(F)</span></button>
@@ -4719,6 +4723,7 @@ function photoFound(o) {
 const ALBUM = { open: false, tab: 'fotos' };
 window.__cloudApplied = d => {   // progresso que veio da nuvem: atualiza o que está na memória e na tela
   PH.found = d.f.slice(); VHS.found = d.v.slice(); for (const n of d.l) VISIT.set.add(n);
+  if (d.b) for (const k in d.b) BOLA.rec[k] = Math.max(BOLA.rec[k] || 0, d.b[k] || 0);   // recordes das bolas
   if (ALBUM.open) albumRender(); if (typeof mapSideRender === 'function') try { mapSideRender(); } catch (e) {}
 };
 function albumCounts() {
@@ -5859,16 +5864,17 @@ window.__net = (function () {
   const clSave = () => { try { localStorage.setItem('mdc_cloud', JSON.stringify(CL.mode ? { m: CL.mode, c: CL.code } : null)); } catch (e) {} };
   const jget = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const localData = () => { let p = {}; try { p = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; } catch (e) {}
-    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p }; };
-  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c }), t: firebase.database.ServerValue.TIMESTAMP });
+    let b = {}; try { b = JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) {}
+    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p, b }; };
+  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c }), b: JSON.stringify(d.b || {}), t: firebase.database.ServerValue.TIMESTAMP });
   const unpack = o => { const j = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
-    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}) } : null; };
+    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}), b: j(o.b, {}) } : null; };
   function applyLocal(d) {   // grava no aparelho e atualiza o que está na tela
-    try { localStorage.setItem('mdc_fotos', JSON.stringify(d.f)); localStorage.setItem('mdc_fitas', JSON.stringify(d.v)); localStorage.setItem('mdc_visitados', JSON.stringify(d.l));
+    try { localStorage.setItem('mdc_fotos', JSON.stringify(d.f)); localStorage.setItem('mdc_fitas', JSON.stringify(d.v)); localStorage.setItem('mdc_visitados', JSON.stringify(d.l)); if (d.b) localStorage.setItem('mdc_bola', JSON.stringify(d.b));
       if (d.p && d.p.n) { const cur = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; if (!cur.n) localStorage.setItem('mdc_profile', JSON.stringify(Object.assign(cur, d.p))); } } catch (e) {}
     if (window.__cloudApplied) window.__cloudApplied(d);
   }
-  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}) }; };
+  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}), b: (() => { const r = {}; for (const k of ['s', 'c', 'p', 'g', 'gs']) { const v = Math.max(+(a.b || {})[k] || 0, +(b.b || {})[k] || 0); if (v) r[k] = v; } return r; })() }; };
   const ref = () => CL.mode === 'google' ? N.db.ref('saves/' + N.uid) : N.db.ref('recov/' + CL.code);
   async function sync() {   // junta o que está na nuvem com o que está aqui (nada se perde) e grava dos dois lados
     if (!CL.mode || !CFG) return;
@@ -6547,7 +6553,7 @@ function emoteLabels(VP) {
 }
 // ---------------- bolas na AEDB: basquete (arremessar na cesta) e futsal/futebol (chutar no gol) ----------------
 // física simples no referencial local da AEDB (u ao longo da estrada, b para dentro do terreno, y altura). Mira automática; o jogador controla a força.
-const BOLA = { balls: [], held: null, charge: -1, chT: 0, streak: 0, rec: (() => { try { return JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) { return {}; } })(), fx: [], last: 0 };
+const BOLA = { balls: [], held: null, charge: -1, chT: 0, streak: 0, gstreak: 0, rec: (() => { try { return JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) { return {}; } })(), fx: [], last: 0 };
 function bolaInit() {
   if (BOLA.balls.length) return;
   for (const S of BOLA_SITES) for (const [k, u, b] of S.balls) { const o = { S, k, home: [u, b], u, b, y: 0, vu: 0, vb: 0, vy: 0, r: k === 'bb' ? 0.12 : 0.11, spin: 0, idle: 0, shot: false }; o.y = bolaFloor(o); BOLA.balls.push(o); }
@@ -6563,13 +6569,21 @@ function bolaSnd(kind, o, v) {   // sons curtos, mais baixos quanto mais longe
   else if (kind === 'rede') { const s = AMB.ac.createBufferSource(), f = AMB.ac.createBiquadFilter(), g = AMB.ac.createGain(); s.buffer = AMB.noise; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.8;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12 * vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + 0.4); }
 }
+// recordes: s = cestas seguidas, c = cestas no total, p = pontos, g = gols no total, gs = gols seguidos (ficam no aparelho e vão junto no save da conta)
+function bolaSaveRec() { try { localStorage.setItem('mdc_bola', JSON.stringify(BOLA.rec)); } catch (e) {} }
 function bolaScore(o, txt, pts, emo) {
-  BOLA.fx.push({ txt, t: performance.now() });
-  if (o.k === 'bb') { BOLA.streak++; if (BOLA.streak > (BOLA.rec.s || 0)) BOLA.rec.s = BOLA.streak; BOLA.rec.c = (BOLA.rec.c || 0) + 1; BOLA.rec.p = (BOLA.rec.p || 0) + pts; }
-  else BOLA.rec.g = (BOLA.rec.g || 0) + 1;
-  try { localStorage.setItem('mdc_bola', JSON.stringify(BOLA.rec)); } catch (e) {}
+  let novo = false;
+  if (o.k === 'bb') { BOLA.streak++; if (BOLA.streak > (BOLA.rec.s || 0)) { novo = BOLA.streak > 1; BOLA.rec.s = BOLA.streak; } BOLA.rec.c = (BOLA.rec.c || 0) + 1; BOLA.rec.p = (BOLA.rec.p || 0) + pts; }
+  else { BOLA.gstreak++; if (BOLA.gstreak > (BOLA.rec.gs || 0)) { novo = BOLA.gstreak > 1; BOLA.rec.gs = BOLA.gstreak; } BOLA.rec.g = (BOLA.rec.g || 0) + 1; }
+  BOLA.fx.push({ txt, t: performance.now(), k: o.k, novo });
+  bolaSaveRec();
   if (o.mine) { player.em = emo; player.emT = performance.now(); player.emN = (player.emN || 0) + 1; }   // comemora (os outros veem no online)
   bolaSnd('rede', o, 1);
+}
+function bolaMiss(o) {   // o lance acabou sem cesta / sem gol: zera a sequência
+  o.shot = false; if (!o.mine) return;
+  if (o.k === 'bb') { if (BOLA.streak > 0) BOLA.fx.push({ txt: 'ERROU!', t: performance.now(), k: o.k, miss: true, lost: BOLA.streak }); BOLA.streak = 0; }
+  else { if (BOLA.gstreak > 0) BOLA.fx.push({ txt: 'PRA FORA!', t: performance.now(), k: o.k, miss: true, lost: BOLA.gstreak }); BOLA.gstreak = 0; }
 }
 function bolaPhys(o, dt) {
   const S = o.S, g = 9.8, py = o.y, pu = o.u, pb = o.b;
@@ -6600,7 +6614,7 @@ function bolaPhys(o, dt) {
   // gols (quadra e campo): cruzou a linha do gol entre as traves e abaixo do travessão
   for (const G of S.goals) {
     if (o.k === 'fs' && (pu - G.ue) * G.sg > 0 && (o.u - G.ue) * G.sg <= 0 && Math.abs(o.b - G.bm) < G.half - o.r && o.y - G.y < G.h - o.r) {
-      if (o.shot !== 'gol') { bolaScore(o, 'GOOOL!', 1, 'gol'); o.shot = 'gol'; } }
+      if (o.shot === true) { bolaScore(o, 'GOOOL!', 1, 'gol'); o.shot = 'gol'; } }
     if ((o.u - G.ue) * G.sg < 0 && (o.u - G.back) * G.sg > 0 && Math.abs(o.b - G.bm) < G.half && o.y - G.y < G.h) { const k = Math.exp(-5 * dt); o.vu *= k; o.vb *= k; }   // a rede segura a bola
     if ((o.u - G.back) * G.sg <= o.r && (o.u - G.back) * G.sg > -0.6 && (o.u - G.ue) * G.sg < 0 && Math.abs(o.b - G.bm) < G.half + 0.2 && o.y - G.y < G.h) { o.u = G.back + G.sg * o.r; if (o.vu * G.sg < 0) { o.vu *= -0.15; o.vb *= 0.4; o.vy *= 0.5; } }   // fundo da rede
     for (const sb of [G.bm - G.half, G.bm + G.half]) { const du = o.u - G.ue, db = o.b - sb, d = Math.hypot(du, db); if (d < o.r + 0.06 && o.y - G.y < G.h + 0.06 && d > 1e-4) { const nu2 = du / d, nb2 = db / d, vn = o.vu * nu2 + o.vb * nb2; o.u = G.ue + nu2 * (o.r + 0.06); o.b = sb + nb2 * (o.r + 0.06); if (vn < 0) { o.vu -= 1.6 * vn * nu2; o.vb -= 1.6 * vn * nb2; bolaSnd('aro', o, -vn / 6); } } }   // traves
@@ -6609,7 +6623,7 @@ function bolaPhys(o, dt) {
   // chão
   const fl = bolaFloor(o);
   if (o.y < fl) { o.y = fl; if (o.vy < 0) { const imp = -o.vy; o.vy = imp * (o.k === 'bb' ? 0.78 : 0.55); if (o.vy < 0.7) o.vy = 0; if (imp > 1) bolaSnd('quica', o, imp / 5);
-      if (o.shot === true) { o.shot = false; if (o.k === 'bb' && o.mine) BOLA.streak = 0; } } }
+      if (o.shot === true && o.k === 'bb') bolaMiss(o); } }
   if (o.y <= fl + 0.002 && o.vy === 0) { const p = o.S.world(o.u, o.b), ground = groundAt(p[0], p[1]), grass = fl - o.r - ground < 0.1, k = Math.exp(-(o.k === 'bb' ? 0.7 : grass ? 1.3 : 0.8) * dt); o.vu *= k; o.vb *= k; }
   o.spin += Math.hypot(o.vu, o.vb) * dt / o.r;
 }
@@ -6618,13 +6632,13 @@ function bolaNear() {   // bola mais perto do jogador (para pegar)
   for (const o of BOLA.balls) { if (o === BOLA.held) continue; const [pu, pb] = o.S.loc(player.x, player.z), d = Math.hypot(o.u - pu, o.b - pb); if (d < bd && o.y - bolaFloor(o) < 1.2) { bd = d; best = o; } }
   return best;
 }
-function bolaPick() { const o = bolaNear(); if (!o || player.car || player.sit) return; BOLA.held = o; o.vu = o.vb = o.vy = 0; o.shot = false; o.mine = true; }
+function bolaPick() { const o = bolaNear(); if (!o || player.car || player.sit) return; if (o.shot === true) bolaMiss(o); BOLA.held = o; o.vu = o.vb = o.vy = 0; o.shot = false; o.mine = true; }
 function bolaDrop() { const o = BOLA.held; if (!o) return; BOLA.held = null; BOLA.charge = -1; const f = [Math.cos(player.a), Math.sin(player.a)], fl = o.S.dir(f); o.vu = fl[0] * 1.5; o.vb = fl[1] * 1.5; o.vy = 0.5; }
 const aedbDir = v => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [v[0] * c + v[1] * s, -v[0] * s + v[1] * c]; };   // direção do mundo → local
 function bolaShoot(p) {
   const o = BOLA.held; if (!o) return; const S = o.S; BOLA.held = null; BOLA.charge = -1;
   const [pu, pb] = S.loc(player.x, player.z), fw = S.dir([Math.cos(player.a), Math.sin(player.a)]), g = 9.8, sweet = 1 - Math.min(1, Math.abs(p - 0.72) / 0.28);
-  o.shot = true; o.mine = true;
+  o.shot = true; o.mine = true; o.shotT = performance.now();
   if (o.k === 'bb') {
     let H = null, hd = 14; for (const h of S.hoops) { const d = Math.hypot(h.u - pu, h.b - pb); if (d < hd) { hd = d; H = h; } }
     o.u = pu + fw[0] * 0.3; o.b = pb + fw[1] * 0.3; o.y = bolaFloor(o) + 1.95;
@@ -6639,7 +6653,7 @@ function bolaShoot(p) {
     let ang = Math.atan2(fw[1], fw[0]), th = 0.12 + 0.25 * p;
     if (G) { const tb = G.bm + (Math.random() - 0.5) * (G.half * 1.2), du = G.ue - o.u, db = tb - o.b, d = Math.hypot(du, db), aim = Math.atan2(db, du);
       let diff = Math.atan2(Math.sin(aim - ang), Math.cos(aim - ang)); if (Math.abs(diff) < 1.1) { ang = aim + (Math.random() - 0.5) * (0.03 + 0.25 * (1 - sweet)); const hy = 0.3 + Math.random() * 1.2, disc = v ** 4 - g * (g * d * d + 2 * hy * v * v); th = disc > 0 ? Math.atan((v * v - Math.sqrt(disc)) / (g * d)) : 0.25; th += (1 - sweet) * (Math.random() - 0.3) * 0.25; } }
-    o.vu = Math.cos(ang) * Math.cos(th) * v; o.vb = Math.sin(ang) * Math.cos(th) * v; o.vy = Math.sin(th) * v; bolaSnd('chute', o, 1);
+    o.vu = Math.cos(ang) * Math.cos(th) * v; o.vb = Math.sin(ang) * Math.cos(th) * v; o.vy = Math.sin(th) * v; bolaSnd('chute', o, 1); if (!G) o.shot = false;   // sem gol na frente: só um passe, não conta
   }
 }
 function drawBall(B, x, y, z, k, spin, r) {
@@ -6665,7 +6679,9 @@ function bolaFrame(B, dt) {
     const n = Math.min(8, Math.ceil(dt / (1 / 120))); for (let i = 0; i < n; i++) bolaPhys(o, Math.min(dt, 0.06) / n);
     const away = Math.hypot(o.u - o.home[0], o.b - o.home[1]), still = Math.hypot(o.vu, o.vb, o.vy) < 0.05;
     o.idle = still && away > 4 ? o.idle + dt : 0;
-    const bx = o.S.box; if (o.u < bx[0] || o.u > bx[1] || o.b < bx[2] || o.b > bx[3] || o.idle > 90 || !isFinite(o.y)) { o.u = o.home[0]; o.b = o.home[1]; o.y = bolaFloor(o) + 0.5; o.vu = o.vb = o.vy = 0; o.idle = 0; o.mine = false; } }
+    if (o.shot === true && o.k !== 'bb' && (now - o.shotT > 6000 || (now - o.shotT > 400 && Math.hypot(o.vu, o.vb) < 0.6 && o.y - bolaFloor(o) < 0.05))) bolaMiss(o);   // chute parou sem entrar
+    if (o.shot === true && o.k === 'bb' && now - o.shotT > 8000) bolaMiss(o);
+    const bx = o.S.box; if ((o.u < bx[0] || o.u > bx[1] || o.b < bx[2] || o.b > bx[3]) && o.shot === true) bolaMiss(o); if (o.u < bx[0] || o.u > bx[1] || o.b < bx[2] || o.b > bx[3] || o.idle > 90 || !isFinite(o.y)) { o.u = o.home[0]; o.b = o.home[1]; o.y = bolaFloor(o) + 0.5; o.vu = o.vb = o.vy = 0; o.idle = 0; o.mine = false; } }
   for (const o of BOLA.balls) { const p = o.S.world(o.u, o.b), d = Math.hypot(p[0] - player.x, p[1] - player.z); if (d > 140) continue; drawBall(B, p[0], o.y, p[1], o.k, o.spin, o.r);
     const fl = bolaFloor(o) - o.r, sh = Math.max(0.05, o.r * (1.2 - Math.min(1, (o.y - fl) / 4))); box(B, frame(p[0], 0, p[1], 0), -sh, sh, fl + 0.012, fl + 0.016, -sh, sh, hex('#3d5a33'), hex('#3d5a33')); }   // sombrinha
   // bolas dos outros jogadores (online)
@@ -6684,10 +6700,16 @@ function bolaUi(now) {
   else { btn.style.display = 'none'; drop.style.display = 'none'; }
   if (BOLA.charge >= 0) { const t = (now - BOLA.chT) / 1300, p = 1 - Math.abs((t % 2) - 1); BOLA.charge = p; bar.style.display = 'block'; bar.querySelector('i').style.width = (p * 100).toFixed(1) + '%'; }
   else bar.style.display = 'none';
-  const f = BOLA.fx[BOLA.fx.length - 1];
-  if (f && now - f.t < 1600) { fx.style.display = 'block'; if (fx.dataset.t !== String(f.t)) { fx.dataset.t = f.t; fx.innerHTML = esc(f.txt) + '<small>' + (f.txt === 'GOOOL!' ? 'gols: ' + (BOLA.rec.g || 0) : 'cestas seguidas: ' + BOLA.streak + ' · recorde: ' + (BOLA.rec.s || 0)) + '</small>'; } fx.style.opacity = Math.min(1, (1600 - (now - f.t)) / 400); fx.style.transform = `translate(-50%,${-20 * (now - f.t) / 1600}px) scale(${1 + 0.25 * Math.max(0, 1 - (now - f.t) / 200)})`;
+  const f = BOLA.fx[BOLA.fx.length - 1], R = BOLA.rec;
+  if (f && now - f.t < 1600) { fx.style.display = 'block'; if (fx.dataset.t !== String(f.t)) { fx.dataset.t = f.t; fx.className = f.miss ? 'miss' : '';
+      const sub = f.miss ? 'sequência de ' + f.lost + ' zerada' : f.k === 'bb' ? 'cestas seguidas: ' + BOLA.streak + ' · recorde: ' + (R.s || 0) : 'gols seguidos: ' + BOLA.gstreak + ' · recorde: ' + (R.gs || 0);
+      fx.innerHTML = esc(f.txt) + '<small>' + (f.novo ? '★ NOVO RECORDE! ★ ' : '') + sub + '</small>'; }
+    fx.style.opacity = Math.min(1, (1600 - (now - f.t)) / 400); fx.style.transform = `translate(-50%,${-20 * (now - f.t) / 1600}px) scale(${1 + 0.25 * Math.max(0, 1 - (now - f.t) / 200)})`;
   }
   else fx.style.display = 'none';
+  const rc = document.getElementById('bolaRec'), cur = H || near;   // placar fixo enquanto está com a bola (ou perto dela)
+  if (rc) { if (cur) { const h = cur.k === 'bb' ? '🏀 seguidas <b>' + BOLA.streak + '</b> · recorde <b>' + (R.s || 0) + '</b> · ' + (R.c || 0) + ' cestas' : '⚽ seguidos <b>' + BOLA.gstreak + '</b> · recorde <b>' + (R.gs || 0) + '</b> · ' + (R.g || 0) + ' gols';
+      if (rc.dataset.h !== h) { rc.dataset.h = h; rc.innerHTML = h; } rc.style.display = 'block'; } else rc.style.display = 'none'; }
 }
 { const b = document.getElementById('btnBola'), d = document.getElementById('btnBolaDrop');
   if (b) { b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) {} bolaKey(true); });
@@ -6872,7 +6894,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203182113";
+  const BUILD = "v20261203190023";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
