@@ -5,3 +5,5 @@ Os demais sons do jogo são sintetizados no próprio navegador.
 bike-v1.mp3 — pneu de bicicleta em paralelepípedo molhado, gerado no ElevenLabs e enviado pelo Lucas; trecho do meio com volume nivelado, tocado em grãos sorteados.
 
 passos-chuva-v1.mp3 — passos no molhado ("100 CC0 SFX #2"), respingos de poça ("100 CC0 SFX") e lama ("25 CC0 mud SFX"), todos do OpenGameArt, licença CC0 1.0 (domínio público).
+
+chuva-v1.mp3 — gravações de chuva em loop dos pacotes "40 CC0 water/splash/slime SFX" e "30 CC0 SFX loops" (OpenGameArt), licença CC0 1.0 (domínio público).

@@ -5673,7 +5673,7 @@ const wxHash = x => { x = Math.imul((x | 0) ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>
 function wxTarget() {
   if (typeof window.__rain === 'number') return { cloud: Math.min(1, window.__rain * 1.5), rain: window.__rain };
   const B = 12 * 60, s = nowMs() / 1000, blk = Math.floor(s / B), f = s / B - blk;   // blocos de 12 min (meio dia do jogo); ~1 em 4 tem chuva
-  if (wxHash(blk) > 0.25) return { cloud: 0, rain: 0 };
+  if (wxHash(blk) > 0.1) return { cloud: 0, rain: 0 };   // ~1 em cada 10 blocos de 12 min tem chuva
   const k = 0.5 + 0.5 * wxHash(blk * 7 + 3);
   return { cloud: sstepC(0.04, 0.18, f) * (1 - sstepC(0.82, 0.96, f)), rain: k * sstepC(0.16, 0.3, f) * (1 - sstepC(0.72, 0.86, f)) };
 }
@@ -5823,12 +5823,10 @@ function ambInit() {
   const loop = (buf, filt, f, q) => { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = filt; fl.frequency.value = f; fl.Q.value = q || 0.7; const g = ac.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(AMB.bus); s.start(0, Math.random() * 2); return { g, fl }; };
   AMB.hwy = loop(AMB.brown, 'lowpass', 220);     // a Dutra lá embaixo: um ronco grave e contínuo
   AMB.wind = loop(AMB.noise, 'bandpass', 1400, 0.4);   // vento nas folhas
-  setTimeout(() => {   // chuva e telhado: buffers mais pesados, gerados logo depois para não travar o primeiro toque
-    AMB.rainBuf = mkBuf(4, 2, (d, sr_) => { const lp = bqf('lp', 6000, 0.5, sr_), hp = bqf('hp', 700, 0.5, sr_); for (let i = 0; i < d.length; i++) d[i] = hp(lp(rnd())) * 0.12; grains(d, sr_, 0, 3.98, 4000, 1800, 9000, 0.004, 0.5); grains(d, sr_, 0, 3.98, 500, 700, 2000, 0.01, 0.3); });
-    AMB.roofBuf = mkBuf(4, 2, (d, sr_) => { for (let k = 0; k < 260; k++) thud(d, sr_, Math.random() * 3.9, 300 + Math.random() * 500, 0.008 + Math.random() * 0.01, 0.3 + Math.random() * 0.7);
-      for (let k = 0; k < 6; k++) { const st = Math.floor(Math.random() * 3.7 * sr_), f = 900 + Math.random() * 900; for (let i = 0; i < 0.12 * sr_; i++) d[st + i] += Math.sin(2 * Math.PI * f * (1 - 0.25 * i / (0.12 * sr_)) * i / sr_) * 0.5 * Math.exp(-i / (0.03 * sr_)); } });   // pingos da calha
-    AMB.rainL = loop(AMB.rainBuf, 'lowpass', 9000); AMB.roofL = loop(AMB.roofBuf, 'lowpass', 2500);
-  }, 400);
+  // chuva: duas gravações reais em loop (domínio público, CC0), tocadas com emenda suave; debaixo de telhado fica abafada
+  AMB.rainG = ac.createGain(); AMB.rainG.gain.value = 0; AMB.rainF = ac.createBiquadFilter(); AMB.rainF.type = 'lowpass'; AMB.rainF.frequency.value = 9000; AMB.rainF.Q.value = 0.5;
+  AMB.rainG.connect(AMB.rainF); AMB.rainF.connect(AMB.bus); AMB.rainP = [];
+  loadSprite('sons/chuva-v1.mp3', 2, B => { AMB.rainBufs = B; });
   // bicicleta do jogador
   AMB.tire = loop(AMB.brown, 'bandpass', 500, 0.6); AMB.tireHi = loop(AMB.noise, 'bandpass', 1800, 0.7); AMB.chain = loop(AMB.noise, 'bandpass', 2300, 1.4); AMB.bwind = loop(AMB.brown, 'lowpass', 350);
   AMB.bikeF = ac.createBiquadFilter(); AMB.bikeF.type = 'lowpass'; AMB.bikeF.frequency.value = 6000; AMB.bikeF.Q.value = 0.5; AMB.bikeF.connect(AMB.bus);
@@ -6007,10 +6005,13 @@ function ambFrame(dt, S) {
   const now = ac.currentTime, lobby = document.getElementById('lobby').style.display !== 'none';
   AMB.bus.gain.setTargetAtTime(lobby ? 0 : 1, now, 0.3);
   if (lobby || !AMB.on) return;
-  if (!AMB.rainL) return;
   const r = WX.rain, inside = floorAt(player.x, player.z) > surfAt(player.x, player.z) + 0.08;
-  AMB.rainL.g.gain.setTargetAtTime(r * (inside ? 0.12 : 0.3), now, 0.5); AMB.rainL.fl.frequency.setTargetAtTime(inside ? 2500 : 9000, now, 0.5);
-  AMB.roofL.g.gain.setTargetAtTime(r * (inside ? 0.45 : 0.14), now, 0.5);
+  AMB.rainG.gain.setTargetAtTime(r * (inside ? 0.55 : 0.45), now, 0.6); AMB.rainF.frequency.setTargetAtTime(inside ? 1100 : 7000 + 4000 * r, now, 0.6);
+  if (AMB.rainBufs && r > 0.01) AMB.rainBufs.forEach((buf, i) => {   // cada gravação recomeça um pouco antes de acabar, com fade cruzado de 0,5 s (sem estalo na emenda)
+    const P_ = AMB.rainP[i] || (AMB.rainP[i] = { next: now + 0.05 }); if (now < P_.next - 0.6) return;
+    const t = Math.max(now + 0.02, P_.next), s = ac.createBufferSource(), g = ac.createGain(), L = buf.duration, off = Math.random() * 0.5, F = 0.5;
+    s.buffer = buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(i ? 0.6 : 1, t + F); g.gain.setValueAtTime(i ? 0.6 : 1, t + L - off - F); g.gain.linearRampToValueAtTime(0, t + L - off);
+    s.connect(g); g.connect(AMB.rainG); s.start(t, off); s.stop(t + L - off + 0.05); P_.next = t + L - off - F; });
   const h = S.h, day = h > 6 && h < 22;
   AMB.hwy.g.gain.setTargetAtTime((day ? 0.03 : 0.015) * (0.8 + 0.4 * Math.sin(now * 0.07)), now, 1);
   AMB.wind.g.gain.setTargetAtTime((0.006 + 0.008 * (0.5 + 0.5 * Math.sin(now * 0.13) * Math.sin(now * 0.31))) * (1 + r * 2), now, 0.8);
