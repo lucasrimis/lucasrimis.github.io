@@ -5657,8 +5657,9 @@ function step(dt) {
   if (keys.KeyD || keys.ArrowRight) ix += 1;
   if (joy.id !== null) { ix += joy.dx; iy -= joy.dy; }
   if (window.__hunt && window.__hunt.frozen()) { ix = 0; iy = 0; }
-  if (keys.KeyQ) cam.yaw += dt * 1.8;
-  if (keys.KeyE) cam.yaw -= dt * 1.8;
+  const bolaKeys = !!(BOLA.held || bolaNear());   // com a bola (ou perto dela), E arremessa/chuta e Q solta: não giram a câmera
+  if (keys.KeyQ && !bolaKeys) cam.yaw += dt * 1.8;
+  if (keys.KeyE && !bolaKeys) cam.yaw -= dt * 1.8;
   if (keys.KeyR) cam.pitch = Math.min(1.45, cam.pitch + dt);
   if (keys.KeyF) cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, cam.pitch - dt);
   if (keys.Equal || keys.NumpadAdd) cam.dist = Math.max(7, cam.dist * (1 - dt));
