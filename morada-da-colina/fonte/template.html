@@ -223,6 +223,16 @@
   .tbtn.big{flex:1;font-size:13px;padding:12px 8px;margin:0;background:#2f7f4a;cursor:pointer}
   .tbtn.big.alt{background:#39415a}
   .tbtn:disabled{opacity:.45}
+  #lobbyCloud{margin-top:14px;border:3px solid #0d1018;background:rgba(47,111,176,.18);padding:10px 10px 8px}
+  #lobbyCloud .lst{font-size:18px;color:#e6eefc;line-height:1.15}
+  #lobbyCloud .lst b{color:#ffd84a}
+  #lobbyCloud .lbtns{margin-top:8px}
+  #lobbyCloud .gbtn{background:#fff;color:#1a1f2e}
+  #lobbyCloud .cuse{display:none;margin-top:8px}
+  #lobbyCloud.using .cuse{display:flex}
+  #lobbyCloud .lcode{flex:1;min-width:0;font-family:'Silkscreen',monospace;font-size:16px;padding:6px 8px;border:3px solid #0d1018;background:#fffbea;color:#1a1f2e;text-transform:uppercase}
+  #lobbyCloud .lmsg{font-size:17px;color:#ffd84a;margin-top:6px;line-height:1.1}
+  #lobbyCloud .lmsg:empty{display:none}
   #lobbyMsg{margin-top:10px;font-size:19px;color:#ffb0a0;min-height:20px}
   .lbl.player{border-color:#ffd84a;color:#fff;font-size:12px}
   .lbl.emo{font-family:system-ui,sans-serif;font-size:22px;background:#fffbea;color:#b5532f;border:3px solid #0d1018;padding:2px 8px;box-shadow:3px 3px 0 rgba(0,0,0,.35);font-weight:bold}
@@ -334,6 +344,10 @@
   <div class="row"><button class="tbtn big" id="btnOnline">PASSEAR ONLINE</button><button class="tbtn big alt" id="btnSolo">JOGAR SOZINHO</button></div>
   <div class="row"><button class="tbtn big hunt" id="btnHunt">🎭 ESCONDE-ESCONDE</button></div>
   <div class="row" id="installRow" style="display:none"><button class="tbtn big" id="installBtn" style="background:#2f6fb0">📲 INSTALAR O JOGO</button></div>
+  <div id="lobbyCloud" style="display:none"><div class="lst"></div>
+    <div class="row lbtns"><button class="tbtn big gbtn" data-cl="google">ENTRAR COM GOOGLE</button><button class="tbtn big alt" data-cl="use" style="flex:0 0 38%">TENHO UM CÓDIGO</button></div>
+    <div class="row cuse"><input class="lcode" maxlength="16" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="tbtn big" data-cl="go" style="flex:0 0 70px">OK</button></div>
+    <div class="lmsg"></div></div>
   <div class="hint" id="iosHint" style="display:none">📲 Para instalar no iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</div>
   </div>
   <div id="huntPick" style="display:none">

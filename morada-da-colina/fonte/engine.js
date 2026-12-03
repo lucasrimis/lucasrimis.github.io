@@ -5137,9 +5137,22 @@ window.__net = (function () {
     box.querySelector('[data-cl=off]').style.display = CL.mode ? '' : 'none';
     box.querySelector('[data-cl=off]').textContent = CL.mode === 'google' ? 'SAIR DA CONTA' : 'PARAR DE USAR O CÓDIGO';
     const m = box.querySelector('.cmsg'); if (msg !== undefined) m.textContent = msg;
+    const lb = document.getElementById('lobbyCloud');   // a mesma coisa na tela inicial
+    if (lb) { lb.style.display = '';
+      lb.querySelector('.lst').innerHTML = CL.mode === 'google' ? '☁️ <b>Conquistas salvas</b> na sua conta Google' + (u && u.email ? ' (' + esc(u.email) + ')' : '') + '. Pode jogar em qualquer aparelho.'
+        : CL.mode === 'code' ? '☁️ <b>Conquistas salvas</b> com o código <b>' + codeFmt(CL.code) + '</b>.'
+        : '☁️ <b>Entre com o Google</b> para suas conquistas (fotos, fitas e lugares) ficarem salvas e você continuar de qualquer celular ou computador.';
+      lb.querySelector('.lbtns').style.display = CL.mode ? 'none' : '';
+      if (CL.mode) lb.classList.remove('using');
+      if (msg !== undefined) lb.querySelector('.lmsg').textContent = msg; }
   }
   CL.ui = clUi;
-  window.addEventListener('load', () => { clUi(); if (CL.mode) setTimeout(CL.sync, 1500); });
+  { const lb = document.getElementById('lobbyCloud');
+    if (lb) { lb.addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (!b) return; const k = b.dataset.cl;
+        if (k === 'google') CL.google(); else if (k === 'use') { lb.classList.toggle('using'); if (lb.classList.contains('using')) lb.querySelector('.lcode').focus(); }
+        else if (k === 'go') CL.useCode(lb.querySelector('.lcode').value); });
+      lb.querySelector('.lcode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') CL.useCode(e.target.value); }); } }
+  { const go = () => { clUi(); if (CL.mode) setTimeout(CL.sync, 1500); }; if (document.readyState === 'complete') setTimeout(go, 0); else window.addEventListener('load', go); }   // o motor roda depois do load
   N.worldEvent = ev => { if (N.W) N.W.child('e').set(Object.assign({ u: N.uid, t: Date.now() + N.offset }, ev)).catch(() => {}); };
   return N;
 })();
@@ -5291,11 +5304,14 @@ const GUIDE = window.__guide = { tour: lsGet('mdc_tour', '0') === '1', step: -1,
 const TOUR = () => [
   `E aí${player.n ? ', ' + esc(player.n) : ''}! Sou o Portela, o porteiro. Bem-vindo à Morada da Colina! ` + (TOUCH ? 'Para andar, arraste o dedo no <b>lado esquerdo</b> da tela (empurre até o fim para correr). Para girar a câmera, arraste no <b>lado direito</b>.' : 'Para andar, use <b>WASD</b> ou as <b>setas</b> (<b>Shift</b> corre). Para girar a câmera, <b>arraste o mouse</b>.'),
   'Pelo bairro tem <b>fotos e fitas VHS</b> da galera escondidas. Procure um <b>brilho dourado no chão</b> e chegue perto para ver.',
-  'Tudo o que você achar vai para o <b>álbum 📔</b> lá em cima' + (TOUCH ? '' : ' (ou tecla <b>B</b>)') + '. O <b>mapa grande</b> abre ' + (TOUCH ? 'tocando no mapinha' : 'no mapinha ou com <b>M</b>') + '. Boa volta pelo bairro!'];
+  'Tudo o que você achar vai para o <b>álbum 📔</b> lá em cima' + (TOUCH ? '' : ' (ou tecla <b>B</b>)') + '. O <b>mapa grande</b> abre ' + (TOUCH ? 'tocando no mapinha' : 'no mapinha ou com <b>M</b>') + '.' + (tourCloud() ? '' : ' Boa volta pelo bairro!'),
+  ...(tourCloud() ? ['Ah, uma coisa: por enquanto o que você acha fica guardado <b>só neste aparelho</b>. Para não perder nada e continuar de outro celular ou computador, entre com o <b>Google</b> na <b>⚙</b> (ou crie um <b>código</b> para anotar). Boa volta pelo bairro!<br><button class="tbtn" id="tourGoogle" style="margin-top:8px;background:#fff;color:#1a1f2e">ENTRAR COM GOOGLE</button>'] : [])];
+function tourCloud() { const N = window.__net; return !!(window.FIREBASE_CONFIG && N && N.cloud && !N.cloud.mode); }   // passo extra só para quem ainda não salva na nuvem
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 function tourShow(i) {
   GUIDE.step = i; const el = document.getElementById('tour'), steps = TOUR();
   document.getElementById('btnAlbum').classList.toggle('pulse', i === 2);
+  { const g = document.getElementById('btnGear'); if (g) g.classList.toggle('pulse', i === 3 && i < steps.length); }
   if (i >= steps.length) { el.classList.remove('on'); GUIDE.tour = true; lsSet('mdc_tour', 1); GUIDE.nextT = GUIDE.playT + 25; return; }
   document.getElementById('tourTxt').innerHTML = steps[i]; document.getElementById('tourDots').textContent = (i + 1) + ' / ' + steps.length;
   document.getElementById('tourNext').textContent = i === steps.length - 1 ? 'VALEU! ✓' : 'PRÓXIMO ▸'; el.classList.add('on');
@@ -5303,6 +5319,8 @@ function tourShow(i) {
   if (i === 0) { GUIDE.tourWalk0 = GUIDE.walk; }
 }
 document.getElementById('tourNext').addEventListener('click', e => { e.stopPropagation(); tourShow(GUIDE.step + 1); });
+document.getElementById('tour').addEventListener('click', e => { if (e.target.id !== 'tourGoogle') return; e.stopPropagation(); const N = window.__net;
+  if (N && N.cloud) { N.cloud.google().then(() => { if (N.cloud.mode) tourShow(GUIDE.step + 1); else { const g = document.getElementById('btnGear'); if (g) g.click(); } }); } });
 document.getElementById('tourSkip').addEventListener('click', e => { e.stopPropagation(); tourShow(99); });
 for (const id of ['tourNext', 'tourSkip', 'tour']) document.getElementById(id).addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 // dicas: aparecem uma vez quando servem e somem de vez quando a pessoa usa
@@ -5311,6 +5329,7 @@ const DICAS = [
   { k: 'bike', when: G => G.playT > 45 && G.walk > 120, used: () => player.car, t: () => TOUCH ? 'Dica: toque no <b>🚲</b> para andar de bicicleta' : 'Dica: aperte <b>C</b> para andar de bicicleta' },
   { k: 'camera', when: G => !TOUCH && G.playT > 35 && !G.camMoved, used: G => G.camMoved, t: () => 'Dica: <b>arraste o mouse</b> (ou <b>Q</b>/<b>E</b>) para girar a câmera' },
   { k: 'mapa', when: G => G.playT > 80, used: () => document.getElementById('mini').classList.contains('big'), t: () => TOUCH ? 'Dica: toque no <b>mapinha</b> para abrir o mapa grande' : 'Dica: aperte <b>M</b> para abrir o mapa grande' },
+  { k: 'conta', when: G => G.playT > 240 && tourCloud() && (() => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } })(), used: () => !tourCloud(), t: () => 'Dica: entre com o <b>Google</b> na <b>⚙</b> para suas conquistas ficarem salvas e não se perderem' },
   { k: 'album', when: () => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } }, used: () => typeof ALBUM !== 'undefined' && ALBUM.open, t: () => 'Sua memória foi para o <b>álbum 📔</b>' + (TOUCH ? ' — toque nele lá em cima' : ' — abra com <b>B</b>') },
   { k: 'emote', when: G => G.playT > 150, used: () => !!player.emN, t: () => TOUCH ? 'Dica: toque no <b>😀</b> para acenar, rir ou dançar' : 'Dica: aperte <b>1</b>, <b>2</b> ou <b>3</b> para acenar, rir ou dançar' },
   { k: 'online', when: G => G.playT > 240 && !(window.__net && window.__net.online), used: () => !!(window.__net && window.__net.online), t: () => 'Dica: toque em <b>ENTRAR</b> para jogar online com a galera' },
