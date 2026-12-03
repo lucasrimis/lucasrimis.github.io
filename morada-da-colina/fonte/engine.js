@@ -89,6 +89,7 @@ let WORLD_PUPPET = false;   // online e outro jogador é o "dono" do mundo: aqui
 function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0); const day = Math.floor(sec / DAY_SEC); return { day, h: (sec - day * DAY_SEC) / 60, sec, dayStart: day * DAY_SEC }; }
 let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra: o sol nasce e se põe atrás dele
 let PORTELA_PARK = null;     // onde a bicicleta do Portela fica parada
+let AEDB_GATES = [];          // portões de correr laterais da AEDB
 let GATE116 = null;          // portão de correr da casa 116
 let PLATS = [];              // patamares onde dá para subir pulando (degraus do terreno baldio)
 let GATE9 = null;            // portão grande do sobrado da esquina: duas folhas que abrem para fora
@@ -1867,9 +1868,8 @@ for (const a of W.areas) if (a.t === 'island') {
   ground(64, 140, 30, 36.5, 0.12, ASPH); ground(134, 141, 36.5, 96, 0.12, ASPH);   // R. 10: na frente das alas e descendo até a R. Um
   ground(88, 116, 54, 92, 0.12, ASPH); ground(46, 76, 54, 100, 0.11, LAWN);       // pátio de estacionamento entre as alas | jardim interno
   ground(128, 134, 54, 92, 0.12, ASPH);
-  ground(64, 80, 0, 30, 0.14, PAVER, F_PAVE);                    // praça de bloquetes do portão até a rotatória
+  ground(58, 80.6, 5, 30, 0.14, PAVER, F_PAVE); ground(58, 66.2, 0, 5, 0.14, PAVER, F_PAVE);                    // praça de bloquetes do portão até a rotatória
   ground(34, 128, 36.5, 42, 0.13, PAVER, F_PAVE);                // calçada larga em frente ao pórtico
-  curb(64, 80, 0.2, 29.8);
   // rotatória com o canteiro redondo
   { const uc = 72, bc = 24, R = 4.2, Bk = CB(uc, bc), y = G(uc, bc);
     for (let k = 0; k < 16; k++) { const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2, q = (a, r, h) => { const p = W2(uc + Math.cos(a) * r, bc + Math.sin(a) * r); return [p[0], y + h, p[1]]; };
@@ -1877,30 +1877,75 @@ for (const a of W.areas) if (a.t === 'island') {
       Bk.tri([W2(uc, bc)[0], y + 0.42, W2(uc, bc)[1]], q(a1, R, 0.42), q(a0, R, 0.42), UP, LAWN, F_TEX); }
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = 2.8; const p = W2(uc + Math.cos(a) * r, bc + Math.sin(a) * r); box(Bk, frame(p[0], y + 0.42, p[1], a), -0.4, 0.4, 0, 0.35, -0.4, 0.4, hex('#e8c235'), hex('#5f9a3b')); }
     tree(Bk, ...W2(uc, bc), 3, 0.8, false); maskCircle(...W2(uc, bc), R); }
-  // canteiro com o logo AEDB logo depois do portão
-  { const uc = 74, bc = 6.5, Bk = CB(uc, bc), y = G(uc, bc), T = TT(0, 0);
-    box(Bk, T, uc - 3, uc + 3, y, y + 0.45, bc - 1.6, bc + 1.6, LAWN, CURB, F_TEX);
-    for (let k = 0; k < 8; k++) box(Bk, T, uc - 2.6 + k * 0.7, uc - 2.1 + k * 0.7, y + 0.45, y + 0.8, bc - 1.2, bc + 1.2, hex('#e9c43a'), hex('#6a9e3d'));
-    const D = TT(uc, bc), yy = y + 1.9;
-    for (const du of [-0.5, 0.5]) box(Bk, D, du - 0.05, du + 0.05, 0.4 + y, yy, -0.05, 0.05, DARKG, DARKG);
-    for (let k = 0; k < 20; k++) { const a0 = k / 20 * Math.PI * 2, a1 = (k + 1) / 20 * Math.PI * 2, q = (a, r) => P(D, Math.cos(a) * r, yy + Math.sin(a) * r, -0.08);
-      Bk.quad(q(a0, 1.05), q(a1, 1.05), q(a1, 0.8), q(a0, 0.8), N(D, 0, 0, -1), hex('#2e57a3'), F_PLAIN); Bk.tri(q(a0, 0.8), q(a1, 0.8), P(D, 0, yy, -0.08), N(D, 0, 0, -1), WHITE, F_PLAIN); }
-    letters(Bk, 'AEDB', uc, yy - 0.2, bc - 0.1, 0.07, hex('#c8352b')); mask(uc - 3, uc + 3, bc - 1.6, bc + 1.6); }
-
-  // ---- portão principal: pórtico escuro sobre o acesso, guarita, grade da frente ----
-  { const Bk = CB(72, 0), T = TT(0, 0), y = G(72, 0);
-    for (const u of [64.6, 79.4]) box(Bk, T, u - 0.35, u + 0.35, y, y + 4.3, -0.35, 0.35, DARKG, DARKG);
-    box(Bk, T, 64.2, 79.8, y + 3.6, y + 4.4, -0.45, 0.45, hex('#2f3540'), DARKG);                  // viga do pórtico
-    box(Bk, T, 66.5, 70.5, y + 3.85, y + 4.25, -0.48, -0.45, hex('#c9d2e4'), hex('#c9d2e4'));        // placa
-    // folhas do portão abertas, encostadas na grade
-    for (const [ua, ub] of [[60.2, 64.2], [79.8, 83.8]]) for (let u = ua; u <= ub; u += 0.26) box(Bk, T, u - 0.02, u + 0.02, y + 0.1, y + 1.9, 0.5, 0.54, DARKG, DARKG);
-    // guarita
-    const g0 = 80.5, g1 = 84.5; box(Bk, T, g0, g1, y, y + 2.6, 1.2, 4.6, hex('#e9ecef'), WHITE); box(Bk, T, g0 - 0.3, g1 + 0.3, y + 2.6, y + 2.85, 0.9, 4.9, hex('#2f3540'), hex('#2f3540'));
-    box(Bk, T, g0 + 0.4, g1 - 0.4, y + 1.1, y + 2.2, 1.15, 1.2, GLASS, GLASS); mask(g0, g1, 1.2, 4.6);
-    grade(3.5, 0, 64.2, 0, 2.0); grade(79.8, 0, 186, 0, 2.0);
-    grade(3.5, 0, 3.5, 13, 2.0);                                                                     // lado da R. Cel. José Fernando Bruno
-    grade(4, 13, 26, 13, 1.8, [[14, 19]]);                                                         // grade do Colégio, com portão (Street View 10/2011)
-  }
+  // ---- entrada principal (Street View 01/2012): canteiro com a placa de vidro do logo do lado de fora, pórtico de granito escuro com a guarita e as catracas ----
+  ground(71, 80.6, 0, 5, 0.13, hex('#c9c6bf'));                                                   // calçada de pedestres até as catracas
+  { const y = G(79, 2.5); box(CB(79, 2.5), TT(0, 0), 78.8, 79.2, y + 0.135, y + 0.145, 0, 8.6, hex('#7f8fa3'), hex('#7f8fa3')); }   // piso tátil
+  { const Bk = CB(68.4, 2.5), T = TT(0, 0), y = G(68.4, 2.5);                                    // canteiro de fora
+    box(Bk, T, 66.2, 70.6, y - 0.2, y + 0.28, 0.6, 4.4, hex('#e6e4de'), hex('#e6e4de'));
+    box(Bk, T, 66.4, 70.4, y + 0.28, y + 0.3, 0.8, 4.2, hex('#8a6d4c'), hex('#8a6d4c'));
+    for (const [u, b, sc] of [[66.9, 1.4, 0.5], [67.8, 3.6, 0.6], [69.0, 1.2, 0.45], [70.0, 3.4, 0.55], [67.2, 2.5, 0.4], [69.6, 2.3, 0.4]]) {
+      box(Bk, T, u - sc, u + sc, y + 0.3, y + 0.3 + sc * 1.3, b - sc, b + sc, hex('#4f8a3a'), hex('#3f7630'));
+      if (sc > 0.45) box(Bk, T, u - 0.18, u + 0.18, y + 0.3 + sc * 1.3, y + 0.42 + sc * 1.3, b - 0.18, b + 0.18, hex('#d8423a'), hex('#c23a33')); }
+    // placa de vidro numa moldura de metal, com o logo oval (anel azul, "AEDB" vermelho)
+    const u0 = 67.2, u1 = 70.0, bb = 2.2, y0 = y + 0.3, y1 = y + 2.4, MET = hex('#8c939c');
+    for (const u of [u0, u1]) box(Bk, T, u - 0.06, u + 0.06, y0, y1, bb - 0.06, bb + 0.06, MET, MET);
+    box(Bk, T, u0 - 0.06, u1 + 0.06, y1 - 0.08, y1, bb - 0.07, bb + 0.07, MET, MET);
+    box(Bk, T, u0 + 0.06, u1 - 0.06, y0 + 0.3, y1 - 0.08, bb - 0.02, bb + 0.02, hex('#cfe0e6'), hex('#cfe0e6'));
+    const uc = (u0 + u1) / 2, yc = y0 + 1.25, D = TT(0, 0);
+    for (let k = 0; k < 24; k++) { const a0 = k / 24 * Math.PI * 2, a1 = (k + 1) / 24 * Math.PI * 2, q = (a, r) => P(D, uc + Math.cos(a) * r * 1.05, yc + Math.sin(a) * r * 0.82, bb - 0.05);
+      Bk.quad(q(a0, 0.82), q(a1, 0.82), q(a1, 0.64), q(a0, 0.64), N(D, 0, 0, -1), hex('#2d4f9c'), F_PLAIN); Bk.tri(q(a0, 0.64), q(a1, 0.64), P(D, uc, yc, bb - 0.05), N(D, 0, 0, -1), WHITE, F_PLAIN); }
+    letters(Bk, 'AEDB', uc, yc - 0.16, bb - 0.07, 0.058, hex('#cf2f2a'));
+    mask(66.2, 70.6, 0.6, 4.4); }
+  { const Bk = CB(75.7, 6.5), T = TT(0, 0), y = G(75.7, 6.5), GR = hex('#4b525c'), GR2 = hex('#5f6771');   // pórtico de granito
+    for (const [a, z] of [[70.8, 71.6], [79.8, 80.6]]) box(Bk, T, a, z, y, y + 3.5, 4.6, 8.4, GR2, GR);
+    box(Bk, T, 70.8, 80.6, y + 3.5, y + 4.2, 4.6, 8.4, GR2, GR); box(Bk, T, 71.6, 79.8, y + 3.42, y + 3.5, 4.8, 8.2, hex('#e8e8e4'), hex('#e8e8e4'));
+    // guarita (balcão branco com faixa azul e vidro em cima)
+    box(Bk, T, 71.7, 75.1, y, y + 1.1, 5.4, 8.0, hex('#ecedec'), hex('#ecedec')); box(Bk, T, 71.68, 75.12, y + 0.35, y + 0.55, 5.38, 8.02, hex('#3a4f86'), hex('#3a4f86'));
+    box(Bk, T, 71.75, 75.05, y + 1.1, y + 3.42, 5.45, 7.95, hex('#d7e3e8'), hex('#9fb4bf'));
+    box(Bk, T, 72.3, 72.9, y, y + 1.8, 6.4, 7.0, hex('#c9b58e'), hex('#c9b58e'));                // vigia lá dentro
+    mask(71.7, 75.1, 5.4, 8.0); mask(70.8, 71.6, 4.6, 8.4); mask(79.8, 80.6, 4.6, 8.4);
+    for (let k = 0; k < 4; k++) { const u = 76.0 + k * 1.05; box(Bk, T, u - 0.14, u + 0.14, y, y + 1.0, 6.2, 6.55, hex('#3a3f47'), hex('#3a3f47')); box(Bk, T, u + 0.14, u + 0.62, y + 0.82, y + 0.88, 6.35, 6.41, hex('#c9ced4'), hex('#c9ced4')); maskRect(T, u - 0.14, u + 0.14, 6.2, 6.55); }
+    // bicicletário atrás da grade, à direita (bicicletas coloridas)
+    const cols = ['#c8352b', '#2e57a3', '#e2b23a', '#3c8a4a', '#8a3fa0', '#d8d8d8'].map(hex);
+    for (let k = 0; k < 9; k++) { const u = 81.4 + k * 0.6, b = 2.6, cc = cols[k % cols.length];
+      box(Bk, T, u - 0.03, u + 0.03, y + 0.05, y + 0.75, b - 0.85, b + 0.85, hex('#222'), hex('#222')); box(Bk, T, u - 0.04, u + 0.04, y + 0.5, y + 0.95, b - 0.5, b + 0.5, cc, cc); }
+    mask(81, 86.6, 1.5, 3.7); }
+  // portão de veículos (aberto) à esquerda do canteiro
+  { const Bk = CB(62, 5), T = TT(0, 0), y = G(62, 5); for (const u of [58, 66]) box(Bk, T, u - 0.2, u + 0.2, y, y + 2.3, 4.8, 5.2, DARKG, DARKG);
+    for (let u = 52.2; u <= 57.8; u += 0.26) box(Bk, T, u - 0.02, u + 0.02, y + 0.1, y + 2.0, 5.5, 5.54, DARKG, DARKG); }
+  grade(5.4, 0, 58, 0, 2.0); grade(80.6, 0, 186, 0, 2.0);
+  grade(58, 0, 58, 4.8, 2.0); grade(66.2, 5, 70.8, 5, 2.0); grade(80.6, 0, 80.6, 4.6, 2.0);
+  grade(5.4, 0, 5.4, 13.3, 2.0);                                                                     // lado da R. Cel. José Fernando Bruno
+  grade(5.6, 13.3, 26, 13.3, 1.8, [[14, 19]]);                                                     // grade do Colégio, com portão (Street View 10/2011)
+  // ---- muro em volta do resto do terreno (separa do bairro) ----
+  { const WALL = hex('#d9d3c4'), WALL2 = hex('#cbc4b3'), CAP = hex('#a9a293');
+    const muro = (pts, gaps) => { for (let i = 0; i < pts.length - 1; i++) { const [u0, b0] = pts[i], [u1, b1] = pts[i + 1], L = Math.hypot(u1 - u0, b1 - b0), n = Math.max(1, Math.round(L / 3));
+      for (let k = 0; k < n; k++) { const ua = u0 + (u1 - u0) * k / n, ba = b0 + (b1 - b0) * k / n, ub = u0 + (u1 - u0) * (k + 1) / n, bb = b0 + (b1 - b0) * (k + 1) / n;
+        if ((gaps || []).some(g => g(ua, ba) || g(ub, bb))) continue;
+        const pa = W2(ua, ba), pb = W2(ub, bb), ya = G(ua, ba), yb = G(ub, bb), Bk = CB(ua, ba);
+        const qa = [pa[0], ya - 0.6, pa[1]], qb = [pb[0], yb - 0.6, pb[1]];
+        beam(Bk, [pa[0], ya + 1.1, pa[1]], [pb[0], yb + 1.1, pb[1]], 0.1, k % 2 ? WALL : WALL2);      // parede (beam: caixa centrada na linha)
+        beam(Bk, [pa[0], ya - 0.4, pa[1]], [pb[0], yb - 0.4, pb[1]], 0.1, WALL);
+        box(Bk, frame(pa[0], 0, pa[1], 0), -0.2, 0.2, ya - 0.5, ya + 2.55, -0.2, 0.2, CAP, WALL2);                  // pilar
+        mx.beginPath(); mx.lineWidth = 0.4; mx.strokeStyle = '#000'; mx.moveTo(pa[0], pa[1]); mx.lineTo(pb[0], pb[1]); mx.stroke(); } } };
+    // em vez de beam fino, a parede é feita de faixas empilhadas até 2,4 m
+    const muroH = (pts, gaps) => { for (let i = 0; i < pts.length - 1; i++) { const [u0, b0] = pts[i], [u1, b1] = pts[i + 1], L = Math.hypot(u1 - u0, b1 - b0), n = Math.max(1, Math.round(L / 3));
+      for (let k = 0; k < n; k++) { const ua = u0 + (u1 - u0) * k / n, ba = b0 + (b1 - b0) * k / n, ub = u0 + (u1 - u0) * (k + 1) / n, bb = b0 + (b1 - b0) * (k + 1) / n;
+        if ((gaps || []).some(([ga, gb]) => Math.hypot(ua - ga[0], ba - ga[1]) + Math.hypot(ub - ga[0], bb - ga[1]) < Math.hypot(gb[0] - ga[0], gb[1] - ga[1]) + L / n + 0.01 && Math.hypot((ua + ub) / 2 - (ga[0] + gb[0]) / 2, (ba + bb) / 2 - (ga[1] + gb[1]) / 2) < Math.hypot(gb[0] - ga[0], gb[1] - ga[1]) / 2)) continue;
+        const pa = W2(ua, ba), pb = W2(ub, bb), ya = G(ua, ba), yb = G(ub, bb), Bk = CB(ua, ba), dx = pb[0] - pa[0], dz = pb[1] - pa[1], l = Math.hypot(dx, dz), nx = -dz / l * 0.1, nz = dx / l * 0.1;
+        const V = (p, yy, sg) => [p[0] + nx * sg, yy, p[1] + nz * sg];
+        for (const sg of [-1, 1]) Bk.quad(V(pa, ya - 0.6, sg), V(pb, yb - 0.6, sg), V(pb, yb + 2.4, sg), V(pa, ya + 2.4, sg), [nx * 10 * sg, 0, nz * 10 * sg], k % 2 ? WALL : WALL2, F_TEX);
+        Bk.quad(V(pa, ya + 2.4, -1.4), V(pa, ya + 2.4, 1.4), V(pb, yb + 2.4, 1.4), V(pb, yb + 2.4, -1.4), UP, CAP, F_PLAIN);
+        box(Bk, frame(pa[0], 0, pa[1], Math.atan2(dz, dx)), -0.2, 0.2, ya - 0.5, ya + 2.55, -0.2, 0.2, CAP, WALL2);
+        mx.beginPath(); mx.lineWidth = 0.4; mx.strokeStyle = '#000'; mx.moveTo(pa[0], pa[1]); mx.lineTo(pb[0], pb[1]); mx.stroke(); } } };
+    const uRw = b => b < 80 ? 198.5 - (b - 27.5) * 0.933 : 149.5 - (b - 80) * 0.882;
+    const east = []; for (let b = 114; b >= 30; b -= 6) east.push([uRw(b), b]);
+    muroH([[5.4, 19.8], [5.4, 49.5], [25.5, 49.5], [25.5, 114], [uRw(114), 114], ...east, [uRw(30), 30], [186, 30], [186, 0]], [[[141, 89.7], [134, 97.6]]]);
+    void muro; }
+  // portões de correr laterais (mesmo estilo da grade): abrem para a esquerda de quem chega de fora
+  AEDB_GATES.push({ a: W2(5.4, 19.6), b: W2(5.4, 13.6), y: G(5.4, 16.6), open: 0, segs: [] });                      // R. Cel. José Fernando Bruno
+  AEDB_GATES.push({ a: W2(140.8, 89.9), b: W2(134.2, 97.4), y: G(137.5, 93.6), open: 0, segs: [] });                // R. 10 → R. Um
+  ground(131, 142, 94, 102, 0.12, ASPH);
   // pontos de ônibus com cobertura laranja na calçada da estrada (Street View 09/2011)
   for (const u of [18, 44]) { const Bk = CB(u, -2), T = TT(0, 0), y = G(u, -2.2), OR = hex('#d9682a');
     for (const du of [-1.6, 1.6]) box(Bk, T, u + du - 0.06, u + du + 0.06, y, y + 2.4, -2.6, -2.48, OR, OR);
@@ -1960,7 +2005,7 @@ for (const a of W.areas) if (a.t === 'island') {
   for (const [u, b] of [[52, 62], [60, 74], [68, 86], [54, 92], [70, 64], [100, 60], [108, 84]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], u % 2 ? 3 : 1, 0.9, true); }
   // árvores do gramado da frente e da fileira junto à R. Um (satélite)
   for (const [u, b, k, sc] of [[30, 16, 2, 1.1], [50, 6, 2, 1.2], [56, 15, 1, 1], [90, 8, 2, 1.3], [98, 20, 1, 1.1], [112, 6, 2, 1.2], [126, 14, 1, 1], [140, 8, 2, 1.3], [156, 14, 1, 1.1], [168, 6, 2, 1.2],
-    [146, 40, 1, 1], [148, 56, 2, 1.1], [146, 72, 1, 1], [143, 88, 2, 1], [20, 52, 1, 0.9], [4, 30, 3, 0.9]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], k, sc, true); }
+    [146, 40, 1, 1], [148, 56, 2, 1.1], [146, 72, 1, 1], [128, 97, 2, 1], [20, 52, 1, 0.9], [4, 30, 3, 0.9]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], k, sc, true); }
   // quadra poliesportiva no gramado da frente (cerca de tela com postes amarelos)
   { const u0 = 104, u1 = 130, b0 = 10, b1 = 26, Bk = CB(117, 18), T = TT(0, 0), y = G(117, 18);
     ground(u0, u1, b0, b1, 0.1, hex('#4e7fa8')); ground(u0 + 2, u1 - 2, b0 + 2, b1 - 2, 0.115, hex('#5d8fb8'));
@@ -2668,6 +2713,7 @@ const MASK = new Uint8Array(MW * MH);
   for (let i = 0; i < MW * MH; i++) MASK[i] = id[i * 4 + 3] > 100 ? 1 : 0;
 }
 function gateBlocks(x, z) {
+  for (const G of AEDB_GATES) for (const [ax, az, bx, bz] of G.segs) { const ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2)), qx = ax + ex * t - x, qz = az + ez * t - z; if (qx * qx + qz * qz < 0.05) return true; }
   if (GATE9) for (const [ax, az, bx, bz] of GATE9.segs) { const ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2)), qx = ax + ex * t - x, qz = az + ez * t - z; if (qx * qx + qz * qz < 0.03) return true; }
   { const G = GATE489; if (G && G.open < 0.4) { const dx = x - G.T.o[0], dz = z - G.T.o[2], u = dx * G.T.ax[0] + dz * G.T.ax[2], v = dx * G.T.az[0] + dz * G.T.az[2]; if (Math.abs(v) < 0.12 && u > -0.05 && u < G.L + 0.05) return true; } }
   const G = GATE116; if (!G) return false;
@@ -4298,6 +4344,18 @@ function gate9Frame(B, dt) {   // portão grande do sobrado: abre em duas folhas
     box(B, H, u0 + 0.35, u1 - 0.35, 1.5, 1.8, -0.1, 0.1, hex('#8e7f6a'), hex('#8e7f6a'));
     box(B, H, sd < 0 ? u1 - 0.12 : u0 + 0.06, sd < 0 ? u1 - 0.06 : u0 + 0.12, 1.0, 1.25, -0.13, 0.13, hex('#2a2420'), hex('#2a2420'));   // puxador
     const a = P(H, u0, 0, 0), b = P(H, u1, 0, 0); G.segs.push([a[0], a[2], b[0], b[2]]);
+  }
+}
+function aedbGatesFrame(B, dt) {   // portões da AEDB: correm para a esquerda (de quem vem de fora) quando alguém chega perto
+  for (const G of AEDB_GATES) {
+    const cx = (G.a[0] + G.b[0]) / 2, cz = (G.a[1] + G.b[1]) / 2, dx = G.b[0] - G.a[0], dz = G.b[1] - G.a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+    G.target = nearestP(cx, cz).d < 7 ? 1 : 0; G.open += Math.max(-dt * 0.7, Math.min(dt * 0.7, G.target - G.open));
+    const e = (1 - Math.cos(G.open * Math.PI)) / 2 * (L - 0.3), nx = -uz * 0.35, nz = ux * 0.35;   // corre por trás da grade/muro
+    const sx = G.a[0] + ux * e + nx * Math.min(1, G.open * 4), sz = G.a[1] + uz * e + nz * Math.min(1, G.open * 4), T = frame(sx, 0, sz, Math.atan2(uz, ux)), DG = hex('#3a404b');
+    box(B, T, 0, L, G.y + 0.12, G.y + 0.22, -0.04, 0.04, DG, DG); box(B, T, 0, L, G.y + 1.85, G.y + 1.95, -0.04, 0.04, DG, DG); box(B, T, 0, L, G.y + 0.45, G.y + 0.52, -0.04, 0.04, DG, DG);
+    for (let t = 0.05; t < L; t += 0.26) box(B, T, t - 0.02, t + 0.02, G.y + 0.12, G.y + 2.0, -0.03, 0.03, DG, DG);
+    for (let t = 0.6; t < L; t += 1.4) box(B, T, t - 0.06, t + 0.06, G.y + 0.02, G.y + 0.14, -0.06, 0.06, hex('#202328'), hex('#202328'));   // rodinhas no trilho
+    G.segs = [[sx, sz, sx + ux * L, sz + uz * L]];
   }
 }
 function gate489Frame(B, dt) {
@@ -6046,7 +6104,7 @@ function frame_() {
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
-  gate489Frame(dynB, dt); gate9Frame(dynB, dt);
+  gate489Frame(dynB, dt); gate9Frame(dynB, dt); aedbGatesFrame(dynB, dt);
   beagleFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
@@ -6173,5 +6231,5 @@ function frame_() {
 document.getElementById('load').style.display = 'none';
 updateHUD(); drawMini();
 requestAnimationFrame(frame_);
-window.__game = { botico: () => BOTICO, floorAt: (x, z) => floorAt(x, z), player, cam, totalV, NPCS, DOGS, PROPS, gate: () => GATE116, beagle: () => BEAGLE, gate489: () => GATE489, gate9: () => GATE9, bench: () => BENCH, skymsg: () => SKYMSG, vhs: () => ({ pos: vhsPos(), near: VHS.near, vis: VHS.vis, sx: VHS.tapes[0].sx, sy: VHS.tapes[0].sy, open: VHS.open, tapes: VHS.tapes, cur: VHS.cur && VHS.cur.video }), PROPDEF, freeAt, groundAt, demRaw, SEGS, setPixel: p => { pixel = p; resize(); }, traffic, stats: () => ({ totalV, chunks: meshes.length, houses: W.houses.length, trees: W.trees.length, traffic: traffic.length, shadowOK }) };
+window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x, z) => floorAt(x, z), player, cam, totalV, NPCS, DOGS, PROPS, gate: () => GATE116, beagle: () => BEAGLE, gate489: () => GATE489, gate9: () => GATE9, bench: () => BENCH, skymsg: () => SKYMSG, vhs: () => ({ pos: vhsPos(), near: VHS.near, vis: VHS.vis, sx: VHS.tapes[0].sx, sy: VHS.tapes[0].sy, open: VHS.open, tapes: VHS.tapes, cur: VHS.cur && VHS.cur.video }), PROPDEF, freeAt, groundAt, demRaw, SEGS, setPixel: p => { pixel = p; resize(); }, traffic, stats: () => ({ totalV, chunks: meshes.length, houses: W.houses.length, trees: W.trees.length, traffic: traffic.length, shadowOK }) };
 })();
