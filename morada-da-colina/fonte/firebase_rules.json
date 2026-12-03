@@ -58,8 +58,22 @@
     "recordes": {
       ".read": "auth != null",
       "$cat": {
-        ".write": "auth != null && ($cat === 'c' || $cat === 'g') && (!data.exists() || newData.child('v').val() > data.child('v').val())",
+        ".write": "auth != null && ($cat === 'c' || $cat === 'g') && root.child('nicks').child(auth.uid).exists() && (!data.exists() || newData.child('v').val() > data.child('v').val())",
         ".validate": "newData.hasChildren(['v','n','u','t']) && newData.child('v').isNumber() && newData.child('v').val() >= 1 && newData.child('v').val() <= 300 && newData.child('n').isString() && newData.child('n').val().length <= 16 && newData.child('u').val() === auth.uid && newData.child('t').isNumber()"
+      }
+    },
+    "nicks": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.email != null",
+        ".validate": "newData.hasChildren(['n','k','t']) && newData.child('n').isString() && newData.child('n').val().length >= 3 && newData.child('n').val().length <= 16 && newData.child('t').isNumber() && newData.parent().parent().child('nickIdx').child(newData.child('k').val()).val() === $uid"
+      }
+    },
+    "nickIdx": {
+      ".read": "auth != null",
+      "$k": {
+        ".write": "auth != null && auth.token.email != null && ((!data.exists() && newData.val() === auth.uid) || data.val() === auth.uid)",
+        ".validate": "newData.isString() && newData.val() === auth.uid && $k.matches(/^[a-z0-9_]{3,16}$/)"
       }
     }
   }

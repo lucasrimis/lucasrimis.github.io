@@ -12,7 +12,7 @@ const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_AN
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
 const BOLA_SITES = [], BOLA_PLACAS = [];
 // placar de recordes em dois postes, de frente para a quadra/campo (f = 1: virado para +b, -1: para -b). cats: 'c' cestas seguidas, 'g' gols seguidos
-function placaAdd(S, u, b, f, cats) { const W = cats.length > 1 ? 4.2 : 3.6, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
+function placaAdd(S, u, b, f, cats) { const W = 4.2, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
   for (const sd of [-1, 1]) maskCircle(x + ax[0] * sd * (W / 2 - 0.25), z + ax[1] * sd * (W / 2 - 0.25), 0.16);
   BOLA_PLACAS.push({ x, z, a, W, cats }); }
 { const inside = (x, z, m) => { const [u, b] = aedbLoc(x, z); if (b < -1 || u < 4) return false;
@@ -3319,6 +3319,13 @@ function skinOf(name) {
   if (f === 'camila') return 'camila';
   return ['carlos', 'kiko', 'miguel', 'manoel'].includes(f) ? f : null;
 }
+// personagens escolhíveis (antes vinham do nome digitado): k = id interno do visual, shirt = usa a cor de camisa escolhida
+const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
+  { k: 'carlos', n: 'Carlos', shirt: true }, { k: 'kiko', n: 'Kiko', shirt: true }, { k: 'miguel', n: 'Miguel', shirt: true }, { k: 'manoel', n: 'Manoel' }];
+let MY_CHAR = null;   // null = morador
+const charOk = k => CHARS.some(c => c.k === k) ? (k === 'morador' ? null : k) : null;
+function charOf(p) { return p === player ? MY_CHAR : p.k !== undefined ? p.k : skinOf(p.n); }   // jogadores antigos (sem o campo k) continuam pelo nome
+window.__setChar = k => { MY_CHAR = charOk(k); };
 const PSC = 0.84;   // escala das pessoas (~1,70 m), proporcional às casas e portas
 function scaleT(T, k) { T.ax = T.ax.map(x => x * k); T.ay = T.ay.map(x => x * k); T.az = T.az.map(x => x * k); return T; }
 // ================= personagem em voxels articulado (cubinhos de ~6 cm; partes com quadril, joelho, tornozelo, ombro, cotovelo e pescoço) =================
@@ -3677,9 +3684,9 @@ const BIKES = {
   bmx: { seat: [-0.22, 0.72], hip: [-0.22, 0.72 + 0.6 * VX * PSC], ped: [-0.05, 0.27], pr: 0.1, bar: [0.26, 0.98, 0.3], lean: 0.32, ank: 3.1, wr: 0.25 },
   city: { hip: [-0.2 * BIKE_PSC, 0.86 * BIKE_PSC], ped: [-0.05 * BIKE_PSC, 0.33 * BIKE_PSC], pr: 0.17 * BIKE_PSC, bar: [0.38 * BIKE_PSC, 1.12 * BIKE_PSC, 0.28 * BIKE_PSC], lean: 0.42, ank: 3.1, wr: 0.33 * BIKE_PSC }
 };
-function bikeKind(p) { return firstName(p === player ? player.n : p.n) === 'bruno' ? 'bmx' : 'city'; }
+function bikeKind(p) { return charOf(p) === 'biblia' ? 'bmx' : 'city'; }
 function bikeColor(p, look) {   // cor da camisa que aparece no personagem
-  const sk = skinOf(p === player ? player.n : p.n);
+  const sk = charOf(p);
   return sk === 'lucas' ? hex('#3d4148') : sk === 'camila' ? hex('#f7f7f4') : sk === 'manoel' ? hex('#141416') : (look && look.shirt) || SHIRT;
 }
 function bikeMesh(B, p, look) {
@@ -3733,7 +3740,7 @@ function buildPlayer(B, p, look) {
   p = p || player; look = look || { shirt: SHIRT, car: PCAR };
   let SHIRT_ = look.shirt; const CAR_ = look.car;
   if (p.car) bikeMesh(B, p, look);   // de bicicleta: desenha a bike e o personagem pedalando
-  const sk = skinOf(p === player ? player.n : p.n), SKN = sk === 'miguel' ? hex('#c99878') : sk === 'kiko' ? hex('#d6a17c') : sk === 'carlos' ? hex('#d9a684') : sk === 'manoel' ? hex('#d8ab92') : sk === 'biblia' ? hex('#b98563') : sk === 'lucas' ? hex('#cf9c78') : sk === 'camila' ? hex('#d9a587') : SKIN;
+  const sk = charOf(p), SKN = sk === 'miguel' ? hex('#c99878') : sk === 'kiko' ? hex('#d6a17c') : sk === 'carlos' ? hex('#d9a684') : sk === 'manoel' ? hex('#d8ab92') : sk === 'biblia' ? hex('#b98563') : sk === 'lucas' ? hex('#cf9c78') : sk === 'camila' ? hex('#d9a587') : SKIN;
   if (p === player || Math.hypot(p.x - player.x, p.z - player.z) < 45) { buildPlayerVox(B, p, look, sk, SKN); return; }   // perto: modelo detalhado; longe: o simples
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.75 * PSC : floorAt(p.x, p.z) + 0.02 + (p.jy || 0) + (p.climbY || 0), p.z, p.a), PSC);
   const sw = p.sit ? 0 : Math.sin(p.walk) * 0.7 * Math.min(1, p.speed / 3);
@@ -4891,18 +4898,36 @@ window.__net = (function () {
   const chatBox = $('chatBox'), chatIn = $('chatIn'), chatLog = $('chatLog'), onl = $('online'), onlTxt = $('onlineTxt');
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('mdc_profile') || '{}'); } catch (e) {}
   nameIn.value = saved.n || ''; N.look = saved.c || 0;
+  N.char = saved.k ? (charOk(saved.k) || 'morador') : (skinOf(saved.n) || 'morador');   // quem já jogava com o nome de um personagem continua com ele
+  { const cp = $('charPick'), sw2 = $('shirtWrap');
+    const mark = () => { [...cp.children].forEach(x => x.classList.toggle('on', x.dataset.k === N.char)); const c = CHARS.find(c => c.k === N.char); if (sw2) sw2.style.display = c && c.shirt ? '' : 'none'; };
+    for (const c of CHARS) { const b = document.createElement('button'); b.className = 'ch'; b.dataset.k = c.k; b.innerHTML = '<div class="spr" style="background-image:url(personagens/' + c.k + '.png)"></div><span>' + c.n + '</span>';
+      b.onclick = () => { N.char = c.k; mark(); }; cp.appendChild(b); }
+    mark(); }
   LOOK_CSS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'sw' + (i === N.look ? ' on' : ''); b.style.background = c; b.onclick = () => { N.look = i; [...sw.children].forEach((x, k) => x.classList.toggle('on', k === i)); }; sw.appendChild(b); });
   const CFG = window.FIREBASE_CONFIG;
   if (!CFG) { $('btnOnline').disabled = true; msgEl.textContent = 'O modo online ainda não foi configurado.'; }
-  const start = () => { MY_LOOK = LOOKS[N.look]; player.n = nameIn.value.trim(); lobby.style.display = 'none'; try { localStorage.setItem('mdc_profile', JSON.stringify({ n: nameIn.value.trim(), c: N.look })); } catch (e) {} };
-  const offPill = () => { onlTxt.textContent = '○ offline'; $('btnLeave').textContent = 'ENTRAR'; $('btnLeave').classList.add('join'); onl.style.display = 'flex'; };
-  $('btnSolo').onclick = () => { start(); if (CFG && !N.online) offPill(); };
-  $('btnOnline').onclick = async () => {
+  const start = n => { MY_LOOK = LOOKS[N.look]; MY_CHAR = charOk(N.char); player.n = n; lobby.style.display = 'none';
+    try { const p = { n: N.nick && N.nick.isAcc() ? (saved.n || '') : n, c: N.look, k: N.char }; saved = p; localStorage.setItem('mdc_profile', JSON.stringify(p)); } catch (e) {} };
+  // nome de quem vai jogar: com conta Google é o apelido fixo (reserva na primeira vez); sem conta é o nome digitado (visitante)
+  N.lobbyName = async need => {
+    const NK = N.nick;
+    if (NK && NK.isAcc() && (NK.editing || !NK.n)) {
+      const v = nameIn.value.trim(); if (!v) { msgEl.textContent = 'Escolha um apelido para a sua conta.'; nameIn.focus(); return null; }
+      msgEl.textContent = 'Reservando o apelido…';
+      try { await NK.claim(v); msgEl.textContent = ''; } catch (e) { console.error(e); msgEl.textContent = e.message || String(e); nameIn.focus(); return null; } }
+    if (NK && NK.isAcc() && NK.n) return NK.n;
     const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16);
-    if (!n) { msgEl.textContent = 'Digite um nome para jogar online.'; nameIn.focus(); return; }
-    if (N.badName(n)) { msgEl.textContent = 'Esse nome é reservado. Escolha outro.'; nameIn.focus(); return; }
+    if (need && !n) { msgEl.textContent = 'Digite um nome para jogar online.'; nameIn.focus(); return null; }
+    if (n && N.badName(n)) { msgEl.textContent = 'Esse nome é reservado. Escolha outro.'; nameIn.focus(); return null; }
+    return n;
+  };
+  const offPill = () => { onlTxt.textContent = '○ offline'; $('btnLeave').textContent = 'ENTRAR'; $('btnLeave').classList.add('join'); onl.style.display = 'flex'; };
+  $('btnSolo').onclick = async () => { const n = await N.lobbyName(false); if (n === null) return; start(n); if (CFG && !N.online) offPill(); };
+  $('btnOnline').onclick = async () => {
+    const n = await N.lobbyName(true); if (!n) return;
     msgEl.textContent = 'Conectando…'; $('btnOnline').disabled = true;
-    try { await connect(n); start(); }
+    try { await connect(n); start(n); }
     catch (e) { console.error(e); msgEl.textContent = 'Não consegui conectar (' + (e.code || e.message || e) + '). Tente de novo ou jogue sozinho.'; $('btnOnline').disabled = false; }
   };
   const load = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('falha ao carregar ' + src)); document.head.appendChild(s); });
@@ -4922,7 +4947,7 @@ window.__net = (function () {
     N.tg({ t: 'join', n: name, mode: base ? 'sala' : 'online', r: base ? base.split('/')[1] : '' });
     N.crStart();
     const me = N.db.ref(N.base + 'players/' + N.uid);
-    N.full = () => Object.assign({ n: N.name, c: N.look, x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, s: N.sid, t: firebase.database.ServerValue.TIMESTAMP }, H.fields());
+    N.full = () => Object.assign({ n: N.name, c: N.look, k: MY_CHAR || 'morador', x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, s: N.sid, t: firebase.database.ServerValue.TIMESTAMP }, H.fields());
     me.onDisconnect().remove();
     await me.set(N.full());
     // se a conexão cair (celular troca de rede, app vai pro fundo), o servidor apaga players/uid pelo onDisconnect.
@@ -4948,7 +4973,7 @@ window.__net = (function () {
       if (o.et !== undefined && v.et && v.et !== o.et && typeof v.em === 'string' && EMOTES[v.em]) { o.em = v.em; o.emT = performance.now(); }
       o.et = typeof v.et === 'number' ? v.et : 0;
       o.bp = v.bp === 'd' || v.bp === 'h' ? v.bp : ''; o.bl = Array.isArray(v.bl) && v.bl.length === 4 && v.bl.every(n => typeof n === 'number' && isFinite(n)) ? v.bl : null; if (!o.bl) o.blP = null;
-      o.tx = v.x; o.tz = v.z; o.ta = v.a || 0; o.jt = typeof v.jt === 'number' ? v.jt : 0; o.car = !!v.car; o.n = String(v.n || '?').slice(0, 16); o.look = LOOKS[(v.c | 0) % LOOKS.length] || LOOKS[0]; o.t = v.t || 0;
+      o.tx = v.x; o.tz = v.z; o.ta = v.a || 0; o.jt = typeof v.jt === 'number' ? v.jt : 0; o.car = !!v.car; o.n = String(v.n || '?').slice(0, 16); o.k = typeof v.k === 'string' ? charOk(v.k) : undefined; o.look = LOOKS[(v.c | 0) % LOOKS.length] || LOOKS[0]; o.t = v.t || 0;
       o.el.textContent = o.n; o.el.style.borderColor = LOOK_CSS[(v.c | 0) % LOOK_CSS.length];
     };
     players.on('child_added', upsert); players.on('child_changed', upsert);
@@ -5422,9 +5447,8 @@ window.__net = (function () {
   $('btnBack').onclick = () => showPick(false);
   if (!CFG) $('btnHunt').disabled = true;
   const LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const getName = () => { const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16); if (!n) { msgEl.textContent = 'Digite seu nome primeiro.'; nameIn.focus(); } return n; };
   async function enterRoom(code, create) {
-    const n = getName(); if (!n) return;
+    const n = await N.lobbyName(true); if (!n) return;
     for (const b of ['btnCreate', 'btnJoin']) $(b).disabled = true;
     msgEl.textContent = create ? 'Criando sala…' : 'Entrando…';
     try {
@@ -5442,7 +5466,7 @@ window.__net = (function () {
         if (!ms.exists()) throw { message: 'Sala ' + code + ' não encontrada. Confira o código.' };
       }
       await connect(n, 'rooms/' + code + '/');
-      H.enter(code); start(); showPick(false);
+      H.enter(code); start(n); showPick(false);
     } catch (e) { console.error(e); msgEl.textContent = e && e.message && e.message.startsWith('Sala') ? e.message : 'Não consegui ' + (create ? 'criar' : 'entrar') + ' (' + (e.code || e.message || e) + ').'; }
     for (const b of ['btnCreate', 'btnJoin']) $(b).disabled = false;
   }
@@ -5490,7 +5514,7 @@ window.__net = (function () {
   const localData = () => { let p = {}; try { p = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; } catch (e) {}
     let b = {}; try { b = JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) {}
     return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p, b }; };
-  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c }), b: JSON.stringify(d.b || {}), t: firebase.database.ServerValue.TIMESTAMP });
+  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c, k: d.p.k }), b: JSON.stringify(d.b || {}), t: firebase.database.ServerValue.TIMESTAMP });
   const unpack = o => { const j = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
     return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}), b: j(o.b, {}) } : null; };
   function applyLocal(d) {   // grava no aparelho e atualiza o que está na tela
@@ -5519,7 +5543,7 @@ window.__net = (function () {
       try { await A.currentUser.linkWithPopup(prov); }   // mesma pessoa de antes, agora com conta
       catch (e) { if (e.code === 'auth/credential-already-in-use' && e.credential) await A.signInWithCredential(e.credential);   // já entrou com essa conta em outro aparelho
                   else if (e.code === 'auth/provider-already-linked') {} else throw e; }
-      N.uid = A.currentUser.uid; CL.mode = 'google'; CL.code = ''; clSave(); CL.busy = false; await sync();
+      N.uid = A.currentUser.uid; CL.mode = 'google'; CL.code = ''; clSave(); CL.busy = false; await sync(); await NK.load();
       clUi('Pronto! Seu progresso agora fica salvo na sua conta Google.');
       if (N.online && before !== N.uid) setTimeout(() => location.reload(), 1500);   // trocou de identidade no meio do online: recarrega para entrar com a nova
     } catch (e) { CL.busy = false; console.error(e);
@@ -5545,7 +5569,7 @@ window.__net = (function () {
     catch (e) { console.error(e); clUi('Não consegui buscar o código (' + (e.code || e.message || e) + ').'); }
   };
   CL.off = async () => {   // para de sincronizar; o que já está no aparelho continua
-    const wasG = CL.mode === 'google'; CL.mode = null; CL.code = ''; clSave();
+    const wasG = CL.mode === 'google'; CL.mode = null; CL.code = ''; clSave(); NK.n = ''; NK.k = ''; NK.uid = ''; NK.editing = false; nkSave(); NK.ui();
     if (wasG && window.firebase && firebase.auth) { try { await firebase.auth().signOut(); N.uid = null; if (N.online) setTimeout(() => location.reload(), 800); } catch (e) {} }
     clUi('Pronto. O progresso continua neste aparelho, mas não é mais salvo na nuvem.');
   };
@@ -5572,12 +5596,52 @@ window.__net = (function () {
       if (msg !== undefined) lb.querySelector('.lmsg').textContent = msg; }
   }
   CL.ui = clUi;
+  // ---- apelido fixo da conta Google: único no jogo (nickIdx/{chave} = uid) e lido de nicks/{uid} pelo placar de recordes ----
+  const NK = N.nick = { n: '', k: '', uid: '', editing: false, names: {} };
+  try { const c = JSON.parse(localStorage.getItem('mdc_nick') || 'null'); if (c && c.n) { NK.n = c.n; NK.k = c.k || ''; NK.uid = c.u || ''; } } catch (e) {}
+  const nkSave = () => { try { localStorage.setItem('mdc_nick', JSON.stringify(NK.n ? { n: NK.n, k: NK.k, u: NK.uid } : null)); } catch (e) {} };
+  NK.key = n => String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 16);
+  NK.isAcc = () => CL.mode === 'google';
+  NK.ui = () => {
+    const lbl = document.getElementById('lobbyNameLbl'), inp = document.getElementById('lobbyName'), ed = document.getElementById('nickEdit'), note = document.getElementById('nickNote'); if (!inp) return;
+    if (NK.isAcc()) {
+      const fixed = NK.n && !NK.editing; lbl.textContent = 'SEU APELIDO'; inp.readOnly = !!fixed; ed.style.display = fixed ? '' : 'none';
+      if (fixed || (inp.dataset.acc !== '1' && NK.n)) inp.value = NK.n;
+      inp.placeholder = 'Escolha seu apelido'; inp.dataset.acc = '1';
+      note.textContent = fixed ? 'Fixo na sua conta: é com ele que você aparece para os outros e no placar de recordes.' : 'Escolha uma vez: o apelido fica preso à sua conta e ninguém mais pode usar.';
+    } else {
+      if (inp.dataset.acc === '1') { inp.value = (JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}).n || ''; inp.dataset.acc = ''; }
+      lbl.textContent = 'SEU NOME'; inp.readOnly = false; ed.style.display = 'none'; inp.placeholder = 'Ex.: Lucas';
+      note.textContent = CFG ? 'Visitante: entre com o Google (abaixo) para ter um apelido fixo e aparecer no placar de recordes.' : '';
+    } };
+  { const ed = document.getElementById('nickEdit'); if (ed) ed.onclick = () => { NK.editing = true; NK.ui(); const i = document.getElementById('lobbyName'); i.focus(); i.select(); }; }
+  NK.load = async () => {   // busca o apelido da conta (outro aparelho pode ter trocado)
+    if (!NK.isAcc() || !CFG) { NK.ui(); return; }
+    try { await N.ready(); const u = firebase.auth().currentUser; if (!u || u.isAnonymous) return;
+      const v = (await N.db.ref('nicks/' + u.uid).once('value')).val(); NK.uid = u.uid; NK.n = v && v.n ? String(v.n) : ''; NK.k = v && v.k || ''; nkSave(); } catch (e) { console.warn('apelido', e && e.code); }
+    NK.ui(); };
+  NK.claim = async raw => {
+    const n = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 16), k = NK.key(n);
+    if (k.length < 3) throw { message: 'O apelido precisa ter pelo menos 3 letras ou números.' };
+    if (N.badName(n)) throw { message: 'Esse apelido é reservado. Escolha outro.' };
+    await N.ready(); const u = firebase.auth().currentUser; if (!u || u.isAnonymous) throw { message: 'Entre com o Google para ter um apelido fixo.' };
+    await u.getIdToken(true);
+    const cur = (await N.db.ref('nicks/' + u.uid).once('value')).val() || {};
+    if (cur.n !== n || cur.k !== k) {
+      const own = (await N.db.ref('nickIdx/' + k).once('value')).val(); if (own && own !== u.uid) throw { message: 'O apelido "' + n + '" já é de outra pessoa. Escolha outro.' };
+      const up = {}; up['nickIdx/' + k] = u.uid; up['nicks/' + u.uid] = { n, k, t: firebase.database.ServerValue.TIMESTAMP }; if (cur.k && cur.k !== k) up['nickIdx/' + cur.k] = null;
+      try { await N.db.ref().update(up); } catch (e) { throw { message: /permission/i.test(e.code + e.message) ? 'Não consegui reservar esse apelido (pode já ser de outra pessoa).' : 'Não consegui salvar o apelido (' + (e.code || e.message) + ').' }; } }
+    NK.uid = u.uid; NK.n = n; NK.k = k; NK.editing = false; NK.names[u.uid] = n; nkSave(); NK.ui(); };
+  NK.nameOf = uid => {   // apelido atual de quem tem um recorde (busca uma vez e guarda)
+    if (!uid) return ''; if (NK.names[uid] !== undefined) return NK.names[uid]; NK.names[uid] = '';
+    if (N.db) N.db.ref('nicks/' + uid + '/n').once('value').then(s => { NK.names[uid] = s.val() ? String(s.val()) : ''; }).catch(() => {});
+    return ''; };
   { const lb = document.getElementById('lobbyCloud');
     if (lb) { lb.addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (!b) return; const k = b.dataset.cl;
         if (k === 'google') CL.google(); else if (k === 'use') { lb.classList.toggle('using'); if (lb.classList.contains('using')) lb.querySelector('.lcode').focus(); }
         else if (k === 'go') CL.useCode(lb.querySelector('.lcode').value); });
       lb.querySelector('.lcode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') CL.useCode(e.target.value); }); } }
-  { const go = () => { clUi(); if (CL.mode) setTimeout(CL.sync, 1500); }; if (document.readyState === 'complete') setTimeout(go, 0); else window.addEventListener('load', go); }   // o motor roda depois do load
+  { const go = () => { clUi(); NK.ui(); if (CL.mode) setTimeout(CL.sync, 1500); if (CL.mode === 'google') setTimeout(NK.load, 1200); }; if (document.readyState === 'complete') setTimeout(go, 0); else window.addEventListener('load', go); }   // o motor roda depois do load
   N.worldEvent = ev => { if (N.W) N.W.child('e').set(Object.assign({ u: N.uid, t: Date.now() + N.offset }, ev)).catch(() => {}); };
   return N;
 })();
@@ -6321,27 +6385,30 @@ const FONT5 = (() => { const F = {}, D = {
   ':': '000010000010000', '-': '000000111000000', '.': '000000000000010', '?': '110001010000010' };
   for (const k in D) F[k] = D[k]; return F; })();
 const NETREC = { c: null, g: null, on: false, err: false };
-const recName = () => { const n = String(player.n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim(); return n || 'ANONIMO'; };
+const recClean = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim();
+const recAcc = () => { const NK = window.__net && window.__net.nick; return NK && NK.isAcc() && NK.n ? NK : null; };
+const recName = () => { const NK = recAcc(); if (NK) return recClean(NK.n) || 'JOGADOR'; const n = String(player.n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim(); return n || 'ANONIMO'; };
 function netRecInit() {   // liga o placar online na primeira vez que alguém chega perto de uma placa
   const N = window.__net; if (NETREC.on || !N || !N.ready || !window.FIREBASE_CONFIG) return; NETREC.on = true;
   N.ready().then(() => N.db.ref('recordes').on('value', sn => { const v = sn.val() || {}; for (const k of ['c', 'g']) NETREC[k] = v[k] && typeof v[k].v === 'number' ? v[k] : null; NETREC.ok = true; netRecPush(); },
     e => { NETREC.err = true; console.warn('recordes', e && e.code); })).catch(e => { NETREC.err = true; });
 }
 function netRecPush() {   // meu recorde é maior que o do bairro? sobe (a regra do banco só aceita se for maior mesmo)
-  const N = window.__net; if (!NETREC.on || NETREC.err || !N || !N.db || !N.uid) return;
+  const N = window.__net, NK = recAcc(); if (!NETREC.on || NETREC.err || !N || !N.db || !N.uid || !NK || NK.uid !== N.uid) return;   // só quem tem conta (apelido fixo) entra no placar do bairro
   for (const [k, mine] of [['c', BOLA.rec.s || 0], ['g', BOLA.rec.gs || 0]]) {
     const cur = NETREC[k]; if (!mine || (cur && cur.v >= mine) || NETREC['busy' + k]) continue; NETREC['busy' + k] = true;
-    N.db.ref('recordes/' + k).set({ v: mine, n: recName().slice(0, 16), u: N.uid, t: firebase.database.ServerValue.TIMESTAMP }).catch(() => {}).finally(() => { NETREC['busy' + k] = false; }); }
+    N.db.ref('recordes/' + k).set({ v: mine, n: String(NK.n).slice(0, 16), u: N.uid, t: firebase.database.ServerValue.TIMESTAMP }).catch(() => {}).finally(() => { NETREC['busy' + k] = false; }); }
 }
 function placaFrame(B) {
-  const YEL = hex('#ffd84a'), WHT = hex('#f2f4f6'), GRN = hex('#7be38a'), PANEL = hex('#14181f'), RIM = hex('#3b4350'), POST = hex('#5b636e');
+  const CYA = hex('#7fd6ff'), YEL = hex('#ffd84a'), WHT = hex('#f2f4f6'), GRN = hex('#7be38a'), PANEL = hex('#14181f'), RIM = hex('#3b4350'), POST = hex('#5b636e');
   for (const P0 of BOLA_PLACAS) {
     const d = Math.hypot(P0.x - player.x, P0.z - player.z); if (d > 90) continue; netRecInit();
-    const rows = [], name = r => r ? String(r.n || '?').toUpperCase().slice(0, 9) : '', bairro = r => r ? 'BAIRRO ' + r.v + ' ' + name(r) : NETREC.ok && !NETREC.err ? 'BAIRRO --' : NETREC.on && !NETREC.err ? 'BAIRRO ...' : 'BAIRRO --';
+    const rows = [], name = r => { const NK = window.__net && window.__net.nick, live = NK && r && r.u ? NK.nameOf(r.u) : ''; return r ? recClean(live || r.n || '?').slice(0, 9) : ''; }, bairro = r => r ? 'BAIRRO ' + r.v + ' ' + name(r) : NETREC.ok && !NETREC.err ? 'BAIRRO --' : NETREC.on && !NETREC.err ? 'BAIRRO ...' : 'BAIRRO --';
     for (const k of P0.cats) { const mine = k === 'c' ? BOLA.rec.s || 0 : BOLA.rec.gs || 0, best = NETREC[k];
       rows.push([k === 'c' ? 'CESTAS SEGUIDAS' : 'GOLS SEGUIDOS', YEL]);
-      rows.push([bairro(!NETREC.ok || NETREC.err ? null : best && (!mine || best.v >= mine) ? best : (mine ? { v: mine, n: recName() } : best)), WHT]);
+      rows.push([bairro(!NETREC.ok || NETREC.err ? null : best && (!mine || best.v >= mine) || !recAcc() ? best : (mine ? { v: mine, n: recName() } : best)), WHT]);
       rows.push(['SEU ' + mine + (k === 'c' ? (BOLA.streak ? '  AGORA ' + BOLA.streak : '') : (BOLA.gstreak ? '  AGORA ' + BOLA.gstreak : '')), GRN]); }
+    if (!recAcc() && window.FIREBASE_CONFIG) { rows.push(['ENTRE COM GOOGLE', CYA]); rows.push(['PARA APARECER AQUI', CYA]); }
     const px = 0.05, lh = 7 * px, Hh = rows.length * lh + 0.25, W = P0.W, y0 = surfAt(P0.x, P0.z), yb = y0 + 1.9, T = frame(P0.x, 0, P0.z, P0.a);
     for (const sd of [-1, 1]) box(B, T, sd * (W / 2 - 0.25) - 0.07, sd * (W / 2 - 0.25) + 0.07, y0 - 0.3, yb + 0.1, -0.12, 0.02, POST, POST);
     box(B, T, -W / 2 - 0.06, W / 2 + 0.06, yb - 0.06, yb + Hh + 0.06, -0.1, -0.02, RIM, RIM); box(B, T, -W / 2, W / 2, yb, yb + Hh, -0.02, 0.0, PANEL, PANEL);
@@ -6496,7 +6563,8 @@ function frame_() {
 
   // main pass
   gl.viewport(0, 0, cv.width, cv.height);
-  gl.clearColor(SKY.fog[0], SKY.fog[1], SKY.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const PORT = window.__portrait;   // só para gerar as prévias dos personagens (fundo magenta, sem cenário)
+  if (PORT) gl.clearColor(1, 0, 1, 1); else gl.clearColor(SKY.fog[0], SKY.fog[1], SKY.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   gl.useProgram(PM);
   gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uSVP, false, SVP);
@@ -6506,18 +6574,18 @@ function frame_() {
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
   gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC);
-  bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n);
+  if (!PORT) { bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n); }
   const vis = fogR[1] + 80;
   const fwx = -Math.sin(cam.yaw), fwz = -Math.cos(cam.yaw);
-  for (const c of meshes) {
+  if (!PORT) for (const c of meshes) {
     const b = c.bb, nx = Math.max(b[0], Math.min(eye[0], b[3])), nz = Math.max(b[2], Math.min(eye[2], b[5]));
     if (Math.hypot(nx - eye[0], nz - eye[2]) > vis) continue;
     if (!boxVisible(VP, b)) continue;
     bindMain(c.m); gl.drawArrays(gl.TRIANGLES, 0, c.m.n);
   }
   bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n);
-  if (skyMB.n) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
-  bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n);
+  if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
+  if (!PORT) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
 
   // labels
   for (const p of POIS) {

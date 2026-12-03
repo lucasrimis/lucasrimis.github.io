@@ -37,7 +37,7 @@ self.addEventListener("fetch", e => {
     return;
   }
   // fotos do bairro e sons gravados: baixa só quando o jogo pede (chegando perto) e guarda para abrir sem internet depois
-  if (url.origin === self.location.origin && (url.pathname.includes("/fotos/") || url.pathname.includes("/sons/") || url.pathname.endsWith(".jpg"))) {
+  if (url.origin === self.location.origin && (url.pathname.includes("/fotos/") || url.pathname.includes("/sons/") || url.pathname.includes("/personagens/") || url.pathname.endsWith(".jpg"))) {
     e.respondWith(caches.open(FOTOS).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }

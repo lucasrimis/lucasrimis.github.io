@@ -224,7 +224,21 @@
   #chatBox{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:none;gap:6px;width:min(520px,92vw);z-index:6}
   #chatBox input{flex:1;font-family:'VT323',monospace;font-size:22px;padding:6px 10px;border:3px solid #0d1018;background:#fffbea}
   #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,24,.55);z-index:8}
-  #lobby .box{width:min(380px,90vw);padding:18px 20px}
+  #lobby .box{width:min(380px,90vw);padding:18px 20px;max-height:94vh;max-height:94dvh;overflow-y:auto;box-sizing:border-box}
+  #lobby .nickrow{display:flex;gap:6px}
+  #lobby .nickrow input{flex:1;min-width:0}
+  #lobby .nickrow input[readonly]{background:#e8eef9;color:#1a1f2e;cursor:default}
+  #nickEdit{flex:0 0 auto;font-size:11px;padding:0 10px}
+  #nickNote{font-size:16px;color:#b9c6dd;line-height:1.1;margin-top:4px}
+  #nickNote:empty{display:none}
+  #charPick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  #charPick .ch{border:3px solid #0d1018;background:linear-gradient(#9cc6ea,#d8ecfa);padding:2px 0 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;font-family:'VT323',monospace;font-size:17px;color:#1a1f2e}
+  #charPick .ch .spr{width:54px;height:72px;background-size:800% 100%;background-repeat:no-repeat;background-position:0 0;image-rendering:pixelated}
+  #charPick .ch span{display:block;width:100%;text-align:center;background:#0d1018;color:#e6eefc;line-height:1.1}
+  #charPick .ch.on{outline:3px solid #ffd84a}
+  #charPick .ch.on span{background:#ffd84a;color:#1a1f2e}
+  #charPick .ch.on .spr{animation:chspin 1.6s steps(8) infinite}
+  @keyframes chspin{from{background-position:0 0}to{background-position:-432px 0}}
   #lobby .t{font-family:'Silkscreen',monospace;font-size:20px;color:#ffd84a;text-shadow:2px 2px 0 #000}
   #lobby .s{font-family:'Silkscreen',monospace;font-size:10px;color:#9fb0cc;margin-bottom:12px}
   #lobby label{display:block;font-family:'Silkscreen',monospace;font-size:11px;color:#ffd84a;margin:10px 0 4px}
@@ -353,8 +367,10 @@
 <div id="chatBox"><button class="tbtn" id="chatHistBtn" title="Histórico">☰</button><input id="chatIn" maxlength="120" placeholder="Fale algo… (Enter envia)" autocomplete="off"><button class="tbtn" id="chatSend">ENVIAR</button></div>
 <div id="lobby"><div class="panel box">
   <div class="t">MORADA DA COLINA</div><div class="s">RESENDE · RJ · PIXEL 3D</div>
-  <label>SEU NOME</label><input id="lobbyName" maxlength="16" placeholder="Ex.: Lucas" autocomplete="off">
-  <label>COR DA CAMISA</label><div id="lobbySwatches"></div>
+  <label id="lobbyNameLbl">SEU NOME</label><div class="nickrow"><input id="lobbyName" maxlength="16" placeholder="Ex.: Lucas" autocomplete="off"><button class="tbtn" id="nickEdit" style="display:none">TROCAR</button></div>
+  <div id="nickNote"></div>
+  <label>PERSONAGEM</label><div id="charPick"></div>
+  <div id="shirtWrap"><label>COR DA CAMISA</label><div id="lobbySwatches"></div></div>
   <div id="lobbyMain">
   <div class="row"><button class="tbtn big" id="btnOnline">PASSEAR ONLINE</button><button class="tbtn big alt" id="btnSolo">JOGAR SOZINHO</button></div>
   <div class="row"><button class="tbtn big hunt" id="btnHunt">🎭 ESCONDE-ESCONDE</button></div>
