@@ -410,9 +410,9 @@ const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_AN
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
 const BOLA_SITES = [], BOLA_PLACAS = [];
 // placar de recordes em dois postes, de frente para a quadra/campo (f = 1: virado para +b, -1: para -b). cats: 'c' cestas seguidas, 'g' gols seguidos
-function placaAdd(S, u, b, f, cats) { const W = 4.2, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
+function placaAdd(S, u, b, f, cats, yb) { const W = 4.6, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
   for (const sd of [-1, 1]) maskCircle(x + ax[0] * sd * (W / 2 - 0.25), z + ax[1] * sd * (W / 2 - 0.25), 0.16);
-  BOLA_PLACAS.push({ x, z, a, W, cats }); }
+  BOLA_PLACAS.push({ x, z, a, W, cats, yb: yb || 2.2 }); }
 { const inside = (x, z, m) => { const [u, b] = aedbLoc(x, z); if (b < -1 || u < 4) return false;
     return (u < 28 + m && b < 48 + m) || (u > 26 - m && u < 150 && b < 114 + m && u < 150 - (b > 92 ? (b - 92) * 0.9 : 0)); };
   W.houses = W.houses.filter(h => !inside(h[0], h[1], 2));
@@ -2453,7 +2453,7 @@ for (const a of W.areas) if (a.t === 'island') {
       goals: [{ ue: 158, sg: 1, back: 157.05, bm: 15, half: 1.5, h: 2.0, y: yC + 0.15 }, { ue: 179, sg: -1, back: 179.95, bm: 15, half: 1.5, h: 2.0, y: yC + 0.15 },
               { ue: 92.9, sg: 1, back: 91.8, bm: 17, half: 1.6, h: 2.0, y: yF + 0.07 }, { ue: 139.1, sg: -1, back: 140.2, bm: 17, half: 1.6, h: 2.0, y: yF + 0.07 }] };
     BOLA_SITES.push(bolaSite(AEDB_O[0], AEDB_O[1], AEDB_ANG, { hoops: AEDB_SPORT.hoops, goals: AEDB_SPORT.goals, balls: [['bb', 163, 10], ['fs', 168.5, 15], ['fs', 116, 17]], box: [4, 192, -1, 116], near: [-20, 210, -20, 130] }));
-    placaAdd(BOLA_SITES[BOLA_SITES.length - 1], 168.5, 25.4, -1, ['c', 'g']); placaAdd(BOLA_SITES[BOLA_SITES.length - 1], 116, 29.4, -1, ['g']); }
+    placaAdd(BOLA_SITES[BOLA_SITES.length - 1], 168.5, 25.4, -1, ['c', 'g'], 3.1); placaAdd(BOLA_SITES[BOLA_SITES.length - 1], 116, 29.4, -1, ['g']); }
   // campo de futebol de grama no gramado da frente, onde ficava a quadra
   { const u0 = 92, u1 = 140, b0 = 6, b1 = 28, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), LN = hex('#eef2ea');
     for (let k = 0; k < 8; k++) ground(u0 + (u1 - u0) * k / 8, u0 + (u1 - u0) * (k + 1) / 8, b0, b1, 0.07, k % 2 ? hex('#5f9c41') : hex('#6cab4a'));   // faixas da grama cortada
@@ -6801,17 +6801,16 @@ function placaFrame(B) {
   const CYA = hex('#7fd6ff'), YEL = hex('#ffd84a'), WHT = hex('#f2f4f6'), GRN = hex('#7be38a'), PANEL = hex('#14181f'), RIM = hex('#3b4350'), POST = hex('#5b636e');
   for (const P0 of BOLA_PLACAS) {
     const d = Math.hypot(P0.x - player.x, P0.z - player.z); if (d > 90) continue; netRecInit();
-    const rows = [], name = r => { const NK = window.__net && window.__net.nick, live = NK && r && r.u ? NK.nameOf(r.u) : ''; return r ? recClean(live || r.n || '?').slice(0, 9) : ''; }, bairro = r => r ? 'BAIRRO ' + r.v + ' ' + name(r) : NETREC.ok && !NETREC.err ? 'BAIRRO --' : NETREC.on && !NETREC.err ? 'BAIRRO ...' : 'BAIRRO --';
-    for (const k of P0.cats) { const mine = k === 'c' ? BOLA.rec.s || 0 : BOLA.rec.gs || 0, best = NETREC[k];
+    const rows = [], name = r => { const NK = window.__net && window.__net.nick, live = NK && r && r.u ? NK.nameOf(r.u) : ''; return r ? recClean(live || r.n || '?').slice(0, 10) : ''; };
+    for (const k of P0.cats) { const mine = k === 'c' ? BOLA.rec.s || 0 : BOLA.rec.gs || 0, on = NETREC.ok && !NETREC.err;
+      const best = on ? (NETREC[k] && (!mine || NETREC[k].v >= mine) || !recAcc() ? NETREC[k] : { v: mine, n: recName() }) : null;   // meu recorde ainda subindo: já mostra
       rows.push([k === 'c' ? 'CESTAS SEGUIDAS' : 'GOLS SEGUIDOS', YEL]);
-      rows.push([bairro(!NETREC.ok || NETREC.err ? null : best && (!mine || best.v >= mine) || !recAcc() ? best : (mine ? { v: mine, n: recName() } : best)), WHT]);
-      rows.push(['SEU ' + mine + (k === 'c' ? (BOLA.streak ? '  AGORA ' + BOLA.streak : '') : (BOLA.gstreak ? '  AGORA ' + BOLA.gstreak : '')), GRN]); }
-    if (!recAcc() && window.FIREBASE_CONFIG) { rows.push(['ENTRE COM GOOGLE', CYA]); rows.push(['PARA APARECER AQUI', CYA]); }
-    const px = 0.05, lh = 7 * px, Hh = rows.length * lh + 0.25, W = P0.W, y0 = surfAt(P0.x, P0.z), yb = y0 + 1.9, T = frame(P0.x, 0, P0.z, P0.a);
+      rows.push([best ? best.v + '  ' + name(best) : on ? 'SEM RECORDE' : '--', WHT]); }
+    const px = 0.07, lh = 7.5 * px, Hh = rows.length * lh + 0.3, W = P0.W, y0 = surfAt(P0.x, P0.z), yb = y0 + P0.yb, T = frame(P0.x, 0, P0.z, P0.a);
     for (const sd of [-1, 1]) box(B, T, sd * (W / 2 - 0.25) - 0.07, sd * (W / 2 - 0.25) + 0.07, y0 - 0.3, yb + 0.1, -0.12, 0.02, POST, POST);
     box(B, T, -W / 2 - 0.06, W / 2 + 0.06, yb - 0.06, yb + Hh + 0.06, -0.1, -0.02, RIM, RIM); box(B, T, -W / 2, W / 2, yb, yb + Hh, -0.02, 0.0, PANEL, PANEL);
     if (d > 45) continue;   // de longe só a placa
-    rows.forEach(([txt, col], ri) => { const n = txt.length, u0 = -n * 4 * px / 2 + px / 2, yt = yb + Hh - 0.125 - ri * lh;
+    rows.forEach(([txt, col], ri) => { const n = txt.length, u0 = -n * 4 * px / 2 + px / 2, yt = yb + Hh - 0.15 - ri * lh;
       for (let i = 0; i < n; i++) { const g = FONT5[txt[i]]; if (!g) continue;
         for (let q = 0; q < 15; q++) if (g[q] === '1') { const cx = u0 + (i * 4 + q % 3) * px, cy = yt - Math.floor(q / 3) * px;
           B.quad(P(T, cx, cy - px * 0.9, 0.005), P(T, cx + px * 0.9, cy - px * 0.9, 0.005), P(T, cx + px * 0.9, cy, 0.005), P(T, cx, cy, 0.005), N(T, 0, 0, 1), col, F_PLAIN); } } });
@@ -7024,7 +7023,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203230940";
+  const BUILD = "v20261203232040";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
