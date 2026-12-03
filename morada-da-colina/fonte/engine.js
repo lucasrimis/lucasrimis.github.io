@@ -4141,6 +4141,7 @@ const FOTO_116B = 'fotos/quintal-116.jpg';
 const FOTO_PANTUFA = 'fotos/pantufa-1.jpg';
 const FOTO_PANTUFA2 = 'fotos/pantufa-2.jpg';
 const FOTO_LAYCA_FUNDOS = 'fotos/layca-fundos.jpg';
+const FOTO_AEDB_TIME = 'fotos/aedb-time.jpg', FOTO_AEDB_TURMA = 'fotos/aedb-turma.jpg', FOTO_AEDB_9ANO = 'fotos/aedb-9ano-2010.jpg';
 const PHOTOS = [
   { pos: [47.7, 56.15], src: FOTO_MOLECADA, caption: 'Neste local aconteceu o último pique‑esconde da molecada.' },   // calçada da R. João Manoel M. Guedes Maneco, em frente à grade verde
   { pos: [-208.2, 515.2], src: FOTO_MORRO, caption: '' },   // no alto do morro, ao lado da fita entre as árvores
@@ -4154,13 +4155,18 @@ const PHOTOS = [
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 0.6, v = 22.5; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '' },   // quintal da casa 116, atrás do sobrado
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 12, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA, caption: '' },   // quintal da frente da casa 389 (casa da Pantufa), logo depois do portão de madeira, longe do cantinho onde ela dorme
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 8.2, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA2, caption: '' },   // segunda foto no quintal da frente da casa 389, no meio, entre a porta e o portão
+  // AEDB: na frente das colunas do pórtico (o 9º ano de 2010 foi tirado bem ali)
+  { pos: aedbWorld(66.5, 35.4), src: FOTO_AEDB_TIME, caption: '' },
+  { pos: aedbWorld(74, 35.4), src: FOTO_AEDB_9ANO, caption: '' },
+  { pos: aedbWorld(81.5, 35.4), src: FOTO_AEDB_TURMA, caption: '' },
 ].filter(o => o.pos).map(o => Object.assign(o, { near: false, px: null }));
 // pistas do álbum para cada foto ainda escondida
 { const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
     'praca.jpg': 'na pracinha redonda do alto do bairro, perto do banco', 'sobrado-layca.jpg': 'no terreno do sobrado da Layca, perto das fitas', 'carro.jpg': 'na calçada da frente da casa da Layca',
     'pao-de-queijo.jpg': 'no jardim da frente do sobrado da Layca (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa 116, à direita do portão',
     'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'atrás da casa 116, no quintal', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
-    'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão' };
+    'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão',
+    'aedb-time.jpg': 'na AEDB, em frente às colunas do prédio principal', 'aedb-9ano-2010.jpg': 'na AEDB, bem no meio do pórtico de colunas', 'aedb-turma.jpg': 'na AEDB, ao lado do pórtico de colunas' };
   for (const o of PHOTOS) o.hint = H[String(o.src).split('/').pop()] || ''; }
 const PH = { open: false, cur: null };
 const thumb = (src, cb) => { const im = new Image(); im.onload = () => { const land = im.width > im.height, w = land ? 16 : 12, h = land ? 12 : 16, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);

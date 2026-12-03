@@ -1,5 +1,5 @@
 // Morada da Colina: abre mesmo sem internet depois da primeira visita (modo sozinho).
-const CACHE = "morada-v20261203130112";
+const CACHE = "morada-v20261203131541";
 const FOTOS = "morada-fotos";   // fotos e verso: guardadas uma vez, não são apagadas a cada versão nova
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
