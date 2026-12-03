@@ -2005,7 +2005,22 @@ for (const a of W.areas) if (a.t === 'island') {
   { const u0 = 156, u1 = 181, b0 = 6, b1 = 24, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), YE = hex('#e3bd2e');
     ground(u0, u1, b0, b1, 0.13, hex('#4e7fa8')); ground(u0 + 2, u1 - 2, b0 + 2, b1 - 2, 0.145, hex('#5d8fb8'));
     for (const [a0, a1, c0, c1] of [[u0 + 2, u1 - 2, b0 + 2, b0 + 2.1], [u0 + 2, u1 - 2, b1 - 2.1, b1 - 2], [u0 + 2, u0 + 2.1, b0 + 2, b1 - 2], [u1 - 2.1, u1 - 2, b0 + 2, b1 - 2], [um - 0.05, um + 0.05, b0 + 2, b1 - 2]]) box(Bk, T, a0, a1, y + 0.15, y + 0.16, c0, c1, WHITE, WHITE);
-    for (const u of [u0 + 2.5, u1 - 2.5]) { box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, bm - 1.2, bm - 1.1, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, bm + 1.1, bm + 1.2, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y + 2.0, y + 2.1, bm - 1.2, bm + 1.2, WHITE, WHITE); }
+    // gols de futsal (3 m × 2 m) na linha de fundo, com rede para fora; área de meta em meia-lua e marca do pênalti
+    for (const [ue, sg] of [[u0 + 2, 1], [u1 - 2, -1]]) {
+      const RD = hex('#d23a2e'), NT = hex('#e9ecef'), back = ue - sg * 0.95, yy = y + 0.15;
+      for (const bb of [bm - 1.5, bm + 1.5]) for (let s = 0; s < 4; s++) box(Bk, T, ue - 0.06, ue + 0.06, yy + s * 0.5, yy + s * 0.5 + 0.5, bb - 0.06, bb + 0.06, s % 2 ? RD : WHITE, s % 2 ? RD : WHITE);   // traves listradas
+      for (let s = 0; s < 6; s++) box(Bk, T, ue - 0.06, ue + 0.06, yy + 1.94, yy + 2.06, bm - 1.56 + s * 0.52, bm - 1.04 + s * 0.52, s % 2 ? RD : WHITE, s % 2 ? RD : WHITE);   // travessão
+      const BAR = (a0, a1, h0, h1, c0, c1) => { const A = W2(a0, c0), Z = W2(a1, c1); beam(Bk, [A[0], yy + h0, A[1]], [Z[0], yy + h1, Z[1]], 0.025, NT); };
+      for (const bb of [bm - 1.5, bm + 1.5]) { BAR(ue, back, 2.0, 1.1, bb, bb); BAR(back, back, 1.1, 0, bb, bb); BAR(ue, back, 0.02, 0.02, bb, bb); }   // armação da rede
+      BAR(back, back, 1.1, 1.1, bm - 1.5, bm + 1.5); BAR(back, back, 0.02, 0.02, bm - 1.5, bm + 1.5);
+      for (let q = 1; q < 10; q++) { const bb = bm - 1.5 + 3 * q / 10; BAR(ue, back, 2.0, 1.1, bb, bb); BAR(back, back, 1.1, 0.02, bb, bb); }      // rede: fios do teto e do fundo
+      for (let q = 1; q < 5; q++) { const h = 2.0 * q / 5; for (const bb of [bm - 1.5, bm + 1.5]) BAR(ue, back, h, Math.min(h, 1.1), bb, bb); BAR(back, back, Math.min(h, 1.1) * 0.999, Math.min(h, 1.1), bm - 1.5, bm + 1.5); }
+      maskRect(T, Math.min(ue, back) - 0.06, Math.max(ue, back) + 0.06, bm - 1.62, bm - 1.42); maskRect(T, Math.min(ue, back) - 0.06, Math.max(ue, back) + 0.06, bm + 1.42, bm + 1.62);
+      maskRect(T, Math.min(back, back - sg * 0.1), Math.max(back, back - sg * 0.1), bm - 1.6, bm + 1.6);
+      // meia-lua da área (raio 4 m) e marca do pênalti
+      for (let q = 0; q < 64; q++) { const t = -Math.PI / 2 + Math.PI * q / 63, uu = ue + sg * Math.cos(t) * 4, bb = bm + Math.sin(t) * 4; box(Bk, T, uu - 0.11, uu + 0.11, y + 0.15, y + 0.16, bb - 0.11, bb + 0.11, WHITE, WHITE); }
+      box(Bk, T, ue + sg * 5 - 0.1, ue + sg * 5 + 0.1, y + 0.15, y + 0.16, bm - 0.1, bm + 0.1, WHITE, WHITE);
+    }
     for (let t = 0; t <= 1.001; t += 1 / 8) for (const ba of [b0, b1]) { const ua = u0 + (u1 - u0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); }
     for (let t = 0; t <= 1.001; t += 1 / 5) for (const ua of [u0, u1]) { const ba = b0 + (b1 - b0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); }
     const gm = (u1 - u0) / 2, GAP = [[gm - 0.8, gm + 0.8]];   // entradas no meio das duas laterais compridas (1,6 m: passa um jogador)
