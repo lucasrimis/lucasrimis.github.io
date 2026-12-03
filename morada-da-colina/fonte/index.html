@@ -772,17 +772,21 @@ POIS.push({ n: 'Morada da Colina', x: W.label[0], z: W.label[1], y: 26, big: tru
 
 // ---------------- roads (draped on the terrain) ----------------
 const SEGS = [];
-function strip(B, pts, half, off, col, fl, lat, hf, skirt) {
+function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
   lat = lat || 1; hf = hf || roadY;
+  const cutT = (L, a, ux, uz, nx, nz, o) => { const sx = a[0] + nx * o, sz = a[1] + nz * o, den = ux * L.d[1] - uz * L.d[0]; if (Math.abs(den) < 0.15) return null; return ((L.p[0] - sx) * L.d[1] - (L.p[1] - sz) * L.d[0]) / den; };   // onde a borda lateral cruza a linha de corte
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
     if (l < 0.01) continue;
     const ux = dx / l, uz = dz / l, nx = -uz, nz = ux, n = Math.max(1, Math.ceil(l / 2.5));
+    const c0 = ends && ends.cut[0] && i === 0 ? ends.cut[0] : null, c1 = ends && ends.cut[1] && i === pts.length - 2 ? ends.cut[1] : null;
     for (let k = 0; k < n; k++) {
       const t0 = l * k / n, t1 = l * (k + 1) / n;
       for (let q = 0; q < lat; q++) {
         const o0 = -half + 2 * half * q / lat, o1 = -half + 2 * half * (q + 1) / lat;
-        const V = (t, o) => { const x = a[0] + ux * t + nx * o, z = a[1] + uz * t + nz * o; return [x, hf(x, z) + off, z]; };
+        const V = (t, o) => { if (k === 0 && t === t0 && c0) { const tc = cutT(c0, a, ux, uz, nx, nz, o); if (tc !== null) t = Math.max(-half, Math.min(l * 0.9, tc)); }
+          if (k === n - 1 && t === t1 && c1) { const tc = cutT(c1, a, ux, uz, nx, nz, o); if (tc !== null) t = Math.min(l + half, Math.max(l * 0.1, tc)); }
+          const x = a[0] + ux * t + nx * o, z = a[1] + uz * t + nz * o; return [x, hf(x, z) + off, z]; };
         B.quad(V(t0, o1), V(t1, o1), V(t1, o0), V(t0, o0), UP, col, fl);
       }
       if (skirt) for (const sgn of [-1, 1]) {
@@ -793,6 +797,7 @@ function strip(B, pts, half, off, col, fl, lat, hf, skirt) {
     }
   }
   for (let i = 0; i < pts.length; i++) {
+    if (ends && ((i === 0 && !ends.cap[0]) || (i === pts.length - 1 && !ends.cap[1]))) continue;
     const [x, z] = pts[i], seg = 12, c = [x, hf(x, z) + off, z];
     for (let k = 0; k < seg; k++) {
       const a0 = k / seg * Math.PI * 2, a1 = (k + 1) / seg * Math.PI * 2;
@@ -831,22 +836,59 @@ function trim(pts, d0, d1) {
   return out;
 }
 const ROUTES = [];
+// pedaços de rua (≤70 m; ruas reais ≤15 m) e se cada um é de paralelepípedo
+const PIECES = new Map();
 for (const r of W.roads) {
-  const pts = r.pts;
-  const pieces = [[pts[0]]];
-  let acc = 0;
+  const pts = r.pts, pieces = [[pts[0]]]; let acc = 0;
   for (let i = 1; i < pts.length; i++) {
     acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     pieces[pieces.length - 1].push(pts[i]);
     if ((acc > 70 || (r.real && acc > 15)) && i < pts.length - 1) { pieces.push([pts[i]]); acc = 0; }
   }
-  for (const pc of pieces) {
-    const [cx, cz] = centroid(pc);
+  PIECES.set(r, pieces.map(pc => { const [cx, cz] = centroid(pc); return { pts: pc, cx, cz, pv: r.t !== 'footway' && !r.dirt && !!(r.pave || (r.real && (W.paveZones || []).some(([zx, zz, zr]) => Math.hypot(cx - zx, cz - zz) < zr))), ends: null }; }));
+}
+// junções asfalto × paralelepípedo: quem passa direto manda; quem chega é cortado reto na borda dele, sem o "disco" da ponta, com uma faixa de concreto na emenda
+const JOINT_BANDS = [];
+{
+  const key = p => p[0].toFixed(1) + ',' + p[1].toFixed(1), at = new Map();
+  for (const [r, P] of PIECES) { if (r.t === 'footway' || r.dirt) continue;
+    P.forEach(pc => pc.pts.forEach((p, i) => { const k = key(p); if (!at.has(k)) at.set(k, []); at.get(k).push({ r, pc, i, end: i === 0 ? 0 : i === pc.pts.length - 1 ? 1 : -1 }); })); }
+  const dirAt = (pc, i) => { const P = pc.pts, a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
+  const outDir = e => { const P = e.pc.pts, a = P[e.i], b = P[e.end === 0 ? 1 : P.length - 2], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
+  const E_ = pc => pc.ends || (pc.ends = { cap: [true, true], cut: [null, null] });
+  for (const L of at.values()) {
+    if (!(L.some(e => e.pc.pv) && L.some(e => !e.pc.pv))) continue;
+    const J = L[0].pc.pts[L[0].i], by = new Map();
+    for (const e of L) { if (!by.has(e.r)) by.set(e.r, []); by.get(e.r).push(e); }
+    const thruR = [...by.keys()].filter(r => by.get(r).some(e => e.end === -1) || by.get(r).length >= 2);   // ruas que passam direto por aqui
+    // 1) a própria rua troca de piso aqui: emenda reta, perpendicular, sem discos
+    for (const r of thruR) { const es = by.get(r).filter(e => e.end !== -1); if (es.length < 2 || !(es.some(e => e.pc.pv) && es.some(e => !e.pc.pv))) continue;
+      const o = outDir(es.find(e => e.pc.pv)), nrm = [-o[1], o[0]];
+      for (const e of es) { E_(e.pc).cap[e.end] = false; e.pc.ends.cut[e.end] = { p: J, d: nrm }; JOINT_BANDS.push({ p: J, d: nrm, o: outDir(e), h: r.h, side: true }); } }
+    // 2) uma rua que chega numa rua de outro piso que passa direto: corta reto na borda dela
+    const main = thruR.filter(r => { const es = by.get(r); return es.every(e => e.pc.pv === es[0].pc.pv); }).sort((a, b) => b.h - a.h)[0]
+      || (thruR.length ? null : [...by.keys()].find(r => by.get(r).some(e => !e.pc.pv)));   // ninguém passa direto: o asfalto manda
+    if (!main) continue;
+    const mE = by.get(main), mSurf = mE[0].pc.pv, hD = main.h;
+    let dD; { const f = mE.find(e => e.end === -1); if (f) dD = dirAt(f.pc, f.i); else if (mE.length >= 2) { const a = outDir(mE[0]), b = outDir(mE[1]), x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; dD = [x / l, z / l]; } else { const a = outDir(mE[0]); dD = a; } }
+    const nD = [-dD[1], dD[0]];
+    for (const [r, es] of by) { if (r === main || thruR.includes(r)) continue;
+      for (const e of es) { if (e.end === -1 || e.pc.pv === mSurf) continue;
+        const o = outDir(e), sg = Math.sign(o[0] * nD[0] + o[1] * nD[1]) || 1;
+        if (Math.abs(o[0] * nD[0] + o[1] * nD[1]) < 0.3) continue;   // chega quase paralelo: deixa como está
+        E_(e.pc).cap[e.end] = false; e.pc.ends.cut[e.end] = { p: [J[0] + nD[0] * sg * (hD - 0.02), J[1] + nD[1] * sg * (hD - 0.02)], d: dD };
+        JOINT_BANDS.push({ p: [J[0] + nD[0] * sg * hD, J[1] + nD[1] * sg * hD], d: dD, o, h: r.h, hD, cross: true }); } }
+  }
+}
+for (const r of W.roads) {
+  const pts = r.pts;
+  for (const pc0 of PIECES.get(r)) {
+    const pc = pc0.pts, cx = pc0.cx, cz = pc0.cz;
     const B = chunkB(cx, cz);
     if (r.t === 'footway') { strip(B, pc, r.h, 0.03, C.path, F_TEX, 1, null, 0.5); continue; }
     if (r.sw > 0) { strip(B, pc, r.h + r.sw, 0.06, C.walk, F_TEX, 1, null, 0.9); strip(B, pc, r.h + 0.25, 0.12, C.curb, F_PLAIN); }
-    const pv = r.pave || (r.real && (W.paveZones || []).some(([zx, zz, zr]) => Math.hypot(cx - zx, cz - zz) < zr));
-    strip(B, pc, r.h, 0.18, pv ? hex('#8f8c84') : r.dirt ? C.dirt : (r.t === 'secondary' ? C.asphalt : r.real ? hex('#5a5b62') : C.asphalt2), pv ? F_PAVE : F_TEX, 1, null, r.sw > 0 ? 0 : 0.9);
+    const pv = pc0.pv;
+    strip(B, pc, r.h, pv ? 0.165 : 0.18, pv ? hex('#8f8c84') : r.dirt ? C.dirt : (r.t === 'secondary' ? C.asphalt : r.real ? hex('#5a5b62') : C.asphalt2), pv ? F_PAVE : F_TEX, 1, null, r.sw > 0 ? 0 : 0.9, pc0.ends);
   }
   if (r.cl && !r.dirt) { const tp = trim(pts, 7, 7); if (tp) { const [cx, cz] = centroid(tp); dashed(chunkB(cx, cz), tp, 0, 0.24, 0.08, 1e9, 0, C.yline); } }
   if (!r.dirt && !r.ring && !r.pave && !r.real) {
@@ -863,6 +905,16 @@ for (const r of W.roads) {
   if ((r.t === 'residential' || r.t === 'secondary' || r.t === 'living_street') && len > 60 && !r.ring) ROUTES.push({ pts, len, h: r.h, t: r.t });
 }
 
+// faixa de concreto na emenda asfalto × paralelepípedo (como a guia que fica entre os dois pisos)
+for (const j of JOINT_BANDS) {
+  const B = chunkB(j.p[0], j.p[1]), d = j.d, o = j.o, CON = hex('#b7b2a6'), CON2 = hex('#aba69a');
+  let n = [-d[1], d[0]]; if (o[0] * n[0] + o[1] * n[1] < 0) n = [-n[0], -n[1]];   // n aponta para o lado da rua que chega
+  const den = Math.max(0.3, o[0] * n[0] + o[1] * n[1]), m = (o[0] * d[0] + o[1] * d[1]) / den, half = j.h / den, sc = j.cross ? m * j.hD : 0;
+  const W0 = 0, W1 = j.cross ? 0.32 : 0.16;
+  const Q = (s, w) => { const x = j.p[0] + d[0] * (sc + s + m * w) + n[0] * w, z = j.p[1] + d[1] * (sc + s + m * w) + n[1] * w; return [x, roadY(x, z) + 0.19, z]; };
+  for (let k = 0; k < 6; k++) { const s0 = -half + 2 * half * k / 6, s1 = -half + 2 * half * (k + 1) / 6;
+    B.quad(Q(s0, W0), Q(s1, W0), Q(s1, W1), Q(s0, W1), UP, k % 2 ? CON : CON2, F_TEX); }
+}
 // ---------------- creek (riacho) ----------------
 if (CREEK) {
   const cp = trim(CREEK, 22, 22);
@@ -6289,7 +6341,7 @@ window.__game = { botico: () => BOTICO, floorAt: (x, z) => floorAt(x, z), player
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203095700";
+  const BUILD = "v20261203101138";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
