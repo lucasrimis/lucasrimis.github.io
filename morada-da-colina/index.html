@@ -2362,22 +2362,37 @@ for (const a of W.areas) if (a.t === 'island') {
     mask(P0 - 0.5, P1 + 0.5, b0 - 1.3, b1);
     POIS.push({ n: 'AEDB · Dom Bosco', x: W2(uc, b0)[0], z: W2(uc, b0)[1], y: 12 }); }
   // jardins internos: palmeiras e arvoretas
-  for (const [u, b] of [[52, 62], [60, 74], [68, 86], [54, 92], [70, 64], [100, 60], [108, 84]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], u % 2 ? 3 : 1, 0.9, true); }
+  for (const [u, b] of [[52, 62], [60, 74], [68, 86], [54, 92], [70, 64], [102, 96], [108, 84]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], u % 2 ? 3 : 1, 0.9, true); }
   // árvores do gramado da frente e da fileira junto à R. Um (satélite)
-  for (const [u, b, k, sc] of [[30, 16, 2, 1.1], [50, 6, 2, 1.2], [56, 15, 1, 1], [90, 8, 2, 1.3], [98, 20, 1, 1.1], [112, 6, 2, 1.2], [126, 14, 1, 1], [140, 8, 2, 1.3], [156, 14, 1, 1.1], [168, 6, 2, 1.2],
+  for (const [u, b, k, sc] of [[30, 16, 2, 1.1], [50, 6, 2, 1.2], [56, 15, 1, 1], [88, 8, 2, 1.3], [88, 24, 1, 1.1], [144, 12, 1, 1], [144, 24, 2, 1.1], [156, 14, 1, 1.1], [168, 6, 2, 1.2],
     [146, 40, 1, 1], [148, 56, 2, 1.1], [146, 72, 1, 1], [128, 97, 2, 1], [20, 52, 1, 0.9], [4, 30, 3, 0.9]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], k, sc, true); }
-  // quadra poliesportiva no gramado da frente (cerca de tela com postes amarelos)
-  { const u0 = 104, u1 = 130, b0 = 10, b1 = 26, Bk = CB(117, 18), T = TT(0, 0), y = G(117, 18);
-    ground(u0, u1, b0, b1, 0.1, hex('#4e7fa8')); ground(u0 + 2, u1 - 2, b0 + 2, b1 - 2, 0.115, hex('#5d8fb8'));
-    for (const [a0, a1, c0, c1] of [[u0 + 2, u1 - 2, b0 + 2, b0 + 2.1], [u0 + 2, u1 - 2, b1 - 2.1, b1 - 2], [u0 + 2, u0 + 2.1, b0 + 2, b1 - 2], [u1 - 2.1, u1 - 2, b0 + 2, b1 - 2], [116.95, 117.05, b0 + 2, b1 - 2]]) box(Bk, T, a0, a1, y + 0.12, y + 0.13, c0, c1, WHITE, WHITE);
-    for (const u of [u0 + 2.5, u1 - 2.5]) { box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, 16.8, 16.9, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, 19.1, 19.2, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y + 2.0, y + 2.1, 16.8, 19.2, WHITE, WHITE); }
-    for (let t = 0; t <= 1.001; t += 1 / 8) for (const [ua, ba] of [[u0 + (u1 - u0) * t, b0], [u0 + (u1 - u0) * t, b1]]) box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, hex('#e3bd2e'), hex('#e3bd2e'));
-    for (let t = 0; t <= 1.001; t += 1 / 5) for (const ua of [u0, u1]) box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, b0 + (b1 - b0) * t - 0.07, b0 + (b1 - b0) * t + 0.07, hex('#e3bd2e'), hex('#e3bd2e'));
+  // quadra poliesportiva no fundo, entre a ala do meio e a ala leste (cerca de tela com postes amarelos)
+  { const u0 = 89.5, u1 = 114.5, b0 = 59, b1 = 77, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), YE = hex('#e3bd2e');
+    ground(u0, u1, b0, b1, 0.13, hex('#4e7fa8')); ground(u0 + 2, u1 - 2, b0 + 2, b1 - 2, 0.145, hex('#5d8fb8'));
+    for (const [a0, a1, c0, c1] of [[u0 + 2, u1 - 2, b0 + 2, b0 + 2.1], [u0 + 2, u1 - 2, b1 - 2.1, b1 - 2], [u0 + 2, u0 + 2.1, b0 + 2, b1 - 2], [u1 - 2.1, u1 - 2, b0 + 2, b1 - 2], [um - 0.05, um + 0.05, b0 + 2, b1 - 2]]) box(Bk, T, a0, a1, y + 0.15, y + 0.16, c0, c1, WHITE, WHITE);
+    for (const u of [u0 + 2.5, u1 - 2.5]) { box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, bm - 1.2, bm - 1.1, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, bm + 1.1, bm + 1.2, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y + 2.0, y + 2.1, bm - 1.2, bm + 1.2, WHITE, WHITE); }
+    for (let t = 0; t <= 1.001; t += 1 / 8) for (const ba of [b0, b1]) { const ua = u0 + (u1 - u0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); }
+    for (let t = 0; t <= 1.001; t += 1 / 5) for (const ua of [u0, u1]) { const ba = b0 + (b1 - b0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); }
     for (const [pa, pb] of [[[u0, b0], [u1, b0]], [[u0, b1], [u1, b1]], [[u0, b0], [u0, b1]], [[u1, b0], [u1, b1]]]) for (const h of [3.1, 1.6]) { const A = W2(...pa), Bq = W2(...pb); beam(Bk, [A[0], y + h, A[1]], [Bq[0], y + h, Bq[1]], 0.03, hex('#9aa0a6')); }
-    grade(u0, b0, u1, b0, 3.0, [[12, 14]]); grade(u0, b1, u1, b1, 3.0); grade(u0, b0, u0, b1, 3.0); grade(u1, b0, u1, b1, 3.0); }
+    grade(u0, b0, u1, b0, 3.0, [[11.5, 13.5]]); grade(u0, b1, u1, b1, 3.0); grade(u0, b0, u0, b1, 3.0); grade(u1, b0, u1, b1, 3.0); }
+  // campo de futebol de grama no gramado da frente, onde ficava a quadra
+  { const u0 = 92, u1 = 140, b0 = 6, b1 = 28, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), LN = hex('#eef2ea');
+    for (let k = 0; k < 8; k++) ground(u0 + (u1 - u0) * k / 8, u0 + (u1 - u0) * (k + 1) / 8, b0, b1, 0.07, k % 2 ? hex('#5f9c41') : hex('#6cab4a'));   // faixas da grama cortada
+    const ln = (a0, a1, c0, c1) => box(Bk, T, Math.min(a0, a1), Math.max(a0, a1), y + 0.075, y + 0.085, Math.min(c0, c1), Math.max(c0, c1), LN, LN);
+    const m = 1, w = 0.12;
+    ln(u0 + m, u1 - m, b0 + m - w, b0 + m); ln(u0 + m, u1 - m, b1 - m, b1 - m + w); ln(u0 + m - w, u0 + m, b0 + m, b1 - m); ln(u1 - m, u1 - m + w, b0 + m, b1 - m); ln(um - w / 2, um + w / 2, b0 + m, b1 - m);
+    for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, r = 3.2; ln(um + Math.cos(a) * r - 0.07, um + Math.cos(a) * r + 0.07, bm + Math.sin(a) * r - 0.07, bm + Math.sin(a) * r + 0.07); }
+    for (const [ue, sg] of [[u0 + m, 1], [u1 - m, -1]]) {   // grandes áreas e gols
+      ln(ue, ue + sg * 5, bm - 5, bm - 5 + w); ln(ue, ue + sg * 5, bm + 5 - w, bm + 5); ln(ue + sg * 5 - w / 2, ue + sg * 5 + w / 2, bm - 5, bm + 5);
+      const gu = ue - sg * 0.1, gd = ue - sg * 1.2, WH = hex('#f4f4f4');
+      for (const bb of [bm - 1.6, bm + 1.6]) { box(Bk, T, gu - 0.06, gu + 0.06, y, y + 2.0, bb - 0.06, bb + 0.06, WH, WH); beam(Bk, (() => { const A = W2(gu, bb); return [A[0], y + 2.0, A[1]]; })(), (() => { const A = W2(gd, bb); return [A[0], y + 0.05, A[1]]; })(), 0.03, WH); }
+      box(Bk, T, gu - 0.06, gu + 0.06, y + 1.94, y + 2.06, bm - 1.6, bm + 1.6, WH, WH);
+      for (let k = 0; k <= 8; k++) { const bb = bm - 1.6 + 3.2 * k / 8, A = W2(gu, bb), Z = W2(gd, bb); beam(Bk, [A[0], y + 2.0, A[1]], [Z[0], y + 0.05, Z[1]], 0.01, hex('#d9dde0')); }   // rede
+      maskRect(T, Math.min(gu, gd), Math.max(gu, gd), bm - 1.7, bm - 1.5); maskRect(T, Math.min(gu, gd), Math.max(gu, gd), bm + 1.5, bm + 1.7); }
+  }
   // carros parados no estacionamento da frente
   { const cols = ['#c9ccd1', '#2b2f36', '#8b1e22', '#e8e8e8', '#3b5a8c', '#6d7077'].map(hex);
-    [[36.6, 22], [41.8, 22], [49.6, 22], [57.4, 22], [39.2, 30.5], [46.9, 30.5], [54.7, 30.5], [62.5, 30.5], [92, 70], [102, 80], [110, 62], [131, 64]].forEach(([u, b], i) => {
+    [[36.6, 22], [41.8, 22], [49.6, 22], [57.4, 22], [39.2, 30.5], [46.9, 30.5], [54.7, 30.5], [62.5, 30.5], [92, 86], [102, 87], [110, 86], [131, 64]].forEach(([u, b], i) => {
       const Bk = CB(u, b), y = G(u, b), D = TT(u, b), col = cols[i % cols.length], vert = u > 88;
       const [w, l] = vert ? [2.1, 4.2] : [1.8, 4.2], A = vert ? [-w / 2, w / 2, -l / 2, l / 2] : [-w / 2, w / 2, -l / 2, l / 2];
       const bx_ = (u0, u1, y0, y1, b0, b1, cc) => vert ? box(Bk, D, b0, b1, y + y0, y + y1, u0, u1, cc, cc) : box(Bk, D, u0, u1, y + y0, y + y1, b0, b1, cc, cc);
@@ -6622,7 +6637,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203132243";
+  const BUILD = "v20261203172733";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
