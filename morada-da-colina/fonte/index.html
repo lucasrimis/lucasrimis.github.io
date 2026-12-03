@@ -5339,6 +5339,7 @@ window.__net = (function () {
     if (!N.db) { N.db = firebase.database(); N.db.ref('.info/serverTimeOffset').on('value', s => { N.offset = s.val() || 0; if (N.online && window.__world) window.__world.setClock(N.offset); }); }
   };
   async function connect(name, base) {
+    MY_LOOK = LOOKS[N.look]; MY_CHAR = charOk(N.char);   // antes de publicar o jogador: os outros precisam receber o personagem escolhido
     await N.ready();
     if (N.badName(name)) throw { message: 'Esse nome é reservado. Escolha outro.' };
     N.name = name; N.base = base || ''; N.sid = Math.random().toString(36).slice(2, 10); N.awaySent = false; N.leftSent = false;   // id desta sessão: o aviso de saída do Telegram usa para não repetir e para saber se a pessoa voltou
@@ -7024,7 +7025,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203225008";
+  const BUILD = "v20261203230047";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
