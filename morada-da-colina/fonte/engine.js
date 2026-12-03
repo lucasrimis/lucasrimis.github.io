@@ -1805,6 +1805,7 @@ for (const a of W.areas) if (a.t === 'island') {
   const PAVER = hex('#b4a089'), ASPH = hex('#55565d'), CURB = hex('#e2c34a'), LAWN = hex('#6fa64c'), CONC = hex('#c9c5bc');
   // chão: retângulo que acompanha o terreno (em pedaços de ~3 m)
   function ground(u0, u1, b0, b1, off, col, fl) {
+    { const c = W2((u0 + u1) / 2, (b0 + b1) / 2); PLATS.push({ ox: c[0], oz: c[1], r2: ((u1 - u0) ** 2 + (b1 - b0) ** 2) / 4 + 1, ax: T0.ax, az: T0.az, bx: AEDB_O[0], bz: AEDB_O[1], u0, u1, v0: b0, v1: b1, dy: off }); }   // pisa em cima do piso (pés não afundam)
     const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nb = Math.max(1, Math.ceil((b1 - b0) / 3));
     for (let i = 0; i < nu; i++) for (let j = 0; j < nb; j++) {
       const a0 = u0 + (u1 - u0) * i / nu, a1 = u0 + (u1 - u0) * (i + 1) / nu, c0 = b0 + (b1 - b0) * j / nb, c1 = b0 + (b1 - b0) * (j + 1) / nb;
@@ -2021,7 +2022,7 @@ for (const a of W.areas) if (a.t === 'island') {
       for (let q = 0; q < 64; q++) { const t = -Math.PI / 2 + Math.PI * q / 63, uu = ue + sg * Math.cos(t) * 4, bb = bm + Math.sin(t) * 4; box(Bk, T, uu - 0.11, uu + 0.11, y + 0.15, y + 0.16, bb - 0.11, bb + 0.11, WHITE, WHITE); }
       box(Bk, T, ue + sg * 5 - 0.1, ue + sg * 5 + 0.1, y + 0.15, y + 0.16, bm - 0.1, bm + 0.1, WHITE, WHITE);
     }
-    for (let t = 0; t <= 1.001; t += 1 / 8) for (const ba of [b0, b1]) { const ua = u0 + (u1 - u0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); }
+    for (let t = 0; t <= 1.001; t += 1 / 8) { if (Math.abs(t - 0.5) < 0.01) continue; for (const ba of [b0, b1]) { const ua = u0 + (u1 - u0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); } }   // sem poste no meio: ali é a entrada
     for (let t = 0; t <= 1.001; t += 1 / 5) for (const ua of [u0, u1]) { const ba = b0 + (b1 - b0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); }
     const gm = (u1 - u0) / 2, GAP = [[gm - 0.8, gm + 0.8]];   // entradas no meio das duas laterais compridas (1,6 m: passa um jogador)
     for (const bb of [b0, b1]) for (const [ua, ub] of [[u0, um - 0.8], [um + 0.8, u1]]) for (const h of [3.1, 1.6]) { const A = W2(ua, bb), Bq = W2(ub, bb); beam(Bk, [A[0], y + h, A[1]], [Bq[0], y + h, Bq[1]], 0.03, hex('#9aa0a6')); }
