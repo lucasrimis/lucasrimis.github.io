@@ -1,6 +1,17 @@
 'use strict';
 (function () {
 const W = window.WORLD;
+// AEDB (Associação Educacional Dom Bosco), como em 2011–2012 (Street View 09/2011–01/2012 + satélite): terreno entre a R. Cel. José Fernando Bruno
+// (oeste), a Estrada Resende–Riachuelo (norte) e a R. Um (leste). u: ao longo da estrada (para leste), b: para dentro do terreno (sul), a partir da grade da calçada.
+const AEDB_O = [346.8 - 16 * 0.367, -451.3 - 16 * 0.930], AEDB_ANG = Math.atan2(-0.367, 0.930);
+const aedbLoc = (x, z) => { const dx = x - AEDB_O[0], dz = z - AEDB_O[1], c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [dx * c + dz * s, -dx * s + dz * c]; };
+const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [AEDB_O[0] + u * c - b * s, AEDB_O[1] + u * s + b * c]; };
+{ const inside = (x, z, m) => { const [u, b] = aedbLoc(x, z); if (b < -1 || u < 4) return false;
+    return (u < 28 + m && b < 48 + m) || (u > 26 - m && u < 150 && b < 114 + m && u < 150 - (b > 92 ? (b - 92) * 0.9 : 0)); };
+  W.houses = W.houses.filter(h => !inside(h[0], h[1], 2));
+  W.trees = (W.trees || []).filter(t => !inside(t[0], t[1], 1));
+  W.roads = W.roads.filter(r => !(r.t === 'service' && Math.hypot(r.pts[0][0] - 346.8, r.pts[0][1] + 451.3) < 1));   // a "R. 10" do OSM: refeita abaixo no traçado do satélite
+  (W.landmarks = W.landmarks || []).push({ type: 'aedb', x: AEDB_O[0], z: AEDB_O[1] }); }
 // posto de gasolina na esquina da Av. Antenor O'Reilly com a R. Astor Ornellas (Street View 10/2024) + a sorveteria ao lado
 { const J = [-323.1, -291.1], U_ = [0.9997, -0.024], V_ = [0.024, 0.9997];   // u: ao longo da avenida (para leste), v: para dentro do terreno (sul); a Astor corta na diagonal (u = 0,326·v)
   const loc = (x, z) => { const dx = x - J[0], dz = z - J[1]; return [dx * U_[0] + dz * U_[1], dx * V_[0] + dz * V_[1]]; };
@@ -10,7 +21,7 @@ const W = window.WORLD;
   W.trees = (W.trees || []).filter(t => !inLot(...loc(t[0], t[1]))); }
 const [BX0, BZ0, BX1, BZ1] = W.bounds;
 const EM = 80; // extra margin of the playable extent
-const EX0 = BX0 - EM, EZ0 = BZ0 - EM, EX1 = BX1 + EM, EZ1 = BZ1 + EM;
+const EX0 = BX0 - EM, EZ0 = BZ0 - EM, EX1 = BX1 + EM + 70, EZ1 = BZ1 + EM;   // +70 m a leste: o terreno da AEDB vai até a R. Um
 
 const SUN = (() => { const v = [-0.5, 0.78, -0.38], l = Math.hypot(...v); return v.map(x => x / l); })();
 // ---------------- utils ----------------
@@ -370,7 +381,7 @@ for (const a of W.areas) {
     flatPoly(B, a.pts, LAKE_LEVEL, C.water, F_WATER);
     POIS.push({ n: 'Lago', x: cx, z: cz, y: 4 });
   } else if (a.t === 'park') POIS.push({ n: a.n, x: cx, z: cz, y: 6 });
-  else if (a.t === 'uni') POIS.push({ n: 'AEDB · Dom Bosco', x: cx, z: cz, y: 14 });
+  else if (a.t === 'uni') {}   // o rótulo da AEDB fica no pórtico (landmark mais abaixo)
   else if (a.t === 'grass') {
     for (const [i0, i1, i2] of triangulate(a.pts)) { const q = [a.pts[i0], a.pts[i1], a.pts[i2]].map(p => [p[0], roadY(p[0], p[1]) + 0.26, p[1]]); B.tri(q[0], q[1], q[2], UP, C.park, F_TEX); }
     for (let i = 0; i < a.pts.length; i++) { const p0 = a.pts[i], p1 = a.pts[(i + 1) % a.pts.length]; const y0 = roadY(p0[0], p0[1]) + 0.26, y1 = roadY(p1[0], p1[1]) + 0.26; B.quad([p0[0], y0, p0[1]], [p1[0], y1, p1[1]], [p1[0], y1 - 0.4, p1[1]], [p0[0], y0 - 0.4, p0[1]], faceN([p0[0], 0, p0[1]], [p1[0], 0, p1[1]], [p0[0], 1, p0[1]]), C.curb, F_PLAIN); }
@@ -1775,6 +1786,200 @@ for (const a of W.areas) if (a.t === 'island') {
   const tp = spot(L + 1.4, 0); BENCH.tape = [tp[0], tp[2], ba];   // fita ao lado do banco
 }
 
+// ---------------- landmark: AEDB · Faculdades Dom Bosco (2011–2012) ----------------
+{
+  const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG), T0 = frame(0, 0, 0, AEDB_ANG);
+  const W2 = (u, b) => aedbWorld(u, b), G = (u, b) => { const p = W2(u, b); return groundAt(p[0], p[1]); };
+  const TT = (u, b) => { const p = W2(u, b); return { o: [p[0], 0, p[1]], ax: T0.ax, ay: T0.ay, az: T0.az }; };   // moldura local com origem em (u, b)
+  const CB = (u, b) => { const p = W2(u, b); return chunkB(p[0], p[1]); };
+  const BLUE = hex('#a9cbe2'), BLUE2 = hex('#98bdd6'), WHITE = hex('#f1f3f2'), GLASS = hex('#2c3641'), ROOF = hex('#c7cacd'), NAVY = hex('#2c3a6e'), DARKG = hex('#3a404b');
+  const PAVER = hex('#b4a089'), ASPH = hex('#55565d'), CURB = hex('#e2c34a'), LAWN = hex('#6fa64c'), CONC = hex('#c9c5bc');
+  // chão: retângulo que acompanha o terreno (em pedaços de ~3 m)
+  function ground(u0, u1, b0, b1, off, col, fl) {
+    const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nb = Math.max(1, Math.ceil((b1 - b0) / 3));
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nb; j++) {
+      const a0 = u0 + (u1 - u0) * i / nu, a1 = u0 + (u1 - u0) * (i + 1) / nu, c0 = b0 + (b1 - b0) * j / nb, c1 = b0 + (b1 - b0) * (j + 1) / nb;
+      const q = (u, b) => { const p = W2(u, b); return [p[0], groundAt(p[0], p[1]) + off, p[1]]; };
+      CB((a0 + a1) / 2, (c0 + c1) / 2).quad(q(a0, c0), q(a1, c0), q(a1, c1), q(a0, c1), UP, col, fl || F_TEX);
+    }
+  }
+  const curb = (u0, u1, b0, b1) => { for (const [a0, a1, c0, c1] of [[u0, u1, b0 - 0.15, b0], [u0, u1, b1, b1 + 0.15], [u0 - 0.15, u0, b0, b1], [u1, u1 + 0.15, b0, b1]]) { const y = G((a0 + a1) / 2, (c0 + c1) / 2); box(CB((a0 + a1) / 2, (c0 + c1) / 2), TT(0, 0), a0, a1, y - 0.2, y + 0.16, c0, c1, CURB, CURB); } };
+  const mask = (u0, u1, b0, b1) => maskRect(TT(0, 0), u0, u1, b0, b1);
+  // fachada: pilastras brancas, faixas nos pisos e janelas (moldura branca + vidro escuro). face: 'n' (b0), 's' (b1), 'w' (u0), 'e' (u1)
+  function facade(Bk, u0, u1, b0, b1, y0, floors, fh, face, o) {
+    o = o || {}; const T = TT(0, 0), along = face === 'n' || face === 's', L0 = along ? u0 : b0, L1 = along ? u1 : b1, len = L1 - L0;
+    const bay = o.bay || 3.6, n = Math.max(1, Math.round(len / bay)), bw = len / n, sg = (face === 'n' || face === 'w') ? -1 : 1, base = face === 'n' ? b0 : face === 's' ? b1 : face === 'w' ? u0 : u1;
+    const bx = (a0, a1, y_0, y_1, d0, d1, col) => { const p0 = base + sg * d0, p1 = base + sg * d1, lo = Math.min(p0, p1), hi = Math.max(p0, p1);
+      if (along) box(Bk, T, a0, a1, y_0, y_1, lo, hi, col, col); else box(Bk, T, lo, hi, y_0, y_1, a0, a1, col, col); };
+    for (let k = 0; k <= n; k++) { const a = L0 + k * bw; bx(a - 0.22, a + 0.22, y0, y0 + floors * fh + 0.2, 0, 0.16, WHITE); }   // pilastras
+    for (let f = 0; f <= floors; f++) bx(L0, L1, y0 + f * fh - 0.15, y0 + f * fh + 0.2, 0, 0.12, WHITE);                    // faixas dos pisos
+    for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) {
+      if (o.skip && o.skip(k, f)) continue;
+      const a0 = L0 + k * bw, a1 = a0 + bw, wy0 = y0 + f * fh + (o.sill || 0.95), wy1 = y0 + f * fh + fh - (o.head || 0.55), m = o.ribbon ? 0.4 : bw * 0.22;
+      bx(a0 + m, a1 - m, wy0, wy1, 0, 0.05, WHITE);
+      bx(a0 + m + 0.1, a1 - m - 0.1, wy0 + 0.1, wy1 - 0.1, 0.05, 0.07, GLASS);
+      if (o.ribbon) for (let q = 1; q < 4; q++) { const a = a0 + m + (a1 - a0 - 2 * m) * q / 4; bx(a - 0.05, a + 0.05, wy0, wy1, 0.06, 0.09, DARKG); }   // caixilhos das janelas em fita
+    }
+  }
+  // prédio: caixa azul-clara com platibanda, cobertura clara e fachadas nos lados pedidos
+  function building(u0, u1, b0, b1, floors, fh, faces, o) {
+    o = o || {}; const T = TT(0, 0), Bk = CB((u0 + u1) / 2, (b0 + b1) / 2);
+    const y0 = Math.min(G(u0, b0), G(u1, b0), G(u0, b1), G(u1, b1)) + 0.05, H = floors * fh, top = y0 + H;
+    box(Bk, T, u0, u1, y0 - 1.2, top, b0, b1, ROOF, o.wall || BLUE);
+    box(Bk, T, u0 - 0.1, u1 + 0.1, top, top + 0.8, b0 - 0.1, b0 + 0.25, WHITE, WHITE); box(Bk, T, u0 - 0.1, u1 + 0.1, top, top + 0.8, b1 - 0.25, b1 + 0.1, WHITE, WHITE);
+    box(Bk, T, u0 - 0.1, u0 + 0.25, top, top + 0.8, b0, b1, WHITE, WHITE); box(Bk, T, u1 - 0.25, u1 + 0.1, top, top + 0.8, b0, b1, WHITE, WHITE);
+    for (const f of faces) facade(Bk, u0, u1, b0, b1, y0, floors, fh, f, o);
+    box(Bk, T, u0 - 0.3, u1 + 0.3, y0 - 0.3, y0 + 0.12, b0 - 0.3, b1 + 0.3, CONC, CONC);   // calçadinha em volta
+    mask(u0 - 0.2, u1 + 0.2, b0 - 0.2, b1 + 0.2);
+    return y0;
+  }
+  // grade de barras verticais cinza-escuras sobre mureta (como a da frente da faculdade)
+  function grade(u0, b0, u1, b1, h, gaps) {
+    const L = Math.hypot(u1 - u0, b1 - b0), du = (u1 - u0) / L, db = (b1 - b0) / L, T = TT(0, 0);
+    for (let t = 0; t < L; t += 0.26) {
+      if ((gaps || []).some(([g0, g1]) => t > g0 && t < g1)) continue;
+      const u = u0 + du * t, b = b0 + db * t, y = G(u, b), Bk = CB(u, b), post = Math.abs(t % 2.6) < 0.26;
+      if (post) box(Bk, T, u - 0.06, u + 0.06, y, y + h + 0.1, b - 0.06, b + 0.06, DARKG, DARKG);
+      else box(Bk, T, u - 0.02, u + 0.02, y + 0.35, y + h, b - 0.02, b + 0.02, DARKG, DARKG);
+    }
+    for (let t = 0; t < L; t += 4) { const t1 = Math.min(L, t + 4); if ((gaps || []).some(([g0, g1]) => t1 > g0 && t < g1)) continue;
+      const ua = u0 + du * t, ba = b0 + db * t, ub = u0 + du * t1, bb = b0 + db * t1, ya = G(ua, ba), yb = G(ub, bb), Bk = CB(ua, ba), pa = W2(ua, ba), pb = W2(ub, bb);
+      beam(Bk, [pa[0], ya + 0.15, pa[1]], [pb[0], yb + 0.15, pb[1]], 0.15, CONC);                                 // mureta
+      beam(Bk, [pa[0], ya + h - 0.15, pa[1]], [pb[0], yb + h - 0.15, pb[1]], 0.04, DARKG);                       // travessa de cima
+      beam(Bk, [pa[0], ya + 0.45, pa[1]], [pb[0], yb + 0.45, pb[1]], 0.04, DARKG);
+      mx.beginPath(); mx.lineWidth = 0.3; mx.strokeStyle = '#000'; mx.moveTo(pa[0], pa[1]); mx.lineTo(pb[0], pb[1]); mx.stroke(); }
+  }
+  // letras "AEDB" em blocos (5x5)
+  const FONT = { A: ['01110', '10001', '11111', '10001', '10001'], E: ['11111', '10000', '11110', '10000', '11111'], D: ['11110', '10001', '10001', '10001', '11110'], B: ['11110', '10001', '11110', '10001', '11110'] };
+  function letters(Bk, txt, uc, y, b, px, col) {   // escreve na face norte (b), centrado em uc
+    const T = TT(0, 0), w = txt.length * 6 * px - px;
+    [...txt].forEach((ch, i) => FONT[ch].forEach((row, r) => [...row].forEach((on, k) => { if (on !== '1') return; const u = uc + w / 2 - (i * 6 + k) * px - px; const yy = y + (4 - r) * px; box(Bk, T, u, u + px, yy, yy + px, b - 0.12, b, col, col); })));
+  }
+
+  // ---- chão: gramado no terreno todo (até a fileira de árvores da R. Um) e, por cima, estacionamentos, vias internas e a praça da entrada ----
+  { const uR = b => b < 80 ? 204 - (b - 27.5) * (49 / 52.5) : 155 - (b - 80) * (45 / 51);
+    for (let b = 0; b < 114; b += 6) ground(3.6, Math.min(186, uR(b + 6) - 7), b, Math.min(114, b + 6), 0.05, LAWN); }
+  // ---- chão: estacionamentos, vias internas, praça da entrada ----
+  ground(3, 64, 13.5, 19.5, 0.12, ASPH);                         // acesso pela R. Cel. José Fernando Bruno (a entrada "8 Av. Antenor" do Street View)
+  ground(26, 33.5, 19.5, 100, 0.12, ASPH);                       // corredor entre o prédio alto e as alas
+  ground(33.5, 64, 19.5, 33, 0.12, ASPH);                        // estacionamento da frente
+  for (let u = 35; u < 63; u += 2.6) { for (const [b0, b1] of [[19.7, 24.3], [28.2, 32.8]]) { const y = G(u, (b0 + b1) / 2); box(CB(u, b0), TT(0, 0), u - 0.05, u + 0.05, y + 0.13, y + 0.14, b0, b1, WHITE, WHITE); } }
+  ground(64, 140, 30, 36.5, 0.12, ASPH); ground(134, 141, 36.5, 96, 0.12, ASPH);   // R. 10: na frente das alas e descendo até a R. Um
+  ground(88, 116, 54, 92, 0.12, ASPH); ground(46, 76, 54, 100, 0.11, LAWN);       // pátio de estacionamento entre as alas | jardim interno
+  ground(128, 134, 54, 92, 0.12, ASPH);
+  ground(64, 80, 0, 30, 0.14, PAVER, F_PAVE);                    // praça de bloquetes do portão até a rotatória
+  ground(34, 128, 36.5, 42, 0.13, PAVER, F_PAVE);                // calçada larga em frente ao pórtico
+  curb(64, 80, 0.2, 29.8);
+  // rotatória com o canteiro redondo
+  { const uc = 72, bc = 24, R = 4.2, Bk = CB(uc, bc), y = G(uc, bc);
+    for (let k = 0; k < 16; k++) { const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2, q = (a, r, h) => { const p = W2(uc + Math.cos(a) * r, bc + Math.sin(a) * r); return [p[0], y + h, p[1]]; };
+      Bk.quad(q(a0, R, 0.45), q(a1, R, 0.45), q(a1, R, -0.3), q(a0, R, -0.3), [Math.cos(a0) * c - Math.sin(a0) * s, 0, Math.cos(a0) * s + Math.sin(a0) * c], CURB, F_PLAIN);
+      Bk.tri([W2(uc, bc)[0], y + 0.42, W2(uc, bc)[1]], q(a1, R, 0.42), q(a0, R, 0.42), UP, LAWN, F_TEX); }
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = 2.8; const p = W2(uc + Math.cos(a) * r, bc + Math.sin(a) * r); box(Bk, frame(p[0], y + 0.42, p[1], a), -0.4, 0.4, 0, 0.35, -0.4, 0.4, hex('#e8c235'), hex('#5f9a3b')); }
+    tree(Bk, ...W2(uc, bc), 3, 0.8, false); maskCircle(...W2(uc, bc), R); }
+  // canteiro com o logo AEDB logo depois do portão
+  { const uc = 74, bc = 6.5, Bk = CB(uc, bc), y = G(uc, bc), T = TT(0, 0);
+    box(Bk, T, uc - 3, uc + 3, y, y + 0.45, bc - 1.6, bc + 1.6, LAWN, CURB, F_TEX);
+    for (let k = 0; k < 8; k++) box(Bk, T, uc - 2.6 + k * 0.7, uc - 2.1 + k * 0.7, y + 0.45, y + 0.8, bc - 1.2, bc + 1.2, hex('#e9c43a'), hex('#6a9e3d'));
+    const D = TT(uc, bc), yy = y + 1.9;
+    for (const du of [-0.5, 0.5]) box(Bk, D, du - 0.05, du + 0.05, 0.4 + y, yy, -0.05, 0.05, DARKG, DARKG);
+    for (let k = 0; k < 20; k++) { const a0 = k / 20 * Math.PI * 2, a1 = (k + 1) / 20 * Math.PI * 2, q = (a, r) => P(D, Math.cos(a) * r, yy + Math.sin(a) * r, -0.08);
+      Bk.quad(q(a0, 1.05), q(a1, 1.05), q(a1, 0.8), q(a0, 0.8), N(D, 0, 0, -1), hex('#2e57a3'), F_PLAIN); Bk.tri(q(a0, 0.8), q(a1, 0.8), P(D, 0, yy, -0.08), N(D, 0, 0, -1), WHITE, F_PLAIN); }
+    letters(Bk, 'AEDB', uc, yy - 0.2, bc - 0.1, 0.07, hex('#c8352b')); mask(uc - 3, uc + 3, bc - 1.6, bc + 1.6); }
+
+  // ---- portão principal: pórtico escuro sobre o acesso, guarita, grade da frente ----
+  { const Bk = CB(72, 0), T = TT(0, 0), y = G(72, 0);
+    for (const u of [64.6, 79.4]) box(Bk, T, u - 0.35, u + 0.35, y, y + 4.3, -0.35, 0.35, DARKG, DARKG);
+    box(Bk, T, 64.2, 79.8, y + 3.6, y + 4.4, -0.45, 0.45, hex('#2f3540'), DARKG);                  // viga do pórtico
+    box(Bk, T, 66.5, 70.5, y + 3.85, y + 4.25, -0.48, -0.45, hex('#c9d2e4'), hex('#c9d2e4'));        // placa
+    // folhas do portão abertas, encostadas na grade
+    for (const [ua, ub] of [[60.2, 64.2], [79.8, 83.8]]) for (let u = ua; u <= ub; u += 0.26) box(Bk, T, u - 0.02, u + 0.02, y + 0.1, y + 1.9, 0.5, 0.54, DARKG, DARKG);
+    // guarita
+    const g0 = 80.5, g1 = 84.5; box(Bk, T, g0, g1, y, y + 2.6, 1.2, 4.6, hex('#e9ecef'), WHITE); box(Bk, T, g0 - 0.3, g1 + 0.3, y + 2.6, y + 2.85, 0.9, 4.9, hex('#2f3540'), hex('#2f3540'));
+    box(Bk, T, g0 + 0.4, g1 - 0.4, y + 1.1, y + 2.2, 1.15, 1.2, GLASS, GLASS); mask(g0, g1, 1.2, 4.6);
+    grade(3.5, 0, 64.2, 0, 2.0); grade(79.8, 0, 186, 0, 2.0);
+    grade(3.5, 0, 3.5, 13, 2.0);                                                                     // lado da R. Cel. José Fernando Bruno
+    grade(4, 13, 26, 13, 1.8, [[14, 19]]);                                                         // grade do Colégio, com portão (Street View 10/2011)
+  }
+  // pontos de ônibus com cobertura laranja na calçada da estrada (Street View 09/2011)
+  for (const u of [18, 44]) { const Bk = CB(u, -2), T = TT(0, 0), y = G(u, -2.2), OR = hex('#d9682a');
+    for (const du of [-1.6, 1.6]) box(Bk, T, u + du - 0.06, u + du + 0.06, y, y + 2.4, -2.6, -2.48, OR, OR);
+    box(Bk, T, u - 2.1, u + 2.1, y + 2.4, y + 2.55, -3.3, -1.7, OR, OR); box(Bk, T, u - 1.4, u + 1.4, y + 0.45, y + 0.52, -2.9, -2.5, hex('#8a5a32'), hex('#8a5a32')); }
+
+  // ---- Colégio de Aplicação: casinha azul + parquinho atrás da grade (Street View 09–10/2011) ----
+  building(7, 13.5, 3, 10, 1, 3.4, ['n', 'e', 's'], { wall: hex('#9fc6dc'), bay: 2.4, sill: 1.2, head: 0.9 });
+  { const Bk = CB(36, 7), T = TT(0, 0), y = G(36, 7), R = hex('#c94a3a'), Y = hex('#e6c23b'), BL = hex('#3c6fb6'), WD = hex('#9a6b3e');
+    ground(28, 46, 2, 12, 0.08, hex('#cdb99a'));
+    box(Bk, T, 30, 33, y, y + 2.4, 4, 7, WD, WD); box(Bk, T, 29.8, 33.2, y + 2.4, y + 3.2, 3.8, 7.2, R, R);        // casinha do escorregador
+    { const A = W2(33, 5.5), Z = W2(36.4, 5.5); beam(Bk, [A[0], y + 2.2, A[1]], [Z[0], y + 0.25, Z[1]], 0.35, BL); }   // escorregador azul
+    for (const u of [39, 43]) box(Bk, T, u - 0.08, u + 0.08, y, y + 2.4, 4, 4.16, Y, Y);
+    box(Bk, T, 38.9, 43.1, y + 2.35, y + 2.5, 3.95, 4.2, Y, Y);
+    for (const u of [40.2, 41.8]) { box(Bk, T, u - 0.02, u + 0.02, y + 0.6, y + 2.35, 4.05, 4.1, DARKG, DARKG); box(Bk, T, u - 0.3, u + 0.3, y + 0.5, y + 0.6, 3.9, 4.3, R, R); }
+    mask(29.8, 33.2, 3.8, 7.2); }
+
+  // ---- prédio alto (5 andares) na esquina da R. Cel. José Fernando Bruno: azul-claro, pilastras brancas e janelas em fita (Street View 10/2011) ----
+  { const y0 = building(8, 25, 19.5, 47, 5, 3.4, ['n', 'e', 's', 'w'], { ribbon: true, bay: 4.6, sill: 0.9, head: 0.5, skip: (k, f) => false });
+    const Bk = CB(16, 19), T = TT(0, 0), H = 5 * 3.4;
+    box(Bk, T, 9, 13.5, y0, y0 + H + 2.6, 17.8, 19.6, ROOF, BLUE);                                 // torre da escada, mais alta, na ponta norte
+    for (let f = 0; f < 6; f++) box(Bk, T, 10.6, 11.9, y0 + 1 + f * 3.4, y0 + 2.4 + f * 3.4, 17.72, 17.8, GLASS, GLASS);
+    box(Bk, T, 9, 13.5, y0 + H + 2.6, y0 + H + 3.4, 17.8, 19.6, WHITE, WHITE);
+    box(Bk, T, 18, 18.12, y0 + H + 0.8, y0 + H + 4.5, 30, 30.12, DARKG, DARKG);                    // antena no topo
+    mask(9, 13.5, 17.8, 19.6);
+    grade(7, 17.2, 26.5, 17.2, 1.8, [[13, 17]]); }
+
+  // ---- prédio principal: pórtico com colunas brancas e frontão "AEDB", alas de 2 andares em volta de jardins internos ----
+  const FH = 3.6;
+  const yF = building(34, 128, 42, 54, 2, FH, ['n', 's'], { bay: 3.8 });
+  building(34, 46, 54, 100, 2, FH, ['w', 'e'], { bay: 3.8 });
+  building(76, 88, 54, 100, 2, FH, ['w', 'e'], { bay: 3.8 });
+  building(116, 128, 54, 92, 2, FH, ['w', 'e'], { bay: 3.8 });
+  building(46, 76, 100, 111, 2, FH, ['n', 's'], { bay: 3.8 });
+  // pórtico (sai 5 m da fachada, na direção da rotatória)
+  { const uc = 74, P0 = 64, P1 = 84, b0 = 37, b1 = 42, Bk = CB(uc, b0), T = TT(0, 0), y = yF, top = y + 2 * FH;
+    for (let k = 0; k < 3; k++) box(Bk, T, P0 - 0.5, P1 + 0.5, y - 0.3, y + 0.15 + k * 0.17, b0 - 1.3 + k * 0.4, b1, hex('#d9d6cf'), hex('#cfcac1'));   // degraus
+    const col = (u, b, ya, yb) => { box(Bk, T, u - 0.32, u + 0.32, ya, yb, b - 0.32, b + 0.32, WHITE, WHITE); box(Bk, T, u - 0.42, u + 0.42, ya, ya + 0.2, b - 0.42, b + 0.42, WHITE, WHITE); box(Bk, T, u - 0.42, u + 0.42, yb - 0.2, yb, b - 0.42, b + 0.42, WHITE, WHITE); };
+    for (let k = 0; k < 6; k++) { const u = P0 + 0.8 + k * (P1 - P0 - 1.6) / 5; for (const b of [b0 + 0.5, b0 + 3]) { col(u, b, y + 0.65, y + FH); col(u, b, y + FH + 0.35, top); } }
+    box(Bk, T, P0, P1, y + FH, y + FH + 0.35, b0, b1, hex('#d7dfe6'), WHITE);                     // laje da varanda
+    for (let u = P0 + 0.3; u < P1 - 0.2; u += 0.5) box(Bk, T, u - 0.05, u + 0.05, y + FH + 0.35, y + FH + 1.25, b0 + 0.05, b0 + 0.15, WHITE, WHITE);   // guarda-corpo
+    box(Bk, T, P0, P1, y + FH + 1.2, y + FH + 1.3, b0, b0 + 0.2, WHITE, WHITE);
+    box(Bk, T, P0 - 0.3, P1 + 0.3, top, top + 0.5, b0 - 0.3, b1, WHITE, WHITE);                    // entablamento
+    box(Bk, T, P0 - 0.1, P1 + 0.1, top + 0.5, top + 0.62, b0 - 0.45, b1, NAVY, NAVY);              // filete azul-escuro
+    box(Bk, T, P0, P1, top + 0.62, top + 2.9, b0 - 0.1, b1, ROOF, BLUE);                            // frontão azul
+    { const q = (u, yy, b) => P(T, u, yy, b), y3 = top + 2.9, apex = top + 3.9;                     // empena baixa em triângulo
+      Bk.tri(q(P0, y3, b0 - 0.1), q(P1, y3, b0 - 0.1), q(uc, apex, b0 - 0.1), N(T, 0, 0, -1), BLUE2, F_PLAIN);
+      Bk.quad(q(P0, y3, b0 - 0.1), q(uc, apex, b0 - 0.1), q(uc, apex, b1), q(P0, y3, b1), faceN(q(P0, y3, b0 - 0.1), q(uc, apex, b0 - 0.1), q(uc, apex, b1)), ROOF, F_PLAIN);
+      Bk.quad(q(uc, apex, b0 - 0.1), q(P1, y3, b0 - 0.1), q(P1, y3, b1), q(uc, apex, b1), faceN(q(uc, apex, b0 - 0.1), q(P1, y3, b0 - 0.1), q(P1, y3, b1)), ROOF, F_PLAIN);
+      box(Bk, T, P0 - 0.2, P1 + 0.2, y3 - 0.12, y3, b0 - 0.3, b1, WHITE, WHITE); }
+    letters(Bk, 'AEDB', uc, top + 0.95, b0 - 0.1, 0.32, NAVY);
+    // portas de vidro e piso xadrez embaixo do pórtico
+    box(Bk, T, uc - 3, uc + 3, y + 0.15, y + 2.9, b1 - 0.08, b1, GLASS, WHITE);
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) box(Bk, T, uc - 5 + i, uc - 4 + i, y + 0.66, y + 0.67, b0 + 0.6 + j, b0 + 1.6 + j, hex('#3b4a7a'), hex('#3b4a7a'));
+    mask(P0 - 0.5, P1 + 0.5, b0 - 1.3, b1);
+    POIS.push({ n: 'AEDB · Dom Bosco', x: W2(uc, b0)[0], z: W2(uc, b0)[1], y: 12 }); }
+  // jardins internos: palmeiras e arvoretas
+  for (const [u, b] of [[52, 62], [60, 74], [68, 86], [54, 92], [70, 64], [100, 60], [108, 84]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], u % 2 ? 3 : 1, 0.9, true); }
+  // árvores do gramado da frente e da fileira junto à R. Um (satélite)
+  for (const [u, b, k, sc] of [[30, 16, 2, 1.1], [50, 6, 2, 1.2], [56, 15, 1, 1], [90, 8, 2, 1.3], [98, 20, 1, 1.1], [112, 6, 2, 1.2], [126, 14, 1, 1], [140, 8, 2, 1.3], [156, 14, 1, 1.1], [168, 6, 2, 1.2],
+    [146, 40, 1, 1], [148, 56, 2, 1.1], [146, 72, 1, 1], [143, 88, 2, 1], [20, 52, 1, 0.9], [4, 30, 3, 0.9]]) { const p = W2(u, b); tree(CB(u, b), p[0], p[1], k, sc, true); }
+  // quadra poliesportiva no gramado da frente (cerca de tela com postes amarelos)
+  { const u0 = 104, u1 = 130, b0 = 10, b1 = 26, Bk = CB(117, 18), T = TT(0, 0), y = G(117, 18);
+    ground(u0, u1, b0, b1, 0.1, hex('#4e7fa8')); ground(u0 + 2, u1 - 2, b0 + 2, b1 - 2, 0.115, hex('#5d8fb8'));
+    for (const [a0, a1, c0, c1] of [[u0 + 2, u1 - 2, b0 + 2, b0 + 2.1], [u0 + 2, u1 - 2, b1 - 2.1, b1 - 2], [u0 + 2, u0 + 2.1, b0 + 2, b1 - 2], [u1 - 2.1, u1 - 2, b0 + 2, b1 - 2], [116.95, 117.05, b0 + 2, b1 - 2]]) box(Bk, T, a0, a1, y + 0.12, y + 0.13, c0, c1, WHITE, WHITE);
+    for (const u of [u0 + 2.5, u1 - 2.5]) { box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, 16.8, 16.9, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, 19.1, 19.2, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y + 2.0, y + 2.1, 16.8, 19.2, WHITE, WHITE); }
+    for (let t = 0; t <= 1.001; t += 1 / 8) for (const [ua, ba] of [[u0 + (u1 - u0) * t, b0], [u0 + (u1 - u0) * t, b1]]) box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, hex('#e3bd2e'), hex('#e3bd2e'));
+    for (let t = 0; t <= 1.001; t += 1 / 5) for (const ua of [u0, u1]) box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, b0 + (b1 - b0) * t - 0.07, b0 + (b1 - b0) * t + 0.07, hex('#e3bd2e'), hex('#e3bd2e'));
+    for (const [pa, pb] of [[[u0, b0], [u1, b0]], [[u0, b1], [u1, b1]], [[u0, b0], [u0, b1]], [[u1, b0], [u1, b1]]]) for (const h of [3.1, 1.6]) { const A = W2(...pa), Bq = W2(...pb); beam(Bk, [A[0], y + h, A[1]], [Bq[0], y + h, Bq[1]], 0.03, hex('#9aa0a6')); }
+    grade(u0, b0, u1, b0, 3.0, [[12, 14]]); grade(u0, b1, u1, b1, 3.0); grade(u0, b0, u0, b1, 3.0); grade(u1, b0, u1, b1, 3.0); }
+  // carros parados no estacionamento da frente
+  { const cols = ['#c9ccd1', '#2b2f36', '#8b1e22', '#e8e8e8', '#3b5a8c', '#6d7077'].map(hex);
+    [[36.6, 22], [41.8, 22], [49.6, 22], [57.4, 22], [39.2, 30.5], [46.9, 30.5], [54.7, 30.5], [62.5, 30.5], [92, 70], [102, 80], [110, 62], [131, 64]].forEach(([u, b], i) => {
+      const Bk = CB(u, b), y = G(u, b), D = TT(u, b), col = cols[i % cols.length], vert = u > 88;
+      const [w, l] = vert ? [2.1, 4.2] : [1.8, 4.2], A = vert ? [-w / 2, w / 2, -l / 2, l / 2] : [-w / 2, w / 2, -l / 2, l / 2];
+      const bx_ = (u0, u1, y0, y1, b0, b1, cc) => vert ? box(Bk, D, b0, b1, y + y0, y + y1, u0, u1, cc, cc) : box(Bk, D, u0, u1, y + y0, y + y1, b0, b1, cc, cc);
+      bx_(A[0], A[1], 0.3, 1.0, A[2], A[3], col); bx_(A[0] + 0.12, A[1] - 0.12, 1.0, 1.5, A[2] + 1.0, A[3] - 1.2, hex('#2c3641'));
+      for (const [du, db] of [[-0.75, -1.3], [0.75, -1.3], [-0.75, 1.3], [0.75, 1.3]]) bx_(du - 0.18, du + 0.18, 0.05, 0.6, db - 0.3, db + 0.3, hex('#1b1d21'));
+      maskRect(D, vert ? A[2] : A[0], vert ? A[3] : A[1], vert ? A[0] : A[2], vert ? A[1] : A[3]); }); }
+}
 // ---------------- lamps ----------------
 for (const [x, z, a] of W.lamps) {
   const B = chunkB(x, z), T = frame(x, surfAt(x, z), z, a), g = hex('#7d838c');
