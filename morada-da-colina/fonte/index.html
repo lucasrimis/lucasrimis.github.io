@@ -5306,7 +5306,7 @@ window.__net = (function () {
   const CFG = window.FIREBASE_CONFIG;
   if (!CFG) { $('btnOnline').disabled = true; msgEl.textContent = 'O modo online ainda não foi configurado.'; }
   const start = n => { MY_LOOK = LOOKS[N.look]; MY_CHAR = charOk(N.char); player.n = n; lobby.style.display = 'none';
-    try { const p = { n: N.nick && N.nick.isAcc() ? (saved.n || '') : n, c: N.look, k: N.char }; saved = p; localStorage.setItem('mdc_profile', JSON.stringify(p)); } catch (e) {} };
+    try { const p = { n: N.nick && N.nick.isAcc() ? n : '', c: N.look, k: N.char }; saved = p; localStorage.setItem('mdc_profile', JSON.stringify(p)); } catch (e) {} };
   // nome de quem vai jogar: com conta Google é o apelido fixo (reserva na primeira vez); sem conta é o nome digitado (visitante)
   N.lobbyName = async need => {
     const NK = N.nick;
@@ -5315,17 +5315,14 @@ window.__net = (function () {
       msgEl.textContent = 'Reservando o apelido…';
       try { await NK.claim(v); msgEl.textContent = ''; } catch (e) { console.error(e); msgEl.textContent = e.message || String(e); nameIn.focus(); return null; } }
     if (NK && NK.isAcc() && NK.n) return NK.n;
-    const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16);
-    if (need && !n) { msgEl.textContent = 'Digite um nome para jogar online.'; nameIn.focus(); return null; }
-    if (n && N.badName(n)) { msgEl.textContent = 'Esse nome é reservado. Escolha outro.'; nameIn.focus(); return null; }
-    return n;
+    return '';   // visitante: o nome é dado na hora de entrar (Morador N)
   };
   const offPill = () => { onlTxt.textContent = '○ offline'; $('btnLeave').textContent = 'ENTRAR'; $('btnLeave').classList.add('join'); onl.style.display = 'flex'; };
-  $('btnSolo').onclick = async () => { const n = await N.lobbyName(false); if (n === null) return; start(n); if (CFG && !N.online) offPill(); };
+  $('btnSolo').onclick = async () => { const n = await N.lobbyName(false); if (n === null) return; start(n || 'Morador'); if (CFG && !N.online) offPill(); };
   $('btnOnline').onclick = async () => {
-    const n = await N.lobbyName(true); if (!n) return;
+    const n = await N.lobbyName(true); if (n === null) return;
     msgEl.textContent = 'Conectando…'; $('btnOnline').disabled = true;
-    try { await connect(n); start(n); }
+    try { await connect(n); start(N.name); }
     catch (e) { console.error(e); msgEl.textContent = 'Não consegui conectar (' + (e.code || e.message || e) + '). Tente de novo ou jogue sozinho.'; $('btnOnline').disabled = false; }
   };
   const load = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('falha ao carregar ' + src)); document.head.appendChild(s); });
@@ -5341,7 +5338,10 @@ window.__net = (function () {
   async function connect(name, base) {
     MY_LOOK = LOOKS[N.look]; MY_CHAR = charOk(N.char);   // antes de publicar o jogador: os outros precisam receber o personagem escolhido
     await N.ready();
-    if (N.badName(name)) throw { message: 'Esse nome é reservado. Escolha outro.' };
+    if (name && N.badName(name)) throw { message: 'Esse nome é reservado. Escolha outro.' };
+    if (!name) {   // visitante (sem conta Google): recebe "Morador N", o menor número livre entre quem está jogando agora
+      const used = new Set(); try { (await N.db.ref((base || '') + 'players').once('value')).forEach(c => { const v = c.val() || {}, m = /^Morador (\d+)$/.exec(String(v.n || '')); if (m && c.key !== N.uid) used.add(+m[1]); }); } catch (e) {}
+      let k = 1; while (used.has(k)) k++; name = 'Morador ' + k; }
     N.name = name; N.base = base || ''; N.sid = Math.random().toString(36).slice(2, 10); N.awaySent = false; N.leftSent = false;   // id desta sessão: o aviso de saída do Telegram usa para não repetir e para saber se a pessoa voltou
     N.tg({ t: 'join', n: name, mode: base ? 'sala' : 'online', r: base ? base.split('/')[1] : '' });
     N.crStart();
@@ -5449,7 +5449,7 @@ window.__net = (function () {
     if (document.visibilityState === 'hidden') { if (!N.awaySent && !N.leftSent) { N.awaySent = true; beacon({ t: 'away', n: N.name, r: N.base ? N.base.split('/')[1] : '' }); } }
     else if (N.awaySent) { N.awaySent = false; N.tg({ t: 'back', n: N.name, r: N.base ? N.base.split('/')[1] : '' }); }
   });
-  N.badName = n => /^\s*criador\s*$/i.test(String(n).normalize('NFD').replace(/[̀-ͯ]/g, ''));
+  N.badName = n => /^\s*(criador|visitante|morador(\s*\d*)?|anonimo)\s*$/i.test(String(n).normalize('NFD').replace(/[̀-ͯ]/g, ''));   // Morador N é dos visitantes
   function creatorChat(m) {
     pushHist({ who: 'CRIADOR', m, cr: true, t: Date.now() });
     const d = document.createElement('div'); d.className = 'cr'; d.innerHTML = '<b class="cr">CRIADOR:</b> ' + esc(m); chatLog.appendChild(d);
@@ -5847,7 +5847,7 @@ window.__net = (function () {
   if (!CFG) $('btnHunt').disabled = true;
   const LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   async function enterRoom(code, create) {
-    const n = await N.lobbyName(true); if (!n) return;
+    const n = await N.lobbyName(true); if (n === null) return;
     for (const b of ['btnCreate', 'btnJoin']) $(b).disabled = true;
     msgEl.textContent = create ? 'Criando sala…' : 'Entrando…';
     try {
@@ -5865,7 +5865,7 @@ window.__net = (function () {
         if (!ms.exists()) throw { message: 'Sala ' + code + ' não encontrada. Confira o código.' };
       }
       await connect(n, 'rooms/' + code + '/');
-      H.enter(code); start(n); showPick(false);
+      H.enter(code); start(N.name); showPick(false);
     } catch (e) { console.error(e); msgEl.textContent = e && e.message && e.message.startsWith('Sala') ? e.message : 'Não consegui ' + (create ? 'criar' : 'entrar') + ' (' + (e.code || e.message || e) + ').'; }
     for (const b of ['btnCreate', 'btnJoin']) $(b).disabled = false;
   }
@@ -6009,9 +6009,8 @@ window.__net = (function () {
       inp.placeholder = 'Escolha seu apelido'; inp.dataset.acc = '1';
       note.textContent = fixed ? 'Fixo na sua conta: é com ele que você aparece para os outros e no placar de recordes.' : 'Escolha uma vez: o apelido fica preso à sua conta e ninguém mais pode usar.';
     } else {
-      if (inp.dataset.acc === '1') { inp.value = (JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}).n || ''; inp.dataset.acc = ''; }
-      lbl.textContent = 'SEU NOME'; inp.readOnly = false; ed.style.display = 'none'; inp.placeholder = 'Ex.: Lucas';
-      note.textContent = CFG ? 'Visitante: entre com o Google (abaixo) para ter um apelido fixo e aparecer no placar de recordes.' : '';
+      inp.dataset.acc = ''; inp.value = ''; lbl.textContent = 'SEU NOME'; inp.readOnly = true; ed.style.display = 'none'; inp.placeholder = 'Morador (visitante)';
+      note.textContent = CFG ? 'Sem conta você entra como Morador 1, Morador 2… Entre com o Google (abaixo) para escolher seu apelido, que fica salvo para sempre, e aparecer no placar de recordes.' : '';
     } };
   { const ed = document.getElementById('nickEdit'); if (ed) ed.onclick = () => { NK.editing = true; NK.ui(); const i = document.getElementById('lobbyName'); i.focus(); i.select(); }; }
   NK.load = async () => {   // busca o apelido da conta (outro aparelho pode ter trocado)
@@ -7025,7 +7024,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203230047";
+  const BUILD = "v20261203230940";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
