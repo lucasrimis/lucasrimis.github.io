@@ -5102,7 +5102,8 @@ window.__net = (function () {
       clUi(e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? 'Login cancelado.'
         : inApp || e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/web-storage-unsupported'
         ? 'Este navegador não deixa entrar com o Google. Abra o jogo no Chrome ou no Safari, ou use um código de recuperação.'
-        : e.code === 'auth/operation-not-allowed' || e.code === 'auth/unauthorized-domain' ? 'O login com Google ainda não foi ativado no jogo. Por enquanto, use um código de recuperação.'
+        : e.code === 'auth/unauthorized-domain' ? 'O endereço ' + location.hostname + ' ainda não está autorizado no login do jogo. Por enquanto, use um código de recuperação. (auth/unauthorized-domain)'
+        : e.code === 'auth/operation-not-allowed' ? 'O login com Google ainda não foi ativado no jogo. Por enquanto, use um código de recuperação. (auth/operation-not-allowed)'
         : 'Não consegui entrar (' + (e.code || e.message || e) + ').'); }
   };
   CL.newCode = async () => {
