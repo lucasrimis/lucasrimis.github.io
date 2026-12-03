@@ -1856,7 +1856,9 @@ for (const a of W.areas) if (a.t === 'island') {
       beam(Bk, [pa[0], ya + 0.15, pa[1]], [pb[0], yb + 0.15, pb[1]], 0.15, CONC);                                 // mureta
       beam(Bk, [pa[0], ya + h - 0.15, pa[1]], [pb[0], yb + h - 0.15, pb[1]], 0.04, DARKG);                       // travessa de cima
       beam(Bk, [pa[0], ya + 0.45, pa[1]], [pb[0], yb + 0.45, pb[1]], 0.04, DARKG);
-      mx.beginPath(); mx.lineWidth = 0.3; mx.strokeStyle = '#000'; mx.moveTo(pa[0], pa[1]); mx.lineTo(pb[0], pb[1]); mx.stroke(); }
+    }
+    for (let t = 0; t < L; t += 0.5) { const t1 = Math.min(L, t + 0.5); if ((gaps || []).some(([g0, g1]) => t1 > g0 + 0.01 && t < g1 - 0.01)) continue;   // colisão só onde há grade
+      const pa = W2(u0 + du * t, b0 + db * t), pb = W2(u0 + du * t1, b0 + db * t1); mx.beginPath(); mx.lineWidth = 0.3; mx.strokeStyle = '#000'; mx.moveTo(pa[0], pa[1]); mx.lineTo(pb[0], pb[1]); mx.stroke(); }
   }
   // letras "AEDB" em blocos (5x5)
   const FONT = { A: ['01110', '10001', '11111', '10001', '10001'], E: ['11111', '10000', '11110', '10000', '11111'], D: ['11110', '10001', '10001', '10001', '11110'], B: ['11110', '10001', '11110', '10001', '11110'] };
@@ -2006,8 +2008,24 @@ for (const a of W.areas) if (a.t === 'island') {
     for (const u of [u0 + 2.5, u1 - 2.5]) { box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, bm - 1.2, bm - 1.1, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y, y + 3.05, bm + 1.1, bm + 1.2, WHITE, WHITE); box(Bk, T, u - 0.05, u + 0.05, y + 2.0, y + 2.1, bm - 1.2, bm + 1.2, WHITE, WHITE); }
     for (let t = 0; t <= 1.001; t += 1 / 8) for (const ba of [b0, b1]) { const ua = u0 + (u1 - u0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); }
     for (let t = 0; t <= 1.001; t += 1 / 5) for (const ua of [u0, u1]) { const ba = b0 + (b1 - b0) * t; box(Bk, T, ua - 0.07, ua + 0.07, y, y + 3.2, ba - 0.07, ba + 0.07, YE, YE); }
-    for (const [pa, pb] of [[[u0, b0], [u1, b0]], [[u0, b1], [u1, b1]], [[u0, b0], [u0, b1]], [[u1, b0], [u1, b1]]]) for (const h of [3.1, 1.6]) { const A = W2(...pa), Bq = W2(...pb); beam(Bk, [A[0], y + h, A[1]], [Bq[0], y + h, Bq[1]], 0.03, hex('#9aa0a6')); }
-    grade(u0, b0, u1, b0, 3.0, [[11.5, 13.5]]); grade(u0, b1, u1, b1, 3.0); grade(u0, b0, u0, b1, 3.0); grade(u1, b0, u1, b1, 3.0); }
+    const gm = (u1 - u0) / 2, GAP = [[gm - 0.8, gm + 0.8]];   // entradas no meio das duas laterais compridas (1,6 m: passa um jogador)
+    for (const bb of [b0, b1]) for (const [ua, ub] of [[u0, um - 0.8], [um + 0.8, u1]]) for (const h of [3.1, 1.6]) { const A = W2(ua, bb), Bq = W2(ub, bb); beam(Bk, [A[0], y + h, A[1]], [Bq[0], y + h, Bq[1]], 0.03, hex('#9aa0a6')); }
+    for (const uu of [u0, u1]) for (const h of [3.1, 1.6]) { const A = W2(uu, b0), Bq = W2(uu, b1); beam(Bk, [A[0], y + h, A[1]], [Bq[0], y + h, Bq[1]], 0.03, hex('#9aa0a6')); }
+    for (const bb of [b0, b1]) for (const du of [-0.8, 0.8]) box(Bk, T, um + du - 0.08, um + du + 0.08, y, y + 3.2, bb - 0.08, bb + 0.08, YE, YE);   // batentes da entrada
+    grade(u0, b0, u1, b0, 3.0, GAP); grade(u0, b1, u1, b1, 3.0, GAP); grade(u0, b0, u0, b1, 3.0); grade(u1, b0, u1, b1, 3.0);
+    // tabelas de basquete em cima dos gols, nas duas pontas
+    for (const [ue, sg] of [[u0, 1], [u1, -1]]) {
+      const pu = ue + sg * 0.7, bu = ue + sg * 1.6, hu = ue + sg * 2.05, GR = hex('#6b7280'), OR = hex('#e0682b');
+      box(Bk, T, pu - 0.1, pu + 0.1, y, y + 3.6, bm - 0.1, bm + 0.1, GR, GR);                                    // poste
+      box(Bk, T, Math.min(pu, bu), Math.max(pu, bu), y + 3.3, y + 3.42, bm - 0.06, bm + 0.06, GR, GR);            // braço
+      box(Bk, T, bu - 0.04, bu + 0.04, y + 2.9, y + 3.95, bm - 0.9, bm + 0.9, WHITE, WHITE);                      // tabela
+      box(Bk, T, bu + sg * 0.045 - 0.01, bu + sg * 0.045 + 0.01, y + 3.05, y + 3.5, bm - 0.3, bm + 0.3, OR, OR);  // quadradinho
+      for (let k = 0; k < 12; k++) { const a0 = k / 12 * Math.PI * 2, a1 = (k + 1) / 12 * Math.PI * 2, r = 0.23, A = W2(hu + Math.cos(a0) * r, bm + Math.sin(a0) * r), Z = W2(hu + Math.cos(a1) * r, bm + Math.sin(a1) * r);
+        beam(Bk, [A[0], y + 3.05, A[1]], [Z[0], y + 3.05, Z[1]], 0.02, OR);                                       // aro
+        const A2 = W2(hu + Math.cos(a0) * r * 0.6, bm + Math.sin(a0) * r * 0.6); if (k % 2 === 0) beam(Bk, [A[0], y + 3.05, A[1]], [A2[0], y + 2.65, A2[1]], 0.008, hex('#f2f2f2')); }   // redinha
+      { const A = W2(bu, bm), Z = W2(hu - sg * 0.23, bm); beam(Bk, [A[0], y + 3.05, A[1]], [Z[0], y + 3.05, Z[1]], 0.02, OR); }
+      maskRect(T, pu - 0.12, pu + 0.12, bm - 0.12, bm + 0.12); }
+  }
   // campo de futebol de grama no gramado da frente, onde ficava a quadra
   { const u0 = 92, u1 = 140, b0 = 6, b1 = 28, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), LN = hex('#eef2ea');
     for (let k = 0; k < 8; k++) ground(u0 + (u1 - u0) * k / 8, u0 + (u1 - u0) * (k + 1) / 8, b0, b1, 0.07, k % 2 ? hex('#5f9c41') : hex('#6cab4a'));   // faixas da grama cortada
