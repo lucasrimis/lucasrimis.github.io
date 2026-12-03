@@ -6808,9 +6808,11 @@ function placaFrame(B) {
       rows.push([best ? best.v + '  ' + name(best) : on ? 'SEM RECORDE' : '--', WHT]); }
     const px = 0.07, lh = 7.5 * px, Hh = rows.length * lh + 0.3, W = P0.W, y0 = surfAt(P0.x, P0.z), yb = y0 + P0.yb, T = frame(P0.x, 0, P0.z, P0.a);
     for (const sd of [-1, 1]) box(B, T, sd * (W / 2 - 0.25) - 0.07, sd * (W / 2 - 0.25) + 0.07, y0 - 0.3, yb + 0.1, -0.12, 0.02, POST, POST);
-    box(B, T, -W / 2 - 0.06, W / 2 + 0.06, yb - 0.06, yb + Hh + 0.06, -0.1, -0.02, RIM, RIM); box(B, T, -W / 2, W / 2, yb, yb + Hh, -0.02, 0.0, PANEL, PANEL);
+    const HB = 0.5, hp = 0.055, BAND = hex('#1d3f7a');   // faixa de cima: "PLACAR DE RECORDES"
+    box(B, T, -W / 2 - 0.06, W / 2 + 0.06, yb - 0.06, yb + Hh + HB + 0.06, -0.1, -0.02, RIM, RIM); box(B, T, -W / 2, W / 2, yb, yb + Hh, -0.02, 0.0, PANEL, PANEL);
+    box(B, T, -W / 2, W / 2, yb + Hh, yb + Hh + HB, -0.02, 0.0, BAND, BAND);
     if (d > 45) continue;   // de longe só a placa
-    rows.forEach(([txt, col], ri) => { const n = txt.length, u0 = -n * 4 * px / 2 + px / 2, yt = yb + Hh - 0.15 - ri * lh;
+    [['PLACAR DE RECORDES', WHT, hp, yb + Hh + HB / 2 + 2.5 * hp]].concat(rows.map(([t, c], ri) => [t, c, px, yb + Hh - 0.15 - ri * lh])).forEach(([txt, col, px, yt]) => { const n = txt.length, u0 = -n * 4 * px / 2 + px / 2;
       for (let i = 0; i < n; i++) { const g = FONT5[txt[i]]; if (!g) continue;
         for (let q = 0; q < 15; q++) if (g[q] === '1') { const cx = u0 + (i * 4 + q % 3) * px, cy = yt - Math.floor(q / 3) * px;
           B.quad(P(T, cx, cy - px * 0.9, 0.005), P(T, cx + px * 0.9, cy - px * 0.9, 0.005), P(T, cx + px * 0.9, cy, 0.005), P(T, cx, cy, 0.005), N(T, 0, 0, 1), col, F_PLAIN); } } });
@@ -7023,7 +7025,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203232040";
+  const BUILD = "v20261203233412";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
