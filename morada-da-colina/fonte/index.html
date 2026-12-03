@@ -391,8 +391,12 @@ const aedbWallU = b => b < 80 ? 198.5 - (b - 27.5) * 0.933 : 149.5 - (b - 80) * 
 const AEDB_H = 6.6;   // o terreno da faculdade é plano (altura em relação à base do DEM)
 const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [AEDB_O[0] + u * c - b * s, AEDB_O[1] + u * s + b * c]; };
 // lugares com bola (AEDB, campo do Parque Colina): cada um tem seu referencial local u/b, cestas, gols e bolas
-const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], hoops: [], goals: [] }, extra); };
-const BOLA_SITES = [];
+const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
+const BOLA_SITES = [], BOLA_PLACAS = [];
+// placar de recordes em dois postes, de frente para a quadra/campo (f = 1: virado para +b, -1: para -b). cats: 'c' cestas seguidas, 'g' gols seguidos
+function placaAdd(S, u, b, f, cats) { const W = cats.length > 1 ? 4.2 : 3.6, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
+  for (const sd of [-1, 1]) maskCircle(x + ax[0] * sd * (W / 2 - 0.25), z + ax[1] * sd * (W / 2 - 0.25), 0.16);
+  BOLA_PLACAS.push({ x, z, a, W, cats }); }
 { const inside = (x, z, m) => { const [u, b] = aedbLoc(x, z); if (b < -1 || u < 4) return false;
     return (u < 28 + m && b < 48 + m) || (u > 26 - m && u < 150 && b < 114 + m && u < 150 - (b > 92 ? (b - 92) * 0.9 : 0)); };
   W.houses = W.houses.filter(h => !inside(h[0], h[1], 2));
@@ -2432,7 +2436,8 @@ for (const a of W.areas) if (a.t === 'island') {
       hoops: [{ u: 156 + 2.05, b: 15, y: yC + 3.05, bu: 156 + 1.6 }, { u: 181 - 2.05, b: 15, y: yC + 3.05, bu: 181 - 1.6 }],
       goals: [{ ue: 158, sg: 1, back: 157.05, bm: 15, half: 1.5, h: 2.0, y: yC + 0.15 }, { ue: 179, sg: -1, back: 179.95, bm: 15, half: 1.5, h: 2.0, y: yC + 0.15 },
               { ue: 92.9, sg: 1, back: 91.8, bm: 17, half: 1.6, h: 2.0, y: yF + 0.07 }, { ue: 139.1, sg: -1, back: 140.2, bm: 17, half: 1.6, h: 2.0, y: yF + 0.07 }] };
-    BOLA_SITES.push(bolaSite(AEDB_O[0], AEDB_O[1], AEDB_ANG, { hoops: AEDB_SPORT.hoops, goals: AEDB_SPORT.goals, balls: [['bb', 163, 10], ['fs', 168.5, 15], ['fs', 116, 17]], box: [4, 192, -1, 116], near: [-20, 210, -20, 130] })); }
+    BOLA_SITES.push(bolaSite(AEDB_O[0], AEDB_O[1], AEDB_ANG, { hoops: AEDB_SPORT.hoops, goals: AEDB_SPORT.goals, balls: [['bb', 163, 10], ['fs', 168.5, 15], ['fs', 116, 17]], box: [4, 192, -1, 116], near: [-20, 210, -20, 130] }));
+    placaAdd(BOLA_SITES[BOLA_SITES.length - 1], 168.5, 25.4, -1, ['c', 'g']); placaAdd(BOLA_SITES[BOLA_SITES.length - 1], 116, 29.4, -1, ['g']); }
   // campo de futebol de grama no gramado da frente, onde ficava a quadra
   { const u0 = 92, u1 = 140, b0 = 6, b1 = 28, um = (u0 + u1) / 2, bm = (b0 + b1) / 2, Bk = CB(um, bm), T = TT(0, 0), y = G(um, bm), LN = hex('#eef2ea');
     for (let k = 0; k < 8; k++) ground(u0 + (u1 - u0) * k / 8, u0 + (u1 - u0) * (k + 1) / 8, b0, b1, 0.07, k % 2 ? hex('#5f9c41') : hex('#6cab4a'));   // faixas da grama cortada
@@ -2699,6 +2704,7 @@ for (const lm of (W.landmarks || [])) {
     PGOALS.push({ ue: u, sg: -dir, back: u + dir * (DB - 0.15), bm: VC, half: HW + 0.06, h: GH - 0.12, y: gA(u, VC) });
   }
   BOLA_SITES.push(bolaSite(lm.x, lm.z, lm.ang, { goals: PGOALS, balls: [['fs', 29, VC + 1.5]], box: [7.5, 50.5, 7.4, FE - 0.4], near: [-6, 60, -6, FE + 10] }));
+  placaAdd(BOLA_SITES[BOLA_SITES.length - 1], 21, 27.4, 1, ['g']);
   // volleyball court: rope lines + net
   const RC = hex('#2a5fb0');
   lineV(9, 25, 14.75, 0.05, 0.1, RC); lineV(9, 25, 22.75, 0.05, 0.1, RC); lineU(14.75, 22.75, 9, 0.05, 0.1, RC); lineU(14.75, 22.75, 25, 0.05, 0.1, RC);
@@ -6576,7 +6582,7 @@ function bolaScore(o, txt, pts, emo) {
   if (o.k === 'bb') { BOLA.streak++; if (BOLA.streak > (BOLA.rec.s || 0)) { novo = BOLA.streak > 1; BOLA.rec.s = BOLA.streak; } BOLA.rec.c = (BOLA.rec.c || 0) + 1; BOLA.rec.p = (BOLA.rec.p || 0) + pts; }
   else { BOLA.gstreak++; if (BOLA.gstreak > (BOLA.rec.gs || 0)) { novo = BOLA.gstreak > 1; BOLA.rec.gs = BOLA.gstreak; } BOLA.rec.g = (BOLA.rec.g || 0) + 1; }
   BOLA.fx.push({ txt, t: performance.now(), k: o.k, novo });
-  bolaSaveRec();
+  bolaSaveRec(); netRecPush();
   if (o.mine) { player.em = emo; player.emT = performance.now(); player.emN = (player.emN || 0) + 1; }   // comemora (os outros veem no online)
   bolaSnd('rede', o, 1);
 }
@@ -6686,7 +6692,47 @@ function bolaFrame(B, dt) {
     const fl = bolaFloor(o) - o.r, sh = Math.max(0.05, o.r * (1.2 - Math.min(1, (o.y - fl) / 4))); box(B, frame(p[0], 0, p[1], 0), -sh, sh, fl + 0.012, fl + 0.016, -sh, sh, hex('#3d5a33'), hex('#3d5a33')); }   // sombrinha
   // bolas dos outros jogadores (online)
   const N = window.__net; if (N && N.others) for (const o of N.others.values()) { if (!o.bl || o.stale) continue; const q = o.blP || (o.blP = o.bl.slice()); for (let i = 0; i < 3; i++) q[i] += (o.bl[i] - q[i]) * Math.min(1, dt * 12); drawBall(B, q[0], q[1], q[2], o.bl[3] ? 'bb' : 'fs', now / 300, o.bl[3] ? 0.12 : 0.11); }
-  bolaUi(now);
+  placaFrame(B); bolaUi(now);
+}
+// ---- placares: recorde do bairro (online, quem tem a maior sequência) e o seu recorde ----
+const FONT5 = (() => { const F = {}, D = {
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111',
+  J: '001001001101010', K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101111011', R: '110101110101101',
+  S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010', Z: '111001010100111',
+  0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110', 4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
+  ':': '000010000010000', '-': '000000111000000', '.': '000000000000010', '?': '110001010000010' };
+  for (const k in D) F[k] = D[k]; return F; })();
+const NETREC = { c: null, g: null, on: false, err: false };
+const recName = () => { const n = String(player.n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim(); return n || 'ANONIMO'; };
+function netRecInit() {   // liga o placar online na primeira vez que alguém chega perto de uma placa
+  const N = window.__net; if (NETREC.on || !N || !N.ready || !window.FIREBASE_CONFIG) return; NETREC.on = true;
+  N.ready().then(() => N.db.ref('recordes').on('value', sn => { const v = sn.val() || {}; for (const k of ['c', 'g']) NETREC[k] = v[k] && typeof v[k].v === 'number' ? v[k] : null; NETREC.ok = true; netRecPush(); },
+    e => { NETREC.err = true; console.warn('recordes', e && e.code); })).catch(e => { NETREC.err = true; });
+}
+function netRecPush() {   // meu recorde é maior que o do bairro? sobe (a regra do banco só aceita se for maior mesmo)
+  const N = window.__net; if (!NETREC.on || NETREC.err || !N || !N.db || !N.uid) return;
+  for (const [k, mine] of [['c', BOLA.rec.s || 0], ['g', BOLA.rec.gs || 0]]) {
+    const cur = NETREC[k]; if (!mine || (cur && cur.v >= mine) || NETREC['busy' + k]) continue; NETREC['busy' + k] = true;
+    N.db.ref('recordes/' + k).set({ v: mine, n: recName().slice(0, 16), u: N.uid, t: firebase.database.ServerValue.TIMESTAMP }).catch(() => {}).finally(() => { NETREC['busy' + k] = false; }); }
+}
+function placaFrame(B) {
+  const YEL = hex('#ffd84a'), WHT = hex('#f2f4f6'), GRN = hex('#7be38a'), PANEL = hex('#14181f'), RIM = hex('#3b4350'), POST = hex('#5b636e');
+  for (const P0 of BOLA_PLACAS) {
+    const d = Math.hypot(P0.x - player.x, P0.z - player.z); if (d > 90) continue; netRecInit();
+    const rows = [], name = r => r ? String(r.n || '?').toUpperCase().slice(0, 9) : '', bairro = r => r ? 'BAIRRO ' + r.v + ' ' + name(r) : NETREC.ok && !NETREC.err ? 'BAIRRO --' : NETREC.on && !NETREC.err ? 'BAIRRO ...' : 'BAIRRO --';
+    for (const k of P0.cats) { const mine = k === 'c' ? BOLA.rec.s || 0 : BOLA.rec.gs || 0, best = NETREC[k];
+      rows.push([k === 'c' ? 'CESTAS SEGUIDAS' : 'GOLS SEGUIDOS', YEL]);
+      rows.push([bairro(!NETREC.ok || NETREC.err ? null : best && (!mine || best.v >= mine) ? best : (mine ? { v: mine, n: recName() } : best)), WHT]);
+      rows.push(['SEU ' + mine + (k === 'c' ? (BOLA.streak ? '  AGORA ' + BOLA.streak : '') : (BOLA.gstreak ? '  AGORA ' + BOLA.gstreak : '')), GRN]); }
+    const px = 0.05, lh = 7 * px, Hh = rows.length * lh + 0.25, W = P0.W, y0 = surfAt(P0.x, P0.z), yb = y0 + 1.9, T = frame(P0.x, 0, P0.z, P0.a);
+    for (const sd of [-1, 1]) box(B, T, sd * (W / 2 - 0.25) - 0.07, sd * (W / 2 - 0.25) + 0.07, y0 - 0.3, yb + 0.1, -0.12, 0.02, POST, POST);
+    box(B, T, -W / 2 - 0.06, W / 2 + 0.06, yb - 0.06, yb + Hh + 0.06, -0.1, -0.02, RIM, RIM); box(B, T, -W / 2, W / 2, yb, yb + Hh, -0.02, 0.0, PANEL, PANEL);
+    if (d > 45) continue;   // de longe só a placa
+    rows.forEach(([txt, col], ri) => { const n = txt.length, u0 = -n * 4 * px / 2 + px / 2, yt = yb + Hh - 0.125 - ri * lh;
+      for (let i = 0; i < n; i++) { const g = FONT5[txt[i]]; if (!g) continue;
+        for (let q = 0; q < 15; q++) if (g[q] === '1') { const cx = u0 + (i * 4 + q % 3) * px, cy = yt - Math.floor(q / 3) * px;
+          B.quad(P(T, cx, cy - px * 0.9, 0.005), P(T, cx + px * 0.9, cy - px * 0.9, 0.005), P(T, cx + px * 0.9, cy, 0.005), P(T, cx, cy, 0.005), N(T, 0, 0, 1), col, F_PLAIN); } } });
+  }
 }
 function bolaNet() {   // o que vai para o online: a bola que eu estou usando (na mão ou voando depois do meu chute)
   const o = BOLA.held || BOLA.balls.find(b => b.mine && Math.hypot(b.vu, b.vb, b.vy) > 0.05); if (!o) return 0;
@@ -6894,7 +6940,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261203190023";
+  const BUILD = "v20261203190927";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

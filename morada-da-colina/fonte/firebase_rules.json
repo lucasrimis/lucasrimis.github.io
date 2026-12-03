@@ -54,6 +54,13 @@
         ".write": "auth != null && $code.matches(/^[2-9A-HJ-NP-Z]{12}$/)",
         ".validate": "newData.hasChildren(['f','v','l','p','t']) && newData.child('f').isString() && newData.child('f').val().length < 4000 && newData.child('v').isString() && newData.child('v').val().length < 4000 && newData.child('l').isString() && newData.child('l').val().length < 2000 && newData.child('p').isString() && newData.child('p').val().length < 300 && newData.child('t').isNumber()"
       }
+    },
+    "recordes": {
+      ".read": "auth != null",
+      "$cat": {
+        ".write": "auth != null && ($cat === 'c' || $cat === 'g') && (!data.exists() || newData.child('v').val() > data.child('v').val())",
+        ".validate": "newData.hasChildren(['v','n','u','t']) && newData.child('v').isNumber() && newData.child('v').val() >= 1 && newData.child('v').val() <= 300 && newData.child('n').isString() && newData.child('n').val().length <= 16 && newData.child('u').val() === auth.uid && newData.child('t').isNumber()"
+      }
     }
   }
 }
