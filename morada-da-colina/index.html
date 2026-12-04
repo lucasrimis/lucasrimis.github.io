@@ -6899,7 +6899,7 @@ function damaSeatTaken(role) { if (role !== 1 && role !== 2) return false; const
 const damaFresh = (st, n1, n2) => ({ p1: st ? st.p1 || '' : '', n1: st ? st.n1 || '' : '', p2: st ? st.p2 || '' : '', n2: st ? st.n2 || '' : '', b: DAMA_INI, tu: 1, w: 0, why: '', nc: 0, lm: '', mv: 0 });
 function damaListen(on) {   // só escuta o banco perto da mesa
   const N = window.__net;
-  if (on && !DAMA.ref && damaOnline()) { DAMA.ref = N.db.ref('dama'); DAMA.ref.on('value', s => { if (DAMA.cpu) return; DAMA.st = s.val(); damaUi(); }, e => console.warn('dama', e && e.code)); }
+  if (on && !DAMA.ref && damaOnline()) { DAMA.ref = N.db.ref('dama'); DAMA.ref.on('value', s => { if (DAMA.cpu) return; DAMA.st = s.val(); damaNote(); damaUi(); }, e => console.warn('dama', e && e.code)); }
   if ((!on || !damaOnline()) && DAMA.ref) { DAMA.ref.off(); DAMA.ref = null; if (!DAMA.cpu) DAMA.st = null; }
 }
 function damaTx(fn) {   // transação no estado da mesa (online)
@@ -6937,21 +6937,43 @@ function damaStand() {
     if (cur.b && !cur.w && cur.mv > 0 && cur['p' + (3 - role)]) { cur.w = 3 - role; cur.why = (cur['n' + role] || '?') + ' levantou da mesa'; }   // largou a partida no meio
     cur['p' + role] = ''; cur['n' + role] = ''; cur.t = firebase.database.ServerValue.TIMESTAMP; return cur; });
 }
-function damaPlay(m) {
-  const st = DAMA.st; if (!st || st.w || st.tu !== DAMA.seat) return;
+function damaPlay(m, asSide) {
+  const st = DAMA.st, me = asSide || DAMA.seat; if (!st || st.w || st.tu !== me) return;
   if (!DAMA.cpu && !(st['p' + (3 - DAMA.seat)] && damaAlive(st['p' + (3 - DAMA.seat)]))) { DAMA.hint = 'Espere alguém sentar do outro lado.'; damaUi(); return; }
   const apply = cur => { const side = cur.tu, nb = damaApply(cur.b, m), man = cur.b[m.f] === 'w' || cur.b[m.f] === 'b';
     cur.b = nb; cur.lm = [m.f].concat(m.path).join('-'); cur.mv = (cur.mv || 0) + 1; cur.nc = m.caps.length || man ? 0 : (cur.nc || 0) + 1; cur.tu = 3 - side;
     if (!damaMoves(nb, cur.tu).length) { cur.w = side; cur.why = 'sem lances para o adversário'; } else if (cur.nc >= 40) { cur.w = 3; cur.why = '20 lances de cada lado só com damas'; }
     return cur; };
   DAMA.sel = -1;
-  if (DAMA.cpu) { apply(st); DAMA.cpuT = performance.now() + 700; damaUi(); return; }
+  if (DAMA.cpu) { apply(st); if (me === 1) DAMA.cpuT = performance.now() + 700 + 260 * m.path.length; damaUi(); return; }
   const prev = st.b; apply(st); damaUi();   // mostra já; o banco confirma
   damaTx(cur => { if (!cur || cur.b !== prev || cur.tu !== DAMA.seat || cur.w || cur['p' + DAMA.seat] !== window.__net.uid) return; return apply(cur); }).then(ok => { if (!ok) DAMA.hint = 'O lance não valeu (a partida mudou).'; });
 }
 function damaNew() {
   if (DAMA.cpu) { Object.assign(DAMA.st, damaFresh(DAMA.st)); DAMA.sel = -1; damaUi(); return; }
   damaTx(cur => { if (!cur || !(cur.p1 && cur.p2) || (cur.b && !cur.w && cur.mv)) return; Object.assign(cur, damaFresh(cur)); cur.t = firebase.database.ServerValue.TIMESTAMP; return cur; });
+}
+// animação: a peça desliza casa a casa pelo caminho do lance; as capturadas somem quando ela passa por cima
+const DAMA_SEG = 0.26;   // segundos por trecho
+function damaNote() {   // chamado sempre que o estado muda: se veio um lance novo, anima a partir do tabuleiro anterior
+  const st = DAMA.st, sh = DAMA.shown; if (!st || !st.b) { DAMA.shown = null; DAMA.anim = null; return; }
+  if (sh && sh.b === st.b) return;
+  if (sh && st.lm && (st.mv || 0) === (sh.mv || 0) + 1) { const path = st.lm.split('-').map(Number); if (path.length > 1 && sh.b[path[0]] !== '.') DAMA.anim = { prev: sh.b, path, t0: performance.now(), dur: DAMA_SEG * 1000 * (path.length - 1) }; }
+  else DAMA.anim = null;
+  DAMA.shown = { b: st.b, mv: st.mv || 0 };
+}
+function damaPieces() {   // peças a desenhar agora: [{ r, c (podem ser fracionários), ch }]
+  const st = DAMA.st, A = DAMA.anim, out = []; if (!st || !st.b) return out;
+  const now = performance.now();
+  if (!A || now - A.t0 >= A.dur) { DAMA.anim = null; for (let i = 0; i < 64; i++) if (st.b[i] !== '.') out.push({ r: i >> 3, c: i & 7, ch: st.b[i], i }); return out; }
+  const p = (now - A.t0) / (DAMA_SEG * 1000), k = Math.min(A.path.length - 2, Math.floor(p)), f = p - k, e = f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f);
+  const a = A.path[k], b = A.path[k + 1], dr = Math.sign((b >> 3) - (a >> 3)), dc = Math.sign((b & 7) - (a & 7));
+  const gone = new Set();   // capturadas já ultrapassadas
+  for (let j = 0; j <= k; j++) { const s0 = A.path[j], s1 = A.path[j + 1], er = Math.sign((s1 >> 3) - (s0 >> 3)), ec = Math.sign((s1 & 7) - (s0 & 7));
+    for (let r = (s0 >> 3) + er, c = (s0 & 7) + ec; r !== (s1 >> 3); r += er, c += ec) { const q = r * 8 + c; if (A.prev[q] !== '.' && (j < k || ((r - (s0 >> 3)) / ((s1 >> 3) - (s0 >> 3))) < e)) gone.add(q); } }
+  for (let i = 0; i < 64; i++) if (A.prev[i] !== '.' && i !== A.path[0] && !gone.has(i)) out.push({ r: i >> 3, c: i & 7, ch: A.prev[i], i });
+  out.push({ r: (a >> 3) + ((b >> 3) - (a >> 3)) * e, c: (a & 7) + ((b & 7) - (a & 7)) * e, ch: A.prev[A.path[0]], mov: true, lift: Math.sin(Math.PI * f) });
+  return out;
 }
 function damaFrame(B, dt) {
   const M = DAMA_MESA; if (!M) return;
@@ -6961,35 +6983,36 @@ function damaFrame(B, dt) {
   // computador joga (lances legais aleatórios, preferindo os que não entregam peça)
   if (DAMA.cpu && st && !st.w && st.tu === 2 && now > DAMA.cpuT) {
     const ms = damaMoves(st.b, 2); if (ms.length) { const safe = ms.filter(m => { const nb = damaApply(st.b, m); return !damaMoves(nb, 1).some(x => x.caps.length); });
-      const pick = (safe.length ? safe : ms)[Math.floor(Math.random() * (safe.length ? safe : ms).length)]; const sv = DAMA.seat; DAMA.seat = 2; damaPlay(pick); DAMA.seat = sv; DAMA.cpuT = Infinity; } }
+      const pick = (safe.length ? safe : ms)[Math.floor(Math.random() * (safe.length ? safe : ms).length)]; DAMA.cpuT = Infinity; damaPlay(pick, 2); } }
   // online: quem ficou sem adversário (o outro sumiu) ganha a partida
   if (!DAMA.cpu && st && damaOnline() && !st.w && st.mv && DAMA.seat && st['p' + DAMA.seat] === window.__net.uid) {
     const o = st['p' + (3 - DAMA.seat)]; if ((!o || !damaAlive(o)) && !DAMA.busy) { DAMA.busy = true; const role = DAMA.seat;
       damaTx(cur => { if (!cur || cur.w || cur['p' + role] !== window.__net.uid) return; const oo = cur['p' + (3 - role)]; if (oo && damaAlive(oo)) return; cur.w = role; cur.why = 'o adversário saiu'; cur['p' + (3 - role)] = ''; cur['n' + (3 - role)] = ''; return cur; }).finally(() => { DAMA.busy = false; }); } }
-  if (now - (DAMA.uiT || 0) > 1000) { DAMA.uiT = now; damaUi(); }   // atualiza quem está na mesa
+  if (DAMA.anim || now - (DAMA.uiT || 0) > 1000) { DAMA.uiT = now; damaUi(); }   // atualiza quem está na mesa
   // peças na mesa (todo mundo vê de perto)
   if (!st || !st.b || d > 40) return;
   const K = M.K, y = 0.805, WP = hex('#f3efe4'), WP2 = hex('#d9d3c4'), RP = hex('#c8352b'), RP2 = hex('#9e271f'), GOLD = hex('#e8c04a');
-  for (let i = 0; i < 64; i++) { const ch = st.b[i]; if (ch === '.') continue; const r = i >> 3, c = i & 7, u = -0.35 + (7 - r) * 0.1, v = -0.35 + (7 - c) * 0.1, wht = ch === 'w' || ch === 'W', king = ch === 'W' || ch === 'B';
+  for (const pc of damaPieces()) { const ch = pc.ch, u = -0.35 + (7 - pc.r) * 0.1, v = -0.35 + (7 - pc.c) * 0.1, wht = ch === 'w' || ch === 'W', king = ch === 'W' || ch === 'B', y1 = y + (pc.lift || 0) * 0.04;
     const T = { o: P(K, u, 0, v), ax: K.ax, ay: K.ay, az: K.az }, h = king ? 0.034 : 0.017;
-    box(B, T, -0.036, 0.036, y, y + h, -0.036, 0.036, wht ? WP : RP, wht ? WP2 : RP2); if (king) box(B, T, -0.014, 0.014, y + h, y + h + 0.004, -0.014, 0.014, GOLD, GOLD); }
+    box(B, T, -0.036, 0.036, y1, y1 + h, -0.036, 0.036, wht ? WP : RP, wht ? WP2 : RP2); if (king) box(B, T, -0.014, 0.014, y1 + h, y1 + h + 0.004, -0.014, 0.014, GOLD, GOLD); }
 }
 // ---- tela do mini game ----
 function damaUi() {
-  const ui = document.getElementById('damaUi'); if (!ui || ui.style.display === 'none') return;
+  damaNote(); const ui = document.getElementById('damaUi'); if (!ui || ui.style.display === 'none') return;
   const st = DAMA.st, cv = document.getElementById('damaCv'), g = cv.getContext('2d'), S = cv.width / 8, flip = DAMA.seat === 2, N = window.__net;
   const me = DAMA.seat, legal = st && !st.w && me && st.tu === me ? damaMoves(st.b, me) : [], lm = st && st.lm ? st.lm.split('-').map(Number) : [];
   const xy = i => { let r = i >> 3, c = i & 7; if (flip) { r = 7 - r; c = 7 - c; } return [c * S, r * S]; };
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { g.fillStyle = (r + c) % 2 ? '#2b2b30' : '#ece7da'; g.fillRect(c * S, r * S, S, S); }
-  for (const k of lm) { const [x, y] = xy(k); g.fillStyle = 'rgba(255,216,74,.28)'; g.fillRect(x, y, S, S); }
+  if (!DAMA.anim) for (const k of lm) { const [x, y] = xy(k); g.fillStyle = 'rgba(255,216,74,.28)'; g.fillRect(x, y, S, S); }
   if (DAMA.sel >= 0) { const [x, y] = xy(DAMA.sel); g.fillStyle = 'rgba(80,200,120,.55)'; g.fillRect(x, y, S, S); }
   const movers = new Set(legal.map(m => m.f));
-  if (st && st.b) for (let i = 0; i < 64; i++) { const ch = st.b[i]; if (ch === '.') continue; const [x, y] = xy(i), w = ch === 'w' || ch === 'W', king = ch === 'W' || ch === 'B';
-    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + S / 2 + 1.5, y + S / 2 + 2.5, S * 0.38, 0, 7); g.fill();
+  const pcs = damaPieces(), anim = !!DAMA.anim; pcs.sort((a, b) => (a.mov ? 1 : 0) - (b.mov ? 1 : 0));
+  for (const pc of pcs) { const ch = pc.ch, rr = flip ? 7 - pc.r : pc.r, cc = flip ? 7 - pc.c : pc.c, L = (pc.lift || 0) * S * 0.12, x = cc * S, y = rr * S - L, i = pc.i, w = ch === 'w' || ch === 'W', king = ch === 'W' || ch === 'B';
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + S / 2 + 1.5 + L * 0.4, y + L + S / 2 + 2.5 + L * 0.4, S * 0.38, 0, 7); g.fill();
     g.fillStyle = w ? '#f6f2e6' : '#cf3a2e'; g.beginPath(); g.arc(x + S / 2, y + S / 2, S * 0.38, 0, 7); g.fill();
     g.strokeStyle = w ? '#b9b2a0' : '#8e221b'; g.lineWidth = S * 0.06; g.beginPath(); g.arc(x + S / 2, y + S / 2, S * 0.27, 0, 7); g.stroke();
     if (king) { g.fillStyle = '#e8c04a'; g.font = 'bold ' + Math.round(S * 0.42) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('♛', x + S / 2, y + S / 2 + 1); }
-    if (movers.has(i) && DAMA.sel < 0) { g.strokeStyle = '#7be38a'; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, S - 4, S - 4); } }
+    if (!anim && i !== undefined && movers.has(i) && DAMA.sel < 0) { g.strokeStyle = '#7be38a'; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, S - 4, S - 4); } }
   if (DAMA.sel >= 0) for (const m of legal) if (m.f === DAMA.sel) { const [x, y] = xy(m.path[m.path.length - 1]); g.fillStyle = '#7be38a'; g.beginPath(); g.arc(x + S / 2, y + S / 2, S * 0.16, 0, 7); g.fill(); }
   // nomes e situação
   const nm = k => st && st['n' + k] && (DAMA.cpu || damaAlive(st['p' + k])) ? esc(st['n' + k]) : '<i>lugar vazio</i>';
@@ -7011,7 +7034,7 @@ function damaUi() {
   if (cv) {
     const stop = e => e.stopPropagation(); for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'wheel']) document.getElementById('damaUi').addEventListener(ev, stop, { passive: ev !== 'wheel' && ev.startsWith('touch') });
     cv.addEventListener('pointerdown', e => {
-      const st = DAMA.st, me = DAMA.seat; if (!st || st.w || !me || st.tu !== me) return;
+      const st = DAMA.st, me = DAMA.seat; if (!st || st.w || !me || st.tu !== me || DAMA.anim) return;
       const r0 = cv.getBoundingClientRect(), S = r0.width / 8; let c = Math.floor((e.clientX - r0.left) / S), r = Math.floor((e.clientY - r0.top) / S); if (me === 2) { r = 7 - r; c = 7 - c; }
       if (r < 0 || r > 7 || c < 0 || c > 7) return; const i = r * 8 + c, legal = damaMoves(st.b, me);
       if (DAMA.sel >= 0) { const m = legal.find(m => m.f === DAMA.sel && m.path[m.path.length - 1] === i); if (m) { damaPlay(m); return; } }
@@ -7228,7 +7251,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204094642";
+  const BUILD = "v20261204095800";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
