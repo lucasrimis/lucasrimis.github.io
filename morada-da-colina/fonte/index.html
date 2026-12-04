@@ -6768,8 +6768,11 @@ function bolaRecv(all) {
     o.rh = null;
     if (v.h === me || (v.s || 0) <= (o.seq || 0)) return;   // eu seguro, ou já tenho esse estado (inclusive o que eu mesmo mandei)
     o.seq = v.s || 0; if (BOLA.held === o) { BOLA.held = null; BOLA.charge = -1; }
+    const ou = o.u, ob = o.b, oy = o.y;
     o.u = v.u; o.b = v.b; o.y = v.y; o.vu = v.vu || 0; o.vb = v.vb || 0; o.vy = v.vy || 0; o.mine = v.o === me; if (o.shot === true && !o.mine) o.shot = false; o.idle = 0; o.rest = false;
-    o.t0 = typeof v.t === 'number' ? Math.max(v.t, sNow - 6000) : sNow; o.ks = 0;   // o quadro seguinte alcança o mesmo ponto da trajetória que o dono está vendo
+    o.t0 = typeof v.t === 'number' ? Math.max(v.t, sNow - 6000) : sNow; o.ks = 0;
+    const K = Math.floor((nowMs() - o.t0) / BOLA_STEP); let it = 0; while (o.ks < K && it++ < 720) { bolaPhys(o, BOLA_STEP / 1000); o.ks++; }   // alcança agora o ponto em que a bola do dono está
+    const du = ou - o.u, db = ob - o.b, dy = oy - o.y; if (isFinite(du) && Math.hypot(du, db, dy) < 2.5) { o.du = (o.du || 0) + du; o.db = (o.db || 0) + db; o.dy = (o.dy || 0) + dy; } else o.du = o.db = o.dy = 0;   // desliza até a posição certa em vez de pular
   });
 }
 // física em passos fixos de 1/120 s contados a partir de um instante do relógio do servidor (t0): com o mesmo estado de partida,
@@ -6779,6 +6782,10 @@ function bolaAnchor(o) { for (const k of ['u', 'b', 'y', 'vu', 'vb', 'vy']) o[k]
 function bolaSend(o) {   // publica o estado desta bola (solta) — quem mandou vira o dono
   bolaAnchor(o); if (!bolaShared()) return; const N = window.__net; o.seq = (o.seq || 0) + 1; o.rest = Math.hypot(o.vu, o.vb, o.vy) < 0.05;
   N.db.ref('bolas/' + bolaId(o)).set({ u: o.u, b: o.b, y: o.y, vu: o.vu, vb: o.vb, vy: o.vy, h: '', o: N.uid, s: o.seq, t: Math.round(o.t0) }).catch(() => {});
+}
+function bolaStream(o) {   // dono: manda a posição real enquanto a bola anda (os outros corrigem para ela) — sem reancorar
+  if (!bolaShared()) return; const N = window.__net; o.seq = (o.seq || 0) + 1; o.stT = performance.now();
+  N.db.ref('bolas/' + bolaId(o)).set({ u: r3(o.u), b: r3(o.b), y: r3(o.y), vu: r3(o.vu), vb: r3(o.vb), vy: r3(o.vy), h: '', o: N.uid, s: o.seq, t: Math.round(o.t0 + o.ks * BOLA_STEP) }).catch(() => {});
 }
 function bolaClaim(o) {   // pegar (ou roubar): transação — só vale se ninguém vivo estiver com ela, ou se for roubo
   if (!bolaShared()) return; const N = window.__net, me = N.uid, steal = !!o.rh, id = bolaId(o);
@@ -6850,9 +6857,11 @@ function bolaFrame(B, dt) {
     if (o.shot === true && o.k !== 'bb' && (now - o.shotT > 6000 || (now - o.shotT > 400 && Math.hypot(o.vu, o.vb) < 0.6 && o.y - bolaFloor(o) < 0.05))) bolaMiss(o);   // chute parou sem entrar
     if (o.shot === true && o.k === 'bb' && now - o.shotT > 8000) bolaMiss(o);
     const bx = o.S.box; if ((o.u < bx[0] || o.u > bx[1] || o.b < bx[2] || o.b > bx[3]) && o.shot === true) bolaMiss(o);
-    if ((o.u < bx[0] || o.u > bx[1] || o.b < bx[2] || o.b > bx[3] || o.idle > 90 || !isFinite(o.y)) && (!shared || (N0 && N0.isHost))) { o.u = o.home[0]; o.b = o.home[1]; o.y = bolaFloor(o) + 0.5; o.vu = o.vb = o.vy = 0; o.idle = 0; o.mine = false; bolaSend(o); }   // online: só o dono do mundo devolve a bola ao lugar
-    if (shared && o.mine && !o.rest && still && o.y - bolaFloor(o) < 0.02) bolaSend(o); }   // parou: manda a posição final para todos
-  for (const o of BOLA.balls) { if (o.rh) continue; const p = o.S.world(o.u, o.b), d = Math.hypot(p[0] - player.x, p[1] - player.z); if (d > 140) continue; drawBall(B, p[0], o.y, p[1], o.k, o.spin, o.r);
+    if ((o.u < bx[0] || o.u > bx[1] || o.b < bx[2] || o.b > bx[3] || o.idle > 90 || !isFinite(o.y)) && (!shared || (N0 && N0.isHost && (o.mine || still)))) { o.u = o.home[0]; o.b = o.home[1]; o.y = bolaFloor(o) + 0.5; o.vu = o.vb = o.vy = 0; o.idle = 0; o.mine = false; bolaSend(o); }   // online: só o dono do mundo devolve a bola ao lugar
+    if (shared && o.mine && !o.rest && still && o.y - bolaFloor(o) < 0.02) bolaSend(o);   // parou: manda a posição final para todos
+    else if (shared && o.mine && !still && now - (o.stT || 0) > 140) bolaStream(o);   // andando: manda a posição real ~7x por segundo
+    if (o.du) { const k = Math.exp(-dt * 10); o.du *= k; o.db *= k; o.dy *= k; if (Math.hypot(o.du, o.db, o.dy) < 0.002) o.du = o.db = o.dy = 0; } }
+  for (const o of BOLA.balls) { if (o.rh) continue; const p = o.S.world(o.u + (o.du || 0), o.b + (o.db || 0)), d = Math.hypot(p[0] - player.x, p[1] - player.z); if (d > 140) continue; drawBall(B, p[0], o.y + (o.dy || 0), p[1], o.k, o.spin, o.r);
     const fl = bolaFloor(o) - o.r, sh = Math.max(0.05, o.r * (1.2 - Math.min(1, (o.y - fl) / 4))); box(B, frame(p[0], 0, p[1], 0), -sh, sh, fl + 0.012, fl + 0.016, -sh, sh, hex('#3d5a33'), hex('#3d5a33')); }   // sombrinha
   // bolas dos outros jogadores (online)
   const N = window.__net; if (N && N.others) for (const o of N.others.values()) { if (!o.bl || o.stale) continue; const q = o.blP || (o.blP = o.bl.slice()); for (let i = 0; i < 3; i++) q[i] += (o.bl[i] - q[i]) * Math.min(1, dt * 12); drawBall(B, q[0], q[1], q[2], o.bl[3] ? 'bb' : 'fs', now / 300, o.bl[3] ? 0.12 : 0.11); }
@@ -7305,7 +7314,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204112247";
+  const BUILD = "v20261204113044";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
