@@ -161,6 +161,9 @@
   #btnBus .k{opacity:.6}
   @media (pointer:coarse){ #btnBus .k{display:none} }
   #busSkip{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:7;background:#0d1018;color:#fff;font-size:12px;padding:8px 12px;border:2px solid #3b4350}
+  #busOv{position:fixed;inset:0;z-index:41;display:none;flex-direction:column;align-items:center;justify-content:center;background:#0b0f14;gap:12px}
+  #busCv{width:min(96vw,calc(88vh * 16 / 9));aspect-ratio:16/9;image-rendering:pixelated;border:4px solid #2a180c;box-shadow:0 0 0 3px #8a5c34}
+  #busCap{font-family:'VT323',monospace;color:#ffd84a;font-size:clamp(16px,3vw,24px);letter-spacing:2px;text-align:center}
   #busFade{position:fixed;inset:0;background:#000;z-index:40;opacity:0;pointer-events:none;transition:opacity .9s;display:flex;align-items:center;justify-content:center}
   #busFade b{font-family:'VT323',monospace;font-size:42px;color:#ffd84a;font-weight:normal;letter-spacing:2px}
   #damaUi{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:30;font-family:'VT323',monospace;color:#e6eefc;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -380,7 +383,7 @@
   <div id="damaMsg"></div>
   <div class="dbtns"><button class="tbtn" id="damaNew" style="display:none">JOGAR DE NOVO</button><button class="tbtn" id="damaUp">LEVANTAR</button></div>
 </div></div>
-<button id="btnBus" class="tbtn" style="display:none"></button><button id="busSkip" class="tbtn" style="display:none">PULAR ▶▶</button><div id="busFade"><b>Serrinha</b></div>
+<button id="btnBus" class="tbtn" style="display:none"></button><button id="busSkip" class="tbtn" style="display:none">PULAR ▶▶</button><div id="busFade"><b>Serrinha</b></div><div id="busOv"><canvas id="busCv"></canvas><div id="busCap"></div></div>
 <button id="btnSit" class="tbtn" style="display:none">🪑 SENTAR <span class="k">(X)</span></button>
 <button id="btnBola" class="tbtn" style="display:none"></button><button id="btnBolaDrop" class="tbtn" style="display:none">SOLTAR <span class="k">(Q)</span></button>
 <div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div><div id="bolaRec"></div>
@@ -2520,7 +2523,7 @@ for (const a of W.areas) if (a.t === 'island') {
 // ---------------- Serrinha: sítio com piscina natural, casa, churrasqueira e paredão de rocha (só se chega de ônibus) ----------------
 // referencial: u = largura (-17..17), v = comprimento (-36 = entrada ... +36 = paredão de rocha). A casa fica em v 0..4,8 (+ cômodo de trás até 8,2) com a frente para o gramado (v < 0).
 // O terreno tem um desnível: da parede da piscina (v -24) para a frente ele desce ~1 m (a água escoa para baixo).
-let SITIO_DATA = null;
+let SITIO_DATA = null, FIRE = null;   // FIRE: posição da fogueira (mundo)
 const SITIO_COL = [], SITIO_CIRC = [];   // colisão precisa da Serrinha (retângulos em coordenadas locais): o mapa de colisão geral tem células de 0,5 m e as paredes da casa têm 18 cm
 const MASK_RECT_G = maskRect;   // (dentro do bloco da Serrinha, maskRect vira a colisão precisa)
 if (SITIO) {
@@ -2600,7 +2603,13 @@ if (SITIO) {
       for (const [p, q] of [[A, C2], [Bq, D]]) { beam(Bb, p, top, 0.025, c2); beam(Bb, top, q, 0.025, c2); }
       Bb.quad(P(Tt, -0.45, 0.04, -d - 0.005), P(Tt, 0.45, 0.04, -d - 0.005), P(Tt, 0.2, 0.75, -d * 0.55), P(Tt, -0.2, 0.75, -d * 0.55), N(Tt, 0, 0.5, -1), hex('#1b2230'), F_PLAIN);
       maskRect(Tt, -w, w, -d, d); };
-    tent(-4.5, -15.5, 0.15, hex('#2f6e6c'), hex('#e8c440')); tent(-1.2, -12.8, -0.1, hex('#2f5fb0'), hex('#2b55a0')); tent(-1.4, -17.0, 0.05, hex('#3a5a4a'), hex('#e08a4a')); tent(3.6, -15.2, -0.2, hex('#24346a'), hex('#e3e25a')); }
+    const FC = [-0.5, -15.2], cols = [[hex('#2f6e6c'), hex('#e8c440')], [hex('#2f5fb0'), hex('#2b55a0')], [hex('#3a5a4a'), hex('#e08a4a')], [hex('#24346a'), hex('#e3e25a')]];
+    cols.forEach(([c1, c2], i) => { const th = Math.PI / 4 + i * Math.PI / 2, R0 = 3.4; tent(FC[0] + Math.cos(th) * R0, FC[1] + Math.sin(th) * R0, Math.atan2(-Math.cos(th), Math.sin(th)), c1, c2); });   // em círculo, com as portas para a fogueira
+    // fogueirinha no meio: roda de pedras e lenha (as chamas e a fumaça são animadas em sitioFrame)
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, c = jit2(hex('#7d776d'), 0.25), su = FC[0] + Math.cos(a) * 0.5, sv = FC[1] + Math.sin(a) * 0.5; bxg(su - 0.1, su + 0.1, 0, 0.13 + r() * 0.05, sv - 0.09, sv + 0.09, c, shd(c, 0.85)); }
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4 + 0.3, g0 = gy(FC[0], FC[1]); beam(Bt(FC[0], FC[1]), P(T, FC[0] + Math.cos(a) * 0.35, g0 + 0.05, FC[1] + Math.sin(a) * 0.35), P(T, FC[0] - Math.cos(a) * 0.35, g0 + 0.12, FC[1] - Math.sin(a) * 0.35), 0.07, k % 2 ? hex('#5b3d26') : hex('#4a3020')); }
+    flatG(FC[0] - 0.4, FC[0] + 0.4, FC[1] - 0.4, FC[1] + 0.4, 0.035, hex('#2a2522'), F_PLAIN);   // cinzas
+    maskCircle(cx + FC[0], cz + FC[1], 0.62); FIRE = P(T, FC[0], gy(FC[0], FC[1]), FC[1]); }
   // ---- casa (pela planta): frente em v = 0. Da esquerda para a direita de quem olha do gramado (u de +8,9 a -8,9):
   // quarto (janela) | sala (porta de entrada, sofá de concreto) | cozinha (janela, geladeira, fogão, bancada com pia) | 2 banheiros + corredor (porta) | sauna (forno com pedras, banco de madeira).
   // Atrás da cozinha, um cômodo a mais (banheiro do fundo). Na frente, cobertura de fora a fora.
@@ -7166,6 +7175,45 @@ function busGo() {   // começa a viagem a partir do ponto em que o jogador est�
   BUS.trip = { ph: 'vem', P: P_, s: Math.max(0, P_.stop - 70), toSer, dest, t: 0, sign: toSer ? 'SERRINHA' : 'BAIRRO', camDist: cam.dist };
   const sk = document.getElementById('busSkip'); if (sk) sk.style.display = 'none';
 }
+// mapa em pixel art da viagem (Resende → Penedo → Serrinha), com o ônibus andando pela estrada
+const TRIP = [[-22.4874, -44.4770, 'Morada da Colina'], [-22.4800, -44.4790], [-22.4720, -44.4950], [-22.4640, -44.5170], [-22.4560, -44.5260], [-22.4430, -44.5270, 'Penedo'], [-22.4300, -44.5210], [-22.4180, -44.5110], [-22.4058, -44.5048, 'Pórtico'], [-22.3990, -44.5200], [-22.3925, -44.5350], [-22.3890, -44.5480], [-22.3875, -44.5583, 'Serrinha']];
+function tripAnim(dir, done) {
+  const cv = document.getElementById('busCv'), busOv = document.getElementById('busOv'), g = cv.getContext('2d'), Wc = 320, Hc = 180; cv.width = Wc; cv.height = Hc;
+  const lon0 = -44.575, lon1 = -44.455, lat0 = -22.380, lat1 = -22.497;
+  const X = lon => 14 + (lon - lon0) / (lon1 - lon0) * (Wc - 28), Y = lat => 26 + (lat - lat0) / (lat1 - lat0) * (Hc - 44);
+  const pts = TRIP.map(p => [X(p[1]), Y(p[0]), p[2]]); if (dir < 0) pts.reverse();
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cum[cum.length - 1], DUR = 6500, t0 = performance.now(), rnd = k => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); };
+  busOv.style.display = 'flex'; document.getElementById('busCap').textContent = dir > 0 ? 'MORADA DA COLINA  →  SERRINHA' : 'SERRINHA  →  MORADA DA COLINA';
+  const at = s => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t, Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0])]; };
+  const tick = () => {
+    const k = Math.min(1, (performance.now() - t0) / DUR), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, now = performance.now() / 1000;
+    // chão: verde em blocos, serra ao norte (mais escura e alta), rio Paraíba embaixo
+    for (let y = 0; y < Hc; y += 4) for (let x = 0; x < Wc; x += 4) { const n = rnd(x * 0.37 + y * 1.91), hgt = 1 - y / Hc; g.fillStyle = hgt > 0.62 ? (n < 0.5 ? '#2f5a33' : '#36653a') : hgt > 0.4 ? (n < 0.5 ? '#4f8a45' : '#58934b') : (n < 0.5 ? '#6fa64a' : '#79ad50'); g.fillRect(x, y, 4, 4); }
+    for (let x = 0; x < Wc; x += 4) { const top = 6 + Math.round((Math.sin(x * 0.05) * 6 + Math.sin(x * 0.13 + 1) * 3 + 10) / 2) * 2; g.fillStyle = '#5c6f80'; g.fillRect(x, 0, 4, top); g.fillStyle = '#e8eef3'; if (x > 40 && x < 110) g.fillRect(x, 0, 4, Math.max(0, top - 10)); }   // Agulhas Negras no fundo
+    g.fillStyle = '#2f78b8'; for (let x = 0; x < Wc; x += 4) g.fillRect(x, Hc - 16 + Math.round(Math.sin(x * 0.04) * 3), 4, 6);   // rio Paraíba do Sul
+    g.fillStyle = '#5a5b62'; for (let x = 0; x < Wc; x += 2) g.fillRect(x, Hc - 26 + Math.round(Math.sin(x * 0.04 + 0.5) * 2), 2, 3);   // Via Dutra
+    // estrada da viagem
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let j = 0; j <= n; j++) { const x = a[0] + (b[0] - a[0]) * j / n, y = a[1] + (b[1] - a[1]) * j / n; g.fillStyle = '#c79e72'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); } }
+    // rastro já percorrido
+    const sNow = e * L; for (let s = 0; s < sNow; s += 5) { const [x, y] = at(s); g.fillStyle = '#ffd84a'; g.fillRect(Math.round(x), Math.round(y), 2, 2); }
+    // lugares
+    for (const p of TRIP) if (p[2]) { const x = Math.round(X(p[1])), y = Math.round(Y(p[0])), big = p[2] === 'Morada da Colina' || p[2] === 'Serrinha';
+      g.fillStyle = '#b5532f'; g.fillRect(x - 4, y - 7, 8, 3); g.fillStyle = '#f1ece0'; g.fillRect(x - 3, y - 4, 6, 5); if (big) { g.fillStyle = '#b5532f'; g.fillRect(x + 3, y - 4, 6, 2); g.fillStyle = '#efe1b8'; g.fillRect(x + 4, y - 2, 4, 3); }
+      g.font = '8px monospace'; g.fillStyle = '#10140f'; g.fillText(p[2], x - g.measureText(p[2]).width / 2 + 1, y + 11); g.fillStyle = '#ffffff'; g.fillText(p[2], x - g.measureText(p[2]).width / 2, y + 10); }
+    // cachoeira perto da Serrinha
+    { const x = Math.round(X(-44.5744)), y = Math.round(Y(-22.3846)); g.fillStyle = '#e6f6fa'; g.fillRect(x, y - 8, 2, 8); g.fillStyle = '#2fa8a6'; g.fillRect(x - 3, y, 8, 3); }
+    // nuvens
+    for (let i = 0; i < 4; i++) { const x = ((i * 97 + now * 8) % (Wc + 60)) - 40, y = 30 + i * 21; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(Math.round(x), y, 22, 5); g.fillRect(Math.round(x) + 5, y - 3, 12, 3); }
+    // ônibus (vista de cima, pixelado) + poeirinha
+    const [bx, by, ba] = at(sNow), c = Math.cos(ba), sn = Math.sin(ba), px = (u, v, col) => { g.fillStyle = col; g.fillRect(Math.round(bx + c * u - sn * v), Math.round(by + sn * u + c * v), 2, 2); };
+    for (let u = -6; u <= 6; u += 1.5) for (let v = -2; v <= 2; v += 1.5) px(u, v, Math.abs(v) > 1.4 ? '#1f8a4c' : '#f3f1ea');
+    px(6, 0, '#23384a'); px(-7, 0, '#d63b2f');
+    for (let k2 = 1; k2 < 5; k2++) { const [dx, dy] = at(Math.max(0, sNow - k2 * 4)); g.fillStyle = 'rgba(214,190,150,' + (0.6 - k2 * 0.12) + ')'; g.fillRect(Math.round(dx), Math.round(dy), 3, 3); }
+    if (k < 1) requestAnimationFrame(tick); else setTimeout(done, 350);
+  };
+  tick();
+}
 function busFade(on, txt) { const f = document.getElementById('busFade'); if (!f) return; if (txt !== undefined) f.querySelector('b').textContent = txt; f.style.opacity = on ? '1' : '0'; f.style.pointerEvents = on ? 'auto' : 'none'; }
 function busFrame(B, dt) {
   const btn = document.getElementById('btnBus'), Tr = BUS.trip;
@@ -7181,8 +7229,9 @@ function busFrame(B, dt) {
     if (Tr.t > 0.9 && !Tr.board) { Tr.board = true; if (Tr.arrive) { player.onBus = false; const q = busAt(P_, P_.stop), a = q[2] + Math.PI / 2; player.x = q[0] + Math.cos(a) * 2.0; player.z = q[1] + Math.sin(a) * 2.0; player.a = a; cam.dist = Tr.camDist; } else { player.onBus = true; cam.dist = Math.max(cam.dist, 16); } }
     if (Tr.t > 1.8) { Tr.ph = 'vai'; Tr.t = 0; if (!Tr.arrive && skip) skip.style.display = ''; } }
   else if (Tr.ph === 'vai') { Tr.v = Math.min(Tr.arrive ? 10 : 13, (Tr.v || 0) + 2.6 * dt); Tr.s += Tr.v * dt;
-    if (!Tr.arrive && (Tr.t > 11 || Tr.s >= P_.len - 1 || Tr.skip)) { Tr.ph = 'escuro'; Tr.t = 0; busFade(true, Tr.toSer ? 'Serrinha' : 'Morada da Colina'); if (skip) skip.style.display = 'none'; }
+    if (!Tr.arrive && (Tr.t > 11 || Tr.s >= P_.len - 1 || Tr.skip)) { Tr.ph = 'mapa'; Tr.t = 0; if (skip) skip.style.display = 'none'; tripAnim(Tr.toSer ? 1 : -1, () => { Tr.mapDone = true; }); }   // mapinha da viagem, de ponta a ponta
     if (Tr.arrive && (Tr.t > 6 || Tr.s >= P_.len - 1)) { BUS.trip = null; return; } }
+  else if (Tr.ph === 'mapa') { if (Tr.mapDone) { Tr.ph = 'escuro'; Tr.t = 1.4; busFade(true, ''); const ov = document.getElementById('busOv'); if (ov) ov.style.display = 'none'; } }
   else if (Tr.ph === 'escuro' && Tr.t > 1.4) {   // chega no destino: o ônibus vem pela rua de lá e para no ponto
     const toSer = Tr.toSer, P2 = toSer ? busSerrinhaRoute() : busRoute(Tr.dest); if (!P2) { BUS.trip = null; player.onBus = false; busFade(false); return; }
     BUS.trip = { ph: 'vem', P: P2, s: Math.max(0, P2.stop - 55), arrive: true, toSer, sign: toSer ? 'SERRINHA' : 'BAIRRO', t: 0, camDist: Tr.camDist, v: 9 };
@@ -7196,6 +7245,13 @@ window.__bus = { BUS, BUS_STOPS, busGo, busRoute };
 // prévia do sítio: telhado da casa (some com o personagem dentro) e começo do passeio na entrada
 function sitioFrame(B) {
   const S = SITIO_DATA, T = S.T, R = S.roof, lob = document.getElementById('lobby');
+  if (FIRE && Math.hypot(player.x - FIRE[0], player.z - FIRE[2]) < 120) {   // fogueira: chamas tremulando e fumaça subindo e se espalhando com o vento
+    const t = performance.now() / 1000, [fx, fy, fz] = FIRE, FL = [hex('#ffcf3a'), hex('#ff9a2a'), hex('#f05a1e')];
+    for (let k = 0; k < 7; k++) { const a = k * 2.4 + t * (1.5 + k * 0.2), r_ = 0.12 * Math.sin(k * 1.7) , h = 0.25 + 0.2 * Math.abs(Math.sin(t * 7 + k * 1.3)), w = 0.07 + 0.03 * Math.sin(t * 9 + k);
+      box(B, frame(fx + Math.cos(a) * r_, fy + 0.12, fz + Math.sin(a) * r_, a), -w, w, 0, h * (k < 3 ? 1.3 : 0.9), -w, w, FL[k % 3], FL[(k + 1) % 3], F_GLOW); }
+    box(B, frame(fx, fy + 0.1, fz, t), -0.16, 0.16, 0, 0.06, -0.16, 0.16, hex('#ff7a22'), hex('#c84a14'), F_GLOW);   // brasas
+    for (let k = 0; k < 14; k++) { const ph = ((t * 0.32 + k / 14) % 1), y = fy + 0.5 + ph * 3.6, drift = ph * ph * 1.6, sz = 0.07 + ph * 0.28 * (1 - ph * 0.55), g = Math.round(150 + ph * 70);
+      if (ph > 0.92) continue; box(B, frame(fx + drift + Math.sin(t * 1.3 + k) * 0.12 * ph, y, fz + drift * 0.4 + Math.cos(t + k * 2) * 0.1 * ph, k), -sz, sz, -sz, sz, -sz, sz, [g, g, g], [g - 15, g - 15, g - 15]); } }
   const lx = player.x - T.o[0], lz = player.z - T.o[2], [u0, u1, v0, v1, bu0, bu1, bv1] = S.house; if ((lx > u0 && lx < u1 && lz > v0 && lz < v1) || (lx > bu0 && lx < bu1 && lz > v1 - 0.1 && lz < bv1)) return;
   const TL = hex('#a4523a'), TL2 = hex('#8f4632'), ym = (R.v0 + R.v1) / 2;
   if (R.b) { const b = R.b, um = (b.u0 + b.u1) / 2, yt = R.y0 + 1.0;   // telhado do cômodo de trás (duas águas ao longo de v)
@@ -7658,7 +7714,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204131145";
+  const BUILD = "v20261204131933";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
