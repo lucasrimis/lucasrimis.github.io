@@ -2612,30 +2612,52 @@ if (SITIO) {
       if (ext) { B3(0, 1.0, BR, BR2); B3(1.0, HH, WH, WH2); } else B3(0, HH, WH, WH2); horiz ? maskRect(T, s0, s1, c - WT / 2, c + WT / 2) : maskRect(T, c - WT / 2, c + WT / 2, s0, s1); };
     for (const [g0, g1, t] of G) { seg(a, g0); opening(horiz, c, g0, g1, t, ext); a = g1; } seg(a, hi); };
   run(true, 0, U1, U0, [[7.99, 6.4, 'j'], [4.49, 3.31, 'p'], [0.08, -1.01, 'j'], [-4.28, -5.33, 'p']], true);   // frente
-  run(true, VB, U1, U0, [[1.25, 0.35, 'p'], [-0.96, -1.96, 'j']], true);                                         // fundo (porta e janela para o cômodo de trás)
+  run(true, VB, U1, U0, [[1.25, 0.35, 'p']], true);                                                                // fundo (porta da cozinha para o banheiro de trás)
   run(false, U0, 0, VB, [], true); run(false, U1, 0, VB, [], true);                                               // laterais
   run(false, 1.54, VB, VX, [], true); run(false, -2.37, VB, VX, [], true); run(true, VX, -2.37, 1.54, [[-0.1, -1.05, 'j']], true);   // cômodo de trás
   run(false, 5.47, 0, 3.36, []); run(false, 2.17, 0, 3.41, []);                                                   // quarto | sala | cozinha: meias-paredes, a passagem fica no fundo
   run(false, -2.46, 0, VB, []);                                                                                    // cozinha | banheiros
   run(true, 2.5, -2.46, -6.5, [[-3.19, -3.83, 'p'], [-5.1, -5.83, 'p']]); run(false, -4.3, 2.5, VB, []);          // 2 banheiros no fundo, corredor na frente
   run(false, -6.5, 0, VB, [[0.95, 2.0, 'p']]);                                                                     // porta da sauna
-  { const W2_ = hex('#e9e9e9'), INOX = hex('#b9bec4'), SA = hex('#b48a5a'), SA2 = hex('#9c7449');
+  { const WHT = hex('#f1f1ee'), WHT2 = hex('#dadad6'), INOX = hex('#b9bec4'), INOX2 = hex('#9ea4ab'), DK = hex('#2a2a2c'), SA = hex('#b48a5a'), SA2 = hex('#9c7449'), WOOD = hex('#9a7048'), WOOD2 = hex('#83603d'), GRT = hex('#8f8a80');
     bx(2.27, 2.95, 0, 0.42, 0.5, 2.8, CON, CON2); bx(2.27, 2.45, 0.42, 0.85, 0.5, 2.8, CON, CON2); bx(2.45, 2.9, 0.42, 0.5, 0.6, 2.7, hex('#5a6e8c'), hex('#4b5d78'));   // sofá de concreto da sala
-    bx(6.2, 8.7, 0, 0.5, 2.2, 4.6, hex('#d9cbb2'), hex('#bfb196')); bx(6.2, 8.7, 0.5, 0.6, 2.2, 3.4, hex('#8aa6c4'), hex('#7591ad')); bx(6.3, 8.6, 0.5, 0.75, 4.05, 4.55, WF, WF);   // cama no quarto
-    bx(1.15, 1.99, 0, 1.7, 2.27, 3.09, hex('#7a2430'), hex('#661d28'));   // geladeira
-    // fogão ao lado da geladeira, com uma panela de água e salsichas boiando
-    bx(1.2, 1.99, 0, 0.88, 1.35, 2.2, W2_, hex('#d2d2d2')); bx(1.2, 1.99, 0.88, 0.9, 1.35, 2.2, hex('#2a2a2a'), hex('#2a2a2a'));
-    for (const [a, b] of [[1.4, 1.55], [1.4, 2.0], [1.8, 1.55], [1.8, 2.0]]) bx(a - 0.08, a + 0.08, 0.9, 0.92, b - 0.08, b + 0.08, hex('#444'), hex('#444'));
-    const pu = 1.58, pv = 1.77, PI2 = shd(INOX, 0.85); bx(pu - 0.17, pu + 0.17, 0.92, 0.94, pv - 0.17, pv + 0.17, INOX, PI2); bx(pu - 0.17, pu + 0.17, 0.94, 1.12, pv - 0.17, pv - 0.15, INOX, PI2); bx(pu - 0.17, pu + 0.17, 0.94, 1.12, pv + 0.15, pv + 0.17, INOX, PI2); bx(pu - 0.17, pu - 0.15, 0.94, 1.12, pv - 0.15, pv + 0.15, INOX, PI2); bx(pu + 0.15, pu + 0.17, 0.94, 1.12, pv - 0.15, pv + 0.15, INOX, PI2);   // panela (oca) bx(pu + 0.17, pu + 0.32, 1.06, 1.09, pv - 0.02, pv + 0.02, hex('#222'), hex('#222'));   // panela e cabo
-    flat(pu - 0.15, pu + 0.15, pv - 0.15, pv + 0.15, 1.08, hex('#c9dfe6'), F_WATER);   // água
+    // quarto: cama encostada na parede lateral, do lado da janela
+    bx(6.75, 8.8, 0, 0.32, 0.2, 1.65, hex('#7a5536'), hex('#664629')); bx(6.8, 8.75, 0.32, 0.5, 0.25, 1.6, hex('#e8e2d4'), hex('#d4ccbb'));
+    bx(6.8, 7.95, 0.5, 0.56, 0.25, 1.6, hex('#8aa6c4'), hex('#7591ad')); bx(8.2, 8.7, 0.5, 0.66, 0.35, 1.5, WHT, WHT2); bx(8.75, 8.82, 0, 0.95, 0.2, 1.65, hex('#7a5536'), hex('#664629'));   // lençol, travesseiro, cabeceira
+    // geladeira branca (frente para a cozinha): porta do congelador em cima, porta principal embaixo, puxadores
+    bx(1.15, 1.99, 0.03, 1.75, 2.27, 3.09, WHT, WHT2); bx(1.13, 1.15, 1.24, 1.27, 2.29, 3.07, hex('#9a9a96'), hex('#9a9a96'));
+    bx(1.08, 1.13, 1.33, 1.62, 2.36, 2.41, INOX, INOX2); bx(1.08, 1.13, 0.62, 1.15, 2.36, 2.41, INOX, INOX2); bx(1.16, 1.98, 0, 0.03, 2.3, 3.06, DK, DK);
+    // fogão de 4 bocas: corpo branco, mesa preta com grades, forno com vidro e puxador, botões, espelho atrás
+    bx(1.2, 1.99, 0, 0.08, 1.35, 2.2, DK, DK); bx(1.2, 1.99, 0.08, 0.86, 1.35, 2.2, WHT, WHT2); bx(1.2, 1.99, 0.86, 0.89, 1.35, 2.2, hex('#1c1c1e'), hex('#1c1c1e'));
+    bx(1.17, 1.2, 0.22, 0.62, 1.45, 2.1, hex('#1e2a33'), hex('#1e2a33')); bx(1.17, 1.2, 0.62, 0.66, 1.45, 2.1, WHT2, WHT2); bx(1.11, 1.15, 0.68, 0.71, 1.48, 2.07, INOX, INOX2);   // porta do forno e puxador
+    for (let k = 0; k < 4; k++) { const v = 1.48 + k * 0.19; bx(1.15, 1.2, 0.76, 0.82, v, v + 0.06, DK, DK); }                                             // botões
+    for (const [a, b] of [[1.4, 1.55], [1.4, 2.0], [1.8, 1.55], [1.8, 2.0]]) { bx(a - 0.07, a + 0.07, 0.89, 0.9, b - 0.07, b + 0.07, hex('#4a4a4c'), hex('#4a4a4c')); bx(a - 0.1, a + 0.1, 0.9, 0.915, b - 0.01, b + 0.01, DK, DK); bx(a - 0.01, a + 0.01, 0.9, 0.915, b - 0.1, b + 0.1, DK, DK); }   // bocas e grades
+    bx(1.93, 1.99, 0.89, 1.05, 1.35, 2.2, WHT, WHT2);
+    const pu = 1.58, pv = 1.77, PI2 = shd(INOX, 0.85); bx(pu - 0.17, pu + 0.17, 0.915, 0.935, pv - 0.17, pv + 0.17, INOX, PI2); bx(pu - 0.17, pu + 0.17, 0.935, 1.12, pv - 0.17, pv - 0.15, INOX, PI2); bx(pu - 0.17, pu + 0.17, 0.935, 1.12, pv + 0.15, pv + 0.17, INOX, PI2); bx(pu - 0.17, pu - 0.15, 0.935, 1.12, pv - 0.15, pv + 0.15, INOX, PI2); bx(pu + 0.15, pu + 0.17, 0.935, 1.12, pv - 0.15, pv + 0.15, INOX, PI2);   // panela (oca)
+    bx(pu - 0.32, pu - 0.17, 1.06, 1.09, pv - 0.02, pv + 0.02, DK, DK);   // cabo
+    flat(pu - 0.15, pu + 0.15, pv - 0.15, pv + 0.15, 1.08, hex('#c9dfe6'), F_WATER);
     for (const [du, dv, a] of [[-0.06, -0.05, 0.3], [0.05, 0.02, 1.4], [-0.02, 0.08, 2.2], [0.07, -0.08, 0.9]]) { const p = P(T, pu + du, 1.075, pv + dv); box(Bt(pu, pv), frame(p[0], p[1], p[2], a), -0.065, 0.065, -0.012, 0.014, -0.016, 0.016, hex('#c8644a'), hex('#a94f3a')); }   // salsichas
-    bx(-2.37, -1.46, 0, 0.88, 0.18, 3.59, hex('#cfc7b7'), hex('#b9b1a2')); bx(-2.37, -1.46, 0.88, 0.92, 0.18, 3.59, hex('#8f8a80'), hex('#8f8a80'));   // bancada da cozinha
-    bx(-2.2, -1.62, 0.86, 0.93, 1.4, 2.1, INOX, INOX); bx(-2.35, -2.3, 0.92, 1.2, 1.7, 1.8, INOX, INOX);   // pia e torneira
-    const toilet = (u, v, a) => { const p = P(T, u, 0, v), Tt = frame(p[0], H, p[2], a); box(Bt(u, v), Tt, -0.28, 0.28, 0, 0.42, -0.2, 0.2, WF, WH2); box(Bt(u, v), Tt, 0.2, 0.32, 0.42, 0.75, -0.2, 0.2, WF, WH2); };
-    toilet(-3.4, 4.3, -Math.PI / 2); toilet(-5.4, 4.3, -Math.PI / 2); toilet(-1.6, 7.6, -Math.PI / 2);
-    bx(-2.3, -1.3, 0.06, 0.08, 5.0, 6.0, hex('#9fb3c2'), hex('#9fb3c2')); bx(-1.85, -1.75, 1.9, 2.1, 5.05, 5.15, INOX, INOX);   // box e chuveiro no banheiro do fundo
-    bx(-7.6, -6.6, 0, 0.8, 3.64, 4.68, hex('#3a3a3c'), hex('#2e2e30')); for (let k = 0; k < 9; k++) { const c = jit2(hex('#8c8478'), 0.3), a = -7.5 + (k % 3) * 0.3, b = 3.75 + Math.floor(k / 3) * 0.3; bx(a, a + 0.25, 0.8, 0.95 + r() * 0.08, b, b + 0.25, c, c); }   // forno da sauna com pedras
-    for (let k = 0; k < 2; k++) bx(-8.74 + k * 0.0, -7.87 + k * 0.45, 0.45 + k * 0.45, 0.52 + k * 0.45, 0.18, 4.68, SA, SA2);   // banco de madeira em degraus
+    // bancada com cuba e torneira, portas embaixo; armário do mesmo tamanho na parede, em cima
+    const ku0 = -2.37, ku1 = -1.46, kv0 = 0.18, kv1 = 3.59, sv0 = 1.45, sv1 = 2.1, su0 = -2.2, su1 = -1.62;
+    bx(ku0, ku1 - 0.03, 0, 0.86, kv0, kv1, WOOD, WOOD2); bx(ku1 - 0.03, ku1, 0, 0.08, kv0, kv1, DK, DK);
+    for (let v = kv0; v < kv1 - 0.1; v += (kv1 - kv0) / 6) { bx(ku1 - 0.03, ku1 - 0.01, 0.1, 0.84, v + 0.02, v + (kv1 - kv0) / 6 - 0.02, shd(WOOD, 1.06), WOOD2); bx(ku1 - 0.01, ku1 + 0.02, 0.7, 0.74, v + 0.08, v + 0.2, INOX, INOX2); }   // portas e puxadores
+    bx(ku0, ku1 + 0.02, 0.86, 0.9, kv0, sv0, GRT, GRT); bx(ku0, ku1 + 0.02, 0.86, 0.9, sv1, kv1, GRT, GRT); bx(ku0, su0, 0.86, 0.9, sv0, sv1, GRT, GRT); bx(su1, ku1 + 0.02, 0.86, 0.9, sv0, sv1, GRT, GRT);   // tampo de granito com o furo da cuba
+    bx(su0, su1, 0.66, 0.68, sv0, sv1, INOX2, INOX2); bx(su0, su1, 0.68, 0.9, sv0, sv0 + 0.02, INOX, INOX); bx(su0, su1, 0.68, 0.9, sv1 - 0.02, sv1, INOX, INOX); bx(su0, su0 + 0.02, 0.68, 0.9, sv0, sv1, INOX, INOX); bx(su1 - 0.02, su1, 0.68, 0.9, sv0, sv1, INOX, INOX);   // cuba
+    bx(-2.33, -2.27, 0.9, 1.22, 1.745, 1.805, INOX, INOX2); bx(-2.3, -1.92, 1.18, 1.22, 1.755, 1.795, INOX, INOX2); bx(-1.95, -1.91, 1.09, 1.19, 1.755, 1.795, INOX, INOX2); bx(-2.3, -2.2, 1.24, 1.27, 1.7, 1.86, INOX, INOX2);   // torneira com bica e alavanca
+    bx(ku0, -2.02, 1.55, 2.25, kv0, kv1, WHT, WHT2);   // armário de parede
+    for (let v = kv0; v < kv1 - 0.1; v += (kv1 - kv0) / 6) { bx(-2.02, -2.0, 1.57, 2.23, v + 0.015, v + (kv1 - kv0) / 6 - 0.015, shd(WHT, 0.97), WHT2); bx(-2.0, -1.97, 1.6, 1.66, v + 0.08, v + 0.2, INOX, INOX2); }
+    // vasos sanitários (caixa encostada na parede)
+    const toilet = (u, v, a) => { const p = P(T, u, 0, v), Tt = frame(p[0], H, p[2], a), Bb = Bt(u, v); box(Bb, Tt, -0.3, 0.18, 0, 0.4, -0.19, 0.19, WHT, WHT2); box(Bb, Tt, -0.28, 0.16, 0.4, 0.43, -0.17, 0.17, hex('#e8e8e4'), WHT2); box(Bb, Tt, 0.18, 0.34, 0.3, 0.78, -0.2, 0.2, WHT, WHT2); };
+    const basin = (u, v, a) => { const p = P(T, u, 0, v), Tt = frame(p[0], H, p[2], a), Bb = Bt(u, v); box(Bb, Tt, -0.1, 0.06, 0, 0.72, -0.08, 0.08, WHT, WHT2); box(Bb, Tt, -0.3, 0.12, 0.72, 0.85, -0.25, 0.25, WHT, WHT2); box(Bb, Tt, -0.26, 0.05, 0.8, 0.851, -0.2, 0.2, hex('#dfe8ec'), hex('#dfe8ec'));
+      box(Bb, Tt, 0.03, 0.08, 0.85, 1.0, -0.02, 0.02, INOX, INOX2); box(Bb, Tt, -0.1, 0.08, 0.96, 1.0, -0.02, 0.02, INOX, INOX2); box(Bb, Tt, 0.12, 0.14, 1.15, 1.7, -0.25, 0.25, hex('#c7d6de'), hex('#c7d6de')); };   // pia de coluna, torneira e espelho
+    toilet(1.18, 6.7, 0); basin(-2.15, 6.3, Math.PI);   // banheiro do fundo da cozinha: vaso na parede da esquerda, pia na da direita (de quem entra)
+    bx(-2.3, -1.2, 0.06, 0.1, 7.1, 8.1, hex('#9fb3c2'), hex('#9fb3c2')); bx(-1.8, -1.7, 1.9, 2.1, 8.0, 8.1, INOX, INOX);   // box com chuveiro no fundo
+    toilet(-3.4, 4.32, Math.PI / 2); toilet(-5.4, 4.32, Math.PI / 2);   // os 2 banheiros do lado da sauna: caixa na parede do fundo
+    // sauna: forno com pedras no canto e banco de madeira em 2 degraus ao longo da parede (embaixo e em cima)
+    bx(-7.6, -6.6, 0, 0.8, 3.64, 4.68, hex('#3a3a3c'), hex('#2e2e30')); for (let k = 0; k < 9; k++) { const c = jit2(hex('#8c8478'), 0.3), a = -7.5 + (k % 3) * 0.3, b = 3.75 + Math.floor(k / 3) * 0.3; bx(a, a + 0.25, 0.8, 0.95 + r() * 0.08, b, b + 0.25, c, c); }
+    bx(-8.83, -8.3, 0, 0.95, 0.2, 4.68, SA2, SA2); bx(-8.3, -7.82, 0, 0.47, 0.2, 4.68, SA2, SA2);   // degraus (alto junto à parede, baixo na frente)
+    for (let k = 0; k < 4; k++) { bx(-8.83 + k * 0.13, -8.83 + k * 0.13 + 0.11, 0.95, 0.98, 0.2, 4.68, SA, SA2); bx(-8.3 + k * 0.12, -8.3 + k * 0.12 + 0.1, 0.47, 0.5, 0.2, 4.68, SA, SA2); }   // ripas dos assentos
+    maskRect(T, -8.83, -7.82, 0.2, 4.68);
     flat(-8.82, -6.6, 0.1, 4.7, 0.07, hex('#a47c50'), F_PLAIN); }
   // cobertura de fora a fora na frente da casa (com a mesa amarela de escola e as cadeiras dobráveis em frente à janela da cozinha)
   { const vv0 = -2.2, WD = hex('#6e4b30'), WD2 = hex('#5c3e27'), SL = hex('#4f5650'), SL2 = hex('#444a45'), YE = hex('#e8c235'), YE2 = hex('#c9a62a');
@@ -2643,10 +2665,13 @@ if (SITIO) {
     for (let u = U0; u >= U1 - 0.01; u -= (U0 - U1) / 5) wall(u - 0.1, u + 0.1, vv0 - 0.1, vv0 + 0.1, 2.45, WD, WD2);
     bx(U1 - 0.4, U0 + 0.4, 2.45, 2.6, vv0 - 0.4, 0.1, hex('#9a4d36'), hex('#7e3f2c'));
     wall(U1 - 0.05, U1 + 0.15, vv0, 0, 1.2, SL, SL2); for (let k = 0; k < 6; k++) { const v = vv0 + k * 0.4; bx(U1 + 0.0, U1 + 0.1, 1.2, 2.45, v, v + 0.06, WD, WD2); } for (let y = 1.3; y < 2.45; y += 0.3) bx(U1, U1 + 0.1, y, y + 0.05, vv0, 0, WD, WD2);   // divisória (ardósia + treliça) na ponta da sauna
-    const tu = -0.45, tv = -1.0; bx(tu - 0.75, tu + 0.75, 0.72, 0.76, tv - 0.42, tv + 0.42, YE, YE2); for (const [a, b] of [[-0.7, -0.37], [0.7, -0.37], [-0.7, 0.37], [0.7, 0.37]]) bx(tu + a - 0.02, tu + a + 0.02, 0, 0.72, tv + b - 0.02, tv + b + 0.02, YE2, YE2);
+    const tu = -3.0, tv = -1.05; bx(tu - 0.75, tu + 0.75, 0.72, 0.76, tv - 0.42, tv + 0.42, YE, YE2); for (const [a, b] of [[-0.7, -0.37], [0.7, -0.37], [-0.7, 0.37], [0.7, 0.37]]) bx(tu + a - 0.02, tu + a + 0.02, 0, 0.72, tv + b - 0.02, tv + b + 0.02, YE2, YE2);
     const chair = (u, v, a) => { const Tc = frame(cx + u, H, cz + v, a), Bc = Bt(u, v); box(Bc, Tc, -0.22, 0.22, 0.44, 0.48, -0.2, 0.2, YE, YE2); box(Bc, Tc, -0.22, 0.22, 0.5, 0.88, 0.18, 0.21, YE, YE2); for (const sx of [-0.2, 0.2]) { beam(Bc, P(Tc, sx, 0, -0.2), P(Tc, sx, 0.88, 0.2), 0.025, YE2); beam(Bc, P(Tc, sx, 0, 0.2), P(Tc, sx, 0.46, -0.15), 0.025, YE2); } };
-    chair(tu - 1.05, tv, Math.PI / 2); chair(tu + 1.05, tv, -Math.PI / 2); chair(tu - 0.4, tv - 0.75, 0); chair(tu + 0.4, tv - 0.75, 0);
-    maskRect(T, tu - 0.8, tu + 0.8, tv - 0.45, tv + 0.45); }
+    chair(tu - 1.05, tv, Math.PI / 2); chair(tu + 1.05, tv, -Math.PI / 2); chair(tu - 0.4, tv - 0.75, Math.PI); chair(tu + 0.4, tv - 0.75, Math.PI);
+    maskRect(T, tu - 0.8, tu + 0.8, tv - 0.45, tv + 0.45);
+    // muretinhas baixas na borda da cobertura: da parede da ponta da sauna até o 2º pilar, e de depois da janela da cozinha até o lado da janela do quarto
+    const step = (U0 - U1) / 5, low = (a, b) => { bx(Math.min(a, b), Math.max(a, b), 0, 0.55, vv0 - 0.1, vv0 + 0.1, BR, BR2); bx(Math.min(a, b) - 0.02, Math.max(a, b) + 0.02, 0.55, 0.6, vv0 - 0.13, vv0 + 0.13, CON, CON2); maskRect(T, Math.min(a, b), Math.max(a, b), vv0 - 0.1, vv0 + 0.1); };
+    low(U1 + 0.1, U1 + 2 * step - 0.1); low(0.3, 6.2); }
   const ROOF = { y0: HH, y1: HH + 1.3, u0: U1 - 0.45, u1: U0 + 0.45, v0: -0.3, v1: VB + 0.4, b: { u0: -2.7, u1: 1.9, v1: VX + 0.4 } };
   // ---- área coberta da churrasqueira atrás da casa, mesa de madeira com bancos
   { const v0 = 11, v1 = 16, WD = hex('#6e4b30'), WD2 = hex('#5c3e27'), TB = hex('#8a6440'), TB2 = hex('#76542f');
@@ -7610,7 +7635,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204125239";
+  const BUILD = "v20261204125854";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
