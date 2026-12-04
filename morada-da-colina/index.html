@@ -157,6 +157,12 @@
   @media (pointer:coarse){ #btnBola .k,#btnBolaDrop .k{display:none} }
   #btnSit{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#86592f;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018}
   #btnSit .k{opacity:.6}
+  #btnBus{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#2b5fa8;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018}
+  #btnBus .k{opacity:.6}
+  @media (pointer:coarse){ #btnBus .k{display:none} }
+  #busSkip{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:7;background:#0d1018;color:#fff;font-size:12px;padding:8px 12px;border:2px solid #3b4350}
+  #busFade{position:fixed;inset:0;background:#000;z-index:40;opacity:0;pointer-events:none;transition:opacity .9s;display:flex;align-items:center;justify-content:center}
+  #busFade b{font-family:'VT323',monospace;font-size:42px;color:#ffd84a;font-weight:normal;letter-spacing:2px}
   #damaUi{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:30;font-family:'VT323',monospace;color:#e6eefc;user-select:none;-webkit-user-select:none;touch-action:none}
   #damaUi .dbox{background:rgba(13,16,24,.92);border:3px solid #0d1018;box-shadow:0 0 0 2px #3b4350;padding:10px 12px;width:min(400px,92vw);box-sizing:border-box}
   #damaUi .dtop{font-size:22px;color:#ffd84a;margin-bottom:4px}
@@ -374,6 +380,7 @@
   <div id="damaMsg"></div>
   <div class="dbtns"><button class="tbtn" id="damaNew" style="display:none">JOGAR DE NOVO</button><button class="tbtn" id="damaUp">LEVANTAR</button></div>
 </div></div>
+<button id="btnBus" class="tbtn" style="display:none"></button><button id="busSkip" class="tbtn" style="display:none">PULAR ▶▶</button><div id="busFade"><b>Serrinha</b></div>
 <button id="btnSit" class="tbtn" style="display:none">🪑 SENTAR <span class="k">(X)</span></button>
 <button id="btnBola" class="tbtn" style="display:none"></button><button id="btnBolaDrop" class="tbtn" style="display:none">SOLTAR <span class="k">(Q)</span></button>
 <div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div><div id="bolaRec"></div>
@@ -427,7 +434,7 @@ const AEDB_H = 6.6;   // o terreno da faculdade é plano (altura em relação à
 const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [AEDB_O[0] + u * c - b * s, AEDB_O[1] + u * s + b * c]; };
 // lugares com bola (AEDB, campo do Parque Colina): cada um tem seu referencial local u/b, cestas, gols e bolas
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
-const BOLA_SITES = [], BOLA_PLACAS = [];
+const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [];   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
 let DAMA_MESA = null;   // mesa de dama da praça (Parque Colina): frame, assentos
 // placar de recordes em dois postes, de frente para a quadra/campo (f = 1: virado para +b, -1: para -b). cats: 'c' cestas seguidas, 'g' gols seguidos
 function placaAdd(S, u, b, f, cats, yb) { const W = 4.6, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
@@ -610,8 +617,8 @@ const CARS = ['#d63b2f', '#f2f2f2', '#2b2f36', '#9aa3ad', '#2e5fa8', '#c8c8c8', 
 const DEM = W.dem, PJ = W.proj;
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
 const sstep = (a, b, x) => { const t = clampN((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-// ---- PRÉVIA: sítio (só com ?previa=sitio no endereço) ----
-const SITIO = /[?&]previa=sitio\b/.test(location.search), SITIO_C = [496, -205], SITIO_W = 17, SITIO_L = 36;   // centro, meia largura, meio comprimento
+// ---- Serrinha: sítio que só se alcança de ônibus (fica cercado; ver BUS) ----
+const SITIO = true, SITIO_C = [496, -205], SITIO_W = 17, SITIO_L = 36;   // centro, meia largura, meio comprimento
 let SITIO_H = null;
 function demRaw(x, z) {
   if (!DEM) return 0;
@@ -2375,7 +2382,7 @@ for (const a of W.areas) if (a.t === 'island') {
   AEDB_GATES.push({ a: W2(5.4, 19.6), b: W2(5.4, 13.6), y: G(5.4, 16.6), open: 0, segs: [] });                      // ligação com o bairro (R. Cel. José Fernando Bruno)
   AEDB_GATES.push({ a: W2(73.6, 0), b: W2(82.0, 0), y: G(77.8, 0), open: 0, segs: [] });                            // portão de carros, ao lado das catracas
   // pontos de ônibus com cobertura laranja na calçada da estrada (Street View 09/2011)
-  for (const u of [18, 44]) { const Bk = CB(u, -2), T = TT(0, 0), y = G(u, -2.2), OR = hex('#d9682a');
+  for (const u of [18, 44]) { const Bk = CB(u, -2), T = TT(0, 0), y = G(u, -2.2), OR = hex('#d9682a'); { const p = W2(u, -3.4); BUS_STOPS.push({ x: p[0], z: p[1], kind: 'bairro' }); }
     for (const du of [-1.6, 1.6]) box(Bk, T, u + du - 0.06, u + du + 0.06, y, y + 2.4, -2.6, -2.48, OR, OR);
     box(Bk, T, u - 2.1, u + 2.1, y + 2.4, y + 2.55, -3.3, -1.7, OR, OR); box(Bk, T, u - 1.4, u + 1.4, y + 0.45, y + 0.52, -2.9, -2.5, hex('#8a5a32'), hex('#8a5a32')); }
 
@@ -2630,7 +2637,19 @@ if (SITIO) {
   for (let u = -22; u < 22; u += 2.2) { const base = 32.5 + r() * 1.5; let y = 0;
     for (let k = 0; k < 5; k++) { const h = 2 + r() * 3.5, ins = k * (0.35 + r() * 0.3), c = jit2(hex('#7d7a74'), 0.18); bx(u - 0.3 + r() * 0.3, u + 2.5 - r() * 0.3, y, y + h, base + ins, 40, c, shd(c, 0.82)); y += h; if (y > 11 + r() * 5) break; } }
   maskRect(T, -24, 24, 32.5, 40);
-  SITIO_DATA = { T, H, roof: ROOF, house: [HU0, HU1, HV0, HV1], spawn: P(T, 8, 0, -33) };
+  // ---- estradinha de terra na frente do sítio (o ônibus passa por ela) e o ponto de ônibus da Serrinha
+  const DIRT = hex('#9b7b57'), DIRT2 = hex('#8c6e4c');
+  for (let u = -80; u < 80; u += 2) { const q = [[u, -44.5], [u + 2, -44.5], [u + 2, -38.5], [u, -38.5]].map(([a, b]) => { const p = P(T, a, 0, b); return [p[0], groundAt(p[0], p[2]) + 0.05, p[2]]; }); Bt(u, -41.5).quad(q[0], q[1], q[2], q[3], UP, (u / 2) % 2 ? DIRT : DIRT2, F_TEX); }
+  { const OR = hex('#d9682a'), us = 8, vs = -37.8; for (const du of [-1.4, 1.4]) bx(us + du - 0.06, us + du + 0.06, 0, 2.4, vs - 0.06, vs + 0.06, OR, OR);
+    bx(us - 1.9, us + 1.9, 2.4, 2.55, vs - 0.9, vs + 0.5, OR, OR); bx(us - 1.2, us + 1.2, 0.45, 0.52, vs - 0.35, vs + 0.05, hex('#8a5a32'), hex('#8a5a32'));
+    maskRect(T, us - 1.5, us + 1.5, vs - 0.1, vs + 0.1);
+    const sp = P(T, us, 0, -38.9); BUS_STOPS.push({ x: sp[0], z: sp[2], kind: 'serrinha' }); }
+  // a Serrinha fica isolada: mata fechada em volta e só se entra/sai de ônibus (a estrada atravessa a mata)
+  for (let k = 0; k < 60; k++) { const side = k % 4, t = r(); let u, v;
+    if (side === 0) { u = -34 + t * 68; v = -49 - r() * 6; } else if (side === 1) { u = -34 + t * 68; v = -35.5 + 0 * r() - 999; } else if (side === 2) { u = -21 - r() * 9; v = -48 + t * 82; } else { u = 21 + r() * 9; v = -48 + t * 82; }
+    if (v < -900) continue; if (v > -46.5 && v < -36.5 && Math.abs(u) > 20) continue; tree(Bt(u, v), cx + u, cz + v, 1 + (k % 3), 0.9 + r() * 0.6, false); }
+  maskRect(T, -36, 36, -52, -50.5); maskRect(T, -36, -34.5, -52, 41); maskRect(T, 34.5, 36, -52, 41); maskRect(T, -36, 36, 32.5, 41);   // cerca invisível em volta da mata
+  SITIO_DATA = { T, H, roof: ROOF, house: [HU0, HU1, HV0, HV1], road: { a: P(T, -80, 0, -40.2), b: P(T, 80, 0, -40.2) } };
 }
 // ---------------- lamps ----------------
 for (const [x, z, a] of W.lamps) {
@@ -3626,6 +3645,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && typeof PH !== 'undefined' && PH.near) { photoOpen(); return; }
   if (e.code === 'KeyC' && typeof PET !== 'undefined' && PET.target) { petNow(); return; }
   if (e.code === 'KeyX' && SEAT_NEAR) { benchSit(); return; }
+  if (e.code === 'KeyX' && BUS.near && !BUS.trip) { busGo(); return; }
   if (e.code === 'Enter' && window.__net && window.__net.online) { e.preventDefault(); window.__net.openChat(); return; }
   if (!e.repeat && window.__hunt && window.__hunt.key(e.code)) { e.preventDefault(); return; }
   keys[e.code] = true;
@@ -5442,7 +5462,8 @@ let hudT = 0, lastStreet = '';
 function updateHUD() {
   let best = 1e9, name = '';
   for (const s of SEGS) { if (!s.n) continue; const d = segDist(player.x, player.z, s) - s.h; if (d < best) { best = d; name = s.n; } }
-  const txt = best < 18 ? name : (inPoly(player.x, player.z, (W.areas.find(a => a.t === 'wood') || { pts: [[0, 0]] }).pts) ? 'Mata' : 'Morada da Colina');
+  const inSer = SITIO && Math.abs(player.x - SITIO_C[0]) < 37 && Math.abs(player.z - SITIO_C[1]) < 52;   // a Serrinha não tem ruas do mapa: mostra o nome do lugar
+  const txt = inSer ? 'Serrinha' : best < 18 ? name : (inPoly(player.x, player.z, (W.areas.find(a => a.t === 'wood') || { pts: [[0, 0]] }).pts) ? 'Mata' : 'Morada da Colina');
   if (txt !== lastStreet) { hudStreet.textContent = txt; lastStreet = txt; }
   const v = player.car ? Math.abs(player.cv) : player.speed;
   const gc = gameClock(), hh = Math.floor(gc.h), mm = Math.floor((gc.h - hh) * 60), isDay = gc.h >= 6 && gc.h < 18;
@@ -5540,7 +5561,7 @@ window.__net = (function () {
       if (o.et !== undefined && v.et && v.et !== o.et && typeof v.em === 'string' && EMOTES[v.em]) { o.em = v.em; o.emT = performance.now(); }
       o.et = typeof v.et === 'number' ? v.et : 0;
       o.bp = v.bp === 'd' || v.bp === 'h' ? v.bp : ''; o.bl = Array.isArray(v.bl) && v.bl.length === 4 && v.bl.every(n => typeof n === 'number' && isFinite(n)) ? v.bl : null; if (!o.bl) o.blP = null;
-      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
+      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
       if (typeof v.ts === 'number') { const Bf = o.buf || (o.buf = []), last = Bf[Bf.length - 1];   // posições com hora: o desenho interpola entre elas
         if (!last || v.ts > last.ts) { const rt = Date.now() + N.offset - N.IDELAY, b4 = Bf.length ? N.interp(Bf, rt, o.a) : null;
           Bf.push({ ts: v.ts, x: v.x, z: v.z, a: v.a || 0, vx: typeof v.vx === 'number' ? v.vx : 0, vz: typeof v.vz === 'number' ? v.vz : 0 }); while (Bf.length > 30) Bf.shift();
@@ -5692,9 +5713,9 @@ window.__net = (function () {
       N.lpx = player.x; N.lpz = player.z; }
     const mvx = Math.hypot(N.pvx, N.pvz) < 0.15 || player.sit ? 0 : +N.pvx.toFixed(2), mvz = mvx === 0 ? 0 : +N.pvz.toFixed(2);
     if (N.online && (now - lastSend > 100 || (lastSent && (lastSent.vx || lastSent.vz) && !mvx && !mvz))) {
-      const st = Object.assign({ vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0 }, H.fields());
+      const st = Object.assign({ vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0 }, H.fields());
       const hk = JSON.stringify(H.fields());
-      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
+      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || st.ob !== lastSent.ob || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
       if (moved || now - lastSend > 5000) { N.force = false; const path = N.base + 'players/' + N.uid; st.t = firebase.database.ServerValue.TIMESTAMP; N.db.ref(path).update(st).catch(() => N.online && N.db.ref(path).set(N.full())); lastSent = Object.assign({ hk }, st); lastSend = now; }
     }
     const serverNow = Date.now() + N.offset;
@@ -5718,7 +5739,7 @@ window.__net = (function () {
       const vis = H.vis(uid, o);
       o.gun = H.code && H.role(uid) === 'seeker' && H.phase() === 'seek' ? o.ap : undefined;
       if (vis === 'prop') buildProp(B, o.pr, o.x, o.z, o.pa, { col: o.pc, s: o.ps });
-      else if (vis === 'person') buildPlayer(B, o, o.look);
+      else if (vis === 'person') { if (o.ob) busMesh(B, o.x, o.z, o.a, ''); else buildPlayer(B, o, o.look); }
     }
     H.draw(B);
     if (N.online) onlTxt.textContent = '● ' + (1 + [...N.others.values()].filter(o => !o.stale).length) + (N.base ? ' na sala' : ' online');
@@ -6258,6 +6279,7 @@ function step(dt) {
   const jl = joy.id !== null ? Math.min(1, Math.hypot(joy.dx, joy.dy)) : 0;
   const run = keys.ShiftLeft || keys.ShiftRight || jl > 0.82;
   player.running = run && (jl > 0.05 || ix || iy);
+  if (player.onBus) { ix = iy = 0; }
   if (player.sit) {   // sentado no banco: mexer levanta
     if (ix || iy || jl > 0.3 || player.car) { player.x = player.sit.sx; player.z = player.sit.sz; const dm = player.sit.dama; player.sit = null; if (dm) damaStand(); }
     else { player.x = player.sit.x; player.z = player.sit.z; player.a = player.sit.a; player.speed = 0; ix = iy = 0; }
@@ -7025,10 +7047,82 @@ function bolaFrame(B, dt) {
   const N = window.__net; if (N && N.others) for (const o of N.others.values()) { if (!o.bl || o.stale) continue; const q = o.blP || (o.blP = o.bl.slice()); for (let i = 0; i < 3; i++) q[i] += (o.bl[i] - q[i]) * Math.min(1, dt * 12); drawBall(B, q[0], q[1], q[2], o.bl[3] ? 'bb' : 'fs', now / 300, o.bl[3] ? 0.12 : 0.11); }
   placaFrame(B); bolaUi(now);
 }
+// ---------------- ônibus para a Serrinha ----------------
+// nos pontos do bairro: "Ir para a Serrinha" — o ônibus chega, você embarca, ele sai pelas ruas (câmera acompanhando), escurece
+// e você chega pela estradinha de terra no ponto em frente ao sítio. No ponto da Serrinha: "Voltar para o bairro" (o caminho inverso)
+const BUS = { trip: null, near: null };
+function busMesh(B, x, z, a, sign) {   // ônibus urbano (11 m): branco com faixas azul e laranja, janelas escuras, letreiro
+  const y = floorAt(x, z), T = frame(x, y, z, a), WHt = hex('#f1f1ec'), WH2 = hex('#dcdcd5'), BL = hex('#2b5fa8'), OR = hex('#e8822a'), GL = hex('#22313f'), TY = hex('#161616'), L = 5.5, Wd = 1.25;
+  box(B, T, -L, L, 0.35, 3.0, -Wd, Wd, WHt, WH2);
+  box(B, T, -L + 0.02, L - 0.02, 0.55, 0.9, -Wd - 0.01, Wd + 0.01, BL, BL); box(B, T, -L + 0.02, L - 0.02, 0.9, 1.02, -Wd - 0.01, Wd + 0.01, OR, OR);
+  box(B, T, -L + 0.8, L - 1.6, 1.35, 2.45, -Wd - 0.02, Wd + 0.02, GL, GL);                                  // janelas dos lados
+  box(B, T, L - 0.02, L + 0.02, 1.2, 2.6, -Wd + 0.15, Wd - 0.15, GL, GL); box(B, T, -L - 0.02, -L + 0.02, 1.5, 2.5, -Wd + 0.2, Wd - 0.2, GL, GL);   // para-brisa e vidro de trás
+  box(B, T, L - 1.5, L - 0.5, 0.4, 2.6, Wd - 0.01, Wd + 0.03, hex('#3a4a58'), hex('#3a4a58'));            // porta (lado direito, o da calçada)
+  box(B, T, L + 0.01, L + 0.05, 2.62, 2.92, -0.9, 0.9, hex('#101010'), hex('#101010'));                   // letreiro
+  if (sign) { const px = 0.045, n = sign.length, u0 = -n * 4 * px / 2; for (let i = 0; i < n; i++) { const g = FONT5[sign[i]]; if (!g) continue;
+      for (let q = 0; q < 15; q++) if (g[q] === '1') { const c = u0 + (i * 4 + q % 3) * px, yy = 2.86 - Math.floor(q / 3) * px; B.quad(P(T, L + 0.06, yy - px * 0.9, -c), P(T, L + 0.06, yy - px * 0.9, -c - px * 0.9), P(T, L + 0.06, yy, -c - px * 0.9), P(T, L + 0.06, yy, -c), N(T, 1, 0, 0), hex('#ffb13b'), F_GLOW); } } }
+  for (const [u, sd] of [[L - 1.9, -1], [L - 1.9, 1], [-L + 2.2, -1], [-L + 2.2, 1]]) box(B, T, u - 0.5, u + 0.5, 0, 1.0, sd * Wd - 0.18, sd * Wd + 0.18, TY, TY);   // rodas
+  for (const sd of [-0.85, 0.85]) box(B, T, L, L + 0.03, 0.75, 0.95, sd - 0.18, sd + 0.18, hex('#fff6cc'), hex('#fff6cc'), F_GLOW);   // faróis
+}
+function busPath(pts) { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] }; }
+function busAt(P_, s) { const { pts, cum } = P_; s = Math.max(0, Math.min(P_.len, s)); let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+  const a = pts[i - 1], b = pts[i], f = (s - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0])]; }
+function busRoute(stop) {   // rota pelas ruas: vem de ~70 m antes, para no ponto (com o ponto à direita do ônibus) e segue reto ~420 m
+  const G = roadGraph(); let best = null;
+  for (const n of G) for (const e of n.e) { const dx = e.n.x - n.x, dz = e.n.z - n.z, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((stop.x - n.x) * dx + (stop.z - n.z) * dz) / l2)), px = n.x + dx * t, pz = n.z + dz * t, d = Math.hypot(stop.x - px, stop.z - pz);
+    if (!best || d < best.d) { const fx = dx / Math.sqrt(l2), fz = dz / Math.sqrt(l2), right = (stop.x - px) * -fz + (stop.z - pz) * fx;   // lado direito de quem anda de n para e.n
+      best = right >= 0 ? { d, a: n, b: e.n, px, pz } : { d, a: e.n, b: n, px, pz }; } }
+  if (!best) return null;
+  const walk = (from, prev, len) => { const out = []; let cur = from, pv = prev, L = 0, seen = new Set([from]);
+    while (L < len) { const ain = Math.atan2(cur.z - pv.z, cur.x - pv.x); let pick = null, pt = 9;
+      for (const e of cur.e) { if (e.n === pv || seen.has(e.n)) continue; let tr = Math.atan2(e.n.z - cur.z, e.n.x - cur.x) - ain; while (tr > Math.PI) tr -= 2 * Math.PI; while (tr < -Math.PI) tr += 2 * Math.PI; if (Math.abs(tr) < pt) { pt = Math.abs(tr); pick = e; } }
+      if (!pick) break; L += pick.L; pv = cur; cur = pick.n; seen.add(cur); out.push(cur); }
+    return out; };
+  const fwd = walk(best.b, best.a, 420), back = walk(best.a, best.b, 70).reverse();
+  const nodes = [...back.map(n => [n.x, n.z]), [best.a.x, best.a.z], [best.px, best.pz], [best.b.x, best.b.z], ...fwd.map(n => [n.x, n.z])].filter((p, i, A) => !i || Math.hypot(p[0] - A[i - 1][0], p[1] - A[i - 1][1]) > 0.3);
+  const pts = nodes.map((p, i) => { const a = nodes[Math.max(0, i - 1)], b = nodes[Math.min(nodes.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * 1.9, p[1] + dx / l * 1.9]; });   // pela direita da rua
+  const P_ = busPath(pts); let sStop = 0, bd = 1e9; for (let s = 0; s < P_.len; s += 0.5) { const q = busAt(P_, s), d = Math.hypot(q[0] - stop.x, q[1] - stop.z); if (d < bd) { bd = d; sStop = s; } }
+  P_.stop = sStop; return P_;
+}
+function busSerrinhaRoute() { const R = SITIO_DATA.road, P_ = busPath([[R.a[0], R.a[2]], [R.b[0], R.b[2]]]), st = BUS_STOPS.find(s => s.kind === 'serrinha'); let sStop = 0, bd = 1e9;
+  for (let s = 0; s < P_.len; s += 0.5) { const q = busAt(P_, s), d = Math.hypot(q[0] - st.x, q[1] - st.z); if (d < bd) { bd = d; sStop = s; } } P_.stop = sStop; return P_; }
+function busGo() {   // começa a viagem a partir do ponto em que o jogador está
+  const st = BUS.near; if (!st || BUS.trip || player.car || player.sit) return; if (BOLA.held) bolaDrop();
+  const toSer = st.kind === 'bairro', P_ = toSer ? busRoute(st) : busSerrinhaRoute(); if (!P_) return;
+  const bai = BUS_STOPS.filter(s => s.kind === 'bairro'), dest = toSer ? BUS_STOPS.find(s => s.kind === 'serrinha') : bai[bai.length - 1] || bai[0];   // volta para o ponto em frente à entrada da AEDB
+  BUS.trip = { ph: 'vem', P: P_, s: Math.max(0, P_.stop - 70), toSer, dest, t: 0, sign: toSer ? 'SERRINHA' : 'BAIRRO', camDist: cam.dist };
+  const sk = document.getElementById('busSkip'); if (sk) sk.style.display = 'none';
+}
+function busFade(on, txt) { const f = document.getElementById('busFade'); if (!f) return; if (txt !== undefined) f.querySelector('b').textContent = txt; f.style.opacity = on ? '1' : '0'; f.style.pointerEvents = on ? 'auto' : 'none'; }
+function busFrame(B, dt) {
+  const btn = document.getElementById('btnBus'), Tr = BUS.trip;
+  // botão no ponto
+  let near = null; if (!Tr && !player.car && !player.sit) for (const s of BUS_STOPS) if (Math.hypot(player.x - s.x, player.z - s.z) < 3.2) near = s;
+  BUS.near = near;
+  if (btn) { const k = near ? near.kind : ''; if (btn.dataset.k !== k) { btn.dataset.k = k; btn.innerHTML = k === 'bairro' ? '🚌 IR PARA A SERRINHA <span class="k">(X)</span>' : '🚌 VOLTAR PARA O BAIRRO <span class="k">(X)</span>'; } btn.style.display = near && !SEAT_NEAR ? '' : 'none'; }
+  if (!Tr) return;
+  Tr.t += dt; const P_ = Tr.P, skip = document.getElementById('busSkip');
+  const drive = (target, vmax, acc) => { const rem = target - Tr.s, v = Math.min(vmax, Math.sqrt(Math.max(0, 2 * acc * Math.max(0, rem))) + 0.3, (Tr.v || 0) + acc * dt * 1.6); Tr.v = Math.max(0, Math.min(v, rem / Math.max(dt, 1e-3))); Tr.s += Tr.v * dt; return rem - Tr.v * dt < 0.05; };
+  if (Tr.ph === 'vem') { if (drive(P_.stop, 11, 2.5)) { Tr.ph = 'para'; Tr.t = 0; Tr.v = 0; } }
+  else if (Tr.ph === 'para') {   // porta aberta: embarca (ida) ou desembarca (chegada)
+    if (Tr.t > 0.9 && !Tr.board) { Tr.board = true; if (Tr.arrive) { player.onBus = false; const q = busAt(P_, P_.stop), a = q[2] + Math.PI / 2; player.x = q[0] + Math.cos(a) * 2.0; player.z = q[1] + Math.sin(a) * 2.0; player.a = a; cam.dist = Tr.camDist; } else { player.onBus = true; cam.dist = Math.max(cam.dist, 16); } }
+    if (Tr.t > 1.8) { Tr.ph = 'vai'; Tr.t = 0; if (!Tr.arrive && skip) skip.style.display = ''; } }
+  else if (Tr.ph === 'vai') { Tr.v = Math.min(Tr.arrive ? 10 : 13, (Tr.v || 0) + 2.6 * dt); Tr.s += Tr.v * dt;
+    if (!Tr.arrive && (Tr.t > 11 || Tr.s >= P_.len - 1 || Tr.skip)) { Tr.ph = 'escuro'; Tr.t = 0; busFade(true, Tr.toSer ? 'Serrinha' : 'Morada da Colina'); if (skip) skip.style.display = 'none'; }
+    if (Tr.arrive && (Tr.t > 6 || Tr.s >= P_.len - 1)) { BUS.trip = null; return; } }
+  else if (Tr.ph === 'escuro' && Tr.t > 1.4) {   // chega no destino: o ônibus vem pela rua de lá e para no ponto
+    const toSer = Tr.toSer, P2 = toSer ? busSerrinhaRoute() : busRoute(Tr.dest); if (!P2) { BUS.trip = null; player.onBus = false; busFade(false); return; }
+    BUS.trip = { ph: 'vem', P: P2, s: Math.max(0, P2.stop - 55), arrive: true, toSer, sign: toSer ? 'SERRINHA' : 'BAIRRO', t: 0, camDist: Tr.camDist, v: 9 };
+    const q = busAt(P2, P2.stop - 55); player.x = q[0]; player.z = q[1]; setTimeout(() => busFade(false), 250); return; }
+  const q = busAt(P_, Tr.s); if (player.onBus) { player.x = q[0]; player.z = q[1]; player.a = q[2]; player.speed = 0; }
+  busMesh(B, q[0], q[1], q[2], Tr.sign);
+}
+{ const b = document.getElementById('btnBus'); if (b) { b.addEventListener('click', e => { e.stopPropagation(); busGo(); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
+  const k = document.getElementById('busSkip'); if (k) { k.addEventListener('click', e => { e.stopPropagation(); if (BUS.trip) BUS.trip.skip = true; }); k.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); } }
+window.__bus = { BUS, BUS_STOPS, busGo, busRoute };
 // prévia do sítio: telhado da casa (some com o personagem dentro) e começo do passeio na entrada
 function sitioFrame(B) {
   const S = SITIO_DATA, T = S.T, R = S.roof, lob = document.getElementById('lobby');
-  if (!S.spawned && lob && lob.style.display === 'none') { S.spawned = true; player.x = S.spawn[0]; player.z = S.spawn[2]; player.a = Math.PI / 2 + 0.25; cam.yaw = Math.atan2(-Math.cos(player.a), -Math.sin(player.a)); }
   const lx = player.x - T.o[0], lz = player.z - T.o[2], [u0, u1, v0, v1] = S.house; if (lx > u0 && lx < u1 && lz > v0 && lz < v1) return;
   const TL = hex('#a4523a'), TL2 = hex('#8f4632'), ym = (R.v0 + R.v1) / 2;
   for (let k = 0; k < 8; k++) { const f0 = k / 8, f1 = (k + 1) / 8, c = k % 2 ? TL : TL2;
@@ -7319,7 +7413,7 @@ function frame_() {
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
   dynB.reset();
-  if (!cam.fp && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
+  if (!cam.fp && !player.onBus && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
   if (cam.fp && player.car) { const K = frame(player.x, floorAt(player.x, player.z) + 0.02, player.z, player.a), c = hex('#e3e6ea');   // guidão em primeira pessoa
     const S = BIKES[bikeKind(player)]; beam(dynB, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.035, c); }
   if (window.__net) window.__net.frame(dynB, dt);
@@ -7349,7 +7443,7 @@ function frame_() {
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
-  gate489Frame(dynB, dt); gate9Frame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB);
+  gate489Frame(dynB, dt); gate9Frame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt);
   beagleFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
@@ -7485,7 +7579,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204121325";
+  const BUILD = "v20261204122632";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

@@ -157,6 +157,12 @@
   @media (pointer:coarse){ #btnBola .k,#btnBolaDrop .k{display:none} }
   #btnSit{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#86592f;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018}
   #btnSit .k{opacity:.6}
+  #btnBus{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#2b5fa8;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018}
+  #btnBus .k{opacity:.6}
+  @media (pointer:coarse){ #btnBus .k{display:none} }
+  #busSkip{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:7;background:#0d1018;color:#fff;font-size:12px;padding:8px 12px;border:2px solid #3b4350}
+  #busFade{position:fixed;inset:0;background:#000;z-index:40;opacity:0;pointer-events:none;transition:opacity .9s;display:flex;align-items:center;justify-content:center}
+  #busFade b{font-family:'VT323',monospace;font-size:42px;color:#ffd84a;font-weight:normal;letter-spacing:2px}
   #damaUi{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:30;font-family:'VT323',monospace;color:#e6eefc;user-select:none;-webkit-user-select:none;touch-action:none}
   #damaUi .dbox{background:rgba(13,16,24,.92);border:3px solid #0d1018;box-shadow:0 0 0 2px #3b4350;padding:10px 12px;width:min(400px,92vw);box-sizing:border-box}
   #damaUi .dtop{font-size:22px;color:#ffd84a;margin-bottom:4px}
@@ -374,6 +380,7 @@
   <div id="damaMsg"></div>
   <div class="dbtns"><button class="tbtn" id="damaNew" style="display:none">JOGAR DE NOVO</button><button class="tbtn" id="damaUp">LEVANTAR</button></div>
 </div></div>
+<button id="btnBus" class="tbtn" style="display:none"></button><button id="busSkip" class="tbtn" style="display:none">PULAR ▶▶</button><div id="busFade"><b>Serrinha</b></div>
 <button id="btnSit" class="tbtn" style="display:none">🪑 SENTAR <span class="k">(X)</span></button>
 <button id="btnBola" class="tbtn" style="display:none"></button><button id="btnBolaDrop" class="tbtn" style="display:none">SOLTAR <span class="k">(Q)</span></button>
 <div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div><div id="bolaRec"></div>
