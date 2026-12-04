@@ -4932,6 +4932,8 @@ const PHOTOS = [
   { pos: aedbWorld(66.5, 35.4), src: FOTO_AEDB_TIME, caption: '' },
   { pos: aedbWorld(74, 35.4), src: FOTO_AEDB_9ANO, caption: '' },
   { pos: aedbWorld(81.5, 35.4), src: FOTO_AEDB_TURMA, caption: '' },
+  // Serrinha: na roda das barracas, nos espaços entre elas (a fogueira fica no meio)
+  ...[['fotos/serrinha-barraca-azul.jpg', 0], ['fotos/serrinha-barraca-dupla.jpg', Math.PI / 2], ['fotos/serrinha-fogueira.jpg', Math.PI]].map(([src, a]) => ({ pos: [SITIO_C[0] - 0.5 + Math.cos(a) * 4.4, SITIO_C[1] - 15.2 + Math.sin(a) * 4.4], src, caption: '' })),
 ].filter(o => o.pos).map(o => Object.assign(o, { near: false, px: null }));
 // pistas do álbum para cada foto ainda escondida
 { const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
@@ -4939,7 +4941,8 @@ const PHOTOS = [
     'pao-de-queijo.jpg': 'no jardim da frente do sobrado da Layca (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa 116, à direita do portão',
     'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'atrás da casa 116, no quintal', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
     'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão',
-    'aedb-time.jpg': 'na AEDB, em frente às colunas do prédio principal', 'aedb-9ano-2010.jpg': 'na AEDB, bem no meio do pórtico de colunas', 'aedb-turma.jpg': 'na AEDB, ao lado do pórtico de colunas' };
+    'aedb-time.jpg': 'na AEDB, em frente às colunas do prédio principal', 'aedb-9ano-2010.jpg': 'na AEDB, bem no meio do pórtico de colunas', 'aedb-turma.jpg': 'na AEDB, ao lado do pórtico de colunas',
+    'serrinha-barraca-azul.jpg': 'na Serrinha, na roda das barracas, do lado oposto à piscina', 'serrinha-barraca-dupla.jpg': 'na Serrinha, entre as barracas, do lado da casa', 'serrinha-fogueira.jpg': 'na Serrinha, entre as barracas, do lado da piscina' };
   for (const o of PHOTOS) o.hint = H[String(o.src).split('/').pop()] || ''; }
 const PH = { open: false, cur: null };
 const thumb = (src, cb) => { const im = new Image(); im.onload = () => { const land = im.width > im.height, w = land ? 16 : 12, h = land ? 12 : 16, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
@@ -7714,7 +7717,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204131933";
+  const BUILD = "v20261204132741";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
