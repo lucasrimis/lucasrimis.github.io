@@ -4990,7 +4990,10 @@ window.__net = (function () {
       if (o.et !== undefined && v.et && v.et !== o.et && typeof v.em === 'string' && EMOTES[v.em]) { o.em = v.em; o.emT = performance.now(); }
       o.et = typeof v.et === 'number' ? v.et : 0;
       o.bp = v.bp === 'd' || v.bp === 'h' ? v.bp : ''; o.bl = Array.isArray(v.bl) && v.bl.length === 4 && v.bl.every(n => typeof n === 'number' && isFinite(n)) ? v.bl : null; if (!o.bl) o.blP = null;
-      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0; o.jt = typeof v.jt === 'number' ? v.jt : 0; o.car = !!v.car; o.n = String(v.n || '?').slice(0, 16); o.k = typeof v.k === 'string' ? charOk(v.k) : undefined; o.look = LOOKS[(v.c | 0) % LOOKS.length] || LOOKS[0]; o.t = v.t || 0;
+      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
+      if (typeof v.ts === 'number') { const Bf = o.buf || (o.buf = []), last = Bf[Bf.length - 1];   // posições com hora: o desenho interpola entre elas
+        if (!last || v.ts > last.ts) { Bf.push({ ts: v.ts, x: v.x, z: v.z, a: v.a || 0, vx: typeof v.vx === 'number' ? v.vx : 0, vz: typeof v.vz === 'number' ? v.vz : 0 }); while (Bf.length > 30) Bf.shift(); } }
+      else o.buf = null; o.jt = typeof v.jt === 'number' ? v.jt : 0; o.car = !!v.car; o.n = String(v.n || '?').slice(0, 16); o.k = typeof v.k === 'string' ? charOk(v.k) : undefined; o.look = LOOKS[(v.c | 0) % LOOKS.length] || LOOKS[0]; o.t = v.t || 0;
       o.el.textContent = o.n; o.el.style.borderColor = LOOK_CSS[(v.c | 0) % LOOK_CSS.length];
     };
     players.on('child_added', upsert); players.on('child_changed', upsert);
@@ -5122,10 +5125,13 @@ window.__net = (function () {
   let lastSend = 0, lastSent = null;
   N.frame = (B, dt) => {
     const now = performance.now();
-    if (N.online && now - lastSend > 125) {
-      const st = Object.assign({ x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0 }, H.fields());
+    { const fdt = Math.max(dt, 1e-3), ivx = (player.x - (N.lpx ?? player.x)) / fdt, ivz = (player.z - (N.lpz ?? player.z)) / fdt, kk = Math.min(1, dt * 12), tele = Math.hypot(ivx, ivz) > 40;
+      N.pvx = tele ? 0 : (N.pvx || 0) + (ivx - (N.pvx || 0)) * kk; N.pvz = tele ? 0 : (N.pvz || 0) + (ivz - (N.pvz || 0)) * kk; N.lpx = player.x; N.lpz = player.z; }   // minha velocidade (suavizada), vai junto com a posição
+    const mvx = Math.hypot(N.pvx, N.pvz) < 0.15 || player.sit ? 0 : +N.pvx.toFixed(2), mvz = mvx === 0 ? 0 : +N.pvz.toFixed(2);
+    if (N.online && (now - lastSend > 100 || (lastSent && (lastSent.vx || lastSent.vz) && !mvx && !mvz))) {
+      const st = Object.assign({ vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0 }, H.fields());
       const hk = JSON.stringify(H.fields());
-      const moved = N.force || !lastSent || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
+      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
       if (moved || now - lastSend > 5000) { N.force = false; const path = N.base + 'players/' + N.uid; st.t = firebase.database.ServerValue.TIMESTAMP; N.db.ref(path).update(st).catch(() => N.online && N.db.ref(path).set(N.full())); lastSent = Object.assign({ hk }, st); lastSend = now; }
     }
     const serverNow = Date.now() + N.offset;
@@ -5133,9 +5139,20 @@ window.__net = (function () {
     for (const [uid, o] of N.others) {
       o.stale = o.t && serverNow - o.t > 60000;
       if (o.stale) continue;
-      const k = Math.min(1, dt * 10), px = o.x, pz = o.z;
-      o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k;
-      let da = o.ta - o.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; o.a += da * k;
+      const k = Math.min(1, dt * 10), px = o.x, pz = o.z, Bf = o.buf;
+      if (Bf && Bf.length) {   // interpolação com um pequeno atraso (curva usando as velocidades); se faltar posição nova, prevê por até 0,3 s
+        const rt = serverNow - 150, wa = (a0, a1, f) => { let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a0 + d * f; };
+        let i = Bf.length - 1; while (i > 0 && Bf[i].ts > rt) i--;
+        const s0 = Bf[i], s1 = Bf[i + 1];
+        if (rt <= s0.ts) { o.x = s0.x; o.z = s0.z; o.a = wa(o.a, s0.a, k); }
+        else if (s1 && Math.hypot(s1.x - s0.x, s1.z - s0.z) < 8) {
+          const T = (s1.ts - s0.ts) / 1000, f = (rt - s0.ts) / (s1.ts - s0.ts), f2 = f * f, f3 = f2 * f, h00 = 2 * f3 - 3 * f2 + 1, h10 = f3 - 2 * f2 + f, h01 = -2 * f3 + 3 * f2, h11 = f3 - f2;
+          o.x = h00 * s0.x + h10 * T * s0.vx + h01 * s1.x + h11 * T * s1.vx; o.z = h00 * s0.z + h10 * T * s0.vz + h01 * s1.z + h11 * T * s1.vz; o.a = wa(s0.a, s1.a, f);
+        } else { const s = s1 || s0, e = Math.min(0.3, Math.max(0, (rt - s.ts) / 1000)); o.x = s.x + s.vx * e; o.z = s.z + s.vz * e; o.a = wa(o.a, s.a, k); }
+        while (Bf.length > 2 && Bf[1].ts < rt - 1000) Bf.shift();
+      } else {   // jogador com versão antiga: persegue a última posição
+        o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k;
+        let da = o.ta - o.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; o.a += da * k; }
       const v = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3);
       o.speed += (v - o.speed) * Math.min(1, dt * 6); o.walk += dt * o.speed * 2.3;
       if (o.car) { o.ped = (o.ped || 0) + dt * o.speed / 0.25 / 2.2; o.wr = (o.wr || 0) + dt * o.speed / 0.29; }   // de bicicleta: pedais e rodas giram
