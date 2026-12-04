@@ -80,6 +80,13 @@
       ".read": "auth != null",
       ".write": "auth != null",
       ".validate": "newData.hasChildren(['b','tu']) && newData.child('b').isString() && newData.child('b').val().length === 64 && newData.child('tu').isNumber()"
+    },
+    "bolas": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null",
+        ".validate": "$id.matches(/^b[0-9]$/) && newData.hasChildren(['u','b','y','s']) && newData.child('u').isNumber() && newData.child('b').isNumber() && newData.child('y').isNumber()"
+      }
     }
   }
 }
