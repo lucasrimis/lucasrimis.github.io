@@ -194,15 +194,17 @@ const DEM = W.dem, PJ = W.proj;
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
 const sstep = (a, b, x) => { const t = clampN((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // ---- Serrinha: sítio que só se alcança de ônibus (fica cercado; ver BUS) ----
-const SITIO = true, SITIO_C = [496, -205], SITIO_W = 17, SITIO_L = 36;   // centro, meia largura, meio comprimento
-let SITIO_H = null;
+// fica longe do bairro (~10 km nas coordenadas do mundo): um lugar nunca aparece no outro; o jogo só desenha o lugar onde você está
+const SITIO = true, SITIO_C = [7000, 7000], SITIO_W = 17, SITIO_L = 36, SITIO_Z = 420;   // centro, meia largura, meio comprimento, raio da "zona" da Serrinha
+const inSerrinha = (x, z) => SITIO && Math.abs(x - SITIO_C[0]) < SITIO_Z && Math.abs(z - SITIO_C[1]) < SITIO_Z;
+let SITIO_H = 120;   // altura do chão do vale (o painel mostra a altitude somando a base do mapa)
+function serGround(x, z) {   // terreno próprio da Serrinha: vale plano (com o degrau da piscina) entre morros cobertos de mata; atrás do paredão, a serra sobe
+  const u = x - SITIO_C[0], v = z - SITIO_C[1], du = Math.max(Math.abs(u) - 95, 0), dvf = Math.max(-56 - v, 0), dvb = Math.max(v - 42, 0), d = Math.hypot(du, Math.max(dvf, dvb));
+  const step = -1.0 * sstep(-23.2, -27.5, v);
+  return SITIO_H + step + 38 * sstep(0, 150, d) + 6 * Math.sin(u * 0.045 + 1.3) * Math.cos(v * 0.037) * sstep(0, 50, d) + 1.1 * dvb * sstep(0, 25, dvb);
+}
 function demRaw(x, z) {
   if (!DEM) return 0;
-  if (SITIO) { if (SITIO_H === null) SITIO_H = demRaw0(SITIO_C[0], SITIO_C[1]);
-    const du = Math.max(Math.abs(x - SITIO_C[0]) - SITIO_W - 1, 0), dv = Math.max(Math.abs(z - SITIO_C[1]) - SITIO_L - 3, 0), d = Math.hypot(du, dv);
-    if (d < 16) { const lu = x - SITIO_C[0], lv = z - SITIO_C[1], pd = Math.max(-15.3 - lu, lu + 9.7, -23.8 - lv, lv + 6.2);   // piscina: o terreno afunda por dentro da borda
-      const fh = SITIO_H - 1.0 * sstep(-23.2, -27.5, lv);   // desnível: da parede da piscina para a frente o terreno desce ~1 m
-      return demRaw0(x, z) + (fh - demRaw0(x, z)) * (1 - sstep(0, 16, d)) + 0 * pd; } }   // plano (com o degrau) e rampa suave em volta
   const h = demRaw0(x, z), [u, b] = aedbLoc(x, z);   // AEDB: terreno plano, com uma rampa suave de 22 m em volta
   const du = Math.max(5.4 - u, 0, u - (b < 30 ? 186 : aedbWallU(Math.min(b, 114)))), db = Math.max(-b, 0, b - 114), d = Math.hypot(du, db);
   return d >= 22 ? h : h + (AEDB_H - h) * (1 - sstep(0, 22, d));
@@ -309,6 +311,7 @@ for (const h of W.houses) {
   }
 }
 function groundAt(x, z) {
+  if (inSerrinha(x, z)) return serGround(x, z);
   const fx = (x - EX0) / TS, fz = (z - EZ0) / TS;
   if (fx < 0 || fz < 0 || fx >= LW - 1 || fz >= LH - 1) return demFar(x, z);
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
@@ -2094,10 +2097,12 @@ for (const a of W.areas) if (a.t === 'island') {
 // referencial: u = largura (-17..17), v = comprimento (-36 = entrada ... +36 = paredão de rocha). A casa fica em v 0..4,8 (+ cômodo de trás até 8,2) com a frente para o gramado (v < 0).
 // O terreno tem um desnível: da parede da piscina (v -24) para a frente ele desce ~1 m (a água escoa para baixo).
 let SITIO_DATA = null;
-const SITIO_COL = [];   // colisão precisa da Serrinha (retângulos em coordenadas locais): o mapa de colisão geral tem células de 0,5 m e as paredes da casa têm 18 cm
+const SITIO_COL = [], SITIO_CIRC = [];   // colisão precisa da Serrinha (retângulos em coordenadas locais): o mapa de colisão geral tem células de 0,5 m e as paredes da casa têm 18 cm
 const MASK_RECT_G = maskRect;   // (dentro do bloco da Serrinha, maskRect vira a colisão precisa)
 if (SITIO) {
-  const maskRect_ = MASK_RECT_G, maskRect = (TT, u0, u1, v0, v1) => { if (TT && TT.o && Math.abs(TT.ax[0] - 1) < 1e-9 && Math.abs(TT.ax[2]) < 1e-9) SITIO_COL.push([TT.o[0] - SITIO_C[0] + Math.min(u0, u1), TT.o[0] - SITIO_C[0] + Math.max(u0, u1), TT.o[2] - SITIO_C[1] + Math.min(v0, v1), TT.o[2] - SITIO_C[1] + Math.max(v0, v1)]); else maskRect_(TT, u0, u1, v0, v1); };
+  const maskRect = (TT, u0, u1, v0, v1) => { const ps = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([a, b]) => P(TT, a, 0, b)), xs = ps.map(p => p[0] - SITIO_C[0]), zs = ps.map(p => p[2] - SITIO_C[1]);   // tudo vira retângulo (alinhado) na colisão própria
+    SITIO_COL.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]); };
+  const maskCircle = (x, z, rr) => SITIO_CIRC.push([x - SITIO_C[0], z - SITIO_C[1], rr]);
   const [cx, cz] = SITIO_C, H = groundAt(cx, cz), T = frame(cx, H, cz, 0), Bt = (u, v) => chunkB(cx + u, cz + v);
   const gy = (u, v) => groundAt(cx + u, cz + v) - H;   // chão local (acompanha o desnível)
   const bx = (u0, u1, y0, y1, v0, v1, top, side, fl) => box(Bt((u0 + u1) / 2, (v0 + v1) / 2), T, u0, u1, y0, y1, v0, v1, top, side, fl);
@@ -2284,6 +2289,14 @@ if (SITIO) {
     if (side === 0) { u = -34 + t * 68; v = -49.5 - r() * 5; if (Math.abs(u - 8) < 4) continue; } else if (side === 1) { u = -21 - r() * 9; v = -48 + t * 82; } else { u = 21 + r() * 9; v = -48 + t * 82; }
     if (v > -47 && v < -37 && Math.abs(u) > 20) continue; tree(Bt(u, v), cx + u, cz + v, 1 + (k % 3), 0.9 + r() * 0.6, false); }
   maskRect(T, -36, 36, -52, -50.5); maskRect(T, -36, -34.5, -52, 41); maskRect(T, 34.5, 36, -52, 41); maskRect(T, -36, 36, 32.5, 41);   // cerca invisível em volta da mata
+  // terreno do vale e dos morros em volta (malha própria) e mata nos morros
+  { const G1 = hex('#5a8a3a'), G2 = hex('#4f7d33'), F1 = hex('#3a6630'), F2 = hex('#30582a'), RK = hex('#7d7a74');
+    const cell = (u0, v0, s_) => { const p = [[u0, v0], [u0 + s_, v0], [u0 + s_, v0 + s_], [u0, v0 + s_]].map(([a, b]) => [cx + a, groundAt(cx + a, cz + b), cz + b]);
+      const hgt = (p[0][1] + p[2][1]) / 2 - H, sl = Math.abs(p[2][1] - p[0][1]) / s_, c = hgt > 30 && sl > 0.9 ? RK : hgt > 3 ? ((Math.floor(u0 / s_) + Math.floor(v0 / s_)) % 2 ? F1 : F2) : ((Math.floor(u0 / s_) + Math.floor(v0 / s_)) % 2 ? G1 : G2);
+      Bt(u0 + s_ / 2, v0 + s_ / 2).quad(p[0], p[3], p[2], p[1], UP, c, F_TEX); };
+    for (let u = -400; u < 400; u += 8) for (let v = -400; v < 400; v += 8) { if (Math.abs(u + 4) < 104 && v + 4 > -64 && v + 4 < 48) { for (let a = 0; a < 8; a += 4) for (let b = 0; b < 8; b += 4) cell(u + a, v + b, 4); } else cell(u, v, 8); }
+    for (let k = 0; k < 260; k++) { const a = r() * Math.PI * 2, d = 60 + r() * 220, u = Math.cos(a) * d * 1.2, v = Math.sin(a) * d; if (Math.abs(u) < 100 && v > -60 && v < 45) continue; if (Math.abs(u) > 395 || Math.abs(v) > 395) continue;
+      tree(Bt(u, v), cx + u, cz + v, 1 + (k % 3), 1.0 + r() * 0.9, false); } }
   SITIO_DATA = { T, H, roof: ROOF, house: [U1, U0, 0, VB, -2.37, 1.54, VX], road: { a: P(T, 80, 0, -42.8), b: P(T, -80, 0, -42.8) } };
 }
 // ---------------- lamps ----------------
@@ -3006,7 +3019,7 @@ function gateBlocks(x, z) {
   return Math.abs(v - G.BV) < 0.16 && u > G.gA - s - 0.05 && u < G.gB - s + 0.05;
 }
 function blocked(x, z) {
-  if (SITIO_COL.length && Math.abs(x - SITIO_C[0]) < 37 && Math.abs(z - SITIO_C[1]) < 53) { const u = x - SITIO_C[0], v = z - SITIO_C[1]; for (const r of SITIO_COL) if (u > r[0] && u < r[1] && v > r[2] && v < r[3]) return true; }
+  if (inSerrinha(x, z)) { const u = x - SITIO_C[0], v = z - SITIO_C[1]; for (const r of SITIO_COL) if (u > r[0] && u < r[1] && v > r[2] && v < r[3]) return true; for (const c of SITIO_CIRC) if ((u - c[0]) ** 2 + (v - c[1]) ** 2 < c[2] * c[2]) return true; return false; }
   if (x < EX0 + 2 || x > EX1 - 2 || z < EZ0 + 2 || z > EZ1 - 2) return true;
   if (gateBlocks(x, z)) return true;
   return MASK[Math.floor((z - EZ0) * MR) * MW + Math.floor((x - EX0) * MR)] === 1;
@@ -5098,7 +5111,7 @@ let hudT = 0, lastStreet = '';
 function updateHUD() {
   let best = 1e9, name = '';
   for (const s of SEGS) { if (!s.n) continue; const d = segDist(player.x, player.z, s) - s.h; if (d < best) { best = d; name = s.n; } }
-  const inSer = SITIO && Math.abs(player.x - SITIO_C[0]) < 37 && Math.abs(player.z - SITIO_C[1]) < 52;   // a Serrinha não tem ruas do mapa: mostra o nome do lugar
+  const inSer = inSerrinha(player.x, player.z); { const mi = document.getElementById('mini'); if (mi && (mi.dataset.ser === '1') !== inSer) { mi.dataset.ser = inSer ? '1' : ''; mi.style.visibility = inSer ? 'hidden' : ''; } }   // a Serrinha não tem ruas do mapa: mostra o nome do lugar
   const txt = inSer ? 'Serrinha' : best < 18 ? name : (inPoly(player.x, player.z, (W.areas.find(a => a.t === 'wood') || { pts: [[0, 0]] }).pts) ? 'Mata' : 'Morada da Colina');
   if (txt !== lastStreet) { hudStreet.textContent = txt; lastStreet = txt; }
   const v = player.car ? Math.abs(player.cv) : player.speed;
@@ -7168,7 +7181,8 @@ function frame_() {
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
   gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC);
-  if (!PORT) { bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n); }
+  const SER = inSerrinha(player.x, player.z);   // na Serrinha não se desenha o chão grande nem as montanhas do bairro
+  if (!PORT && !SER) { bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n); }
   const vis = fogR[1] + 80;
   const fwx = -Math.sin(cam.yaw), fwz = -Math.cos(cam.yaw);
   if (!PORT) for (const c of meshes) {
@@ -7179,7 +7193,7 @@ function frame_() {
   }
   bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n);
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
-  if (!PORT) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
+  if (!PORT && !SER) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
 
   // labels
   for (const p of POIS) {
