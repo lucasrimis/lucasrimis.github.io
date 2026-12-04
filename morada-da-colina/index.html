@@ -6769,13 +6769,16 @@ function bolaRecv(all) {
     if (v.h === me || (v.s || 0) <= (o.seq || 0)) return;   // eu seguro, ou já tenho esse estado (inclusive o que eu mesmo mandei)
     o.seq = v.s || 0; if (BOLA.held === o) { BOLA.held = null; BOLA.charge = -1; }
     o.u = v.u; o.b = v.b; o.y = v.y; o.vu = v.vu || 0; o.vb = v.vb || 0; o.vy = v.vy || 0; o.mine = v.o === me; if (o.shot === true && !o.mine) o.shot = false; o.idle = 0; o.rest = false;
-    let lag = Math.max(0, Math.min(4, (sNow - (typeof v.t === 'number' ? v.t : sNow)) / 1000)), q = 0;   // adianta pelo atraso da rede
-    while (lag > 1e-4 && q++ < 300) { const st = Math.min(lag, 1 / 60); bolaPhys(o, st); lag -= st; }
+    o.t0 = typeof v.t === 'number' ? Math.max(v.t, sNow - 6000) : sNow; o.ks = 0;   // o quadro seguinte alcança o mesmo ponto da trajetória que o dono está vendo
   });
 }
+// física em passos fixos de 1/120 s contados a partir de um instante do relógio do servidor (t0): com o mesmo estado de partida,
+// todos os jogos calculam exatamente a mesma trajetória, sem depender do ritmo de quadros de cada um
+const BOLA_STEP = 1000 / 120;
+function bolaAnchor(o) { for (const k of ['u', 'b', 'y', 'vu', 'vb', 'vy']) o[k] = r3(o[k]); o.t0 = nowMs(); o.ks = 0; }
 function bolaSend(o) {   // publica o estado desta bola (solta) — quem mandou vira o dono
-  if (!bolaShared()) return; const N = window.__net; o.seq = (o.seq || 0) + 1; o.rest = Math.hypot(o.vu, o.vb, o.vy) < 0.05;
-  N.db.ref('bolas/' + bolaId(o)).set({ u: r3(o.u), b: r3(o.b), y: r3(o.y), vu: r3(o.vu), vb: r3(o.vb), vy: r3(o.vy), h: '', o: N.uid, s: o.seq, t: firebase.database.ServerValue.TIMESTAMP }).catch(() => {});
+  bolaAnchor(o); if (!bolaShared()) return; const N = window.__net; o.seq = (o.seq || 0) + 1; o.rest = Math.hypot(o.vu, o.vb, o.vy) < 0.05;
+  N.db.ref('bolas/' + bolaId(o)).set({ u: o.u, b: o.b, y: o.y, vu: o.vu, vb: o.vb, vy: o.vy, h: '', o: N.uid, s: o.seq, t: Math.round(o.t0) }).catch(() => {});
 }
 function bolaClaim(o) {   // pegar (ou roubar): transação — só vale se ninguém vivo estiver com ela, ou se for roubo
   if (!bolaShared()) return; const N = window.__net, me = N.uid, steal = !!o.rh, id = bolaId(o);
@@ -6836,8 +6839,12 @@ function bolaFrame(B, dt) {
     else { const lead = 0.5 + 0.25 * mv * (0.5 + 0.5 * Math.sin(t * 5)); H.u = pu + fw[0] * lead; H.b = pb + fw[1] * lead; H.y = bolaFloor(H); H.spin += (player.speed || 0) * dt / H.r; }
     H.vu = H.vb = H.vy = 0; player.bp = H.k === 'bb' ? (BOLA.charge >= 0 ? 'h' : 'd') : '';
   } else player.bp = '';
+  const tNow = nowMs();
   for (const o of BOLA.balls) { if (o === H || o.rh) continue;
-    const n = Math.min(8, Math.ceil(dt / (1 / 120))); for (let i = 0; i < n; i++) bolaPhys(o, Math.min(dt, 0.06) / n);
+    if (o.t0 === undefined) { o.t0 = tNow; o.ks = 0; }
+    const K = Math.floor((tNow - o.t0) / BOLA_STEP); let it = 0;
+    while (o.ks < K && it++ < 720) { if (Math.hypot(o.vu, o.vb, o.vy) < 1e-6 && o.y - bolaFloor(o) < 1e-4) { o.ks = K; break; } bolaPhys(o, BOLA_STEP / 1000); o.ks++; }   // parada: nada a calcular
+    if (o.ks < K) o.ks = K;
     const away = Math.hypot(o.u - o.home[0], o.b - o.home[1]), still = Math.hypot(o.vu, o.vb, o.vy) < 0.05;
     o.idle = still && away > 4 ? o.idle + dt : 0;
     if (o.shot === true && o.k !== 'bb' && (now - o.shotT > 6000 || (now - o.shotT > 400 && Math.hypot(o.vu, o.vb) < 0.6 && o.y - bolaFloor(o) < 0.05))) bolaMiss(o);   // chute parou sem entrar
@@ -7298,7 +7305,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204110803";
+  const BUILD = "v20261204112247";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
