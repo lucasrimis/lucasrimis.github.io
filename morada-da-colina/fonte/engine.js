@@ -4992,7 +4992,9 @@ window.__net = (function () {
       o.bp = v.bp === 'd' || v.bp === 'h' ? v.bp : ''; o.bl = Array.isArray(v.bl) && v.bl.length === 4 && v.bl.every(n => typeof n === 'number' && isFinite(n)) ? v.bl : null; if (!o.bl) o.blP = null;
       o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
       if (typeof v.ts === 'number') { const Bf = o.buf || (o.buf = []), last = Bf[Bf.length - 1];   // posições com hora: o desenho interpola entre elas
-        if (!last || v.ts > last.ts) { Bf.push({ ts: v.ts, x: v.x, z: v.z, a: v.a || 0, vx: typeof v.vx === 'number' ? v.vx : 0, vz: typeof v.vz === 'number' ? v.vz : 0 }); while (Bf.length > 30) Bf.shift(); } }
+        if (!last || v.ts > last.ts) { const rt = Date.now() + N.offset - N.IDELAY, b4 = Bf.length ? N.interp(Bf, rt, o.a) : null;
+          Bf.push({ ts: v.ts, x: v.x, z: v.z, a: v.a || 0, vx: typeof v.vx === 'number' ? v.vx : 0, vz: typeof v.vz === 'number' ? v.vz : 0 }); while (Bf.length > 30) Bf.shift();
+          if (b4) { const af = N.interp(Bf, rt, o.a), ex = b4[0] - af[0], ez = b4[1] - af[1]; if (Math.hypot(ex, ez) < 3) { o.ofx = (o.ofx || 0) + ex; o.ofz = (o.ofz || 0) + ez; } } } }   // a previsão errou: desfaz a diferença deslizando
       else o.buf = null; o.jt = typeof v.jt === 'number' ? v.jt : 0; o.car = !!v.car; o.n = String(v.n || '?').slice(0, 16); o.k = typeof v.k === 'string' ? charOk(v.k) : undefined; o.look = LOOKS[(v.c | 0) % LOOKS.length] || LOOKS[0]; o.t = v.t || 0;
       o.el.textContent = o.n; o.el.style.borderColor = LOOK_CSS[(v.c | 0) % LOOK_CSS.length];
     };
@@ -5123,10 +5125,21 @@ window.__net = (function () {
   $('btnChat').onclick = () => N.openChat();
   // sync my position ~8x per second
   let lastSend = 0, lastSent = null;
+  N.IDELAY = 150;   // ms de atraso de desenho dos outros jogadores (dá tempo da próxima posição chegar)
+  N.interp = (Bf, rt, a0) => {   // posição de um jogador na hora rt: curva entre as posições recebidas (usando as velocidades); depois da última, prevê por até 0,2 s
+    let i = Bf.length - 1; while (i > 0 && Bf[i].ts > rt) i--;
+    const s0 = Bf[i], s1 = Bf[i + 1], wa = (x, y, f) => { let d = y - x; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return x + d * f; };
+    if (rt <= s0.ts) return [s0.x, s0.z, s0.a, 0];
+    if (s1 && Math.hypot(s1.x - s0.x, s1.z - s0.z) < 8) {
+      const T = (s1.ts - s0.ts) / 1000, f = (rt - s0.ts) / (s1.ts - s0.ts), f2 = f * f, f3 = f2 * f, h00 = 2 * f3 - 3 * f2 + 1, h10 = f3 - 2 * f2 + f, h01 = -2 * f3 + 3 * f2, h11 = f3 - f2;
+      return [h00 * s0.x + h10 * T * s0.vx + h01 * s1.x + h11 * T * s1.vx, h00 * s0.z + h10 * T * s0.vz + h01 * s1.z + h11 * T * s1.vz, wa(s0.a, s1.a, f), 1]; }
+    const s = s1 || s0, e = Math.min(0.2, Math.max(0, (rt - s.ts) / 1000)); return [s.x + s.vx * e, s.z + s.vz * e, s.a, 0];
+  };
   N.frame = (B, dt) => {
     const now = performance.now();
-    { const fdt = Math.max(dt, 1e-3), ivx = (player.x - (N.lpx ?? player.x)) / fdt, ivz = (player.z - (N.lpz ?? player.z)) / fdt, kk = Math.min(1, dt * 12), tele = Math.hypot(ivx, ivz) > 40;
-      N.pvx = tele ? 0 : (N.pvx || 0) + (ivx - (N.pvx || 0)) * kk; N.pvz = tele ? 0 : (N.pvz || 0) + (ivz - (N.pvz || 0)) * kk; N.lpx = player.x; N.lpz = player.z; }   // minha velocidade (suavizada), vai junto com a posição
+    { const fdt = Math.max(dt, 1e-3), dx = player.x - (N.lpx ?? player.x), dz = player.z - (N.lpz ?? player.z), ivx = dx / fdt, ivz = dz / fdt, kk = Math.min(1, dt * 20), tele = Math.hypot(ivx, ivz) > 40, still = Math.hypot(dx, dz) < 1e-4;
+      if (still || tele) { N.pvx = 0; N.pvz = 0; } else { N.pvx = (N.pvx || 0) + (ivx - (N.pvx || 0)) * kk; N.pvz = (N.pvz || 0) + (ivz - (N.pvz || 0)) * kk; }   // parou: zera na hora (sem "escorregar" para os outros)
+      N.lpx = player.x; N.lpz = player.z; }
     const mvx = Math.hypot(N.pvx, N.pvz) < 0.15 || player.sit ? 0 : +N.pvx.toFixed(2), mvz = mvx === 0 ? 0 : +N.pvz.toFixed(2);
     if (N.online && (now - lastSend > 100 || (lastSent && (lastSent.vx || lastSent.vz) && !mvx && !mvz))) {
       const st = Object.assign({ vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0 }, H.fields());
@@ -5140,15 +5153,10 @@ window.__net = (function () {
       o.stale = o.t && serverNow - o.t > 60000;
       if (o.stale) continue;
       const k = Math.min(1, dt * 10), px = o.x, pz = o.z, Bf = o.buf;
-      if (Bf && Bf.length) {   // interpolação com um pequeno atraso (curva usando as velocidades); se faltar posição nova, prevê por até 0,3 s
-        const rt = serverNow - 150, wa = (a0, a1, f) => { let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a0 + d * f; };
-        let i = Bf.length - 1; while (i > 0 && Bf[i].ts > rt) i--;
-        const s0 = Bf[i], s1 = Bf[i + 1];
-        if (rt <= s0.ts) { o.x = s0.x; o.z = s0.z; o.a = wa(o.a, s0.a, k); }
-        else if (s1 && Math.hypot(s1.x - s0.x, s1.z - s0.z) < 8) {
-          const T = (s1.ts - s0.ts) / 1000, f = (rt - s0.ts) / (s1.ts - s0.ts), f2 = f * f, f3 = f2 * f, h00 = 2 * f3 - 3 * f2 + 1, h10 = f3 - 2 * f2 + f, h01 = -2 * f3 + 3 * f2, h11 = f3 - f2;
-          o.x = h00 * s0.x + h10 * T * s0.vx + h01 * s1.x + h11 * T * s1.vx; o.z = h00 * s0.z + h10 * T * s0.vz + h01 * s1.z + h11 * T * s1.vz; o.a = wa(s0.a, s1.a, f);
-        } else { const s = s1 || s0, e = Math.min(0.3, Math.max(0, (rt - s.ts) / 1000)); o.x = s.x + s.vx * e; o.z = s.z + s.vz * e; o.a = wa(o.a, s.a, k); }
+      if (Bf && Bf.length) {   // interpolação com um pequeno atraso (curva usando as velocidades); se faltar posição nova, prevê um pouco
+        const rt = serverNow - N.IDELAY, q = N.interp(Bf, rt, o.a), dk = Math.exp(-dt * 9);
+        if (o.ofx) { o.ofx *= dk; o.ofz *= dk; if (Math.hypot(o.ofx, o.ofz) < 0.003) o.ofx = o.ofz = 0; }
+        o.x = q[0] + (o.ofx || 0); o.z = q[1] + (o.ofz || 0); o.a = q[3] ? q[2] : (() => { let d = q[2] - o.a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return o.a + d * k; })();
         while (Bf.length > 2 && Bf[1].ts < rt - 1000) Bf.shift();
       } else {   // jogador com versão antiga: persegue a última posição
         o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k;
