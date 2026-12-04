@@ -4506,7 +4506,9 @@ const PHOTOS = [
   { pos: aedbWorld(74, 35.4), src: FOTO_AEDB_9ANO, caption: '' },
   { pos: aedbWorld(81.5, 35.4), src: FOTO_AEDB_TURMA, caption: '' },
   // Serrinha: na roda das barracas, nos espaços entre elas (a fogueira fica no meio)
-  ...[['fotos/serrinha-barraca-azul.jpg', 0], ['fotos/serrinha-barraca-dupla.jpg', Math.PI / 2], ['fotos/serrinha-fogueira.jpg', Math.PI]].map(([src, a]) => ({ pos: [SITIO_C[0] - 0.5 + Math.cos(a) * 4.4, SITIO_C[1] - 15.2 + Math.sin(a) * 4.4], src, caption: '' })),
+  ...[['fotos/serrinha-barraca-azul.jpg', 0], ['fotos/serrinha-barraca-dupla.jpg', Math.PI / 2], ['fotos/serrinha-fogueira.jpg', Math.PI], ['fotos/serrinha-marshmallow.jpg', -Math.PI / 2]].map(([src, a]) => ({ pos: [SITIO_C[0] - 0.5 + Math.cos(a) * 4.4, SITIO_C[1] - 15.2 + Math.sin(a) * 4.4], src, caption: '' })),
+  { pos: [SITIO_C[0] - 3.0, SITIO_C[1] - 1.05], src: 'fotos/serrinha-mesa-amarela.jpg', caption: '', dy: 1.24 },   // em cima da mesa amarela, na cobertura
+  { pos: [SITIO_C[0] + 3.2, SITIO_C[1] + 14.4], src: 'fotos/serrinha-churrasqueira.jpg', caption: '' },   // na área da churrasqueira, atrás da casa
 ].filter(o => o.pos).map(o => Object.assign(o, { near: false, px: null }));
 // pistas do álbum para cada foto ainda escondida
 { const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
@@ -4515,7 +4517,7 @@ const PHOTOS = [
     'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'atrás da casa 116, no quintal', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
     'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão',
     'aedb-time.jpg': 'na AEDB, em frente às colunas do prédio principal', 'aedb-9ano-2010.jpg': 'na AEDB, bem no meio do pórtico de colunas', 'aedb-turma.jpg': 'na AEDB, ao lado do pórtico de colunas',
-    'serrinha-barraca-azul.jpg': 'na Serrinha, na roda das barracas, do lado oposto à piscina', 'serrinha-barraca-dupla.jpg': 'na Serrinha, entre as barracas, do lado da casa', 'serrinha-fogueira.jpg': 'na Serrinha, entre as barracas, do lado da piscina' };
+    'serrinha-barraca-azul.jpg': 'na Serrinha, na roda das barracas, do lado oposto à piscina', 'serrinha-barraca-dupla.jpg': 'na Serrinha, entre as barracas, do lado da casa', 'serrinha-fogueira.jpg': 'na Serrinha, entre as barracas, do lado da piscina', 'serrinha-marshmallow.jpg': 'na Serrinha, entre as barracas, do lado da entrada', 'serrinha-mesa-amarela.jpg': 'na Serrinha, em cima da mesa amarela, na varanda da casa', 'serrinha-churrasqueira.jpg': 'na Serrinha, na churrasqueira atrás da casa' };
   for (const o of PHOTOS) o.hint = H[String(o.src).split('/').pop()] || ''; }
 const PH = { open: false, cur: null };
 const thumb = (src, cb) => { const im = new Image(); im.onload = () => { const land = im.width > im.height, w = land ? 16 : 12, h = land ? 12 : 16, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
@@ -4537,7 +4539,7 @@ function photoFrame(B, t) {
   for (const o of PHOTOS) {
     const [x, z] = o.pos; if (Math.abs(x - player.x) > 200 || Math.abs(z - player.z) > 200) continue;
     if (!o.loading) photoLoad(o); if (o.back && !o.loadingB) photoLoadBack(o);
-    const g = surfAt(x, z), y = g + 1.3 + Math.sin(t * 2 + 1) * 0.1, a = t * 0.9;
+    const g = surfAt(x, z), y = g + (o.dy || 1.3) + Math.sin(t * 2 + 1) * (o.dy ? 0.03 : 0.1), a = t * 0.9;   // dy: altura (ex.: em cima de uma mesa)
     const T = { o: [x, y, z], ax: [Math.cos(a), 0, Math.sin(a)], ay: [0, 1, 0], az: [-Math.sin(a), 0, Math.cos(a)] };
     const WD = hex('#8a5a32'), WD2 = hex('#6e4524'), GLD = hex('#d8b24a'), W_ = o.land ? 0.46 : 0.36, H_ = o.land ? 0.35 : 0.46;   // moldura deitada ou em pé conforme a foto
     box(B, T, -W_ - 0.06, W_ + 0.06, -H_ - 0.06, H_ + 0.06, -0.03, 0.03, WD, WD2);   // moldura de madeira
