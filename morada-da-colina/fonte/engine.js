@@ -2094,7 +2094,10 @@ for (const a of W.areas) if (a.t === 'island') {
 // referencial: u = largura (-17..17), v = comprimento (-36 = entrada ... +36 = paredão de rocha). A casa fica em v 0..4,8 (+ cômodo de trás até 8,2) com a frente para o gramado (v < 0).
 // O terreno tem um desnível: da parede da piscina (v -24) para a frente ele desce ~1 m (a água escoa para baixo).
 let SITIO_DATA = null;
+const SITIO_COL = [];   // colisão precisa da Serrinha (retângulos em coordenadas locais): o mapa de colisão geral tem células de 0,5 m e as paredes da casa têm 18 cm
+const MASK_RECT_G = maskRect;   // (dentro do bloco da Serrinha, maskRect vira a colisão precisa)
 if (SITIO) {
+  const maskRect_ = MASK_RECT_G, maskRect = (TT, u0, u1, v0, v1) => { if (TT && TT.o && Math.abs(TT.ax[0] - 1) < 1e-9 && Math.abs(TT.ax[2]) < 1e-9) SITIO_COL.push([TT.o[0] - SITIO_C[0] + Math.min(u0, u1), TT.o[0] - SITIO_C[0] + Math.max(u0, u1), TT.o[2] - SITIO_C[1] + Math.min(v0, v1), TT.o[2] - SITIO_C[1] + Math.max(v0, v1)]); else maskRect_(TT, u0, u1, v0, v1); };
   const [cx, cz] = SITIO_C, H = groundAt(cx, cz), T = frame(cx, H, cz, 0), Bt = (u, v) => chunkB(cx + u, cz + v);
   const gy = (u, v) => groundAt(cx + u, cz + v) - H;   // chão local (acompanha o desnível)
   const bx = (u0, u1, y0, y1, v0, v1, top, side, fl) => box(Bt((u0 + u1) / 2, (v0 + v1) / 2), T, u0, u1, y0, y1, v0, v1, top, side, fl);
@@ -2193,7 +2196,7 @@ if (SITIO) {
   run(false, 1.54, VB, VX, [], true); run(false, -2.37, VB, VX, [], true); run(true, VX, -2.37, 1.54, [[-0.1, -1.05, 'j']], true);   // cômodo de trás
   run(false, 5.47, 0, 3.36, []); run(false, 2.17, 0, 3.41, []);                                                   // quarto | sala | cozinha: meias-paredes, a passagem fica no fundo
   run(false, -2.46, 0, VB, []);                                                                                    // cozinha | banheiros
-  run(true, 2.5, -2.46, -6.5, [[-3.19, -3.83, 'p'], [-5.1, -5.83, 'p']]); run(false, -4.3, 2.5, VB, []);          // 2 banheiros no fundo, corredor na frente
+  run(true, 2.5, -2.46, -6.5, [[-3.1, -3.92, 'p'], [-5.05, -5.87, 'p']]); run(false, -4.3, 2.5, VB, []);          // 2 banheiros no fundo, corredor na frente
   run(false, -6.5, 0, VB, [[0.95, 2.0, 'p']]);                                                                     // porta da sauna
   { const WHT = hex('#f1f1ee'), WHT2 = hex('#dadad6'), INOX = hex('#b9bec4'), INOX2 = hex('#9ea4ab'), DK = hex('#2a2a2c'), SA = hex('#b48a5a'), SA2 = hex('#9c7449'), WOOD = hex('#9a7048'), WOOD2 = hex('#83603d'), GRT = hex('#8f8a80');
     bx(2.27, 2.95, 0, 0.42, 0.5, 2.8, CON, CON2); bx(2.27, 2.45, 0.42, 0.85, 0.5, 2.8, CON, CON2); bx(2.45, 2.9, 0.42, 0.5, 0.6, 2.7, hex('#5a6e8c'), hex('#4b5d78'));   // sofá de concreto da sala
@@ -2233,21 +2236,26 @@ if (SITIO) {
     bx(-7.6, -6.6, 0, 0.8, 3.64, 4.68, hex('#3a3a3c'), hex('#2e2e30')); for (let k = 0; k < 9; k++) { const c = jit2(hex('#8c8478'), 0.3), a = -7.5 + (k % 3) * 0.3, b = 3.75 + Math.floor(k / 3) * 0.3; bx(a, a + 0.25, 0.8, 0.95 + r() * 0.08, b, b + 0.25, c, c); }
     bx(-8.83, -8.3, 0, 0.95, 0.2, 4.68, SA2, SA2); bx(-8.3, -7.82, 0, 0.47, 0.2, 4.68, SA2, SA2);   // degraus (alto junto à parede, baixo na frente)
     for (let k = 0; k < 4; k++) { bx(-8.83 + k * 0.13, -8.83 + k * 0.13 + 0.11, 0.95, 0.98, 0.2, 4.68, SA, SA2); bx(-8.3 + k * 0.12, -8.3 + k * 0.12 + 0.1, 0.47, 0.5, 0.2, 4.68, SA, SA2); }   // ripas dos assentos
-    maskRect(T, -8.83, -7.82, 0.2, 4.68);
+    maskRect(T, -8.83, -7.82, 0.2, 4.68); maskRect(T, -7.6, -6.6, 3.64, 4.68);   // banco e forno da sauna
+    maskRect(T, 2.27, 2.95, 0.5, 2.8); maskRect(T, 6.75, 8.8, 0.2, 1.65); maskRect(T, 1.15, 1.99, 1.35, 3.09); maskRect(T, -2.37, -1.46, 0.18, 3.59);   // sofá, cama, geladeira+fogão, bancada
+    maskRect(T, 0.9, 1.5, 6.45, 6.95); maskRect(T, -2.3, -1.85, 6.05, 6.55); maskRect(T, -3.6, -3.2, 4.0, 4.7); maskRect(T, -5.6, -5.2, 4.0, 4.7);   // vasos e pia dos banheiros
     flat(-8.82, -6.6, 0.1, 4.7, 0.07, hex('#a47c50'), F_PLAIN); }
   // cobertura de fora a fora na frente da casa (com a mesa amarela de escola e as cadeiras dobráveis em frente à janela da cozinha)
   { const vv0 = -2.2, WD = hex('#6e4b30'), WD2 = hex('#5c3e27'), SL = hex('#4f5650'), SL2 = hex('#444a45'), YE = hex('#e8c235'), YE2 = hex('#c9a62a');
     flat(U1 - 0.2, U0 + 0.2, vv0, 0, 0.05, hex('#7d7a72'), F_PLAIN);
     for (let u = U0; u >= U1 - 0.01; u -= (U0 - U1) / 5) wall(u - 0.1, u + 0.1, vv0 - 0.1, vv0 + 0.1, 2.45, WD, WD2);
     bx(U1 - 0.4, U0 + 0.4, 2.45, 2.6, vv0 - 0.4, 0.1, hex('#9a4d36'), hex('#7e3f2c'));
-    wall(U1 - 0.05, U1 + 0.15, vv0, 0, 1.2, SL, SL2); for (let k = 0; k < 6; k++) { const v = vv0 + k * 0.4; bx(U1 + 0.0, U1 + 0.1, 1.2, 2.45, v, v + 0.06, WD, WD2); } for (let y = 1.3; y < 2.45; y += 0.3) bx(U1, U1 + 0.1, y, y + 0.05, vv0, 0, WD, WD2);   // divisória (ardósia + treliça) na ponta da sauna
+    { const LW = 0.16; bx(U1 - 0.02, U1 + LW, 0, 1.0, vv0, -0.05, BR, BR2); bx(U1 - 0.02, U1 + LW, 1.0, 2.45, vv0, -0.05, WH, WH2); maskRect(T, U1 - 0.02, U1 + LW, vv0, 0); }   // lateral (ponta da sauna): parede normal
+    { const L1 = U1 + (U0 - U1) / 5; bx(U1, L1, 0, 1.2, vv0 - 0.06, vv0 + 0.06, SL, SL2); maskRect(T, U1, L1, vv0 - 0.06, vv0 + 0.06);   // frente, da ponta até o 1º pilar: ardósia embaixo e treliça de madeira em cima
+      for (let u = U1 + 0.2; u < L1 - 0.05; u += 0.4) bx(u, u + 0.06, 1.2, 2.45, vv0 - 0.04, vv0 + 0.04, WD, WD2); for (let y = 1.3; y < 2.45; y += 0.3) bx(U1, L1, y, y + 0.05, vv0 - 0.04, vv0 + 0.04, WD, WD2); }
     const tu = -3.0, tv = -1.05; bx(tu - 0.75, tu + 0.75, 0.72, 0.76, tv - 0.42, tv + 0.42, YE, YE2); for (const [a, b] of [[-0.7, -0.37], [0.7, -0.37], [-0.7, 0.37], [0.7, 0.37]]) bx(tu + a - 0.02, tu + a + 0.02, 0, 0.72, tv + b - 0.02, tv + b + 0.02, YE2, YE2);
     const chair = (u, v, a) => { const Tc = frame(cx + u, H, cz + v, a), Bc = Bt(u, v); box(Bc, Tc, -0.22, 0.22, 0.44, 0.48, -0.2, 0.2, YE, YE2); box(Bc, Tc, -0.22, 0.22, 0.5, 0.88, 0.18, 0.21, YE, YE2); for (const sx of [-0.2, 0.2]) { beam(Bc, P(Tc, sx, 0, -0.2), P(Tc, sx, 0.88, 0.2), 0.025, YE2); beam(Bc, P(Tc, sx, 0, 0.2), P(Tc, sx, 0.46, -0.15), 0.025, YE2); } };
     chair(tu - 1.05, tv, Math.PI / 2); chair(tu + 1.05, tv, -Math.PI / 2); chair(tu - 0.4, tv - 0.75, Math.PI); chair(tu + 0.4, tv - 0.75, Math.PI);
     maskRect(T, tu - 0.8, tu + 0.8, tv - 0.45, tv + 0.45);
     // muretinhas baixas na borda da cobertura: da parede da ponta da sauna até o 2º pilar, e de depois da janela da cozinha até o lado da janela do quarto
     const step = (U0 - U1) / 5, low = (a, b) => { bx(Math.min(a, b), Math.max(a, b), 0, 0.55, vv0 - 0.1, vv0 + 0.1, BR, BR2); bx(Math.min(a, b) - 0.02, Math.max(a, b) + 0.02, 0.55, 0.6, vv0 - 0.13, vv0 + 0.13, CON, CON2); maskRect(T, Math.min(a, b), Math.max(a, b), vv0 - 0.1, vv0 + 0.1); };
-    low(U1 + 0.1, U1 + 2 * step - 0.1); low(0.3, 6.2); }
+    low(U1 + step + 0.1, U1 + 2 * step - 0.1); low(0.3, U0 + 0.1);   // uma só abertura, em frente à janela da cozinha
+    bx(U0 - 0.1, U0 + 0.1, 0, 0.55, vv0, 0, BR, BR2); bx(U0 - 0.13, U0 + 0.13, 0.55, 0.6, vv0, 0, CON, CON2); maskRect(T, U0 - 0.1, U0 + 0.1, vv0, 0); }   // e dá a volta até a parede do quarto
   const ROOF = { y0: HH, y1: HH + 1.3, u0: U1 - 0.45, u1: U0 + 0.45, v0: -0.3, v1: VB + 0.4, b: { u0: -2.7, u1: 1.9, v1: VX + 0.4 } };
   // ---- área coberta da churrasqueira atrás da casa, mesa de madeira com bancos
   { const v0 = 11, v1 = 16, WD = hex('#6e4b30'), WD2 = hex('#5c3e27'), TB = hex('#8a6440'), TB2 = hex('#76542f');
@@ -2256,7 +2264,7 @@ if (SITIO) {
     for (let k = 0; k < 6; k++) { const y = 2.6 + k * 0.12, a = k * 0.32; bx(-5.5 + a * 0.1, 5.5 - a * 0.1, y, y + 0.12, v0 - 0.5 + a, v1 + 0.5 - a, k % 2 ? hex('#a4523a') : hex('#8a4330'), hex('#7e3f2c')); }
     wall(-2.2, 2.2, v1 - 0.8, v1 - 0.1, 0.95, BR, BR2); bx(-2.2, 2.2, 0.95, 1.0, v1 - 0.8, v1 - 0.1, CON, CON2); bx(-1.6, 1.6, 1.0, 1.6, v1 - 0.6, v1 - 0.1, BR, BR2);
     bx(-1.3, 1.3, 1.0, 1.04, v1 - 0.75, v1 - 0.55, hex('#3a3a3a'), hex('#3a3a3a')); bx(-0.4, 0.4, 1.6, 3.6, v1 - 0.5, v1 - 0.1, BR, BR2);
-    bx(-1.6, 1.6, 0.74, 0.8, 12.6, 13.6, TB, TB2); for (const a of [-1.3, 1.3]) bx(a - 0.06, a + 0.06, 0, 0.74, 12.7, 13.5, TB2, TB2); maskRect(T, -1.6, 1.6, 12.6, 13.6);
+    bx(-1.6, 1.6, 0.74, 0.8, 12.6, 13.6, TB, TB2); for (const a of [-1.3, 1.3]) bx(a - 0.06, a + 0.06, 0, 0.74, 12.7, 13.5, TB2, TB2); maskRect(T, -1.6, 1.6, 12.6, 13.6); maskRect(T, -1.6, 1.6, 12.05, 12.35); maskRect(T, -1.6, 1.6, 13.85, 14.15);
     for (const v of [12.2, 14.0]) { bx(-1.6, 1.6, 0.42, 0.46, v - 0.15, v + 0.15, TB, TB2); for (const a of [-1.3, 1.3]) bx(a - 0.05, a + 0.05, 0, 0.42, v - 0.1, v + 0.1, TB2, TB2); } }
   // ---- vegetação no fundo e paredão de rocha
   for (let k = 0; k < 16; k++) { const u = -15 + r() * 30, v = 19 + r() * 12; if (nearCreek(u, v, creekIn, 1.8)) continue; tree(Bt(u, v), cx + u, cz + v, k % 3 === 0 ? 3 : 1 + (k % 2), 0.8 + r() * 0.5, true); }
@@ -2998,6 +3006,7 @@ function gateBlocks(x, z) {
   return Math.abs(v - G.BV) < 0.16 && u > G.gA - s - 0.05 && u < G.gB - s + 0.05;
 }
 function blocked(x, z) {
+  if (SITIO_COL.length && Math.abs(x - SITIO_C[0]) < 37 && Math.abs(z - SITIO_C[1]) < 53) { const u = x - SITIO_C[0], v = z - SITIO_C[1]; for (const r of SITIO_COL) if (u > r[0] && u < r[1] && v > r[2] && v < r[3]) return true; }
   if (x < EX0 + 2 || x > EX1 - 2 || z < EZ0 + 2 || z > EZ1 - 2) return true;
   if (gateBlocks(x, z)) return true;
   return MASK[Math.floor((z - EZ0) * MR) * MW + Math.floor((x - EX0) * MR)] === 1;
