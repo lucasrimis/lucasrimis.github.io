@@ -3516,6 +3516,9 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); sw = sw * (1 - k) - 0.55 * k; el = el * (1 - k) + 0.9 * k; }   // braços sobem no ar
     if (BK) { sw = BK.sw; el = BK.el; }
     let erz = 0; if (!armed && !bib) [sw, el, erz] = emoteArm(EM, sd, sw, el);
+    if (sk === 'carlos' && EM && EM.k === 'bp_h' && !armed && !bib) { sw = 1.35; el = 0.45; erz = -sd * 0.3; }   // Carlos segura a bola na frente do peito (não acima do cabeção)
+    else if (sk === 'carlos' && sw > 0.8) {   // cabeção do Carlos: braço erguido abre para o lado, por fora da cabeça, e o antebraço não dobra para dentro dela
+      const k = Math.min(1, (sw - 0.8) / 1.2); erz += sd * 1.05 * k; el = Math.min(el, 1.5 - 0.9 * k); }
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
     const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
@@ -6358,7 +6361,7 @@ function bolaFrame(B, dt) {
   const H = BOLA.held;
   if (H) {   // na mão (basquete, quicando) ou nos pés (futsal/futebol, conduzindo)
     const [pu, pb] = H.S.loc(player.x, player.z), fw = H.S.dir([Math.cos(player.a), Math.sin(player.a)]), sd = [-fw[1], fw[0]], t = now / 1000, mv = Math.min(1, (player.speed || 0) / 4);
-    if (H.k === 'bb') { if (BOLA.charge >= 0) { H.u = pu + fw[0] * 0.25; H.b = pb + fw[1] * 0.25; H.y = bolaFloor(H) + 2.05; }
+    if (H.k === 'bb') { if (BOLA.charge >= 0) { const cb = charOf(player) === 'carlos', f = cb ? 0.62 : 0.25; H.u = pu + fw[0] * f; H.b = pb + fw[1] * f; H.y = bolaFloor(H) + (cb ? 1.02 : 2.05); }
       else { const ph = Math.abs(Math.sin(t * (6 + 3 * mv))); player.bph = ph; H.u = pu + fw[0] * (0.35 + 0.2 * mv) + sd[0] * 0.28; H.b = pb + fw[1] * (0.35 + 0.2 * mv) + sd[1] * 0.28; const ny = bolaFloor(H) + ph * 0.85;
         if (ny < H.y - 0.3 && ph < 0.15 && !H.dq) { H.dq = 1; bolaSnd('quica', H, 0.35); } if (ph > 0.5) H.dq = 0; H.y = ny; } }
     else { const lead = 0.5 + 0.25 * mv * (0.5 + 0.5 * Math.sin(t * 5)); H.u = pu + fw[0] * lead; H.b = pb + fw[1] * lead; H.y = bolaFloor(H); H.spin += (player.speed || 0) * dt / H.r; }
