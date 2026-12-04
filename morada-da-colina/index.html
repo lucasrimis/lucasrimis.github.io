@@ -610,8 +610,15 @@ const CARS = ['#d63b2f', '#f2f2f2', '#2b2f36', '#9aa3ad', '#2e5fa8', '#c8c8c8', 
 const DEM = W.dem, PJ = W.proj;
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
 const sstep = (a, b, x) => { const t = clampN((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// ---- PRÉVIA: sítio (só com ?previa=sitio no endereço) ----
+const SITIO = /[?&]previa=sitio\b/.test(location.search), SITIO_C = [496, -205], SITIO_W = 17, SITIO_L = 36;   // centro, meia largura, meio comprimento
+let SITIO_H = null;
 function demRaw(x, z) {
   if (!DEM) return 0;
+  if (SITIO) { if (SITIO_H === null) SITIO_H = demRaw0(SITIO_C[0], SITIO_C[1]);
+    const du = Math.max(Math.abs(x - SITIO_C[0]) - SITIO_W - 1, 0), dv = Math.max(Math.abs(z - SITIO_C[1]) - SITIO_L - 3, 0), d = Math.hypot(du, dv);
+    if (d < 16) { const lu = x - SITIO_C[0], lv = z - SITIO_C[1], pd = Math.max(-15.3 - lu, lu + 9.7, -23.8 - lv, lv + 6.2);   // piscina: o terreno afunda por dentro da borda
+      return demRaw0(x, z) + (SITIO_H - demRaw0(x, z)) * (1 - sstep(0, 16, d)) * (pd > 1e9 ? 1 : 1); } }   // terreno plano com rampa suave em volta
   const h = demRaw0(x, z), [u, b] = aedbLoc(x, z);   // AEDB: terreno plano, com uma rampa suave de 22 m em volta
   const du = Math.max(5.4 - u, 0, u - (b < 30 ? 186 : aedbWallU(Math.min(b, 114)))), db = Math.max(-b, 0, b - 114), d = Math.hypot(du, db);
   return d >= 22 ? h : h + (AEDB_H - h) * (1 - sstep(0, 22, d));
@@ -2498,6 +2505,132 @@ for (const a of W.areas) if (a.t === 'island') {
       bx_(A[0], A[1], 0.3, 1.0, A[2], A[3], col); bx_(A[0] + 0.12, A[1] - 0.12, 1.0, 1.5, A[2] + 1.0, A[3] - 1.2, hex('#2c3641'));
       for (const [du, db] of [[-0.75, -1.3], [0.75, -1.3], [-0.75, 1.3], [0.75, 1.3]]) bx_(du - 0.18, du + 0.18, 0.05, 0.6, db - 0.3, db + 0.3, hex('#1b1d21'));
       maskRect(D, vert ? A[2] : A[0], vert ? A[3] : A[1], vert ? A[0] : A[2], vert ? A[1] : A[3]); }); }
+}
+// ---------------- PRÉVIA: sítio com piscina natural, casa, churrasqueira e paredão de rocha (só com ?previa=sitio) ----------------
+// referencial: u = largura (-17..17), v = comprimento (-36 = entrada ... +36 = paredão de rocha). A casa fica em v 0..6 com a frente para o gramado (v < 0)
+let SITIO_DATA = null;
+if (SITIO) {
+  const [cx, cz] = SITIO_C, H = groundAt(cx, cz), T = frame(cx, H, cz, 0), Bt = (u, v) => chunkB(cx + u, cz + v);
+  const bx = (u0, u1, y0, y1, v0, v1, top, side, fl) => box(Bt((u0 + u1) / 2, (v0 + v1) / 2), T, u0, u1, y0, y1, v0, v1, top, side, fl);
+  const wall = (u0, u1, v0, v1, h, top, side, y0) => { bx(u0, u1, y0 || 0, h, v0, v1, top, side); maskRect(T, u0, u1, v0, v1); };
+  const quad = (a, b, c, d, n, col, fl) => Bt((a[0] + c[0]) / 2, (a[2] + c[2]) / 2).quad(P(T, ...a), P(T, ...b), P(T, ...c), P(T, ...d), n, col, fl || F_PLAIN);
+  const flat = (u0, u1, v0, v1, y, col, fl) => quad([u0, y, v0], [u1, y, v0], [u1, y, v1], [u0, y, v1], UP, col, fl);
+  const shd = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))), r = rngFor(cx, cz, 91), jit2 = (c, a) => c.map(x => Math.max(0, Math.min(255, Math.round(x * (1 + (r() - 0.5) * a)))));
+  const GRASS = hex('#5f8b3c'), GRASS2 = hex('#557f36'), HEDGE = hex('#3f6f33'), HEDGE2 = hex('#355f2b'), PINK = hex('#c98bb9'), PINK2 = hex('#b06fa3');
+  // gramado
+  for (let u = -SITIO_W; u < SITIO_W; u += 1) for (let v = -SITIO_L; v < 33; v += 1) { if (u >= -16 && u < -9 && v >= -25 && v < -5) continue; if (u >= -13 && u < -12 && (v >= 5.5 || v < -25)) continue; flat(u, u + 1, v, v + 1, 0.03, (Math.floor(u / 2) + Math.floor(v / 2)) % 2 ? GRASS : GRASS2, F_TEX); }
+  // muro vivo (arbustos) em volta, com flores rosadas; entrada na frente
+  const hedge = (u0, u1, v0, v1) => { const n = Math.max(1, Math.round(Math.max(u1 - u0, v1 - v0) / 1.6));
+    for (let i = 0; i < n; i++) { const a0 = u0 + (u1 - u0) * i / n, a1 = u0 + (u1 - u0) * (i + 1) / n, b0 = v0 + (v1 - v0) * i / n, b1 = v0 + (v1 - v0) * (i + 1) / n, along = u1 - u0 > v1 - v0;
+      const h = 2.1 + r() * 0.5, c = jit2(r() < 0.5 ? HEDGE : HEDGE2, 0.15);
+      bx(along ? a0 : u0, along ? a1 : u1, 0, h, along ? v0 : b0, along ? v1 : b1, c, shd(c, 0.85), F_TEX);
+      if (r() < 0.45) { const fu = along ? a0 + r() * (a1 - a0 - 0.6) : u0 - 0.05, fv = along ? v0 - 0.05 : b0 + r() * (b1 - b0 - 0.6); bx(fu, fu + (along ? 0.7 : u1 - u0 + 0.1), h - 0.5 - r() * 0.6, h + 0.05, fv, fv + (along ? v1 - v0 + 0.1 : 0.7), PINK, PINK2); } }
+    maskRect(T, u0, u1, v0, v1); };
+  hedge(-SITIO_W - 1.2, -SITIO_W, -SITIO_L, 33); hedge(SITIO_W, SITIO_W + 1.2, -SITIO_L, 33);
+  hedge(-SITIO_W, 6, -SITIO_L - 1.2, -SITIO_L); hedge(10, SITIO_W, -SITIO_L - 1.2, -SITIO_L);
+  // entrada: telhadinho de telha sobre um portão de madeira (aberto)
+  { const TL = hex('#a4523a'), TL2 = hex('#8a4330'), WD = hex('#7a5232'), WD2 = hex('#664328');
+    for (const [u, v] of [[5.6, -37.2], [10.4, -37.2], [5.6, -34.6], [10.4, -34.6]]) wall(u - 0.09, u + 0.09, v - 0.09, v + 0.09, 2.5, WD, WD2);
+    for (let k = 0; k < 6; k++) { const y = 2.5 + k * 0.1, a = 0.9 - k * 0.15; bx(5.2 + a * 0.4, 10.8 - a * 0.4, y, y + 0.1, -37.6 + a, -34.2 - a, k % 2 ? TL : TL2, TL2); }
+    for (let k = 0; k < 7; k++) bx(10.4 - 0.08 - k * 0.0, 10.4 + 0.02, 0.1, 1.3, -37.0 + k * 0.32, -36.84 + k * 0.32, WD, WD2);   // portão aberto encostado
+    bx(10.35, 10.45, 0.35, 0.45, -37.0, -34.9, WD, WD2); bx(10.35, 10.45, 1.0, 1.1, -37.0, -34.9, WD, WD2); }
+  // caminhos de pedra (lajotas escuras) da entrada para a casa
+  for (let k = 0; k < 15; k++) { const v = -34 + k * 2.1, u = 8 - k * 0.42 + (r() - 0.5) * 0.3, c = jit2(hex('#3b3f44'), 0.2); bx(u - 0.55, u + 0.55, 0.03, 0.07, v - 0.35, v + 0.35, c, shd(c, 0.8)); }
+  // ---- riacho: vem do fundo (da rocha), passa do lado da casa e entra na piscina; sai pelo ladrão da parede de concreto e segue até o muro
+  const WAT = hex('#4d7a63'), WAT2 = hex('#3f6a56'), CON = hex('#a9a69d'), CON2 = hex('#8f8c84'), STONE = hex('#7c776c');
+  const creek = (u0, u1, v0, v1) => { flat(u0, u1, v0, v1, 0.06, WAT, F_WATER); bx(u0 - 0.22, u0, 0, 0.14, v0, v1, STONE, STONE); bx(u1, u1 + 0.22, 0, 0.14, v0, v1, STONE, STONE); };
+  creek(-12.9, -12.1, -6, 33); creek(-12.9, -12.1, -SITIO_L - 1.2, -24.5);
+  for (let v = -4; v < 32; v += 3.3) { const c = jit2(STONE, 0.25); bx(-12.8 + r() * 0.5, -12.4 + r() * 0.4, 0.04, 0.1 + r() * 0.06, v, v + 0.3, c, c); }   // pedrinhas no leito
+  // ---- piscina de água natural (6 x 18 m), borda de concreto; termina numa parede de concreto com o ladrão embaixo
+  { const u0 = -15.5, u1 = -9.5, v0 = -24, v1 = -6;
+    flat(u0, u1, v0, v1, 0.22, WAT2, F_WATER); flat(-12.9, -12.1, v1, v1 + 0.4, 0.1, WAT, F_WATER);   // água quase na borda
+    bx(u0 - 0.35, u0, 0, 0.32, v0 - 0.4, v1, CON, CON2); bx(u1, u1 + 0.35, 0, 0.32, v0 - 0.4, v1, CON, CON2); bx(u0 - 0.35, -13.0, 0, 0.32, v1, v1 + 0.35, CON, CON2); bx(-12.0, u1 + 0.35, 0, 0.32, v1, v1 + 0.35, CON, CON2);   // bordas (o riacho entra pelo meio do lado da casa)
+    bx(u0 - 0.35, u1 + 0.35, 0, 0.75, v0 - 0.4, v0, CON, CON2);                                        // parede de concreto no fim
+    bx(-12.75, -12.25, 0.02, 0.2, v0 - 0.46, v0 - 0.38, hex('#1d2226'), hex('#1d2226'));                // ladrão (cano) no pé da parede, por onde a água segue
+    flat(-12.85, -12.15, v0 - 1.0, v0 - 0.4, 0.075, hex('#cfe3e8'), F_WATER);                           // espuminha saindo
+    maskRect(T, u0 - 0.1, u1 + 0.1, v0, v1);
+    for (const v of [-22, -16, -10]) { const c = jit2(hex('#2f4d3a'), 0.2); bx(u0 + 0.3 + r() * 4, u0 + 0.9 + r() * 4, 0.225, 0.23, v, v + 0.8, c, c); } }   // sombras/folhas na água
+  // ---- jabuticabeira em frente à piscina, na direção em que a água escoa: vários troncos finos saindo da base, copa densa, frutinhas roxas no tronco
+  { const ju = -12.5, jv = -28.5, TR = hex('#6e5a4a'), TR2 = hex('#5d4b3d'), LF = hex('#2f5a2a'), LF2 = hex('#284d24'), FR = hex('#2a1730');
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + r(), lean = 0.6 + r() * 0.5, top = P(T, ju + Math.cos(a) * lean, 2.4 + r() * 0.5, jv + Math.sin(a) * lean), base = P(T, ju + Math.cos(a) * 0.15, 0, jv + Math.sin(a) * 0.15);
+      beam(Bt(ju, jv), base, top, 0.11, k % 2 ? TR : TR2);
+      for (let f = 0; f < 7; f++) { const t = 0.15 + r() * 0.7, p = [base[0] + (top[0] - base[0]) * t, base[1] + (top[1] - base[1]) * t, base[2] + (top[2] - base[2]) * t]; box(Bt(ju, jv), frame(p[0], p[1], p[2], r() * 3), -0.05, 0.05, -0.05, 0.05, -0.07, 0.03, FR, FR); } }
+    for (let k = 0; k < 14; k++) { const a = r() * Math.PI * 2, d = r() * 1.6, y = 2.3 + r() * 1.4, s_ = 0.7 + r() * 0.6; bx(ju + Math.cos(a) * d - s_, ju + Math.cos(a) * d + s_, y, y + s_ * 1.1, jv + Math.sin(a) * d - s_, jv + Math.sin(a) * d + s_, k % 3 ? LF : LF2, LF2, F_TEX); }
+    maskCircle(cx + ju, cz + jv, 0.45); }
+  // ---- barracas no gramado (como na foto)
+  { const tent = (u, v, a, c1, c2) => { const Tt = frame(cx + u, H, cz + v, a), Bb = Bt(u, v), w = 1.1, d = 1.05, h = 1.25;
+      const A = P(Tt, -w, 0.02, -d), Bq = P(Tt, w, 0.02, -d), C2 = P(Tt, w, 0.02, d), D = P(Tt, -w, 0.02, d), top = P(Tt, 0, h, 0), dn = P(Tt, -w * 0.5, h * 0.55, -d * 0.5);
+      Bb.tri(A, Bq, top, N(Tt, 0, 0.7, -0.7), c1, F_PLAIN); Bb.tri(Bq, C2, top, N(Tt, 0.7, 0.7, 0), shd(c1, 0.9), F_PLAIN); Bb.tri(C2, D, top, N(Tt, 0, 0.7, 0.7), shd(c1, 0.85), F_PLAIN); Bb.tri(D, A, top, N(Tt, -0.7, 0.7, 0), shd(c1, 0.95), F_PLAIN);
+      for (const [p, q] of [[A, C2], [Bq, D]]) { beam(Bb, p, top, 0.025, c2); beam(Bb, top, q, 0.025, c2); }
+      Bb.quad(P(Tt, -0.45, 0.04, -d - 0.005), P(Tt, 0.45, 0.04, -d - 0.005), P(Tt, 0.2, 0.75, -d * 0.55), P(Tt, -0.2, 0.75, -d * 0.55), N(Tt, 0, 0.5, -1), hex('#1b2230'), F_PLAIN);
+      maskRect(Tt, -w, w, -d, d); };
+    tent(-4.5, -15.5, 0.15, hex('#2f6e6c'), hex('#e8c440')); tent(-1.2, -12.8, -0.1, hex('#2f5fb0'), hex('#2b55a0')); tent(-1.4, -17.0, 0.05, hex('#3a5a4a'), hex('#e08a4a')); tent(3.6, -15.2, -0.2, hex('#24346a'), hex('#e3e25a')); }
+  // ---- casa: tijolinho embaixo, reboco branco em cima, telhado de telha. Frente (v = 0) para o gramado; da esquerda para a direita de quem olha da grama:
+  // janela do quarto | porta de entrada | janela da cozinha | porta da sauna e dos 2 banheiros. Dentro: sala com sofá de concreto à direita, passagens no fundo (quarto à esquerda, cozinha à direita), banheiro no fundo da cozinha
+  const BR = hex('#8a4b37'), BR2 = hex('#77402f'), WH = hex('#ecebe5'), WH2 = hex('#d6d4cc'), FLR = hex('#b9a58c'), FLR2 = hex('#a39279'), GL = hex('#24384d'), WF = hex('#f4f4f0'), DR = hex('#6f4a2e');
+  const HU0 = -8, HU1 = 8, HV0 = 0, HV1 = 6, WT = 0.18, HH = 2.7;
+  flat(HU0, HU1, HV0, HV1, 0.06, FLR, F_PLAIN);
+  // parede com aberturas: segmentos ao longo de u (frente/fundo) ou de v (laterais/divisórias); gaps = [[a0, a1, tipo]] tipo 'p' porta, 'j' janela
+  const wallU = (u0, u1, v, gaps, ext) => { let a = u0; const segs = [];
+    for (const [g0, g1, t] of gaps.slice().sort((x, y) => x[0] - y[0])) { if (g0 > a) segs.push([a, g0]); const top = t === 'p' ? 2.1 : 2.15, bot = t === 'p' ? 0 : 1.0;
+      bx(g0, g1, top, HH, v - WT / 2, v + WT / 2, WH, WH2); if (bot) { bx(g0, g1, 0, bot, v - WT / 2, v + WT / 2, ext ? BR : WH, ext ? BR2 : WH2); bx(g0, g1, bot, bot + 0.05, v - WT / 2 - 0.06, v + WT / 2 + 0.06, WF, WF); }
+      if (t === 'j') { bx(g0, g1, bot, top, v - 0.02, v + 0.02, GL, GL); bx(g0, g1, bot, bot + 0.06, v - WT / 2 - 0.02, v + WT / 2 + 0.02, WF, WF); bx(g0, g1, top - 0.06, top, v - WT / 2 - 0.02, v + WT / 2 + 0.02, WF, WF); bx(g0, g0 + 0.06, bot, top, v - WT / 2 - 0.02, v + WT / 2 + 0.02, WF, WF); bx(g1 - 0.06, g1, bot, top, v - WT / 2 - 0.02, v + WT / 2 + 0.02, WF, WF); bx((g0 + g1) / 2 - 0.03, (g0 + g1) / 2 + 0.03, bot, top, v - 0.04, v + 0.04, WF, WF); maskRect(T, g0, g1, v - WT / 2, v + WT / 2); }
+      a = g1; }
+    if (u1 > a) segs.push([a, u1]);
+    for (const [a0, a1] of segs) { if (ext) { bx(a0, a1, 0, 1.0, v - WT / 2, v + WT / 2, BR, BR2); bx(a0, a1, 1.0, HH, v - WT / 2, v + WT / 2, WH, WH2); } else bx(a0, a1, 0, HH, v - WT / 2, v + WT / 2, WH, WH2); maskRect(T, a0, a1, v - WT / 2, v + WT / 2); } };
+  const wallV = (u, v0, v1, gaps, ext) => { let a = v0; const segs = [];
+    for (const [g0, g1, t] of gaps.slice().sort((x, y) => x[0] - y[0])) { if (g0 > a) segs.push([a, g0]); bx(u - WT / 2, u + WT / 2, t === 'p' ? 2.1 : 2.15, HH, g0, g1, WH, WH2);
+      if (t === 'j') { bx(u - WT / 2, u + WT / 2, 0, 1.0, g0, g1, ext ? BR : WH, ext ? BR2 : WH2); bx(u - 0.02, u + 0.02, 1.0, 2.15, g0, g1, GL, GL); maskRect(T, u - WT / 2, u + WT / 2, g0, g1); }
+      a = g1; }
+    if (v1 > a) segs.push([a, v1]);
+    for (const [a0, a1] of segs) { if (ext) { bx(u - WT / 2, u + WT / 2, 0, 1.0, a0, a1, BR, BR2); bx(u - WT / 2, u + WT / 2, 1.0, HH, a0, a1, WH, WH2); } else bx(u - WT / 2, u + WT / 2, 0, HH, a0, a1, WH, WH2); maskRect(T, u - WT / 2, u + WT / 2, a0, a1); } };
+  // frente (de quem olha da grama, a esquerda é u alto): quarto u 8..4, sala 4..0, cozinha 0..-4, sauna/banheiros -4..-8
+  wallU(HU0, HU1, HV0, [[5.2, 6.8, 'j'], [2.4, 3.3, 'p'], [-2.8, -1.2, 'j'], [-5.4, -4.6, 'p']], true);
+  wallU(HU0, HU1, HV1, [[5.3, 6.7, 'j'], [-6.6, -5.4, 'j']], true);   // fundo (janelinhas)
+  wallV(HU1, HV0, HV1, [[2.3, 3.7, 'j']], true); wallV(HU0, HV0, HV1, [[2.6, 3.4, 'j']], true);   // laterais
+  wallV(4, HV0, HV1, [[4.4, 5.3, 'p']]);                              // sala | quarto (passagem no fundo, à esquerda de quem entra)
+  wallV(0, HV0, HV1, [[4.4, 5.3, 'p']]);                              // sala | cozinha (passagem no fundo, à direita) — o sofá fica nesta parede
+  wallU(-4, 0, 4.3, [[-2.6, -1.8, 'p']]);                             // cozinha | banheiro do fundo
+  wallV(-4, HV0, HV1, []);                                            // cozinha | sauna e banheiros
+  wallU(-8, -4, 1.5, [[-5.4, -4.6, 'p']]); wallV(-6, 1.5, 3.6, [[1.9, 2.6, 'p']]); wallU(-8, -4, 3.6, [[-6.4, -5.6, 'p']]);   // corredor -> 2 banheiros e a sauna no fundo
+  { // sofá de concreto (na parede da direita de quem entra), cama, cozinha, banheiros, sauna
+    bx(0.1, 0.75, 0, 0.42, 0.7, 3.4, CON, CON2); bx(0.1, 0.3, 0.42, 0.85, 0.7, 3.4, CON, CON2); bx(0.25, 0.7, 0.42, 0.5, 0.8, 3.3, hex('#5a6e8c'), hex('#4b5d78'));   // sofá + almofada
+    bx(5.2, 7.8, 0, 0.5, 3.6, 5.8, hex('#d9cbb2'), hex('#bfb196')); bx(5.2, 7.8, 0.5, 0.6, 3.6, 4.6, hex('#8aa6c4'), hex('#7591ad')); bx(5.3, 7.7, 0.5, 0.75, 5.2, 5.75, WF, WF);   // cama
+    bx(-3.85, -2.9, 0, 0.9, 0.2, 0.85, WF, WH2); bx(-3.85, -2.9, 0.9, 0.93, 0.2, 0.85, hex('#2a2a2a'), hex('#2a2a2a'));   // fogão
+    bx(-1.9, -0.2, 0, 0.9, 0.2, 0.75, hex('#cfc7b7'), hex('#b9b1a2')); bx(-1.5, -0.7, 0.86, 0.9, 0.3, 0.65, hex('#9aa3ab'), hex('#9aa3ab'));   // pia
+    bx(-3.8, -3.1, 0, 1.6, 2.8, 3.6, hex('#e9e9e9'), hex('#d4d4d4'));   // geladeira
+    const toilet = (u, v) => { bx(u - 0.2, u + 0.2, 0, 0.42, v - 0.28, v + 0.28, WF, WH2); bx(u - 0.2, u + 0.2, 0.42, 0.75, v + 0.2, v + 0.32, WF, WH2); };
+    toilet(-0.6, 5.5); toilet(-7.4, 2.6); toilet(-4.6, 2.6);
+    const SA = hex('#b48a5a'), SA2 = hex('#9c7449'); for (let k = 0; k < 3; k++) bx(-7.9, -4.1, 0.4 + k * 0.4, 0.48 + k * 0.4, 5.9 - 0.5 - k * 0.5, 5.9 - k * 0.5, SA, SA2);   // bancos da sauna em degraus
+    bx(-7.9, -4.1, 0.06, 0.07, 3.7, 5.9, SA2, SA2); }
+  // telhado (some quando o personagem entra, para dar para ver por dentro): duas águas com cumeeira ao longo de u
+  const ROOF = { y0: HH, y1: HH + 1.4, u0: HU0 - 0.5, u1: HU1 + 0.5, v0: HV0 - 0.6, v1: HV1 + 0.6 };
+  // varanda coberta em frente à janela da cozinha e à porta da sauna: mesa amarela de escola, cadeiras dobráveis amarelas, divisória (ardósia embaixo, treliça de madeira em cima)
+  { const vv0 = -3.2, WD = hex('#6e4b30'), WD2 = hex('#5c3e27'), SL = hex('#4f5650'), SL2 = hex('#444a45'), YE = hex('#e8c235'), YE2 = hex('#c9a62a');
+    flat(-8, 0, vv0, 0, 0.05, hex('#7d7a72'), F_PLAIN);
+    for (const u of [-0.15, -7.85]) wall(u - 0.1, u + 0.1, vv0 - 0.1, vv0 + 0.1, 2.45, WD, WD2);
+    bx(-8.2, 0.2, 2.45, 2.6, vv0 - 0.4, 0.1, hex('#9a4d36'), hex('#7e3f2c'));
+    wall(-8.05, -7.85, vv0, 0, 1.2, SL, SL2); for (let k = 0; k < 8; k++) { const v = vv0 + k * 0.4; bx(-8.0, -7.9, 1.2, 2.45, v, v + 0.06, WD, WD2); } for (let y = 1.3; y < 2.45; y += 0.3) bx(-8.0, -7.9, y, y + 0.05, vv0, 0, WD, WD2);
+    const tu = -3.0, tv = -1.2; bx(tu - 0.75, tu + 0.75, 0.72, 0.76, tv - 0.45, tv + 0.45, YE, YE2); for (const [a, b] of [[-0.7, -0.4], [0.7, -0.4], [-0.7, 0.4], [0.7, 0.4]]) bx(tu + a - 0.02, tu + a + 0.02, 0, 0.72, tv + b - 0.02, tv + b + 0.02, YE2, YE2);
+    const chair = (u, v, a) => { const Tc = frame(cx + u, H, cz + v, a), Bc = Bt(u, v); box(Bc, Tc, -0.22, 0.22, 0.44, 0.48, -0.2, 0.2, YE, YE2); box(Bc, Tc, -0.22, 0.22, 0.5, 0.88, 0.18, 0.21, YE, YE2); for (const sx of [-0.2, 0.2]) { beam(Bc, P(Tc, sx, 0, -0.2), P(Tc, sx, 0.88, 0.2), 0.025, YE2); beam(Bc, P(Tc, sx, 0, 0.2), P(Tc, sx, 0.46, -0.15), 0.025, YE2); } };
+    chair(tu - 1.05, tv, Math.PI / 2); chair(tu + 1.05, tv, -Math.PI / 2); chair(tu - 0.4, tv - 0.8, 0); chair(tu + 0.4, tv - 0.8, 0);
+    maskRect(T, tu - 0.8, tu + 0.8, tv - 0.5, tv + 0.5); }
+  // ---- área coberta da churrasqueira atrás da casa, mesa de madeira com bancos
+  { const v0 = 11, v1 = 16, WD = hex('#6e4b30'), WD2 = hex('#5c3e27'), TB = hex('#8a6440'), TB2 = hex('#76542f');
+    flat(-5, 5, v0, v1, 0.05, hex('#8a8478'), F_PLAIN);
+    for (const [u, v] of [[-4.8, v0 + 0.1], [4.8, v0 + 0.1], [-4.8, v1 - 0.1], [4.8, v1 - 0.1]]) wall(u - 0.12, u + 0.12, v - 0.12, v + 0.12, 2.6, WD, WD2);
+    for (let k = 0; k < 6; k++) { const y = 2.6 + k * 0.12, a = k * 0.32; bx(-5.5 + a * 0.1, 5.5 - a * 0.1, y, y + 0.12, v0 - 0.5 + a, v1 + 0.5 - a, k % 2 ? hex('#a4523a') : hex('#8a4330'), hex('#7e3f2c')); }
+    wall(-2.2, 2.2, v1 - 0.8, v1 - 0.1, 0.95, BR, BR2); bx(-2.2, 2.2, 0.95, 1.0, v1 - 0.8, v1 - 0.1, CON, CON2); bx(-1.6, 1.6, 1.0, 1.6, v1 - 0.6, v1 - 0.1, BR, BR2);   // churrasqueira de tijolo
+    bx(-1.3, 1.3, 1.0, 1.04, v1 - 0.75, v1 - 0.55, hex('#3a3a3a'), hex('#3a3a3a')); bx(-0.4, 0.4, 1.6, 3.6, v1 - 0.5, v1 - 0.1, BR, BR2);   // grelha e chaminé
+    bx(-1.6, 1.6, 0.74, 0.8, 12.6, 13.6, TB, TB2); for (const a of [-1.3, 1.3]) bx(a - 0.06, a + 0.06, 0, 0.74, 12.7, 13.5, TB2, TB2); maskRect(T, -1.6, 1.6, 12.6, 13.6);
+    for (const v of [12.2, 14.0]) { bx(-1.6, 1.6, 0.42, 0.46, v - 0.15, v + 0.15, TB, TB2); for (const a of [-1.3, 1.3]) bx(a - 0.05, a + 0.05, 0, 0.42, v - 0.1, v + 0.1, TB2, TB2); } }
+  // ---- vegetação no fundo e paredão de rocha
+  for (let k = 0; k < 16; k++) { const u = -15 + r() * 30, v = 19 + r() * 12; if (Math.abs(u + 12.5) < 1.5) continue; tree(Bt(u, v), cx + u, cz + v, k % 3 === 0 ? 3 : 1 + (k % 2), 0.8 + r() * 0.5, true); }
+  for (let k = 0; k < 22; k++) { const u = -16 + r() * 32, v = 18 + r() * 14, s_ = 0.5 + r() * 0.6; if (Math.abs(u + 12.5) < 1.2) continue; bx(u - s_, u + s_, 0, s_ * 1.3, v - s_, v + s_, jit2(HEDGE, 0.2), HEDGE2, F_TEX); }
+  for (let u = -22; u < 22; u += 2.2) { const base = 32.5 + r() * 1.5; let y = 0;
+    for (let k = 0; k < 5; k++) { const h = 2 + r() * 3.5, ins = k * (0.35 + r() * 0.3), c = jit2(hex('#7d7a74'), 0.18); bx(u - 0.3 + r() * 0.3, u + 2.5 - r() * 0.3, y, y + h, base + ins, 40, c, shd(c, 0.82)); y += h; if (y > 11 + r() * 5) break; } }
+  maskRect(T, -24, 24, 32.5, 40);
+  SITIO_DATA = { T, H, roof: ROOF, house: [HU0, HU1, HV0, HV1], spawn: P(T, 8, 0, -33) };
 }
 // ---------------- lamps ----------------
 for (const [x, z, a] of W.lamps) {
@@ -6892,6 +7025,19 @@ function bolaFrame(B, dt) {
   const N = window.__net; if (N && N.others) for (const o of N.others.values()) { if (!o.bl || o.stale) continue; const q = o.blP || (o.blP = o.bl.slice()); for (let i = 0; i < 3; i++) q[i] += (o.bl[i] - q[i]) * Math.min(1, dt * 12); drawBall(B, q[0], q[1], q[2], o.bl[3] ? 'bb' : 'fs', now / 300, o.bl[3] ? 0.12 : 0.11); }
   placaFrame(B); bolaUi(now);
 }
+// prévia do sítio: telhado da casa (some com o personagem dentro) e começo do passeio na entrada
+function sitioFrame(B) {
+  const S = SITIO_DATA, T = S.T, R = S.roof, lob = document.getElementById('lobby');
+  if (!S.spawned && lob && lob.style.display === 'none') { S.spawned = true; player.x = S.spawn[0]; player.z = S.spawn[2]; player.a = Math.PI / 2 + 0.25; cam.yaw = Math.atan2(-Math.cos(player.a), -Math.sin(player.a)); }
+  const lx = player.x - T.o[0], lz = player.z - T.o[2], [u0, u1, v0, v1] = S.house; if (lx > u0 && lx < u1 && lz > v0 && lz < v1) return;
+  const TL = hex('#a4523a'), TL2 = hex('#8f4632'), ym = (R.v0 + R.v1) / 2;
+  for (let k = 0; k < 8; k++) { const f0 = k / 8, f1 = (k + 1) / 8, c = k % 2 ? TL : TL2;
+    const a0 = R.v0 + (ym - R.v0) * f0, a1 = R.v0 + (ym - R.v0) * f1, y0 = R.y0 + (R.y1 - R.y0) * f0, y1 = R.y0 + (R.y1 - R.y0) * f1;
+    B.quad(P(T, R.u0, y0, a0), P(T, R.u1, y0, a0), P(T, R.u1, y1, a1), P(T, R.u0, y1, a1), N(T, 0, 0.8, -0.6), c, F_PLAIN);
+    const b0 = R.v1 - (R.v1 - ym) * f0, b1 = R.v1 - (R.v1 - ym) * f1;
+    B.quad(P(T, R.u0, y1, b1), P(T, R.u1, y1, b1), P(T, R.u1, y0, b0), P(T, R.u0, y0, b0), N(T, 0, 0.8, 0.6), c, F_PLAIN); }
+  for (const u of [R.u0, R.u1]) B.tri(P(T, u, R.y0, R.v0), P(T, u, R.y0, R.v1), P(T, u, R.y1, ym), N(T, u < 0 ? -1 : 1, 0, 0), hex('#ecebe5'), F_PLAIN);   // oitões
+}
 // ---- placares: recorde do bairro (online, quem tem a maior sequência) e o seu recorde ----
 const FONT5 = (() => { const F = {}, D = {
   A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111',
@@ -7203,7 +7349,7 @@ function frame_() {
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
-  gate489Frame(dynB, dt); gate9Frame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt);
+  gate489Frame(dynB, dt); gate9Frame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB);
   beagleFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
@@ -7339,7 +7485,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204114349";
+  const BUILD = "v20261204121325";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
