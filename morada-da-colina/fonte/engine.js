@@ -4390,10 +4390,13 @@ const VHS = { open: false, near: false, vis: false, cur: null, tapes: [
   { video: 'FfL2Yv2F4mo', start: 60, pos: BENCH && BENCH.tape },   // ao lado do banco da praça da rotatória
   { video: 'iRpbKtXmeks', pos: SOB9_TAPE },
   { video: 'adz-ePj0Oy8', pos: SOB9_TAPE_A },   // um pouco à esquerda da anterior, junto ao mesmo muro   // sobrado da esquina: dentro do terreno, junto ao muro da esquerda
-  { video: '437DR4XdGjU', more: ['YVNCtyXO51Q', '4gY35lBxOII'], u: 9, v: 28.15 },   // lista: toca um depois do outro    // no muro do fundo, do lado de dentro, junto da hera
+  { video: '437DR4XdGjU', more: ['YVNCtyXO51Q', '4gY35lBxOII'], u: 9, v: 28.15 },
+  { video: 'eOd-EM8J2TE', pos: [SITIO_C[0] - 0.5 + Math.cos(0.75) * 6.3, SITIO_C[1] - 15.2 + Math.sin(0.75) * 6.3, 0] },    // Serrinha: perto das barracas, por fora da roda (lado da casa)
+  { video: 'AtPTA7naqmg', pos: [SITIO_C[0] - 0.5 + Math.cos(-2.4) * 6.3, SITIO_C[1] - 15.2 + Math.sin(-2.4) * 6.3, 0] },   // Serrinha: perto das barracas, do outro lado (lado da piscina e da entrada)   // lista: toca um depois do outro    // no muro do fundo, do lado de dentro, junto da hera
 ].map(o => Object.assign(o, { pos: o.pos || null, sx: -1e4, sy: -1e4, vis: false, near: false })) };
 ['na calçada em frente ao terreno vazio, ao lado da casa 116', 'no fundo do quintal da casa 116', 'no meio da colina do sul, entre as árvores', 'na calçada da Av. Darcy Ribeiro, na entrada oeste do bairro',
- 'no terreno baldio', 'ao lado do banco da praça da rotatória', 'no terreno do sobrado da Layca, junto ao muro', 'colada na outra fita, no mesmo muro da Layca', 'no muro do fundo da casa 116, junto da hera']
+ 'no terreno baldio', 'ao lado do banco da praça da rotatória', 'no terreno do sobrado da Layca, junto ao muro', 'colada na outra fita, no mesmo muro da Layca', 'no muro do fundo da casa 116, junto da hera',
+ 'na Serrinha, perto das barracas, do lado da casa', 'na Serrinha, perto das barracas, do lado da piscina']
   .forEach((h, i) => { if (VHS.tapes[i]) VHS.tapes[i].hint = h; });
 function vhsPos(o = VHS.tapes[0]) {
   if (o.pos) return o.pos;
