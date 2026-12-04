@@ -87,6 +87,12 @@
         ".write": "auth != null",
         ".validate": "$id.matches(/^b[0-9]$/) && newData.hasChildren(['u','b','y','s']) && newData.child('u').isNumber() && newData.child('b').isNumber() && newData.child('y').isNumber()"
       }
+    },
+    "sessoes": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
     }
   }
 }

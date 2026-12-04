@@ -3626,17 +3626,21 @@ function lampState(S, cx, cz) {   // os 8 postes de luz mais próximos acendem a
 const player = { x: W.spawn[0], z: W.spawn[1], a: 0, va: 0, walk: 0, speed: 0, car: false, cv: 0, jy: 0, jv: 0, jt: 0, land: 0 };
 // volta para onde estava quando saiu do jogo (posição, direção e se estava de bicicleta)
 let POS_RESTORED = false;
-try { const s = JSON.parse(localStorage.getItem('mdc_pos') || 'null');
-  if (s && isFinite(s.x) && isFinite(s.z) && s.x > EX0 + 4 && s.x < EX1 - 4 && s.z > EZ0 + 4 && s.z < EZ1 - 4) {
+function restorePos(s) { try {
+  if (s && isFinite(s.x) && isFinite(s.z) && (inSerrinha(s.x, s.z) || (s.x > EX0 + 4 && s.x < EX1 - 4 && s.z > EZ0 + 4 && s.z < EZ1 - 4))) {
     let fx = s.x, fz = s.z, ok = freeAt(fx, fz, 0.35);   // se o lugar ficou ocupado (portão fechado, gente sentada...), procura um livre ao lado
     for (let r = 0.6; r < 8 && !ok; r += 0.6) for (let k = 0; k < 12 && !ok; k++) { const t = k / 12 * Math.PI * 2; if (freeAt(s.x + Math.cos(t) * r, s.z + Math.sin(t) * r, 0.35)) { fx = s.x + Math.cos(t) * r; fz = s.z + Math.sin(t) * r; ok = true; } }
     if (ok) {
-    player.x = fx; player.z = fz; player.a = isFinite(s.a) ? s.a : 0; POS_RESTORED = true; if (s.car) setTimeout(() => { if (!player.car) toggleCar(); }, 0); } } } catch (e) {}
+    player.x = fx; player.z = fz; player.a = isFinite(s.a) ? s.a : 0; POS_RESTORED = true; if (s.car) setTimeout(() => { if (!player.car) toggleCar(); }, 0); } } } catch (e) {} }
+restorePos((() => { try { return JSON.parse(localStorage.getItem('mdc_pos') || 'null'); } catch (e) { return null; } })());
+window.__posRestore = restorePos;
 function savePos() {
   if (window.__hunt && window.__hunt.active && window.__hunt.active()) return;   // no esconde-esconde a posição é da partida, não do passeio
   const x = player.sit ? player.sit.sx : player.x, z = player.sit ? player.sit.sz : player.z;
-  try { localStorage.setItem('mdc_pos', JSON.stringify({ x: +x.toFixed(2), z: +z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0 })); } catch (e) {}
+  if (player.onBus) return;   // no meio da viagem de ônibus não salva
+  try { localStorage.setItem('mdc_pos', JSON.stringify({ x: +x.toFixed(2), z: +z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, t: Date.now() })); } catch (e) {}
 }
+window.__savePos = () => { const lb = document.getElementById('lobby'); if (!lb || lb.style.display === 'none') savePos(); };
 setInterval(() => { const lb = document.getElementById('lobby'); if (!lb || lb.style.display === 'none') savePos(); }, 3000);
 addEventListener('pagehide', () => { const lb = document.getElementById('lobby'); if (!lb || lb.style.display === 'none') savePos(); });
 document.addEventListener('visibilitychange', () => { const lb = document.getElementById('lobby'); if (document.hidden && (!lb || lb.style.display === 'none')) savePos(); });
@@ -5572,6 +5576,7 @@ window.__net = (function () {
   const N = { online: false, others: new Map(), uid: null, name: '', look: 0, db: null, offset: 0 };
   const $ = id => document.getElementById(id);
   const lobby = $('lobby'), nameIn = $('lobbyName'), sw = $('lobbySwatches'), msgEl = $('lobbyMsg');
+  try { if (sessionStorage.getItem('mdc_kick')) { sessionStorage.removeItem('mdc_kick'); setTimeout(() => { msgEl.textContent = 'Você entrou com a sua conta em outro aparelho. Seu progresso e sua posição foram salvos.'; }, 300); } } catch (e) {}
   const chatBox = $('chatBox'), chatIn = $('chatIn'), chatLog = $('chatLog'), onl = $('online'), onlTxt = $('onlineTxt');
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('mdc_profile') || '{}'); } catch (e) {}
   nameIn.value = saved.n || ''; N.look = saved.c || 0;
@@ -5597,9 +5602,9 @@ window.__net = (function () {
     return '';   // visitante: o nome é dado na hora de entrar (Morador N)
   };
   const offPill = () => { onlTxt.textContent = '○ offline'; $('btnLeave').textContent = 'ENTRAR'; $('btnLeave').classList.add('join'); onl.style.display = 'flex'; };
-  $('btnSolo').onclick = async () => { const n = await N.lobbyName(false); if (n === null) return; start(n || 'Morador'); if (CFG && !N.online) offPill(); };
+  $('btnSolo').onclick = async () => { const n = await N.lobbyName(false); if (n === null) return; if (N.sess && !(await N.sess.claim())) return; start(n || 'Morador'); if (CFG && !N.online) offPill(); };
   $('btnOnline').onclick = async () => {
-    const n = await N.lobbyName(true); if (n === null) return;
+    const n = await N.lobbyName(true); if (n === null) return; if (N.sess && !(await N.sess.claim())) return;
     msgEl.textContent = 'Conectando…'; $('btnOnline').disabled = true;
     try { await connect(n); start(N.name); }
     catch (e) { console.error(e); msgEl.textContent = 'Não consegui conectar (' + (e.code || e.message || e) + '). Tente de novo ou jogue sozinho.'; $('btnOnline').disabled = false; }
@@ -6151,7 +6156,7 @@ window.__net = (function () {
   if (!CFG) $('btnHunt').disabled = true;
   const LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   async function enterRoom(code, create) {
-    const n = await N.lobbyName(true); if (n === null) return;
+    const n = await N.lobbyName(true); if (n === null) return; if (N.sess && !(await N.sess.claim())) return;
     for (const b of ['btnCreate', 'btnJoin']) $(b).disabled = true;
     msgEl.textContent = create ? 'Criando sala…' : 'Entrando…';
     try {
@@ -6216,16 +6221,24 @@ window.__net = (function () {
   const jget = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const localData = () => { let p = {}; try { p = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; } catch (e) {}
     let b = {}; try { b = JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) {}
-    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p, b }; };
-  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c, k: d.p.k }), b: JSON.stringify(d.b || {}), t: firebase.database.ServerValue.TIMESTAMP });
+    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p, b, q: CL.q || null }; };
+  const posNow = () => { try { const q = JSON.parse(localStorage.getItem('mdc_pos') || 'null'); return q && isFinite(q.x) && isFinite(q.z) ? { x: q.x, z: q.z, a: q.a || 0, t: q.t || 0 } : null; } catch (e) { return null; } };
+  CL.q = posNow(); setInterval(() => { CL.q = posNow(); }, 30000);   // a posição vai para a conta a cada 30 s (e ao sair do jogo)
+  const posFlush = () => { if (!CL.mode || !N.db) return; CL.q = posNow(); const d = localData(); CL.last = JSON.stringify(d); ref().set(pack(d)).catch(() => {}); };
+  addEventListener('pagehide', () => setTimeout(posFlush, 0)); document.addEventListener('visibilitychange', () => { if (document.hidden) setTimeout(posFlush, 0); });
+  CL.flush = posFlush;
+  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c, k: d.p.k }), b: JSON.stringify(d.b || {}), q: JSON.stringify(d.q || null), t: firebase.database.ServerValue.TIMESTAMP });
   const unpack = o => { const j = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
-    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}), b: j(o.b, {}) } : null; };
+    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}), b: j(o.b, {}), q: j(o.q, null) } : null; };
   function applyLocal(d) {   // grava no aparelho e atualiza o que está na tela
     try { localStorage.setItem('mdc_fotos', JSON.stringify(d.f)); localStorage.setItem('mdc_fitas', JSON.stringify(d.v)); localStorage.setItem('mdc_visitados', JSON.stringify(d.l)); if (d.b) localStorage.setItem('mdc_bola', JSON.stringify(d.b));
       if (d.p && d.p.n) { const cur = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; if (!cur.n) localStorage.setItem('mdc_profile', JSON.stringify(Object.assign(cur, d.p))); } } catch (e) {}
+    if (d.q && isFinite(d.q.x)) { const lq = posNow(); if (!lq || (d.q.t || 0) > (lq.t || 0) + 1000) {   // a conta tem uma posição mais nova (de outro aparelho): vale ela
+        try { localStorage.setItem('mdc_pos', JSON.stringify(Object.assign({ car: 0 }, d.q))); } catch (e) {} CL.q = d.q;
+        const lb = document.getElementById('lobby'); if (lb && lb.style.display !== 'none' && window.__posRestore) window.__posRestore(d.q); } }
     if (window.__cloudApplied) window.__cloudApplied(d);
   }
-  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}), b: (() => { const r = {}; for (const k of ['s', 'c', 'p', 'g', 'gs']) { const v = Math.max(+(a.b || {})[k] || 0, +(b.b || {})[k] || 0); if (v) r[k] = v; } return r; })() }; };
+  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}), q: (a.q && b.q) ? ((a.q.t || 0) >= (b.q.t || 0) ? a.q : b.q) : (a.q || b.q || null), b: (() => { const r = {}; for (const k of ['s', 'c', 'p', 'g', 'gs']) { const v = Math.max(+(a.b || {})[k] || 0, +(b.b || {})[k] || 0); if (v) r[k] = v; } return r; })() }; };
   const ref = () => CL.mode === 'google' ? N.db.ref('saves/' + N.uid) : N.db.ref('recov/' + CL.code);
   async function sync() {   // junta o que está na nuvem com o que está aqui (nada se perde) e grava dos dois lados
     if (!CL.mode || !CFG) return;
@@ -6299,6 +6312,23 @@ window.__net = (function () {
       if (msg !== undefined) lb.querySelector('.lmsg').textContent = msg; }
   }
   CL.ui = clUi;
+  // ---- conta Google em um aparelho por vez: sessoes/{uid} = { s: id deste aparelho }. Entrar em outro aparelho assume a conta; este salva e volta para o início
+  const SS = N.sess = { sid: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), on: false, ref: null };
+  SS.claim = async () => {
+    if (CL.mode !== 'google' || !CFG) return true;
+    try { await N.ready(); const u = firebase.auth().currentUser; if (!u || u.isAnonymous) return true;
+      const r = SS.ref = N.db.ref('sessoes/' + u.uid), cur = (await r.once('value')).val();
+      if (cur && cur.s && cur.s !== SS.sid && !confirm('Sua conta está aberta em outro aparelho. Jogar aqui? (o outro aparelho salva e volta para o início)')) return false;
+      await r.set({ s: SS.sid, t: firebase.database.ServerValue.TIMESTAMP, d: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'celular' : 'computador' });
+      r.onDisconnect().remove(); SS.on = true;
+      r.on('value', sn => { const v = sn.val(); if (!SS.on) return;
+        if (!v) { r.set({ s: SS.sid, t: firebase.database.ServerValue.TIMESTAMP }).catch(() => {}); r.onDisconnect().remove(); return; }   // a conexão caiu e voltou: continua sendo este aparelho
+        if (v.s !== SS.sid) SS.kicked(); });
+      return true;
+    } catch (e) { console.warn('sessão', e); return true; } };   // sem conexão: deixa jogar (a trava volta quando a conexão voltar)
+  SS.kicked = () => { SS.on = false; try { SS.ref.onDisconnect().cancel(); SS.ref.off(); } catch (e) {}
+    try { window.__savePos && window.__savePos(); } catch (e) {} if (CL.flush) CL.flush();
+    try { sessionStorage.setItem('mdc_kick', '1'); } catch (e) {} setTimeout(() => location.reload(), 1200); };
   // ---- apelido fixo da conta Google: único no jogo (nickIdx/{chave} = uid) e lido de nicks/{uid} pelo placar de recordes ----
   const NK = N.nick = { n: '', k: '', uid: '', editing: false, names: {} };
   try { const c = JSON.parse(localStorage.getItem('mdc_nick') || 'null'); if (c && c.n) { NK.n = c.n; NK.k = c.k || ''; NK.uid = c.u || ''; } } catch (e) {}
@@ -7722,7 +7752,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261204133111";
+  const BUILD = "v20261204141246";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
