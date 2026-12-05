@@ -10,7 +10,7 @@ const AEDB_H = 6.6;   // o terreno da faculdade é plano (altura em relação à
 const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [AEDB_O[0] + u * c - b * s, AEDB_O[1] + u * s + b * c]; };
 // lugares com bola (AEDB, campo do Parque Colina): cada um tem seu referencial local u/b, cestas, gols e bolas
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
-const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [];   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
+const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [], WIRES = [];   // WIRES: vãos dos fios de poste (as maritacas pousam neles)   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
 let DAMA_MESA = null;   // mesa de dama da praça (Parque Colina): frame, assentos
 // placar de recordes em dois postes, de frente para a quadra/campo (f = 1: virado para +b, -1: para -b). cats: 'c' cestas seguidas, 'g' gols seguidos
 function placaAdd(S, u, b, f, cats, yb) { const W = 4.6, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
@@ -860,7 +860,7 @@ for (const h of W.houses) {
     for (const [h, off] of [[8.55, -0.8], [8.55, 0.8], [8.55, 0], [6.7, 0]]) {
       const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz), ox = -dz / l * off * 0.0 + (off ? (dz / l) * 0 : 0);
       const pa = [a[0] + (off ? -dz / l * off : 0), a[1] + h, a[2] + (off ? dx / l * off : 0)], pb = [b[0] + (off ? -dz / l * off : 0), b[1] + h, b[2] + (off ? dx / l * off : 0)];
-      const n = 4; let prev = pa;
+      const n = 4; let prev = pa; if (h > 8) WIRES.push({ a: pa, b: pb, L: Math.hypot(pb[0] - pa[0], pb[2] - pa[2]) });
       for (let k = 1; k <= n; k++) { const t = k / n, sag = Math.sin(t * Math.PI) * 0.55; const p = [pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t - sag, pa[2] + (pb[2] - pa[2]) * t]; beam(B, prev, p, 0.03, wire, F_UNLIT); prev = p; }
     }
   }
@@ -3749,7 +3749,7 @@ const BICHOS = { pombo: { s: 0.02, nome: 'pombo' }, pardal: { s: PASS.pardal.s, 
   coruja: { s: 0.016, nome: 'coruja-buraqueira' }, morcego: { s: 0.012, nome: 'morcego' }, sarue: { s: 0.02, nome: 'saruê' } };
 function bichoMesh(B, k, x, y, z, a, o) {
   o = o || {}; const s = (o.sc || 1) * BICHOS[k].s;
-  let parts = k === 'pombo' ? pomboParts(o) : k === 'coruja' ? corujaParts(o) : k === 'morcego' ? morcegoParts(o) : k === 'sarue' ? sarueParts(o) : passaroParts(k, o);
+  let parts = k === 'maritaca' ? maritacaParts(o) : k === 'pombo' ? pomboParts(o) : k === 'coruja' ? corujaParts(o) : k === 'morcego' ? morcegoParts(o) : k === 'sarue' ? sarueParts(o) : passaroParts(k, o);
   if (o.pitch) { const root = { R: vRx(o.pitch), t: [0, 0, 0] }; parts = parts.map(([r, M]) => [r, vX(root, M.t, M.R)]); }   // corpo inteiro inclinado (saruê subindo na árvore)
   bichoDraw(B, x, y, z, a, s, parts);
 }
@@ -3913,6 +3913,7 @@ function bichosPop(B, dt) {
   if (night) for (const b of BX.bats) { if (Math.abs(b.x - pl.x) > 80 || Math.abs(b.z - pl.z) > 80) continue;
     for (let i = 0; i < b.n; i++) { const ph = t * (1.2 + i * 0.17) + b.ph + i * 2.1, an = ph + Math.sin(ph * 2.3) * 0.5, R = b.R * (1 + 0.25 * Math.sin(ph * 1.7));
       bichoMesh(B, 'morcego', b.x + Math.cos(an) * R, b.y + Math.sin(ph * 2.9) * 0.5 + i * 0.3, b.z + Math.sin(an) * R, an + Math.PI / 2, { flap: Math.sin(t * 16 + i * 3) * 0.9 }); } }
+  maritFrame(B, t, night);
   bichosSnd(dt, t, night);
 }
 // ---- sons dos bichos (vêm do lugar onde o bicho está) ----
@@ -3934,9 +3935,78 @@ function bichosSnd(dt, t, night) {
     else if (e.k === 'coruja') { BIRDS.buraqueira(now, o); e.nx = now + 10 + Math.random() * 15; }
     else if (e.k === 'sarue') { e.nx = now + 30; }
   }
+  if (!night && rain < 0.4) maritSnd(now, at);
   if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 25) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35)); b.nx = now + 2 + Math.random() * 5; }
 }
-window.__bx = BX;
+// ---- maritacas (periquitão): bandos que vão de árvore em árvore e pousam nos fios dos postes.
+// O caminho de cada bando segue o relógio do servidor (um lugar a cada ~1 min), então todo mundo vê o mesmo bando no mesmo lugar.
+function maritacaParts(o) {
+  const body = vxPart('bx_marit_b', (b, put) => { vxEll(put, 0, 5, 0, 2.8, 3.0, 4.4, (x, y, z) => hex(y >= 6 ? (hn3(x, y, z) < 0.3 ? '#2a7428' : '#2f7f2b') : y < 4 ? '#5bb043' : '#47a23a'));
+    for (const sd of [-1, 1]) { b(sd, sd, 0, 2, 0, 0, hex('#7b7d80')); b(sd, sd, 0, 0, 1, 2, hex('#6d6f72')); } });
+  const head = vxPart('bx_marit_h', (b, put) => { vxEll(put, 0, 1.5, 1, 2.4, 2.4, 2.4, (x, y, z) => hex(Math.abs(x) >= 1.5 && hn3(x, y, z) > 0.8 ? '#d8342b' : y >= 3 ? '#3a9533' : '#45a23a'));
+    for (const sd of [-2, 2]) { put(sd, 2, 2, hex('#141414')); put(sd, 2, 1, hex('#f0eee8')); put(sd, 3, 2, hex('#f0eee8')); put(sd, 1, 2, hex('#f0eee8')); }
+    for (const [x, y, z] of [[0, 1, 4], [0, 2, 4], [0, 1, 5], [0, 0, 5], [0, 2, 5], [0, -1, 5]]) put(x, y, z, hex(y < 1 ? '#cdbf9c' : '#e9dcc0')); });
+  const wing = sd => vxPart('bx_marit_w' + sd, (b, put) => { for (let y = -3; y <= 0; y++) for (let z = -7; z <= 1; z++) if (!(y === -3 && z > -1) && !(y <= -2 && z < -6)) put(0, y, z, hex(z <= -5 ? '#24602a' : y === -3 ? '#e2c23a' : '#2f8a2c')); });
+  const tail = vxPart('bx_marit_t', (b, put) => { for (let z = -10; z <= 0; z++) { const w = z > -5 ? 1 : 0; b(-w, w, 0, 0, z, z, hex(z < -7 ? '#6aa83e' : '#3c8f33')); } });
+  const fl = o.flap || 0, up = o.up || 0, root = { R: vRx(up), t: [0, 0, 0] }, P_ = (t, R) => vX(root, t, R || vxI);
+  return [[body, root], [head, P_([0, 7.2, 3.2], vMM(vRx(-(o.peck || 0)), vRy(o.look || 0)))], [wing(1), P_([2.8, 6.6, 1.2], vRz(-fl))], [wing(-1), P_([-2.8, 6.6, 1.2], vRz(fl))], [tail, P_([0, 5.2, -3.8], vRx(-0.2 + (o.tail || 0)))]];
+}
+BICHOS.maritaca = { s: 0.017, nome: 'maritaca' };
+const MARIT = [];
+function maritInit() {
+  const r = rngFor(5, 11, 77), TR = (W.trees || []).filter(t => t[2] !== 3 && Math.abs(t[0]) < 380 && Math.abs(t[1]) < 480);
+  // lugar para pousar numa árvore: no alto da copa (cada tipo de árvore tem a copa numa altura)
+  const treePts = (t, n) => { const [x, z, kind, s] = t, rr = rngFor(x, z, 7), rot = rr() * Math.PI, g = groundAt(x, z) - 0.2, c = Math.cos(rot), sn = Math.sin(rot), out = [];
+    const W_ = (u, v) => [x + u * c - v * sn, z + u * sn + v * c];
+    for (let m = 0; m < n; m++) { const q = r(); let u, v, y;
+      if (kind === 1) { const top = m < 3; y = top ? 2.4 * s * 0.8 + 3.9 * s : 2.4 * s * 0.8 + 3.0 * s; const a = r() * 6.283, d = top ? r() * 0.45 * s : (0.6 + 0.3 * q) * s; u = Math.cos(a) * d; v = Math.sin(a) * d; }
+      else if (kind === 2) { y = 2.2 * s + 1.7 * s; u = (m % 2 ? 1 : -1) * 2.48 * s; v = (r() - 0.5) * 3 * s; }
+      else { const top = m < 4; y = top ? 2.0 * s + 3.1 * s : 2.0 * s + 2.2 * s; if (top) { u = (r() - 0.5) * 2 * s; v = (r() - 0.5) * 2 * s; } else { const a = r() * 6.283; u = Math.cos(a) * 1.4 * s; v = Math.sin(a) * 1.4 * s; } }
+      const p = W_(u, v); out.push([p[0], g + y, p[1], r() * 6.283]); }
+    return out; };
+  // lugar para pousar num fio: em fila, todos virados para o mesmo lado
+  const wirePts = (w, n) => { const t0 = 0.15 + r() * (0.7 - n * 0.3 / w.L), out = [], a = Math.atan2(w.b[2] - w.a[2], w.b[0] - w.a[0]) + (r() < 0.5 ? 1 : -1) * Math.PI / 2;
+    for (let m = 0; m < n; m++) { const t = Math.min(0.92, t0 + m * 0.3 / w.L), sag = Math.sin(t * Math.PI) * 0.55; out.push([w.a[0] + (w.b[0] - w.a[0]) * t, w.a[1] + (w.b[1] - w.a[1]) * t - sag + 0.02, w.a[2] + (w.b[2] - w.a[2]) * t, a]); }
+    return out; };
+  for (let f = 0; f < 6 && TR.length; f++) {
+    const c = TR[Math.floor(r() * TR.length)], n = 5 + Math.floor(r() * 6), spots = [];
+    const tr = TR.filter(t => Math.hypot(t[0] - c[0], t[1] - c[1]) < 130).sort(() => r() - 0.5).slice(0, 4);
+    const ws = WIRES.filter(w => w.L > n * 0.3 + 4 && Math.hypot(w.a[0] - c[0], w.a[2] - c[1]) < 130).sort(() => r() - 0.5).slice(0, 3);
+    for (const t of tr) spots.push({ x: t[0], z: t[1], pts: treePts(t, n) });
+    for (const w of ws) spots.push({ x: (w.a[0] + w.b[0]) / 2, z: (w.a[2] + w.b[2]) / 2, pts: wirePts(w, n), fio: 1 });
+    if (spots.length < 2) continue;
+    for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }   // ordem da volta
+    MARIT.push({ n, spots, P: 50 + r() * 40, ph: r() * 1000, off: Array.from({ length: n }, () => [r(), r(), r()]) });
+  }
+}
+function maritAt(F, m, t) {   // posição de uma maritaca do bando no tempo t (segundos do servidor)
+  const k = Math.floor((t + F.ph) / F.P), loc = (t + F.ph) - k * F.P, n = F.spots.length, A = F.spots[((k - 1) % n + n) % n], B_ = F.spots[(k % n + n) % n];
+  const a = A.pts[m], b = B_.pts[m], d = Math.hypot(b[0] - a[0], b[2] - a[2]), D = Math.min(10, Math.max(3, d / 10)), o = F.off[m], dl = o[0] * 0.6, ft = loc - dl;
+  if (ft >= 0 && ft < D) { const q = ft / D, e = bxEase(q), H = 5 + d * 0.08 + o[1] * 2, wob = Math.sin(t * 2 + o[2] * 9) * 0.6;
+    const dx = b[0] - a[0], dz = b[2] - a[2], l = d || 1;
+    return { x: a[0] + dx * e - dz / l * wob * Math.sin(q * Math.PI), y: a[1] + (b[1] - a[1]) * e + Math.sin(q * Math.PI) * H, z: a[2] + dz * e + dx / l * wob * Math.sin(q * Math.PI), a: Math.atan2(dz, dx), st: { flap: Math.sin(t * 22 + o[2] * 7) * 1.0, up: -0.1, tail: 0.15 }, fly: 1 }; }
+  const p = ft < 0 ? a : b, tt = t + o[2] * 10;
+  return { x: p[0], y: p[1], z: p[2], a: p[3] + Math.sin(tt * 0.3) * (B_.fio ? 0.05 : 0.6), st: { look: Math.sin(tt * 1.1) * 0.8, peck: (tt % 7) < 0.5 ? 0.5 : 0, flap: (tt % 13) < 0.4 ? 0.8 : 0 }, fly: 0 };
+}
+function maritFrame(B, t, night) {
+  if (!MARIT.length) { if (MARIT.init) return; MARIT.init = true; maritInit(); }
+  if (night) return;   // de noite as maritacas dormem
+  const pl = player;
+  for (const F of MARIT) {
+    let cx = 0, cz = 0, fly = 0, near = 1e9;
+    for (let m = 0; m < F.n; m++) { const q = maritAt(F, m, t), d = Math.hypot(q.x - pl.x, q.z - pl.z); cx += q.x; cz += q.z; if (q.fly) fly++; near = Math.min(near, d);
+      if (d < 90) bichoMesh(B, 'maritaca', q.x, q.y, q.z, q.a, q.st); }
+    F.cx = cx / F.n; F.cz = cz / F.n; F.fly = fly; F.dist = near;
+  }
+}
+function maritSnd(now, at) {   // gritaria do bando (gravação real; sem o arquivo fica em silêncio)
+  if (!AMB.marBuf) return;
+  for (const F of MARIT) { if (F.dist > (F.fly ? 140 : 70)) continue; F.nx = F.nx || now + Math.random() * 3; if (now < F.nx) continue;
+    const buf = AMB.marBuf, k = F.fly ? 2 + Math.floor(Math.random() * 3) : 1;
+    for (let i = 0; i < k; i++) { const d = 0.6 + Math.random() * 1.2, off = Math.random() * Math.max(0, buf.duration - d); recPlay(buf, now + i * 0.25 + Math.random() * 0.2, at(F.cx, F.cz, F.fly ? 0.8 : 0.5), off, d, 0.9); }
+    F.nx = now + (F.fly ? 1.2 + Math.random() * 1.5 : 6 + Math.random() * 10); }
+}
+window.__bx = BX; window.__marit = MARIT;
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
 function emoteOf(p) {
@@ -6662,6 +6732,7 @@ function ambInit() {
   fetch('sons/coruja-buraqueira-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.owlBuf = buf; }).catch(() => {});   // coruja-buraqueira real: chiado + "quic-quic" de alarme
   fetch('sons/pardal-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.parBuf = buf; }).catch(() => {});   // pardal real: 10 trechos de piados
   fetch('sons/bem-te-vi-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.btvBuf = buf; }).catch(() => {});   // bem-te-vi real: 3 "bem-te-vi" + 3 sequências
+  fetch('sons/maritaca-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.marBuf = buf; }).catch(() => {});   // maritacas: gravação real (se o arquivo existir)
   fetch('sons/canario-da-terra-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {   // canto real do canário-da-terra: 5 frases
     const d = buf.getChannelData(0), sr = buf.sampleRate;
     AMB.canBufs = [[0.0, 4.7], [5.1, 4.45], [9.95, 2.5], [12.85, 3.2], [16.45, 1.7]].map(([o, l]) => { const a = Math.floor(o * sr), n = Math.min(d.length - a, Math.floor((l + 0.08) * sr)), x = AMB.ac.createBuffer(1, n, sr); x.getChannelData(0).set(d.subarray(a, a + n)); return x; });
