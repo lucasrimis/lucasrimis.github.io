@@ -2088,9 +2088,8 @@ for (const a of W.areas) if (a.t === 'island') {
     [[36.6, 22], [41.8, 22], [49.6, 22], [57.4, 22], [39.2, 30.5], [46.9, 30.5], [54.7, 30.5], [62.5, 30.5], [92, 70], [102, 80], [110, 62], [131, 64]].forEach(([u, b], i) => {
       const Bk = CB(u, b), y = G(u, b), D = TT(u, b), col = cols[i % cols.length], vert = u > 88;
       const [w, l] = vert ? [2.1, 4.2] : [1.8, 4.2], A = vert ? [-w / 2, w / 2, -l / 2, l / 2] : [-w / 2, w / 2, -l / 2, l / 2];
-      const bx_ = (u0, u1, y0, y1, b0, b1, cc) => vert ? box(Bk, D, b0, b1, y + y0, y + y1, u0, u1, cc, cc) : box(Bk, D, u0, u1, y + y0, y + y1, b0, b1, cc, cc);
-      bx_(A[0], A[1], 0.3, 1.0, A[2], A[3], col); bx_(A[0] + 0.12, A[1] - 0.12, 1.0, 1.5, A[2] + 1.0, A[3] - 1.2, hex('#2c3641'));
-      for (const [du, db] of [[-0.75, -1.3], [0.75, -1.3], [-0.75, 1.3], [0.75, 1.3]]) bx_(du - 0.18, du + 0.18, 0.05, 0.6, db - 0.3, db + 0.3, hex('#1b1d21'));
+      const p = W2(u, b), ang = AEDB_ANG + (vert ? 0 : Math.PI / 2) + (i % 3 === 1 ? Math.PI : 0);   // mesmo modelo dos carros do bairro (hatch, sedã, SUV e picape), alguns de ré na vaga
+      carMesh(Bk, frame(p[0], y, p[1], ang), col, { kind: (i * 3 + 1) % 4 });
       maskRect(D, vert ? A[2] : A[0], vert ? A[3] : A[1], vert ? A[0] : A[2], vert ? A[1] : A[3]); }); }
 }
 // ---------------- Serrinha: sítio com piscina natural, casa, churrasqueira e paredão de rocha (só se chega de ônibus) ----------------
