@@ -3658,6 +3658,124 @@ function vxDraw(B, Tb, parts) {   // espaço do modelo: x = esquerda do personag
     for (const q of runs) box(B, T, q.z0 - 0.5, q.z1 + 0.5, q.y0, q.y1 + 1, -q.x1 - 0.5, -q.x0 + 0.5, q.c, q.c);
   }
 }
+// ---------------- bichos (prévia): pombo, pardal, canário-da-terra, bem-te-vi, coruja-buraqueira, morcego, saruê ----------------
+// modelos em cubinhos (cada bicho com o tamanho de cubinho dele); espaço do modelo: x = esquerda, y = cima, z = frente
+const vxI = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+function vxEll(put, cx, cy, cz, rx, ry, rz, c) {
+  for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++)
+    if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1) put(x, y, z, typeof c === 'function' ? c(x, y, z) : c);
+}
+const hn3 = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
+const bxM = (R, t) => ({ R: R || vxI, t });
+function bichoDraw(B, x, y, z, a, s, parts) { vxDraw(B, scaleT(frame(x, y, z, a), s / VX), parts); }
+// passarinho genérico (pardal, canário, bem-te-vi): corpo, cabeça, asas, cauda e perninhas
+const PASS = {
+  pardal: { s: 0.0115, beak: '#2a2622', leg: '#b89a86',
+    body: (x, y, z) => { const n = hn3(x, y, z); if (z >= 2 && y >= 4 && Math.abs(x) <= 1) return '#1d1a18'; if (y >= 6 || (y >= 5 && z < -1)) return n < 0.33 ? '#2f2219' : n < 0.7 ? '#8a5a35' : '#6b4a2e'; return y < 4 ? '#d3cdc0' : '#b9b4a8'; },
+    head: (x, y, z) => { if (y >= 2.6) return '#7d7b78'; if (Math.abs(x) >= 1.6 && y >= 1.4 && z <= 1.2) return '#8b4a24'; if (y < 1 && z >= 1 && Math.abs(x) <= 1) return '#1d1a18'; return '#dcd7cd'; },
+    wing: (y, z) => { const n = hn3(y, z, 3); if (y === -1 && z >= -2 && z <= 0) return '#ece5d3'; return n < 0.35 ? '#33241a' : '#8a5a35'; }, tail: '#4a3524' },
+  canario: { s: 0.011, beak: '#b9a08a', leg: '#c8a790',
+    body: (x, y, z) => { const n = hn3(x, y, z); if (y >= 6) return n < 0.3 ? '#7d7426' : '#c2b12c'; return y < 4 ? '#f6d832' : '#f2cf1d'; },
+    head: (x, y, z) => (y >= 2 && z >= 1) ? '#f0820f' : y >= 2.6 ? '#e9b41a' : '#f3d22a',
+    wing: (y, z) => { const n = hn3(y, z, 5); if (y === 0) return '#d8c22e'; return n < 0.35 ? '#4c4a20' : '#8e8a2c'; }, tail: '#7a7428' },
+  bemtevi: { s: 0.0145, beak: '#151515', leg: '#1d1d1d', long: 1, up: 0.5,
+    body: (x, y, z) => { if (y >= 6 || (y >= 5 && z < -1)) return hn3(x, y, z) < 0.3 ? '#665a3a' : '#7a6a45'; return '#f5d21c'; },
+    head: (x, y, z) => { if (y >= 2.6) return (x === 0 && y >= 3.6 && z >= 0 && z <= 1) ? '#f5c21c' : '#151515'; if (y >= 1.6) return '#f4f4f0'; if (y >= 0.5 && Math.abs(x) >= 1.2) return '#151515'; return '#f4f4f0'; },
+    wing: (y, z) => (y === -2 || z <= -4) ? '#b2662c' : hn3(y, z, 7) < 0.3 ? '#4a3a28' : '#5d4a32', tail: '#6a4a2e' },
+};
+function passaroParts(k, o) {
+  const D = PASS[k], C = c => typeof c === 'string' ? hex(c) : c;
+  const body = vxPart('bx_' + k + '_b', (b, put) => { vxEll(put, 0, 5, 0, 2.6, 2.8, 4.2, (x, y, z) => hex(D.body(x, y, z))); for (const sd of [-1, 1]) { b(sd, sd, 0, 2, 0, 0, hex(D.leg)); b(sd, sd, 0, 0, 1, 2, hex(D.leg)); } });
+  const head = vxPart('bx_' + k + '_h', (b, put) => { vxEll(put, 0, 1.5, 1, 2.3, 2.3, 2.4, (x, y, z) => hex(D.head(x, y, z)));
+    for (const sd of [-2, 2]) { put(sd, 2, 2, hex('#101010')); put(sd, 2, 1, D.long ? hex('#151515') : hex(D.head(sd, 2, 1))); }
+    put(0, 1, 4, hex(D.beak)); put(0, 0, 4, hex(D.beak)); if (D.long) { put(0, 1, 5, hex(D.beak)); put(0, 1, 6, hex(D.beak)); put(0, 0, 5, hex(D.beak)); } else put(0, 1, 5, hex(D.beak)); });
+  const wing = sd => vxPart('bx_' + k + '_w' + sd, (b, put) => { for (let y = -3; y <= 0; y++) for (let z = -6; z <= 0; z++) if (!(y === -3 && z > -2) && !(y === 0 && z < -5)) put(0, y, z, hex(D.wing(y, z))); });
+  const tail = vxPart('bx_' + k + '_t', (b, put) => { b(-1, 1, 0, 0, -5, 0, hex(D.tail)); put(0, 0, -6, hex(D.tail)); });
+  const up = (D.up || 0) + (o.up || 0), fl = o.flap || 0;
+  const root = { R: vRx(up), t: [0, o.hop || 0, 0] }, P_ = (t, R) => vX(root, t, R || vxI);
+  return [[body, root], [head, P_([0, 7, 3], vMM(vRx(-(o.peck || 0) - up * 0.8), vRy(o.look || 0)))],
+    [wing(1), P_([2.7, 6.6, 1.2], vRz(-fl))], [wing(-1), P_([-2.7, 6.6, 1.2], vRz(fl))], [tail, P_([0, 5.6, -3.6], vRx(-0.25 + up * 0.6))]];
+}
+function pomboParts(o) {
+  const body = vxPart('bx_pombo_b', (b, put) => {
+    vxEll(put, 0, 6, 0, 3.6, 3.4, 6, (x, y, z) => hex(y >= 7 ? '#8c93a0' : z < -3 ? '#b7bcc5' : '#a3a9b4'));
+    vxEll(put, 0, 8.6, 4.4, 2.4, 2.7, 2.4, (x, y, z) => hex((x + y + z) % 2 ? '#3f8a6a' : '#6e4a86'));   // pescoço furta-cor
+    for (const sd of [-1.2, 1.2]) { b(Math.round(sd), Math.round(sd), 0, 3, 1, 1, hex('#cf6f78')); b(Math.round(sd), Math.round(sd), 0, 0, 2, 3, hex('#cf6f78')); } });
+  const head = vxPart('bx_pombo_h', (b, put) => { vxEll(put, 0, 0.6, 0.8, 1.8, 1.9, 2.1, hex('#6d7484')); for (const sd of [-2, 2]) { put(sd, 1, 1, hex('#e8701a')); put(sd, 1, 2, hex('#6d7484')); }
+    put(0, 0, 3, hex('#2c2a2a')); put(0, 0, 4, hex('#2c2a2a')); put(0, 1, 3, hex('#e6e3df')); });
+  const wing = sd => vxPart('bx_pombo_w' + sd, (b, put) => { for (let y = -4; y <= 0; y++) for (let z = -9; z <= 1; z++) { if (y === -4 && z > -3) continue; put(0, y, z, hex(z <= -8 ? '#2a2b30' : ((z === -3 || z === -5) && y >= -3) ? '#2a2b30' : y === 0 ? '#8c93a0' : '#9aa1ad')); } });
+  const tail = vxPart('bx_pombo_t', (b, put) => { b(-2, 2, 0, 0, -5, 0, hex('#8c93a0')); b(-2, 2, 0, 0, -6, -5, hex('#2a2b30')); });
+  const w = o.walk || 0, bob = Math.sin(w * 2) > 0 ? 1 : 0, fl = o.flap || 0;
+  return [[body, bxM(vxI, [0, 0, 0])], [head, bxM(vMM(vRx(-(o.peck || 0)), vRy(o.look || 0)), [0, 10.4, 5.4 + bob])],
+    [wing(1), bxM(vRz(-fl), [3.5, 7.4, 1.5])], [wing(-1), bxM(vRz(fl), [-3.5, 7.4, 1.5])], [tail, bxM(vRx(-0.12), [0, 6.6, -5.5])]];
+}
+function corujaParts(o) {
+  const SP = (x, y, z) => hn3(x, y, z) > 0.8 ? '#efe6d2' : hn3(z, x, y) < 0.3 ? '#6f5034' : '#8a6440';
+  const body = vxPart('bx_coruja_b', (b, put) => {
+    vxEll(put, 0, 8, 0, 3.6, 4.8, 3.2, (x, y, z) => hex(z >= 1.5 && y < 10 ? ((y % 2 === 0 && hn3(x, y, z) < 0.55) ? '#9c7448' : '#ebe0c6') : SP(x, y, z)));
+    for (const sd of [-1, 1]) { b(sd * 1, sd * 1, 0, 4, 0, 0, hex('#d3c8aa')); b(sd * 1, sd * 1, 0, 0, 1, 2, hex('#8a8170')); b(sd * 2, sd * 2, 0, 0, 1, 1, hex('#8a8170')); } });
+  const head = vxPart('bx_coruja_h', (b, put) => {
+    vxEll(put, 0, 1.8, 0, 3.4, 2.8, 3.0, (x, y, z) => hex(z >= 2 ? (y < 0.8 ? '#f2ede2' : y >= 2.6 && y <= 3.4 && Math.abs(x) >= 0.6 ? '#f6f1e6' : '#c9a878') : SP(x, y, z)));
+    for (const sd of [-1, 1]) { put(sd, 2, 3, hex('#141414')); put(sd * 2, 2, 3, hex('#f2d21a')); put(sd, 1, 3, hex('#f2d21a')); put(sd * 2, 1, 3, hex('#f2d21a')); }
+    put(0, 1, 3, hex('#c9c08a')); put(0, 0, 4, hex('#c9c08a')); });
+  const wing = sd => vxPart('bx_coruja_w' + sd, (b, put) => { for (let y = -6; y <= 0; y++) for (let z = -3; z <= 1; z++) if (!(y <= -5 && z > -1)) put(0, y, z, hex(SP(sd, y, z))); });
+  const mound = vxPart('bx_coruja_toca', (b, put) => { for (let x = -9; x <= 9; x++) for (let z = -9; z <= 9; z++) { const r = Math.hypot(x, z); if (r > 9) continue; const h = r < 3.2 ? -1 : Math.max(0, Math.round(2.2 - Math.abs(r - 5) * 0.7));
+      if (r < 3.2) put(x, 0, z, hex('#1d140d')); else for (let y = 0; y <= h; y++) put(x, y, z, hex(hn3(x, y, z) < 0.4 ? '#8d6b49' : '#a57f57')); } });
+  const bob = o.bob || 0;
+  return [[mound, bxM(vxI, [0, -1, -8])], [body, bxM(vxI, [0, bob, 0])], [head, bxM(vRy(o.look || 0), [0, 12.4 + bob * 1.2, 0])], [wing(1), bxM(vxI, [3.4, 10.6 + bob, -0.5])], [wing(-1), bxM(vxI, [-3.4, 10.6 + bob, -0.5])]];
+}
+function morcegoParts(o) {
+  const body = vxPart('bx_morcego_b', (b, put) => { vxEll(put, 0, 0, 0, 1.6, 1.6, 3, hex('#3b2e26'));
+    vxEll(put, 0, 0.3, 3.2, 1.4, 1.4, 1.5, hex('#4a3a30')); for (const sd of [-1, 1]) { put(sd, 2, 3, hex('#2a201a')); put(sd, 3, 3, hex('#2a201a')); put(sd, 1, 4, hex('#0c0c0c')); } put(0, 0, 5, hex('#5a463a')); });
+  const wing = sd => vxPart('bx_morcego_w' + sd, (b, put) => { for (let x = 0; x <= 14; x++) { const z0 = -2 - Math.round(x * 0.35) + (x > 9 ? x - 9 : 0), z1 = 1 - Math.round(x * 0.08);
+      for (let z = z0; z <= z1; z++) { const bone = z === z1 || (x % 5 === 4); put(sd * x, 0, z, hex(bone ? '#1f1712' : '#4b3a31')); } } });
+  const fl = o.flap || 0;
+  return [[body, bxM(vxI, [0, 0, 0])], [wing(1), bxM(vRz(-fl), [1.4, 0.3, 0.5])], [wing(-1), bxM(vRz(fl), [-1.4, 0.3, 0.5])]];
+}
+function sarueParts(o) {
+  const body = vxPart('bx_sarue_b', (b, put) => vxEll(put, 0, 6.4, 0, 3.6, 3.6, 6.5, (x, y, z) => { const n = hn3(x, y, z); return hex(y < 4 ? '#cfc8b8' : n < 0.38 ? '#ebe8e1' : n < 0.75 ? '#77726c' : '#4a4744'); }));
+  const head = vxPart('bx_sarue_h', (b, put) => {
+    vxEll(put, 0, 0, 1.4, 2.6, 2.4, 2.8, (x, y, z) => hex(x === 0 && y >= 1 && z <= 3 ? '#3a3634' : (Math.abs(x) >= 1 && y >= 0 && y <= 1 && z >= 1 && z <= 3) ? '#1a1716' : '#efece4'));
+    for (let z = 4; z <= 6; z++) { const r = z === 6 ? 0 : 1; b(-r, r, -1, z === 6 ? -1 : 0, z, z, hex('#ece6dc')); } put(0, -1, 7, hex('#e39aa4'));
+    for (const sd of [-1, 1]) { put(sd * 2, 1, 3, hex('#0d0d0d')); b(sd * 2, sd * 3, 2, 4, 0, 0, hex('#f0ece6')); put(sd * 2, 3, 0, hex('#e8c4c0')); } });
+  const leg = vxPart('bx_sarue_l', (b, put) => { b(-1, 0, -4, 0, -1, 0, hex('#1e1c1b')); b(-1, 0, -4, -4, 1, 1, hex('#e5b5b5')); });
+  const tail = vxPart('bx_sarue_t', (b, put) => { let x = 0, y = 0, z = 0, a = 0;
+    for (let i = 0; i < 18; i++) { const c = i < 3 ? '#77726c' : i < 9 ? '#2a2626' : '#eadcd4'; put(Math.round(x), Math.round(y), Math.round(z), hex(c)); if (i < 4) put(Math.round(x), Math.round(y) + 1, Math.round(z), hex(c));
+      a += i > 11 ? 0.42 : 0.04; z -= Math.cos(a); y -= Math.sin(a) * 0.55 - (i < 6 ? 0.05 : 0); x += i > 11 ? 0.15 : 0; } });
+  const w = o.walk || 0, sw = k => Math.sin(w + k) * 0.5;
+  return [[body, bxM(vxI, [0, 0, 0])], [head, bxM(vMM(vRx(o.sniff || 0), vRy(o.look || 0)), [0, 7.6, 6.6])], [tail, bxM(vRy(Math.sin(w * 0.5) * 0.2), [0, 6.4, -6.2])],
+    [leg, bxM(vRx(sw(0)), [2.2, 4.2, 3.6])], [leg, bxM(vRx(sw(Math.PI)), [-1.2, 4.2, 3.6])], [leg, bxM(vRx(sw(Math.PI)), [2.2, 4.2, -3.6])], [leg, bxM(vRx(sw(0)), [-1.2, 4.2, -3.6])]];
+}
+const BICHOS = { pombo: { s: 0.02, nome: 'pombo' }, pardal: { s: PASS.pardal.s, nome: 'pardal' }, canario: { s: PASS.canario.s, nome: 'canário-da-terra' }, bemtevi: { s: PASS.bemtevi.s, nome: 'bem-te-vi' },
+  coruja: { s: 0.016, nome: 'coruja-buraqueira' }, morcego: { s: 0.012, nome: 'morcego' }, sarue: { s: 0.02, nome: 'saruê' } };
+function bichoMesh(B, k, x, y, z, a, o) {
+  o = o || {}; const s = (o.sc || 1) * BICHOS[k].s;
+  const parts = k === 'pombo' ? pomboParts(o) : k === 'coruja' ? corujaParts(o) : k === 'morcego' ? morcegoParts(o) : k === 'sarue' ? sarueParts(o) : passaroParts(k, o);
+  bichoDraw(B, x, y, z, a, s, parts);
+}
+// prévia: ?previa=bichos coloca os bichos enfileirados num gramado, cada um com a sua animação
+const BICHO_SHOW = [];
+const PREV_BICHOS = /previa=bichos/.test(location.search);
+function bichosFrame(B, t) {
+  if (PREV_BICHOS && !BICHO_SHOW.length && SITIO_DATA && document.getElementById('lobby').style.display === 'none') {   // no gramado da Serrinha, enfileirados na frente do jogador
+    const cx = SITIO_C[0], cz = SITIO_C[1] - 28, ks = ['pombo', 'pardal', 'canario', 'bemtevi', 'coruja', 'morcego', 'sarue'];
+    ks.forEach((k, i) => BICHO_SHOW.push({ k, x: cx + (i - 3) * 1.4, z: cz, a: -Math.PI / 2, perch: k === 'bemtevi' ? 1.1 : 0 }));
+    player.x = cx; player.z = cz - 4.5; player.a = Math.PI / 2; cam.yaw = Math.atan2(-Math.cos(player.a), -Math.sin(player.a)); cam.dist = 6; cam.pitch = 0.35;
+  }
+  for (const o of BICHO_SHOW) {
+    const g = surfAt(o.x, o.z), k = o.k, st = {}, ph = t + o.x * 0.37;
+    if (k === 'pardal' || k === 'canario') { const c = ph % 3; st.hop = c < 0.3 ? Math.sin(c / 0.3 * Math.PI) * 3 : 0; st.peck = c > 1.2 && c < 1.8 ? 0.8 * Math.sin((c - 1.2) / 0.6 * Math.PI) : 0; st.look = c > 2 ? Math.sin(ph * 3) * 0.6 : 0; }
+    if (k === 'bemtevi') { st.look = Math.sin(ph * 0.9) * 0.9; st.flap = (ph % 5) < 0.4 ? 0.9 : 0; }
+    if (k === 'pombo') { st.walk = ph * 4; st.peck = (ph % 4) > 3.2 ? 0.9 : 0; }
+    if (k === 'coruja') { st.look = Math.max(-1.6, Math.min(1.6, Math.sin(ph * 0.5) * 2.2)); st.bob = (ph % 4) < 0.5 ? Math.abs(Math.sin((ph % 4) / 0.5 * Math.PI)) * 1.5 : 0; }
+    if (k === 'sarue') { st.walk = ph * 5; st.sniff = Math.sin(ph * 6) * 0.08; st.look = Math.sin(ph * 0.7) * 0.3; }
+    if (k === 'morcego') { st.flap = Math.sin(ph * 14) * 0.9; const r = 1.6, an = ph * 1.3; bichoMesh(B, k, o.x + Math.cos(an) * r, g + 1.6 + Math.sin(ph * 2) * 0.2, o.z + Math.sin(an) * r, an + Math.PI / 2, st); continue; }
+    const yb = o.perch ? g + o.perch : g;
+    if (o.perch) { const T = frame(o.x, g, o.z, 0); box(B, T, -0.04, 0.04, 0, o.perch, -0.04, 0.04, hex('#6d5236'), hex('#5a4330')); box(B, T, -0.18, 0.18, o.perch - 0.03, o.perch, -0.025, 0.025, hex('#6d5236'), hex('#5a4330')); }
+    bichoMesh(B, k, o.x, yb, o.z, o.a, st);
+  }
+}
+window.__bichos = { BICHO_SHOW, BICHOS };
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
 function emoteOf(p) {
@@ -7369,7 +7487,7 @@ function frame_() {
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
-  gate489Frame(dynB, dt); gate9Frame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt);
+  gate489Frame(dynB, dt); gate9Frame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000);
   beagleFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
@@ -7407,8 +7525,9 @@ function frame_() {
     eye[1] = Math.max(eye[1], groundAt(eye[0], eye[2]) + 1.5);
     if (up > 0) { const L = Math.hypot(tgt[0] - eye[0], tgt[1] - eye[1], tgt[2] - eye[2]); tgt = [eye[0] - Math.sin(cam.yaw) * cp * L, eye[1] - sp * L, eye[2] - Math.cos(cam.yaw) * cp * L]; }
   }
+  if (window.__camOv) { eye = window.__camOv.eye; tgt = window.__camOv.tgt; }   // câmera livre (prévias e testes)
   if (window.__net && window.__net.setCam) window.__net.setCam(eye, tgt);
-  const proj = persp(cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, cv.width / cv.height, cam.fp ? 0.3 : 1.0, 2600);
+  const proj = persp(cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, cv.width / cv.height, window.__camOv ? 0.03 : cam.fp ? 0.3 : 1.0, 2600);
   const VP = mul(proj, lookAt(eye, tgt, [0, 1, 0]));
   if (window.__vhsProj) window.__vhsProj(VP);
   if (window.__skyProj) window.__skyProj(VP);
