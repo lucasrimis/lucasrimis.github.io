@@ -3319,9 +3319,9 @@ function carMesh(B, T, col, o) {
   if (K.rails) for (const sd of [-1, 1]) box(B, T, p2[0] + 0.15, p1[0] - 0.1, p1[1], p1[1] + 0.06, sd * (cw - 0.12) - 0.03, sd * (cw - 0.12) + 0.03, dark, dark);   // rack do teto
   // ---- caçamba da picape
   if (K.bed) { const u0 = -L + 0.08, u1 = p3[0] - 0.08, yt = b1 + 0.22;
-    box(B, T, u0, u1, b1 - 0.02, b1, -W + 0.06, W - 0.06, hex('#2b2b2e'), dark);
+    box(B, T, u0 + 0.06, u1 - 0.06, b1 + 0.03, b1 + 0.05, -W + 0.06, W - 0.06, hex('#2b2b2e'), dark);   // assoalho um pouco acima do topo da carroceria (no mesmo plano, piscava)
     for (const sd of [-1, 1]) box(B, T, u0, u1, b1, yt, sd > 0 ? W - 0.06 : -W, sd > 0 ? W : -W + 0.06, col, col2);
-    box(B, T, u1 - 0.06, u1, b1, yt + 0.02, -W, W, col, col2); box(B, T, u0, u0 + 0.06, b1, yt, -W, W, col, col2);
+    box(B, T, u1 - 0.06, u1, b1, yt + 0.02, -W + 0.06, W - 0.06, col, col2); box(B, T, u0, u0 + 0.06, b1, yt - 0.01, -W + 0.06, W - 0.06, col, col2);   // frente e tampa entre as laterais (sem faces sobrepostas)
     box(B, T, -L + 0.06, -L + 0.08, b1 + 0.02, yt - 0.03, -0.3, 0.3, col3, col3); }
   // ---- frente: grade, faróis, para-choque, placa
   const F = (y0, y1, v0, v1, c, d = 0.02, fl) => box(B, T, L - 0.08, L - 0.08 + d, y0, y1, v0, v1, c, c, fl);
@@ -7933,7 +7933,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261205003406";
+  const BUILD = "v20261205010843";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
