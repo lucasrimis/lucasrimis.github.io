@@ -9,3 +9,5 @@ passos-chuva-v1.mp3 — passos no molhado ("100 CC0 SFX #2"), respingos de poça
 chuva-v1.mp3 — gravações de chuva em loop dos pacotes "40 CC0 water/splash/slime SFX" e "30 CC0 SFX loops" (OpenGameArt), licença CC0 1.0 (domínio público).
 
 canario-da-terra-v1.mp3 — canto do canário-da-terra (Sicalis flaveola), gravação enviada pelo Lucas (arquivo 122476); 5 frases recortadas, com filtro para tirar o ruído grave.
+
+coruja-buraqueira-v1.mp3 — chiado e chamado de alarme da coruja-buraqueira (Athene cunicularia), gravação enviada pelo Lucas (arquivo 44030); trecho com os chamados, com filtro para tirar o ruído grave.

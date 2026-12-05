@@ -6585,6 +6585,11 @@ function mkSteps(kind) {   // reserva sintética (macia) até as gravações car
     else { thud(d, sr, 0, kind === 'madeira' ? 180 : 200, 0.018, 0.9); thud(d, sr, toe, 240, 0.014, 0.5); }
   }));
 }
+function recPlay(buf, t, out, off, dur, vol) {   // toca um trecho de uma gravação (com entrada/saída suaves) e devolve a duração
+  const ac = AMB.ac, src = ac.createBufferSource(), g = ac.createGain(), d = Math.min(dur, buf.duration - off);
+  src.buffer = buf; src.playbackRate.value = 0.97 + Math.random() * 0.06; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + d - 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(g); g.connect(out); src.start(t, off, d + 0.02); return d;
+}
 function loadSprite(url, n, done) {   // um arquivo com vários sons separados por silêncio → lista de buffers
   fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {
     const d = buf.getChannelData(0), sr = buf.sampleRate, seg = []; let st = -1, quiet = 0;
@@ -6653,6 +6658,7 @@ function ambInit() {
   AMB.rainG = ac.createGain(); AMB.rainG.gain.value = 0; AMB.rainF = ac.createBiquadFilter(); AMB.rainF.type = 'lowpass'; AMB.rainF.frequency.value = 9000; AMB.rainF.Q.value = 0.5;
   AMB.rainG.connect(AMB.rainF); AMB.rainF.connect(AMB.bus); AMB.rainP = [];
   loadSprite('sons/chuva-v1.mp3', 2, B => { AMB.rainBufs = B; });
+  fetch('sons/coruja-buraqueira-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.owlBuf = buf; }).catch(() => {});   // coruja-buraqueira real: chiado + "quic-quic" de alarme
   fetch('sons/canario-da-terra-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {   // canto real do canário-da-terra: 5 frases
     const d = buf.getChannelData(0), sr = buf.sampleRate;
     AMB.canBufs = [[0.0, 4.7], [5.1, 4.45], [9.95, 2.5], [12.85, 3.2], [16.45, 1.7]].map(([o, l]) => { const a = Math.floor(o * sr), n = Math.min(d.length - a, Math.floor((l + 0.08) * sr)), x = AMB.ac.createBuffer(1, n, sr); x.getChannelData(0).set(d.subarray(a, a + n)); return x; });
@@ -6752,10 +6758,12 @@ const BIRDS = {
       tt += 0.04 + Math.random() * 0.08; }
     return tt - t;
   },
-  buraqueira(t, out) {   // coruja-buraqueira: "cu-cuuu" macio
+  buraqueira(t, out) {   // coruja-buraqueira: gravação real (o chiado, alguns "quic" ou os dois); sem ela, "cu-cuuu" sintetizado
+    if (AMB.owlBuf) { const [o, d] = [[0.05, 0.6], [0.67, 0.75], [0.05, 1.45]][Math.floor(Math.random() * 3)]; return recPlay(AMB.owlBuf, t, out, o, d, 0.95); }
     tone(t, 0.16, [520, 560], 0.45, out, { at: 0.03 }); tone(t + 0.28, 0.42, [560, 600, 500], 0.5, out, { at: 0.05, hold: 0.5 }); return 0.75;
   },
-  buraqueiraAlarme(t, out) {   // alarme: "quic-quic-quic" agitado
+  buraqueiraAlarme(t, out) {   // alarme quando foge: "quic-quic-quic" agitado (gravação real)
+    if (AMB.owlBuf) return recPlay(AMB.owlBuf, t, out, 0.67, 2.2 + Math.random() * 1.2, 1);
     for (let i = 0; i < 5; i++) tone(t + i * 0.13, 0.07, [1700, 1450], 0.35, out, { type: 'sawtooth', at: 0.004, fm: [260, 300] }); return 0.7;
   },
   morcego(t, out) {   // morcego: chiadinhos agudos bem baixinhos
