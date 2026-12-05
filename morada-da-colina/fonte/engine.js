@@ -6653,6 +6653,10 @@ function ambInit() {
   AMB.rainG = ac.createGain(); AMB.rainG.gain.value = 0; AMB.rainF = ac.createBiquadFilter(); AMB.rainF.type = 'lowpass'; AMB.rainF.frequency.value = 9000; AMB.rainF.Q.value = 0.5;
   AMB.rainG.connect(AMB.rainF); AMB.rainF.connect(AMB.bus); AMB.rainP = [];
   loadSprite('sons/chuva-v1.mp3', 2, B => { AMB.rainBufs = B; });
+  fetch('sons/canario-da-terra-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {   // canto real do canário-da-terra: 5 frases
+    const d = buf.getChannelData(0), sr = buf.sampleRate;
+    AMB.canBufs = [[0.0, 4.7], [5.1, 4.45], [9.95, 2.5], [12.85, 3.2], [16.45, 1.7]].map(([o, l]) => { const a = Math.floor(o * sr), n = Math.min(d.length - a, Math.floor((l + 0.08) * sr)), x = AMB.ac.createBuffer(1, n, sr); x.getChannelData(0).set(d.subarray(a, a + n)); return x; });
+  }).catch(() => {});
   // bicicleta do jogador
   AMB.tire = loop(AMB.brown, 'bandpass', 500, 0.6); AMB.tireHi = loop(AMB.noise, 'bandpass', 1800, 0.7); AMB.chain = loop(AMB.noise, 'bandpass', 2300, 1.4); AMB.bwind = loop(AMB.brown, 'lowpass', 350);
   AMB.bikeF = ac.createBiquadFilter(); AMB.bikeF.type = 'lowpass'; AMB.bikeF.frequency.value = 6000; AMB.bikeF.Q.value = 0.5; AMB.bikeF.connect(AMB.bus);
@@ -6737,7 +6741,9 @@ const BIRDS = {
     tone(t + 0.5, 0.6, [f * 0.92, f * 1.08, f * 1.0, f * 0.85], 0.55, out, { at: 0.08, fm: [30, 30], h2: 0.25, hold: 0.5 });
     return 1.2;
   },
-  canario(t, out) {   // canário-da-terra: frases curtas e variadas, com trinados "tsi-tsi-tsi" e notas que descem
+  canario(t, out) {   // canário-da-terra: gravação real (uma das frases, sorteada); sem ela, frases sintetizadas com trinados
+    if (AMB.canBufs && AMB.canBufs.length) { const buf = AMB.canBufs[Math.floor(Math.random() * AMB.canBufs.length)], src = AMB.ac.createBufferSource(), g = AMB.ac.createGain();
+      src.buffer = buf; src.playbackRate.value = 0.97 + Math.random() * 0.06; g.gain.value = 0.9; src.connect(g); g.connect(out); src.start(t); return buf.duration; }
     let tt = t; const n = 3 + Math.floor(Math.random() * 4);
     for (let i = 0; i < n; i++) { const r = Math.random(), f = 3200 + Math.random() * 1800;
       if (r < 0.4) { const k = 3 + Math.floor(Math.random() * 4); for (let j = 0; j < k; j++) { tone(tt, 0.05, [f * 1.1, f * 0.9], 0.3, out, { at: 0.004, h2: 0.1 }); tt += 0.075; } }

@@ -7,3 +7,5 @@ bike-v1.mp3 — pneu de bicicleta em paralelepípedo molhado, gerado no ElevenLa
 passos-chuva-v1.mp3 — passos no molhado ("100 CC0 SFX #2"), respingos de poça ("100 CC0 SFX") e lama ("25 CC0 mud SFX"), todos do OpenGameArt, licença CC0 1.0 (domínio público).
 
 chuva-v1.mp3 — gravações de chuva em loop dos pacotes "40 CC0 water/splash/slime SFX" e "30 CC0 SFX loops" (OpenGameArt), licença CC0 1.0 (domínio público).
+
+canario-da-terra-v1.mp3 — canto do canário-da-terra (Sicalis flaveola), gravação enviada pelo Lucas (arquivo 122476); 5 frases recortadas, com filtro para tirar o ruído grave.
