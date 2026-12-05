@@ -3758,7 +3758,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
   }
-  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0)), p.z, p.a), PSC);
+  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxDraw(B, T, out);
 }
 // ================= Lucas / Rimis: musculoso, sem camisa, short e chinelo; cabeça raspada, bigodão, barba rala, brinco, tatuagens =================
@@ -3858,7 +3858,7 @@ function rigVox(B, p, Pt, shX) {
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
   }
-  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0)), p.z, p.a), PSC);
+  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxDraw(B, T, out);
 }
 
@@ -3977,7 +3977,7 @@ function buildPlayer(B, p, look) {
   if (p.car) bikeMesh(B, p, look);   // de bicicleta: desenha a bike e o personagem pedalando
   const sk = charOf(p), SKN = sk === 'miguel' ? hex('#c99878') : sk === 'kiko' ? hex('#d6a17c') : sk === 'carlos' ? hex('#d9a684') : sk === 'manoel' ? hex('#d8ab92') : sk === 'biblia' ? hex('#b98563') : sk === 'lucas' ? hex('#cf9c78') : sk === 'camila' ? hex('#d9a587') : SKIN;
   if (p === player || Math.hypot(p.x - player.x, p.z - player.z) < 45) { buildPlayerVox(B, p, look, sk, SKN); return; }   // perto: modelo detalhado; longe: o simples
-  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.75 * PSC : floorAt(p.x, p.z) + 0.02 + (p.jy || 0) + (p.climbY || 0), p.z, p.a), PSC);
+  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.75 * PSC : floorAt(p.x, p.z) + 0.02 + (p.jy || 0) + (p.climbY || 0) + (p.by || 0), p.z, p.a), PSC);
   const sw = p.sit ? 0 : Math.sin(p.walk) * 0.7 * Math.min(1, p.speed / 3);
   const bob = Math.abs(Math.cos(p.walk)) * 0.06 * Math.min(1, p.speed / 3);
   const Tb = { o: [T.o[0], T.o[1] + bob, T.o[2]], ax: T.ax, ay: T.ay, az: T.az };
@@ -5974,7 +5974,7 @@ function step(dt) {
   const jl = joy.id !== null ? Math.min(1, Math.hypot(joy.dx, joy.dy)) : 0;
   const run = keys.ShiftLeft || keys.ShiftRight || jl > 0.82;
   player.running = run && (jl > 0.05 || ix || iy);
-  if (player.onBus) { ix = iy = 0; }
+  if (player.onBus || player.busAnim) { ix = iy = 0; }
   if (player.sit) {   // sentado no banco: mexer levanta
     if (ix || iy || jl > 0.3 || player.car) { player.x = player.sit.sx; player.z = player.sit.sz; const dm = player.sit.dama; player.sit = null; if (dm) damaStand(); }
     else { player.x = player.sit.x; player.z = player.sit.z; player.a = player.sit.a; player.speed = 0; ix = iy = 0; }
@@ -6746,18 +6746,85 @@ function bolaFrame(B, dt) {
 // nos pontos do bairro: "Ir para a Serrinha" — o ônibus chega, você embarca, ele sai pelas ruas (câmera acompanhando), escurece
 // e você chega pela estradinha de terra no ponto em frente ao sítio. No ponto da Serrinha: "Voltar para o bairro" (o caminho inverso)
 const BUS = { trip: null, near: null };
-function busMesh(B, x, z, a, sign) {   // ônibus urbano (11 m): branco com faixas azul e laranja, janelas escuras, letreiro
-  const y = floorAt(x, z), T = frame(x, y, z, a), WHt = hex('#f1f1ec'), WH2 = hex('#dcdcd5'), BL = hex('#2b5fa8'), OR = hex('#e8822a'), GL = hex('#22313f'), TY = hex('#161616'), L = 5.5, Wd = 1.25;
-  box(B, T, -L, L, 0.35, 3.0, -Wd, Wd, WHt, WH2);
-  box(B, T, -L + 0.02, L - 0.02, 0.55, 0.9, -Wd - 0.01, Wd + 0.01, BL, BL); box(B, T, -L + 0.02, L - 0.02, 0.9, 1.02, -Wd - 0.01, Wd + 0.01, OR, OR);
-  box(B, T, -L + 0.8, L - 1.6, 1.35, 2.45, -Wd - 0.02, Wd + 0.02, GL, GL);                                  // janelas dos lados
-  box(B, T, L - 0.02, L + 0.02, 1.2, 2.6, -Wd + 0.15, Wd - 0.15, GL, GL); box(B, T, -L - 0.02, -L + 0.02, 1.5, 2.5, -Wd + 0.2, Wd - 0.2, GL, GL);   // para-brisa e vidro de trás
-  box(B, T, L - 1.5, L - 0.5, 0.4, 2.6, Wd - 0.01, Wd + 0.03, hex('#3a4a58'), hex('#3a4a58'));            // porta (lado direito, o da calçada)
-  box(B, T, L + 0.01, L + 0.05, 2.62, 2.92, -0.9, 0.9, hex('#101010'), hex('#101010'));                   // letreiro
+// medidas do ônibus (u: para a frente, v: para a direita = lado da calçada e das portas, y: altura)
+const BUSG = { L: 6.0, W: 1.27, Y0: 0.36, FA: 3.55, RA: -3.15, WR: 0.52, AR: 0.68, D1: [4.35, 5.5], D2: [-0.95, 0.3], DT: 2.7, S1: 0.4, S2: 0.68, FLR: 0.96 };
+function busMesh(B, x, z, a, sign, st) {   // ônibus urbano (12 m), piso alto, porta da frente para embarcar e porta do meio para descer
+  st = st || {};
+  const G = BUSG, L = G.L, W = G.W, Y0 = G.Y0, YB = 1.2, YT = 2.66, YR = 3.08, y = floorAt(x, z), T = frame(x, y, z, a);
+  const WH = hex('#f3f3ee'), WH2 = hex('#dadbd4'), BL = hex('#1d5aa6'), BL2 = hex('#174a8a'), OR = hex('#f08a24'), GL = hex('#1b2833'), GL2 = hex('#33495a'), TY = hex('#151515'), TY2 = hex('#222222'),
+    RIM = hex('#c8ccd1'), RIM2 = hex('#9ea3a9'), DK = hex('#2a2c2f'), IN = hex('#cfd2cc'), FLc = hex('#4c5257'), SEAT = hex('#2b4d86'), POLE = hex('#f2c230'), RED = hex('#d1261e'), AMB = hex('#ffa21f');
+  // corta [u0,u1] tirando os buracos (caixas de roda e portas)
+  const cut = (u0, u1, holes) => { let segs = [[u0, u1]]; for (const [h0, h1] of holes) { const nx = []; for (const [s0, s1] of segs) { if (h1 <= s0 || h0 >= s1) { nx.push([s0, s1]); continue; } if (h0 > s0) nx.push([s0, h0]); if (h1 < s1) nx.push([h1, s1]); } segs = nx; } return segs.filter(s => s[1] - s[0] > 0.01); };
+  const arches = [[G.FA - G.AR, G.FA + G.AR], [G.RA - G.AR, G.RA + G.AR]], doors = [G.D1, G.D2];
+  // ---- casca: núcleo sólido entre as portas, piso/teto/parede esquerda nas portas (dá para ver o interior pela porta aberta)
+  for (const [u0, u1] of cut(-L, L, doors)) {
+    for (const [s0, s1] of cut(u0, u1, arches)) box(B, T, s0, s1, Y0, YB, -W, W, WH, WH2);
+    for (const [h0, h1] of arches) { const s0 = Math.max(u0, h0), s1 = Math.min(u1, h1); if (s1 > s0) { box(B, T, s0, s1, 1.12, YB, -W, W, WH, WH2); box(B, T, s0, s1, Y0, 1.12, -W + 0.34, W - 0.34, DK, DK); } }   // em cima da roda + caixa escura por dentro
+    box(B, T, u0, u1, YB, YR, -W, W, WH, IN);
+  }
+  for (const [d0, d1] of doors) {
+    box(B, T, d0, d1, Y0, G.FLR, -W, W - 0.72, FLc, IN);                    // piso do salão
+    box(B, T, d0, d1, Y0, G.S2, W - 0.72, W - 0.36, FLc, IN);               // degrau de cima
+    box(B, T, d0, d1, 0.2, G.S1, W - 0.36, W - 0.04, FLc, IN);              // degrau de baixo
+    box(B, T, d0, d1, G.FLR, YR, -W, -W + 0.07, IN, IN);                     // parede do lado esquerdo (por dentro)
+    box(B, T, d0, d1, G.DT, YR, -W + 0.07, W, IN, WH);                       // em cima da porta e teto
+    box(B, T, d0, d1, 2.6, G.DT, -W + 0.07, W - 0.05, hex('#e9ebe6'), IN);  // forro
+    const pu = (d0 + d1) / 2; box(B, T, pu - 0.025, pu + 0.025, G.S2, G.DT, W - 0.42, W - 0.37, POLE, POLE);   // balaústre amarelo no meio da porta
+    for (const pu2 of [d0 + 0.05, d1 - 0.05]) box(B, T, pu2 - 0.02, pu2 + 0.02, 0.9, 1.9, W - 0.2, W - 0.16, POLE, POLE);   // corrimãos dos lados
+  }
+  { const [d0, d1] = G.D1;   // motorista (à esquerda da porta da frente) e catraca
+    box(B, T, d0 + 0.35, d1 - 0.15, G.FLR, G.FLR + 0.45, -W + 0.15, -W + 0.7, DK, DK); box(B, T, d0 + 0.3, d0 + 0.42, G.FLR + 0.45, G.FLR + 1.15, -W + 0.15, -W + 0.7, DK, DK);
+    box(B, T, d1 - 0.12, d1, G.FLR, G.FLR + 0.95, -W + 0.07, -W + 0.95, hex('#3a3d42'), DK);   // painel
+    box(B, T, d0 + 0.05, d0 + 0.35, G.FLR, G.FLR + 0.95, -0.25, 0.1, hex('#9aa0a6'), hex('#7b8187'));   // catraca
+    for (const k of [0, 2.1, 4.2]) { const c = Math.cos(k), s = Math.sin(k); box(B, T, d0 + 0.2, d0 + 0.24, G.FLR + 0.9 + s * 0.02, G.FLR + 0.94 + s * 0.02, 0.1 + c * 0.02, 0.1 + c * 0.02 + 0.42, hex('#c9ced3'), hex('#c9ced3')); } }
+  { const [d0, d1] = G.D2; for (const u of [d0 + 0.15, d0 + 0.75]) { box(B, T, u, u + 0.45, G.FLR, G.FLR + 0.45, -W + 0.12, -W + 0.92, SEAT, SEAT); box(B, T, u, u + 0.08, G.FLR + 0.45, G.FLR + 1.15, -W + 0.12, -W + 0.92, SEAT, SEAT); } }   // bancos azuis
+  // ---- teto: borda arredondada e o ar-condicionado
+  box(B, T, -L + 0.05, L - 0.05, YR, YR + 0.06, -W + 0.1, W - 0.1, WH, WH2); box(B, T, -1.6, 1.4, YR + 0.06, YR + 0.3, -0.85, 0.85, hex('#e4e5e0'), hex('#c4c6c0'));
+  for (const u of [-1.3, -0.5, 0.3, 1.1]) box(B, T, u - 0.28, u + 0.28, YR + 0.3, YR + 0.31, -0.6, 0.6, hex('#8e9399'), hex('#8e9399'));
+  // ---- lados: faixas da pintura e janelas com colunas
+  const side = (u0, u1, y0, y1, c, holes, sds, out = 0.012) => { for (const sd of sds) for (const [s0, s1] of cut(u0, u1, holes)) box(B, T, s0, s1, y0, y1, sd > 0 ? W : -W - out, sd > 0 ? W + out : -W, c, c); };
+  side(-L + 0.02, L - 0.02, 0.55, 0.98, BL, [...arches, ...doors], [1]); side(-L + 0.02, L - 0.02, 0.55, 0.98, BL, arches, [-1]);
+  side(-L + 0.02, L - 0.02, 0.98, 1.08, OR, [...arches, ...doors], [1]); side(-L + 0.02, L - 0.02, 0.98, 1.08, OR, arches, [-1]);
+  side(-L + 0.02, L - 0.02, YT + 0.08, YT + 0.2, BL, doors, [1]); side(-L + 0.02, L - 0.02, YT + 0.08, YT + 0.2, BL, [], [-1]);
+  const panes = (sd, u0, u1) => { const n = Math.max(1, Math.round((u1 - u0) / 1.45)), w = (u1 - u0) / n;
+    for (let i = 0; i < n; i++) { const a0 = u0 + i * w + 0.06, a1 = u0 + (i + 1) * w - 0.06; side(a0, a1, 1.3, YT - 0.02, GL, [], [sd], 0.02); side(a0 + 0.08, a1 - 0.3, YT - 0.42, YT - 0.1, GL2, [], [sd], 0.024); side(a0, a1, 1.86, 1.9, hex('#11181f'), [], [sd], 0.026); } };   // vidro, reflexo e a divisória da janela de correr
+  for (const [u0, u1] of cut(-L + 0.35, L - 0.25, doors)) panes(1, u0, u1);
+  panes(-1, -L + 0.35, G.FA - 0.2); panes(-1, G.FA - 0.2 + 0.1, L - 0.25);
+  // ---- frente: para-brisa em duas partes, letreiro, faróis, para-choque, retrovisores
+  const fr = (y0, y1, v0, v1, c, d = 0.02, fl) => box(B, T, L, L + d, y0, y1, v0, v1, c, c, fl);
+  fr(1.18, 2.74, -W + 0.1, -0.03, GL, 0.025); fr(1.18, 2.74, 0.03, W - 0.1, GL, 0.025); fr(2.2, 2.7, -W + 0.2, -0.4, GL2, 0.03); fr(2.2, 2.7, 0.15, W - 0.5, GL2, 0.03);
+  box(B, T, L + 0.02, L + 0.05, 1.22, 1.26, -0.9, -0.1, DK, DK); box(B, T, L + 0.02, L + 0.05, 1.22, 1.26, 0.1, 0.9, DK, DK);   // limpadores
+  fr(2.77, 3.04, -W + 0.12, W - 0.12, hex('#0d0d0d'), 0.03);
   if (sign) { const px = 0.045, n = sign.length, u0 = -n * 4 * px / 2; for (let i = 0; i < n; i++) { const g = FONT5[sign[i]]; if (!g) continue;
-      for (let q = 0; q < 15; q++) if (g[q] === '1') { const c = u0 + (i * 4 + q % 3) * px, yy = 2.86 - Math.floor(q / 3) * px; B.quad(P(T, L + 0.06, yy - px * 0.9, -c), P(T, L + 0.06, yy - px * 0.9, -c - px * 0.9), P(T, L + 0.06, yy, -c - px * 0.9), P(T, L + 0.06, yy, -c), N(T, 1, 0, 0), hex('#ffb13b'), F_GLOW); } } }
-  for (const [u, sd] of [[L - 1.9, -1], [L - 1.9, 1], [-L + 2.2, -1], [-L + 2.2, 1]]) box(B, T, u - 0.5, u + 0.5, 0, 1.0, sd * Wd - 0.18, sd * Wd + 0.18, TY, TY);   // rodas
-  for (const sd of [-0.85, 0.85]) box(B, T, L, L + 0.03, 0.75, 0.95, sd - 0.18, sd + 0.18, hex('#fff6cc'), hex('#fff6cc'), F_GLOW);   // faróis
+      for (let q = 0; q < 15; q++) if (g[q] === '1') { const c = u0 + (i * 4 + q % 3) * px, yy = 2.98 - Math.floor(q / 3) * px; B.quad(P(T, L + 0.035, yy - px * 0.9, -c), P(T, L + 0.035, yy - px * 0.9, -c - px * 0.9), P(T, L + 0.035, yy, -c - px * 0.9), P(T, L + 0.035, yy, -c), N(T, 1, 0, 0), hex('#ffb13b'), F_GLOW); } } }
+  fr(Y0, 0.66, -W - 0.02, W + 0.02, DK, 0.1); fr(0.44, 0.6, -0.28, 0.28, hex('#f4f4f0'), 0.12);   // para-choque e placa
+  fr(0.72, 1.1, -0.55, 0.55, hex('#3b3f44'), 0.03); for (let k = 0; k < 4; k++) fr(0.76 + k * 0.085, 0.79 + k * 0.085, -0.5, 0.5, hex('#24272b'), 0.04);   // grade
+  for (const sd of [-1, 1]) { const v = sd * 0.92; fr(0.74, 0.92, v - 0.25, v + 0.25, hex('#2b2f33'), 0.03); fr(0.77, 0.89, v - 0.22, v - 0.02, hex('#fff6cc'), 0.04, F_GLOW); fr(0.77, 0.89, v + 0.02, v + 0.22, hex('#fff6cc'), 0.04, F_GLOW);
+    const on = st.blink && sd > 0 && Math.floor(performance.now() / 380) % 2 === 0; fr(0.94, 1.02, v - 0.22, v + 0.22, on ? AMB : hex('#b26a12'), 0.035, on ? F_GLOW : 0);
+    const ms = sd * (W + 0.32); box(B, T, L - 0.1, L + 0.42, 2.58, 2.63, Math.min(sd * W, ms), Math.max(sd * W, ms), DK, DK); box(B, T, L + 0.36, L + 0.44, 2.0, 2.6, ms - 0.04, ms + 0.04, DK, DK); box(B, T, L + 0.3, L + 0.42, 1.72, 2.15, ms - 0.13, ms + 0.13, hex('#1f2124'), hex('#1f2124')); }   // retrovisores
+  // ---- traseira: vidro, lanternas, grade do motor, para-choque
+  const bk = (y0, y1, v0, v1, c, d = 0.02, fl) => box(B, T, -L - d, -L, y0, y1, v0, v1, c, c, fl);
+  bk(1.75, 2.65, -W + 0.2, W - 0.2, GL, 0.02); bk(2.82, 3.0, -0.5, 0.5, hex('#0d0d0d'), 0.02);
+  bk(0.62, 1.32, -0.85, 0.85, hex('#3b3f44'), 0.02); for (let k = 0; k < 6; k++) bk(0.68 + k * 0.1, 0.72 + k * 0.1, -0.8, 0.8, hex('#1e2124'), 0.03);
+  bk(Y0, 0.6, -W - 0.02, W + 0.02, DK, 0.08); bk(0.4, 0.55, -0.28, 0.28, hex('#f4f4f0'), 0.1);
+  for (const sd of [-1, 1]) { const v = sd * (W - 0.16); bk(0.7, 1.55, v - 0.1, v + 0.1, st.brake ? hex('#ff3b2f') : RED, 0.04, st.brake ? F_GLOW : 0); const on = st.blink && sd > 0 && Math.floor(performance.now() / 380) % 2 === 0; bk(1.58, 1.75, v - 0.1, v + 0.1, on ? AMB : hex('#b26a12'), 0.04, on ? F_GLOW : 0); }
+  // ---- portas de vidro (duas folhas cada, abrem para fora)
+  const door = (d, k) => { const [d0, d1] = d, w = (d1 - d0) / 2, th = k * 1.45;
+    for (const [hu, dir] of [[d0, 1], [d1, -1]]) { const c = Math.cos(th), s = Math.sin(th), ax = [T.ax[0] * c * dir + T.az[0] * s, 0, T.ax[2] * c * dir + T.az[2] * s], az = [-ax[2], 0, ax[0]];
+      const Tl = { o: P(T, hu, 0, W + 0.02), ax, ay: [0, 1, 0], az };
+      box(B, Tl, 0, w, 0.42, G.DT - 0.04, -0.025, 0.025, DK, DK); box(B, Tl, 0.06, w - 0.06, 0.55, G.DT - 0.12, -0.032, 0.032, GL, GL); box(B, Tl, 0.06, w - 0.06, 1.3, 1.36, -0.036, 0.036, DK, DK); } };
+  door(G.D1, st.door1 || 0); door(G.D2, st.door2 || 0);
+  // ---- rodas: pneu octogonal, aro prateado e parafusos (giram)
+  const wr = st.wr || 0;
+  for (const [u, dbl] of [[G.FA, 0], [G.RA, 1]]) for (const sd of [-1, 1]) {
+    const v = sd * (W - 0.2), c = Math.cos(wr), s = Math.sin(wr), o = P(T, u, G.WR, v), th = dbl ? 0.2 : 0.15;
+    for (let k = 0; k < 4; k++) { const a2 = wr + k * Math.PI / 4, c2 = Math.cos(a2), s2 = Math.sin(a2), Tw = { o, ax: [T.ax[0] * c2 + 0 * s2, s2, T.ax[2] * c2], ay: [-T.ax[0] * s2, c2, -T.ax[2] * s2], az: T.az };
+      box(B, Tw, -G.WR, G.WR, -G.WR * 0.414, G.WR * 0.414, -th, th, TY, TY2);
+      box(B, Tw, -0.31, 0.31, -0.31 * 0.414, 0.31 * 0.414, sd > 0 ? th : -th - 0.015, sd > 0 ? th + 0.015 : -th, RIM, RIM2); }
+    const Tw = { o, ax: [T.ax[0] * c, s, T.ax[2] * c], ay: [-T.ax[0] * s, c, -T.ax[2] * s], az: T.az };
+    box(B, Tw, -0.09, 0.09, -0.09, 0.09, sd > 0 ? th : -th - 0.04, sd > 0 ? th + 0.04 : -th, hex('#7c8288'), hex('#6a7076'));   // cubo
+    for (let k = 0; k < 8; k++) { const q = k * Math.PI / 4, cu = Math.cos(q) * 0.17, cy = Math.sin(q) * 0.17; box(B, Tw, cu - 0.025, cu + 0.025, cy - 0.025, cy + 0.025, sd > 0 ? th : -th - 0.03, sd > 0 ? th + 0.03 : -th, hex('#5d6268'), hex('#5d6268')); }   // parafusos
+  }
 }
 function busPath(pts) { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] }; }
 function busAt(P_, s) { const { pts, cum } = P_; s = Math.max(0, Math.min(P_.len, s)); let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
@@ -6828,6 +6895,39 @@ function tripAnim(dir, done) {
   tick();
 }
 function busFade(on, txt) { const f = document.getElementById('busFade'); if (!f) return; if (txt !== undefined) f.querySelector('b').textContent = txt; f.style.opacity = on ? '1' : '0'; f.style.pointerEvents = on ? 'auto' : 'none'; }
+// subir/descer do ônibus: caminho do personagem (anda até a porta, vira, sobe os dois degraus e entra; ou o contrário pela porta do meio)
+function busBoardAnim(q, arrive) {
+  const G = BUSG, a = q[2], ax = [Math.cos(a), Math.sin(a)], az = [-Math.sin(a), Math.cos(a)], d = arrive ? G.D2 : G.D1, um = (d[0] + d[1]) / 2;
+  const W = (u, v) => [q[0] + ax[0] * u + az[0] * v, q[1] + ax[1] * u + az[1] * v];
+  const out = W(um, G.W + 0.6), s1 = W(um, G.W - 0.2), s2 = W(um, G.W - 0.54), fl = W(um, G.W - 0.95), deep = W(um - (arrive ? -0.5 : 0.55), G.W - 1.45), aIn = a - Math.PI / 2, aOut = a + Math.PI / 2;
+  const segs = [];
+  const walk = (p0, p1, y0, y1, dur, sp, fa) => segs.push({ p0, p1, y0, y1, dur, sp, fa });
+  if (!arrive) {
+    const S = [player.x, player.z], dd = Math.hypot(out[0] - S[0], out[1] - S[1]);
+    walk(S, S, 0, 0, 0.35, 0, null);                                   // espera a porta abrir
+    if (dd > 0.05) walk(S, out, 0, 0, Math.max(0.3, dd / 2.1), 4.2, null);   // anda até a porta
+    walk(out, out, 0, 0, 0.25, 0, aIn);                                // vira para a porta
+    walk(out, s1, 0, G.S1, 0.42, 2.2, aIn, 1); walk(s1, s2, G.S1, G.S2, 0.42, 2.2, aIn, 1); walk(s2, fl, G.S2, G.FLR, 0.42, 2.2, aIn, 1);   // degraus
+    walk(fl, deep, G.FLR, G.FLR, 0.45, 2.6, null);                     // entra e vai para o corredor
+    return { segs, t0: 0, dur: segs.reduce((t, g) => t + g.dur, 0) };
+  }
+  let E = W(um, 2.3); if (!freeAt(E[0], E[1], 0.35)) E = W(um, 2.0);
+  walk(deep, fl, G.FLR, G.FLR, 0.4, 2.6, null);                        // vem do corredor
+  walk(fl, fl, G.FLR, G.FLR, 0.2, 0, aOut);
+  walk(fl, s2, G.FLR, G.S2, 0.42, 2.2, aOut); walk(s2, s1, G.S2, G.S1, 0.42, 2.2, aOut); walk(s1, out, G.S1, 0, 0.42, 2.2, aOut);   // desce os degraus
+  walk(out, E, 0, 0, 0.55, 3.0, aOut);                                 // sai da frente da porta
+  return { segs, t0: 0.6, dur: segs.reduce((t, g) => t + g.dur, 0) };
+}
+function busAnimAt(segs, t) {
+  if (t < 0) return null; let g = segs[segs.length - 1], f = 1;
+  for (const s of segs) { if (t <= s.dur) { g = s; f = s.dur ? t / s.dur : 1; break; } t -= s.dur; }
+  const x = g.p0[0] + (g.p1[0] - g.p0[0]) * f, z = g.p0[1] + (g.p1[1] - g.p0[1]) * f, dx = g.p1[0] - g.p0[0], dz = g.p1[1] - g.p0[1];
+  let a = g.fa != null ? g.fa : Math.hypot(dx, dz) > 0.01 ? Math.atan2(dz, dx) : player.a;
+  if (g.fa != null && g.sp === 0) { let da = g.fa - player.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; a = player.a + da * Math.min(1, f * 1.6 + 0.15); }
+  // degrau: o pé sobe/desce rápido no começo do passo e o corpo dá um impulsinho
+  const k = Math.min(1, f * 1.7), e = k * k * (3 - 2 * k), y = g.y0 + (g.y1 - g.y0) * e + (g.y1 !== g.y0 ? Math.sin(Math.min(1, f * 1.7) * Math.PI) * 0.06 : 0);
+  return { x, z, y, a, sp: f < 1 ? g.sp : 0 };
+}
 function busFrame(B, dt) {
   const btn = document.getElementById('btnBus'), Tr = BUS.trip;
   // botão no ponto
@@ -6838,9 +6938,23 @@ function busFrame(B, dt) {
   Tr.t += dt; const P_ = Tr.P, skip = document.getElementById('busSkip');
   const drive = (target, vmax, acc) => { const rem = target - Tr.s, v = Math.min(vmax, Math.sqrt(Math.max(0, 2 * acc * Math.max(0, rem))) + 0.3, (Tr.v || 0) + acc * dt * 1.6); Tr.v = Math.max(0, Math.min(v, rem / Math.max(dt, 1e-3))); Tr.s += Tr.v * dt; return rem - Tr.v * dt < 0.05; };
   if (Tr.ph === 'vem') { if (drive(P_.stop, 11, 2.5)) { Tr.ph = 'para'; Tr.t = 0; Tr.v = 0; } }
-  else if (Tr.ph === 'para') {   // porta aberta: embarca (ida) ou desembarca (chegada)
-    if (Tr.t > 0.9 && !Tr.board) { Tr.board = true; if (Tr.arrive) { player.onBus = false; const q = busAt(P_, P_.stop), a = q[2] + Math.PI / 2; player.x = q[0] + Math.cos(a) * 2.0; player.z = q[1] + Math.sin(a) * 2.0; player.a = a; cam.dist = Tr.camDist; } else { player.onBus = true; cam.dist = Math.max(cam.dist, 16); } }
-    if (Tr.t > 1.8) { Tr.ph = 'vai'; Tr.t = 0; if (!Tr.arrive && skip) skip.style.display = ''; } }
+  else if (Tr.ph === 'para') {   // parado no ponto: abre a porta, o personagem sobe (porta da frente) ou desce (porta do meio), fecha a porta
+    const q = busAt(P_, P_.stop);
+    if (!Tr.anim) Tr.anim = busBoardAnim(q, Tr.arrive);
+    const A = Tr.anim, tt = Tr.t, dk = Tr.arrive ? 'door2' : 'door1';
+    Tr[dk] = Math.max(0, Math.min(1, (tt - 0.15) / 0.7)) * (A.closeAt ? Math.max(0, 1 - (tt - A.closeAt) / 0.7) : 1);
+    const r = A.closeAt ? null : busAnimAt(A.segs, tt - A.t0);
+    if (r) {
+      if (Tr.arrive && player.onBus && tt >= A.t0) { player.onBus = false; }
+      player.busAnim = true; player.x = r.x; player.z = r.z; player.a = r.a; player.by = r.y; player.speed = r.sp; player.walk = (player.walk || 0) + dt * r.sp * 2.3;
+      if (!Tr.arrive && cam.dist < 9) cam.dist += (9 - cam.dist) * Math.min(1, dt * 3);
+    }
+    if (!A.closeAt && tt - A.t0 >= A.dur) {   // terminou de subir/descer
+      A.closeAt = tt + (Tr.arrive ? 0.2 : 0.35);
+      if (Tr.arrive) { player.busAnim = false; player.by = 0; player.speed = 0; cam.dist = Tr.camDist; }
+      else { player.onBus = true; player.busAnim = false; player.by = 0; cam.dist = Math.max(cam.dist, 16); }
+    }
+    if (A.closeAt && tt > A.closeAt + 0.9) { Tr.ph = 'vai'; Tr.t = 0; Tr[dk] = 0; Tr.anim = null; if (!Tr.arrive && skip) skip.style.display = ''; } }
   else if (Tr.ph === 'vai') { Tr.v = Math.min(Tr.arrive ? 10 : 13, (Tr.v || 0) + 2.6 * dt); Tr.s += Tr.v * dt;
     if (!Tr.arrive && (Tr.t > 11 || Tr.s >= P_.len - 1 || Tr.skip)) { Tr.ph = 'mapa'; Tr.t = 0; if (skip) skip.style.display = 'none'; tripAnim(Tr.toSer ? 1 : -1, () => { Tr.mapDone = true; }); }   // mapinha da viagem, de ponta a ponta
     if (Tr.arrive && (Tr.t > 6 || Tr.s >= P_.len - 1)) { BUS.trip = null; return; } }
@@ -6850,7 +6964,8 @@ function busFrame(B, dt) {
     BUS.trip = { ph: 'vem', P: P2, s: Math.max(0, P2.stop - 55), arrive: true, toSer, sign: toSer ? 'SERRINHA' : 'BAIRRO', t: 0, camDist: Tr.camDist, v: 9 };
     const q = busAt(P2, P2.stop - 55); player.x = q[0]; player.z = q[1]; setTimeout(() => busFade(false), 250); return; }
   const q = busAt(P_, Tr.s); if (player.onBus) { player.x = q[0]; player.z = q[1]; player.a = q[2]; player.speed = 0; }
-  busMesh(B, q[0], q[1], q[2], Tr.sign);
+  Tr.wr = (Tr.wr || 0) + (Tr.v || 0) * dt / BUSG.WR;
+  busMesh(B, q[0], q[1], q[2], Tr.sign, { door1: Tr.door1, door2: Tr.door2, wr: Tr.wr, brake: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 25), blink: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 40) });
 }
 { const b = document.getElementById('btnBus'); if (b) { b.addEventListener('click', e => { e.stopPropagation(); busGo(); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
   const k = document.getElementById('busSkip'); if (k) { k.addEventListener('click', e => { e.stopPropagation(); if (BUS.trip) BUS.trip.skip = true; }); k.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); } }
@@ -7210,7 +7325,7 @@ function frame_() {
   const dynM = { vbo: dynVBO, n: dynB.n };
 
   // camera
-  const gy = floorAt(player.x, player.z) + (player.jy || 0) * 0.7 + (player.climbY || 0);
+  const gy = floorAt(player.x, player.z) + (player.jy || 0) * 0.7 + (player.climbY || 0) + (player.by || 0);
   camY += (gy - camY) * Math.min(1, dt * 8);
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   let eye, tgt;
