@@ -4352,7 +4352,7 @@ function bichosPop(B, dt) {
   if (night) for (const b of BX.bats) { if (Math.abs(b.x - pl.x) > 80 || Math.abs(b.z - pl.z) > 80) continue;
     for (let i = 0; i < b.n; i++) { const ph = t * (1.2 + i * 0.17) + b.ph + i * 2.1, an = ph + Math.sin(ph * 2.3) * 0.5, R = b.R * (1 + 0.25 * Math.sin(ph * 1.7));
       bichoMesh(B, 'morcego', b.x + Math.cos(an) * R, b.y + Math.sin(ph * 2.9) * 0.5 + i * 0.3, b.z + Math.sin(an) * R, an + Math.PI / 2, { flap: Math.sin(t * 16 + i * 3) * 0.9 }); } }
-  maritFrame(B, t, night);
+  maritFrame(B, t, SK.h != null ? SK.h : 12);
   bichosSnd(dt, t, night);
 }
 // ---- sons dos bichos (vêm do lugar onde o bicho está) ----
@@ -4374,7 +4374,7 @@ function bichosSnd(dt, t, night) {
     else if (e.k === 'coruja') { BIRDS.buraqueira(now, o); e.nx = now + 10 + Math.random() * 15; }
     else if (e.k === 'sarue') { e.nx = now + 30; }
   }
-  if (!night && rain < 0.4) maritSnd(now, at);
+  if (SK.h > 5.6 && SK.h < 19.7 && rain < 0.4) maritSnd(now, at);
   if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 25) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35)); b.nx = now + 2 + Math.random() * 5; }
 }
 // ---- maritacas (periquitão): bandos que vão de árvore em árvore e pousam nos fios dos postes.
@@ -4407,16 +4407,24 @@ function maritInit() {
   const wirePts = (w, n) => { const t0 = 0.15 + r() * (0.7 - n * 0.3 / w.L), out = [], a = Math.atan2(w.b[2] - w.a[2], w.b[0] - w.a[0]) + (r() < 0.5 ? 1 : -1) * Math.PI / 2;
     for (let m = 0; m < n; m++) { const t = Math.min(0.92, t0 + m * 0.3 / w.L), sag = Math.sin(t * Math.PI) * 0.55; out.push([w.a[0] + (w.b[0] - w.a[0]) * t, w.a[1] + (w.b[1] - w.a[1]) * t - sag + 0.02, w.a[2] + (w.b[2] - w.a[2]) * t, a]); }
     return out; };
-  for (let f = 0; f < 6 && TR.length; f++) {
-    const c = TR[Math.floor(r() * TR.length)], n = 5 + Math.floor(r() * 6), spots = [];
-    const tr = TR.filter(t => Math.hypot(t[0] - c[0], t[1] - c[1]) < 130).sort(() => r() - 0.5).slice(0, 4);
-    const ws = WIRES.filter(w => w.L > n * 0.3 + 4 && Math.hypot(w.a[0] - c[0], w.a[2] - c[1]) < 130).sort(() => r() - 0.5).slice(0, 3);
+  const flock = (c, R, n, nt, nw) => {   // um bando rodando entre árvores e fios num raio R em volta de c
+    const spots = [];
+    const tr = TR.filter(t => Math.hypot(t[0] - c[0], t[1] - c[1]) < R).sort(() => r() - 0.5).slice(0, nt);
+    const ws = WIRES.filter(w => w.L > n * 0.3 + 4 && Math.hypot((w.a[0] + w.b[0]) / 2 - c[0], (w.a[2] + w.b[2]) / 2 - c[1]) < R).sort(() => r() - 0.5).slice(0, nw);
     for (const t of tr) spots.push({ x: t[0], z: t[1], pts: treePts(t, n) });
     for (const w of ws) spots.push({ x: (w.a[0] + w.b[0]) / 2, z: (w.a[2] + w.b[2]) / 2, pts: wirePts(w, n), fio: 1 });
-    if (spots.length < 2) continue;
+    if (spots.length < 2) return;
     for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }   // ordem da volta
-    MARIT.push({ n, spots, P: 50 + r() * 40, ph: r() * 1000, off: Array.from({ length: n }, () => [r(), r(), r()]) });
-  }
+    MARIT.push({ n, spots, P: 45 + r() * 30, ph: r() * 1000, off: Array.from({ length: n }, () => [r(), r(), r()]) });
+  };
+  // bandos onde o pessoal mais anda: Rua Darci de Carvalho (onde o jogo começa), Rua Albert Sabin, praça e ponto de ônibus
+  const segMid = nm => { const L = SEGS.filter(sg => sg.n === nm); if (!L.length) return null; const sg = L[Math.floor(L.length / 2)]; return [(sg.a[0] + sg.b[0]) / 2, (sg.a[1] + sg.b[1]) / 2]; };
+  const sp0 = W.spawn ? [W.spawn[0], W.spawn[1]] : segMid('Rua Darci de Carvalho'), sab = segMid('Rua Albert Sabin'), pr = DAMA_MESA ? [DAMA_MESA.K.o[0], DAMA_MESA.K.o[2]] : null, bs = BUS_STOPS.find(b => b.kind === 'bairro');
+  if (sp0) flock(sp0, 90, 8, 4, 3);
+  if (sab) flock(sab, 100, 7, 3, 4);
+  if (pr) flock(bs ? [(pr[0] + bs.x) / 2, (pr[1] + bs.z) / 2] : pr, 110, 9, 4, 3);
+  // e mais alguns espalhados pelo bairro
+  for (let f = 0; f < 4 && TR.length; f++) flock(TR[Math.floor(r() * TR.length)], 130, 5 + Math.floor(r() * 6), 4, 3);
 }
 function maritAt(F, m, t) {   // posição de uma maritaca do bando no tempo t (segundos do servidor)
   const k = Math.floor((t + F.ph) / F.P), loc = (t + F.ph) - k * F.P, n = F.spots.length, A = F.spots[((k - 1) % n + n) % n], B_ = F.spots[(k % n + n) % n];
@@ -4427,9 +4435,9 @@ function maritAt(F, m, t) {   // posição de uma maritaca do bando no tempo t (
   const p = ft < 0 ? a : b, tt = t + o[2] * 10;
   return { x: p[0], y: p[1], z: p[2], a: p[3] + Math.sin(tt * 0.3) * (B_.fio ? 0.05 : 0.6), st: { look: Math.sin(tt * 1.1) * 0.8, peck: (tt % 7) < 0.5 ? 0.5 : 0, flap: (tt % 13) < 0.4 ? 0.8 : 0 }, fly: 0 };
 }
-function maritFrame(B, t, night) {
+function maritFrame(B, t, hr) {
   if (!MARIT.length) { if (MARIT.init) return; MARIT.init = true; maritInit(); }
-  if (night) return;   // de noite as maritacas dormem
+  if (!(hr > 5.6 && hr < 19.7)) return;   // ativas do amanhecer até o comecinho da noite (passam gritando no fim da tarde, indo dormir)
   const pl = player;
   for (const F of MARIT) {
     let cx = 0, cz = 0, fly = 0, near = 1e9;
@@ -8343,7 +8351,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261205235314";
+  const BUILD = "v20261205235706";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
