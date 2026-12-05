@@ -4012,7 +4012,7 @@ function maritSnd(now, at) {   // gritaria do bando (gravação real; sem o arqu
     for (let i = 0; i < k; i++) { const d = 0.6 + Math.random() * 1.2, off = Math.random() * Math.max(0, buf.duration - d); recPlay(buf, now + i * 0.25 + Math.random() * 0.2, at(F.cx, F.cz, F.fly ? 0.8 : 0.5), off, d, 0.9); }
     F.nx = now + (F.fly ? 1.2 + Math.random() * 1.5 : 6 + Math.random() * 10); }
 }
-window.__bx = BX; window.__marit = MARIT;
+window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000);
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
 function emoteOf(p) {
