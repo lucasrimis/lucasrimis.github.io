@@ -3923,7 +3923,7 @@ function bichosSnd(dt, t, night) {
   const at = (x, z, vol) => ambAt(Math.hypot(x - pl.x, z - pl.z), ambPanOf(x, z), vol);
   for (const e of BX.ents) {
     if (!e.day || e.dist > 60) { e.sndF = 0; continue; }
-    if (e.sndF) { e.sndF = 0; if (e.dist < 45) { const o = at(e.cx, e.cz, 0.7); if (e.k === 'sarue') BIRDS.sarue(now, o); else { BIRDS.asas(now, o, e.k === 'pombo' ? 1 : e.k === 'coruja' ? 0.6 : 0.4, e.n); if (e.k === 'coruja') BIRDS.buraqueiraAlarme(now + 0.1, o); if (e.k === 'bemtevi') BIRDS.bemtevi(now + 0.3, o); } } continue; }
+    if (e.sndF) { e.sndF = 0; if (e.dist < 45) { const o = at(e.cx, e.cz, 0.7); if (e.k === 'sarue') BIRDS.sarue(now, o); else { BIRDS.asas(now, o, e.k === 'pombo' ? 1 : e.k === 'coruja' ? 0.6 : 0.4, e.n); if (e.k === 'coruja') BIRDS.buraqueiraAlarme(now + 0.1, o); if (e.k === 'bemtevi') BIRDS.bemtevi(now + 0.3, o, 1); } } continue; }
     if (e.fly || rain > 0.4) continue;
     e.nx = e.nx || now + Math.random() * 8;
     if (now < e.nx) continue;
@@ -3931,7 +3931,7 @@ function bichosSnd(dt, t, night) {
     if (e.k === 'pombo') { BIRDS.pombo(now, o); e.nx = now + 6 + Math.random() * 10; }
     else if (e.k === 'pardal') { BIRDS.pardal(now, o); e.nx = now + 3 + Math.random() * 6; }
     else if (e.k === 'canario') { BIRDS.canario(now, o); e.nx = now + 6 + Math.random() * 10; }
-    else if (e.k === 'bemtevi') { const d = BIRDS.bemtevi(now, o); if (Math.random() < 0.6) BIRDS.bemtevi(now + d + 0.5, o); e.nx = now + 8 + Math.random() * 14; }
+    else if (e.k === 'bemtevi') { const d = BIRDS.bemtevi(now, o); if (d < 1.2 && Math.random() < 0.5) BIRDS.bemtevi(now + d + 0.6, o); e.nx = now + 8 + Math.random() * 14; }
     else if (e.k === 'coruja') { BIRDS.buraqueira(now, o); e.nx = now + 10 + Math.random() * 15; }
     else if (e.k === 'sarue') { e.nx = now + 30; }
   }
@@ -6585,6 +6585,7 @@ function mkSteps(kind) {   // reserva sintética (macia) até as gravações car
     else { thud(d, sr, 0, kind === 'madeira' ? 180 : 200, 0.018, 0.9); thud(d, sr, toe, 240, 0.014, 0.5); }
   }));
 }
+const BTV_SEGS = [[0.0, 0.8], [1.1, 0.87], [2.27, 0.78], [3.35, 3.54], [7.19, 3.4], [10.89, 3.15]];
 const PARDAL_SEGS = [[0.0, 4.0], [4.3, 1.4], [6.0, 1.6], [7.9, 2.1], [10.3, 2.5], [13.1, 2.0], [15.4, 1.5], [17.2, 3.1], [20.6, 1.5], [22.4, 2.5]];
 function recPlay(buf, t, out, off, dur, vol) {   // toca um trecho de uma gravação (com entrada/saída suaves) e devolve a duração
   const ac = AMB.ac, src = ac.createBufferSource(), g = ac.createGain(), d = Math.min(dur, buf.duration - off);
@@ -6661,6 +6662,7 @@ function ambInit() {
   loadSprite('sons/chuva-v1.mp3', 2, B => { AMB.rainBufs = B; });
   fetch('sons/coruja-buraqueira-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.owlBuf = buf; }).catch(() => {});   // coruja-buraqueira real: chiado + "quic-quic" de alarme
   fetch('sons/pardal-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.parBuf = buf; }).catch(() => {});   // pardal real: 10 trechos de piados
+  fetch('sons/bem-te-vi-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.btvBuf = buf; }).catch(() => {});   // bem-te-vi real: 3 "bem-te-vi" + 3 sequências
   fetch('sons/canario-da-terra-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {   // canto real do canário-da-terra: 5 frases
     const d = buf.getChannelData(0), sr = buf.sampleRate;
     AMB.canBufs = [[0.0, 4.7], [5.1, 4.45], [9.95, 2.5], [12.85, 3.2], [16.45, 1.7]].map(([o, l]) => { const a = Math.floor(o * sr), n = Math.min(d.length - a, Math.floor((l + 0.08) * sr)), x = AMB.ac.createBuffer(1, n, sr); x.getChannelData(0).set(d.subarray(a, a + n)); return x; });
@@ -6710,7 +6712,8 @@ function tone(t, dur, fs, vol, out, o) {
 function play(buf, t, vol, out, rate) { const ac = AMB.ac, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = vol; s.connect(g); g.connect(out || AMB.bus); s.start(t); }
 // ---- pássaros do bairro ----
 const BIRDS = {
-  bemtevi(t, out) {   // "bem-te-viiii"
+  bemtevi(t, out, agit) {   // "bem-te-viiii": gravação real (o canto clássico; às vezes uma sequência; agitado ao voar); sem ela, sintetizado
+    if (AMB.btvBuf) { const S = BTV_SEGS, i = agit ? 3 + Math.floor(Math.random() * 3) : Math.random() < 0.8 ? Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2); return recPlay(AMB.btvBuf, t, out, S[i][0], S[i][1], 0.95); }
     tone(t, 0.1, [2400, 3000, 2900], 0.5, out, { h2: 0.35, fm: [95, 60] });
     tone(t + 0.15, 0.09, [3300, 3000], 0.45, out, { h2: 0.3, fm: [95, 60] });
     tone(t + 0.3, 0.34, [2600, 3500, 3300, 2900], 0.6, out, { h2: 0.35, fm: [95, 80], hold: 0.6 });

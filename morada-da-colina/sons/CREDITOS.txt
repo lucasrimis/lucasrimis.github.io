@@ -13,3 +13,5 @@ canario-da-terra-v1.mp3 — canto do canário-da-terra (Sicalis flaveola), grava
 coruja-buraqueira-v1.mp3 — chiado e chamado de alarme da coruja-buraqueira (Athene cunicularia), gravação enviada pelo Lucas (arquivo 44030); trecho com os chamados, com filtro para tirar o ruído grave.
 
 pardal-v1.mp3 — piados do pardal (Passer domesticus), gravação enviada pelo Lucas (arquivo 139300); 10 trechos recortados, com filtro para tirar o ruído grave.
+
+bem-te-vi-v1.mp3 — canto do bem-te-vi (Pitangus sulphuratus), gravação enviada pelo Lucas (arquivo 25828); 3 cantos "bem-te-vi" e 3 sequências, com filtro para tirar o ruído grave.
