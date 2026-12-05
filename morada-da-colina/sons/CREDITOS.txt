@@ -15,3 +15,5 @@ coruja-buraqueira-v1.mp3 — chiado e chamado de alarme da coruja-buraqueira (At
 pardal-v1.mp3 — piados do pardal (Passer domesticus), gravação enviada pelo Lucas (arquivo 139300); 10 trechos recortados, com filtro para tirar o ruído grave.
 
 bem-te-vi-v1.mp3 — canto do bem-te-vi (Pitangus sulphuratus), gravação enviada pelo Lucas (arquivo 25828); 3 cantos "bem-te-vi" e 3 sequências, com filtro para tirar o ruído grave.
+
+maritaca-v1.mp3 — periquitão (Psittacara leucophthalmus), gravação de Ivo Kindel (Taió/SC, 22/08/2010), WikiAves WA187809, enviada pelo Lucas; só os trechos com chamados, com filtro para tirar o ruído grave.
