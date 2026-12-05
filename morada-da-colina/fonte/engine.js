@@ -10,6 +10,8 @@ const AEDB_H = 6.6;   // o terreno da faculdade é plano (altura em relação à
 const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [AEDB_O[0] + u * c - b * s, AEDB_O[1] + u * s + b * c]; };
 // lugares com bola (AEDB, campo do Parque Colina): cada um tem seu referencial local u/b, cestas, gols e bolas
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
+let VOL = (() => { try { const v = parseFloat(localStorage.getItem('mdc_vol')); return isNaN(v) ? 1 : Math.max(0, Math.min(1, v)); } catch (e) { return 1; } })();   // volume geral do jogo (0..1), na engrenagem
+const volGain = () => VOL * VOL;   // curva que soa mais natural no controle deslizante
 const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [], WIRES = [];   // WIRES: vãos dos fios de poste (as maritacas pousam neles)   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
 let DAMA_MESA = null;   // mesa de dama da praça (Parque Colina): frame, assentos
 // placar de recordes em dois postes, de frente para a quadra/campo (f = 1: virado para +b, -1: para -b). cats: 'c' cestas seguidas, 'g' gols seguidos
@@ -3471,7 +3473,11 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     G.querySelectorAll('[data-lite]').forEach(b => b.classList.toggle('sel', (b.dataset.lite === '1') === LITE));
     G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
     G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump')));
-    G.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('sel', (b.dataset.amb === '1') === AMB.on)); };
+    G.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('sel', (b.dataset.amb === '1') === AMB.on));
+    const vr = document.getElementById('cfgVol'), vv = document.getElementById('volVal'); if (vr) { vr.value = Math.round(VOL * 100); vv.textContent = Math.round(VOL * 100) + '%'; } };
+  { const vr = document.getElementById('cfgVol');   // volume geral: muda na hora enquanto arrasta
+    if (vr) { vr.addEventListener('input', () => { ambInit(); volSet(+vr.value / 100); document.getElementById('volVal').textContent = vr.value + '%'; });
+      vr.addEventListener('keydown', e => e.stopPropagation()); vr.addEventListener('pointerdown', e => e.stopPropagation()); } }
   window.__setLite = v => { LITE = !!v; lsSet('mdc_lite', LITE ? 1 : 0); shadowsOn = shadowOK && !LITE; resize(); mark(); };
   G.querySelectorAll('[data-lite]').forEach(b => b.addEventListener('click', () => window.__setLite(b.dataset.lite === '1')));
   G.querySelectorAll('[data-ctl]').forEach(b => b.addEventListener('click', () => { CTL = +b.dataset.ctl; lsSet('mdc_ctl', CTL); document.documentElement.style.setProperty('--ctl', CTL); mark(); }));
@@ -5924,7 +5930,7 @@ window.__net = (function () {
   const audio = () => { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; };
   addEventListener('pointerdown', audio, { passive: true }); addEventListener('keydown', audio);
   function tone(f0, f1, dur, vol, type, delay) {
-    const ac = audio(); if (!ac || vol <= 0.002) return;
+    vol *= volGain(); const ac = audio(); if (!ac || vol <= 0.002) return;
     const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'square'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -6711,7 +6717,7 @@ function ambInit() {
   if (AMB.ac) { if (AMB.ac.state === "suspended" && !document.hidden && AMB.ac.resume) AMB.ac.resume().catch(() => {}); return; }
   try { AMB.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
   const ac = AMB.ac, sr = ac.sampleRate;
-  AMB.m = ac.createGain(); AMB.m.gain.value = AMB.on ? 1 : 0;
+  AMB.m = ac.createGain(); AMB.m.gain.value = AMB.on ? volGain() : 0;
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -8; comp.knee.value = 4; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.2; AMB.m.connect(comp); comp.connect(ac.destination);
   AMB.bus = ac.createGain(); AMB.bus.gain.value = 0; AMB.bus.connect(AMB.m);
   // reverberação de rua (casas, muros, morro): som de longe fica com cauda
@@ -6759,7 +6765,8 @@ function ambInit() {
 window.__wx = WX; window.__amb = AMB;
 addEventListener('pointerdown', ambInit, { passive: true }); addEventListener('keydown', ambInit);
 document.addEventListener('visibilitychange', () => { if (!AMB.ac) return; if (document.hidden) AMB.ac.suspend(); else AMB.ac.resume(); });
-function ambSet(on) { AMB.on = !!on; lsSet('mdc_amb', on ? 1 : 0); if (AMB.m) AMB.m.gain.setTargetAtTime(on ? 1 : 0, AMB.ac.currentTime, 0.1); }
+function ambSet(on) { AMB.on = !!on; lsSet('mdc_amb', on ? 1 : 0); if (AMB.m) AMB.m.gain.setTargetAtTime(on ? volGain() : 0, AMB.ac.currentTime, 0.1); }
+function volSet(v) { VOL = Math.max(0, Math.min(1, v)); lsSet('mdc_vol', VOL); if (AMB.m) AMB.m.gain.setTargetAtTime(AMB.on ? volGain() : 0, AMB.ac.currentTime, 0.05); }
 // saída de um som num lugar do mundo (distância → volume, abafado, mais eco; lado → esquerda/direita)
 function ambAt(dist, pan, vol) {
   const ac = AMB.ac, g = ac.createGain(), lp = ac.createBiquadFilter(), s = ac.createGain();

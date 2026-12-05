@@ -78,6 +78,9 @@
   #cloudBox .cuse input{flex:1;min-width:0;font-family:'Silkscreen',monospace;font-size:15px;padding:6px 8px;border:3px solid #0d1018;background:#fffbea;color:#1a1f2e;text-transform:uppercase}
   #gearPanel .gn{font-size:14px;opacity:.8;margin-top:6px;line-height:1.2}
   #gearPanel .gopts.g3{grid-template-columns:1fr 1fr 1fr}
+  #gearPanel .gvol{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
+  #gearPanel .gvol input{flex:1;accent-color:#2f8f4c;height:28px;cursor:pointer}
+  #volVal{float:right;color:#9fd8ae}
   #gearPanel{max-height:calc(100vh - 100px);overflow-y:auto}
   :root{--ctl:1}
   #joy{transform:scale(var(--ctl))} #tbtns{transform:scale(var(--ctl));transform-origin:100% 100%}
@@ -336,6 +339,9 @@
     <div class="gopts cbtns"><button class="tbtn" data-cl="google">ENTRAR COM GOOGLE</button><button class="tbtn" data-cl="new">CRIAR CÓDIGO</button><button class="tbtn" data-cl="use">USAR UM CÓDIGO</button><button class="tbtn" data-cl="off">SAIR</button></div>
     <div class="cuse"><input id="cloudCode" maxlength="16" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="tbtn" data-cl="go">OK</button></div>
     <div class="gn cmsg"></div></div>
+  <div class="gl">VOLUME DO JOGO <span id="volVal"></span></div>
+  <div class="gvol"><span>🔈</span><input type="range" id="cfgVol" min="0" max="100" step="5" aria-label="Volume do jogo"><span>🔊</span></div>
+  <div class="gn">Vale para todos os sons do jogo. Os vídeos das fitas usam o volume do próprio vídeo.</div>
   <div class="gl">SONS DO BAIRRO</div>
   <div class="gopts"><button class="tbtn" data-amb="1">LIGADO</button><button class="tbtn" data-amb="0">DESLIGADO</button></div>
   <div class="gn">Cachorro latindo ao longe, cigarra à tarde, grilo à noite, carro passando, sino da igreja e chuva.</div>
