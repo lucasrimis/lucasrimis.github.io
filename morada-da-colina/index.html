@@ -4350,12 +4350,12 @@ function bichosSnd(dt, t, night) {
   const at = (x, z, vol) => ambAt(Math.hypot(x - pl.x, z - pl.z), ambPanOf(x, z), vol);
   for (const e of BX.ents) {
     if (!e.day || e.dist > 60) { e.sndF = 0; continue; }
-    if (e.sndF) { e.sndF = 0; if (e.dist < 45) { const o = at(e.cx, e.cz, 0.7); if (e.k === 'sarue') BIRDS.sarue(now, o); else { BIRDS.asas(now, o, e.k === 'pombo' ? 1 : e.k === 'coruja' ? 0.6 : 0.4, e.n); if (e.k === 'coruja') BIRDS.buraqueiraAlarme(now + 0.1, o); if (e.k === 'bemtevi') BIRDS.bemtevi(now + 0.3, o, 1); } } continue; }
+    if (e.sndF) { e.sndF = 0; if (e.dist < 45) { const o = at(e.cx, e.cz, 0.7); if (e.k === 'sarue') BIRDS.sarue(now, o); else { if (e.k === 'coruja') BIRDS.buraqueiraAlarme(now + 0.1, o); if (e.k === 'bemtevi') BIRDS.bemtevi(now + 0.3, o, 1); } } continue; }
     if (e.fly || rain > 0.4) continue;
     e.nx = e.nx || now + Math.random() * 8;
     if (now < e.nx) continue;
     const o = at(e.cx, e.cz, 0.55);
-    if (e.k === 'pombo') { BIRDS.pombo(now, o); e.nx = now + 6 + Math.random() * 10; }
+    if (e.k === 'pombo') { e.nx = now + 30; }   // pombo: sem som até ter a gravação
     else if (e.k === 'pardal') { BIRDS.pardal(now, o); e.nx = now + 3 + Math.random() * 6; }
     else if (e.k === 'canario') { BIRDS.canario(now, o); e.nx = now + 6 + Math.random() * 10; }
     else if (e.k === 'bemtevi') { const d = BIRDS.bemtevi(now, o); if (d < 1.2 && Math.random() < 0.5) BIRDS.bemtevi(now + d + 0.6, o); e.nx = now + 8 + Math.random() * 14; }
@@ -7139,12 +7139,9 @@ function tone(t, dur, fs, vol, out, o) {
 function play(buf, t, vol, out, rate) { const ac = AMB.ac, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = vol; s.connect(g); g.connect(out || AMB.bus); s.start(t); }
 // ---- pássaros do bairro ----
 const BIRDS = {
-  bemtevi(t, out, agit) {   // "bem-te-viiii": gravação real (o canto clássico; às vezes uma sequência; agitado ao voar); sem ela, sintetizado
+  bemtevi(t, out, agit) {   // "bem-te-viiii": gravação real (o canto clássico; às vezes uma sequência; agitado ao voar)
     if (AMB.btvBuf) { const S = BTV_SEGS, i = agit ? 3 + Math.floor(Math.random() * 3) : Math.random() < 0.8 ? Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2); return recPlay(AMB.btvBuf, t, out, S[i][0], S[i][1], 0.95); }
-    tone(t, 0.1, [2400, 3000, 2900], 0.5, out, { h2: 0.35, fm: [95, 60] });
-    tone(t + 0.15, 0.09, [3300, 3000], 0.45, out, { h2: 0.3, fm: [95, 60] });
-    tone(t + 0.3, 0.34, [2600, 3500, 3300, 2900], 0.6, out, { h2: 0.35, fm: [95, 80], hold: 0.6 });
-    return 0.7;
+    return 0;   // sem a gravação carregada, fica em silêncio (sem canto sintetizado)
   },
   sabia(t, out) {   // sabiá-laranjeira: frases de flauta, cada vez um pouco diferente
     const sc = [1750, 1960, 2200, 2470, 2620, 2940, 3300], n = 4 + Math.floor(Math.random() * 5); let tt = t;
@@ -7157,11 +7154,9 @@ const BIRDS = {
     for (let k = 0; k < 3; k++) { const b = t + k * 1.1; tone(b, 0.22, [f * 0.95, f, f * 0.96], 0.5, out, { at: 0.06, h2: 0.05 }); tone(b + 0.3, 0.16, [f * 0.9, f * 0.92], 0.4, out, { at: 0.04 }); tone(b + 0.52, 0.32, [f * 1.02, f, f * 0.9], 0.45, out, { at: 0.06 }); }
     return 3.3;
   },
-  pardal(t, out) {   // pardal: gravação real (um dos 10 trechos de piados, sorteado); sem ela, piadinhas sintetizadas
+  pardal(t, out) {   // pardal: gravação real (um dos 10 trechos de piados, sorteado)
     if (AMB.parBuf) { const [o, d] = PARDAL_SEGS[Math.floor(Math.random() * PARDAL_SEGS.length)]; return recPlay(AMB.parBuf, t, out, o, d, 0.9); }
-    const n = 4 + Math.floor(Math.random() * 7); let tt = t; const f = 3400 + Math.random() * 900;
-    for (let i = 0; i < n; i++) { tone(tt, 0.06 + Math.random() * 0.03, [f * 0.85, f * 1.15, f * 0.9], 0.3, out, { h2: 0.2, at: 0.004 }); tt += 0.13 + Math.random() * 0.12; }
-    return tt - t;
+    return 0;   // sem a gravação carregada, fica em silêncio (sem canto sintetizado)
   },
   corruira(t, out) {   // corruíra: trinado rápido e alegre
     let tt = t; const f = 3800 + Math.random() * 1200, n = 10 + Math.floor(Math.random() * 10);
@@ -7180,24 +7175,18 @@ const BIRDS = {
     tone(t + 0.5, 0.6, [f * 0.92, f * 1.08, f * 1.0, f * 0.85], 0.55, out, { at: 0.08, fm: [30, 30], h2: 0.25, hold: 0.5 });
     return 1.2;
   },
-  canario(t, out) {   // canário-da-terra: gravação real (uma das frases, sorteada); sem ela, frases sintetizadas com trinados
+  canario(t, out) {   // canário-da-terra: gravação real (uma das frases, sorteada)
     if (AMB.canBufs && AMB.canBufs.length) { const buf = AMB.canBufs[Math.floor(Math.random() * AMB.canBufs.length)], src = AMB.ac.createBufferSource(), g = AMB.ac.createGain();
       src.buffer = buf; src.playbackRate.value = 0.97 + Math.random() * 0.06; g.gain.value = 0.9; src.connect(g); g.connect(out); src.start(t); return buf.duration; }
-    let tt = t; const n = 3 + Math.floor(Math.random() * 4);
-    for (let i = 0; i < n; i++) { const r = Math.random(), f = 3200 + Math.random() * 1800;
-      if (r < 0.4) { const k = 3 + Math.floor(Math.random() * 4); for (let j = 0; j < k; j++) { tone(tt, 0.05, [f * 1.1, f * 0.9], 0.3, out, { at: 0.004, h2: 0.1 }); tt += 0.075; } }
-      else if (r < 0.75) { tone(tt, 0.16, [f * 1.25, f * 0.8], 0.35, out, { at: 0.01, h2: 0.12 }); tt += 0.2; }
-      else { tone(tt, 0.1, [f * 0.8, f * 1.2], 0.3, out, { at: 0.008 }); tone(tt + 0.12, 0.12, [f * 1.2, f * 0.95], 0.3, out, { at: 0.008 }); tt += 0.27; }
-      tt += 0.04 + Math.random() * 0.08; }
-    return tt - t;
+    return 0;   // sem a gravação carregada, fica em silêncio (sem canto sintetizado)
   },
-  buraqueira(t, out) {   // coruja-buraqueira: gravação real (o chiado, alguns "quic" ou os dois); sem ela, "cu-cuuu" sintetizado
+  buraqueira(t, out) {   // coruja-buraqueira: gravação real (o chiado, alguns "quic" ou os dois)
     if (AMB.owlBuf) { const [o, d] = [[0.05, 0.6], [0.67, 0.75], [0.05, 1.45]][Math.floor(Math.random() * 3)]; return recPlay(AMB.owlBuf, t, out, o, d, 0.95); }
-    tone(t, 0.16, [520, 560], 0.45, out, { at: 0.03 }); tone(t + 0.28, 0.42, [560, 600, 500], 0.5, out, { at: 0.05, hold: 0.5 }); return 0.75;
+    return 0;   // sem a gravação carregada, fica em silêncio (sem canto sintetizado)
   },
   buraqueiraAlarme(t, out) {   // alarme quando foge: "quic-quic-quic" agitado (gravação real)
     if (AMB.owlBuf) return recPlay(AMB.owlBuf, t, out, 0.67, 2.2 + Math.random() * 1.2, 1);
-    for (let i = 0; i < 5; i++) tone(t + i * 0.13, 0.07, [1700, 1450], 0.35, out, { type: 'sawtooth', at: 0.004, fm: [260, 300] }); return 0.7;
+    return 0;   // sem a gravação carregada, fica em silêncio (sem canto sintetizado)
   },
   morcego(t, out) {   // morcego: chiadinhos agudos bem baixinhos
     const n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) tone(t + i * 0.07, 0.025, [11500, 9000], 0.12, out, { at: 0.002 }); return n * 0.07;
@@ -7335,20 +7324,17 @@ function ambFrame(dt, S) {
   if (now > N.cig) { if (h > 11 && h < 18 && S.cloud < 0.4) sndCigarra(now); N.cig = now + 12 + Math.random() * 25; }
   if (S.night > 0.6 && r < 0.6) for (let i = 0; i < 4; i++) if (now > N.cri[i]) { sndGrilo(now, i); N.cri[i] = now + 2 + Math.random() * 2.5; }
   if (S.night > 0.6 && now > N.frog) { if (r < 0.7) sndSapo(now); N.frog = now + 3 + Math.random() * 6; }
-  if (S.night > 0.7 && now > N.owl) { if (r < 0.3) BIRDS.coruja(now, ambRand(40, 120, 0.45)); N.owl = now + 50 + Math.random() * 80; }
   // pássaros: coro forte de manhãzinha, mais calmo de dia, quase nada com chuva
   if (now > N.bird) {
     const dawn = h > 5.3 && h < 8.5, dusk = h > 16.5 && h < 18.6, dayB = h > 5.3 && h < 18.6;
     if (dayB && r < 0.5 && S.cloud < 0.95) {
-      const campo = ambCampo() < 160, pool = [['bemtevi', 3], ['sabia', dawn ? 6 : 2], ['pardal', 3], ['rolinha', 2], ['corruira', 2]]; if (campo) pool.push(['queroquero', 3]);
+      const campo = ambCampo() < 160, pool = [['bemtevi', 3], ['pardal', 3], ['canario', 2]];   // só os pássaros com gravação real (os sintetizados saíram)
       let tot = pool.reduce((a, p) => a + p[1], 0), x = Math.random() * tot, sp = pool[0][0]; for (const [s_, w] of pool) { x -= w; if (x <= 0) { sp = s_; break; } }
       const out = ambRand(sp === 'queroquero' ? 30 : 12, sp === 'queroquero' ? 90 : 70, 0.5), d = BIRDS[sp](now + 0.05, out);
-      if (Math.random() < 0.5 && sp !== 'rolinha') BIRDS[sp](now + d + 0.6 + Math.random(), out);   // repete o canto
+      if (d && d < 1.2 && Math.random() < 0.5) BIRDS[sp](now + d + 0.6 + Math.random(), out);   // repete o canto curto
     }
     N.bird = now + (dawn ? 0.6 + Math.random() * 1.5 : dusk ? 1.5 + Math.random() * 3 : 3 + Math.random() * 6);
   }
-  if (now > N.flock) { if ((h > 6 && h < 9.5 || h > 15.5 && h < 18) && r < 0.3) birdFlock(now); N.flock = now + 70 + Math.random() * 120; }
-  if (S.night > 0.5 && now > (N.qq || 0)) { if (ambCampo() < 200 && r < 0.3) BIRDS.queroquero(now, ambRand(40, 100, 0.35)); N.qq = now + 40 + Math.random() * 60; }   // quero-quero também grita à noite
   const hh = Math.floor(h);
   if (AMB.hour >= 0 && hh !== AMB.hour && hh >= 6 && hh <= 21) sndSino(now + 0.1, 1, hh % 6 === 0 ? 3 : 1);   // sino na hora cheia (o dia do jogo dura 24 min): 1 badalada, 3 às 6h, 12h e 18h
   AMB.hour = hh;
@@ -8274,7 +8260,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261205121919";
+  const BUILD = "v20261205123246";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
