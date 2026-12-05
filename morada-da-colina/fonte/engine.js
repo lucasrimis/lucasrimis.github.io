@@ -6585,6 +6585,7 @@ function mkSteps(kind) {   // reserva sintética (macia) até as gravações car
     else { thud(d, sr, 0, kind === 'madeira' ? 180 : 200, 0.018, 0.9); thud(d, sr, toe, 240, 0.014, 0.5); }
   }));
 }
+const PARDAL_SEGS = [[0.0, 4.0], [4.3, 1.4], [6.0, 1.6], [7.9, 2.1], [10.3, 2.5], [13.1, 2.0], [15.4, 1.5], [17.2, 3.1], [20.6, 1.5], [22.4, 2.5]];
 function recPlay(buf, t, out, off, dur, vol) {   // toca um trecho de uma gravação (com entrada/saída suaves) e devolve a duração
   const ac = AMB.ac, src = ac.createBufferSource(), g = ac.createGain(), d = Math.min(dur, buf.duration - off);
   src.buffer = buf; src.playbackRate.value = 0.97 + Math.random() * 0.06; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + d - 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
@@ -6659,6 +6660,7 @@ function ambInit() {
   AMB.rainG.connect(AMB.rainF); AMB.rainF.connect(AMB.bus); AMB.rainP = [];
   loadSprite('sons/chuva-v1.mp3', 2, B => { AMB.rainBufs = B; });
   fetch('sons/coruja-buraqueira-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.owlBuf = buf; }).catch(() => {});   // coruja-buraqueira real: chiado + "quic-quic" de alarme
+  fetch('sons/pardal-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.parBuf = buf; }).catch(() => {});   // pardal real: 10 trechos de piados
   fetch('sons/canario-da-terra-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {   // canto real do canário-da-terra: 5 frases
     const d = buf.getChannelData(0), sr = buf.sampleRate;
     AMB.canBufs = [[0.0, 4.7], [5.1, 4.45], [9.95, 2.5], [12.85, 3.2], [16.45, 1.7]].map(([o, l]) => { const a = Math.floor(o * sr), n = Math.min(d.length - a, Math.floor((l + 0.08) * sr)), x = AMB.ac.createBuffer(1, n, sr); x.getChannelData(0).set(d.subarray(a, a + n)); return x; });
@@ -6725,7 +6727,8 @@ const BIRDS = {
     for (let k = 0; k < 3; k++) { const b = t + k * 1.1; tone(b, 0.22, [f * 0.95, f, f * 0.96], 0.5, out, { at: 0.06, h2: 0.05 }); tone(b + 0.3, 0.16, [f * 0.9, f * 0.92], 0.4, out, { at: 0.04 }); tone(b + 0.52, 0.32, [f * 1.02, f, f * 0.9], 0.45, out, { at: 0.06 }); }
     return 3.3;
   },
-  pardal(t, out) {   // pardal / tico-tico: piadinhas curtas
+  pardal(t, out) {   // pardal: gravação real (um dos 10 trechos de piados, sorteado); sem ela, piadinhas sintetizadas
+    if (AMB.parBuf) { const [o, d] = PARDAL_SEGS[Math.floor(Math.random() * PARDAL_SEGS.length)]; return recPlay(AMB.parBuf, t, out, o, d, 0.9); }
     const n = 4 + Math.floor(Math.random() * 7); let tt = t; const f = 3400 + Math.random() * 900;
     for (let i = 0; i < n; i++) { tone(tt, 0.06 + Math.random() * 0.03, [f * 0.85, f * 1.15, f * 0.9], 0.3, out, { h2: 0.2, at: 0.004 }); tt += 0.13 + Math.random() * 0.12; }
     return tt - t;
