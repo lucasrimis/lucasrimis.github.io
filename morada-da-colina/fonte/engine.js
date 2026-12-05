@@ -2842,18 +2842,82 @@ for (const lm of (W.landmarks || [])) {
 }
 
 // ---------------- cars ----------------
-function carMesh(B, T, col) {
-  const dark = hex('#1b1d22'), glass = hex('#3a4f68'), tire = hex('#16171a');
-  const L = 2.1, Wd = 0.9;
-  box(B, T, -L, L, 0.35, 1.05, -Wd, Wd, col, col);
-  box(B, T, -1.2, 0.9, 1.05, 1.65, -Wd + 0.08, Wd - 0.08, col, glass);
-  box(B, T, -1.15, 0.85, 1.6, 1.68, -Wd + 0.1, Wd - 0.1, col, col);
-  for (const [u, v] of [[-1.35, -Wd], [1.35, -Wd], [-1.35, Wd], [1.35, Wd]]) box(B, T, u - 0.38, u + 0.38, 0.0, 0.7, v - 0.14, v + 0.14, tire, tire);
-  box(B, T, L - 0.02, L + 0.04, 0.7, 0.9, -Wd + 0.1, -Wd + 0.45, hex('#fff6d0'), hex('#fff6d0'), F_UNLIT);
-  box(B, T, L - 0.02, L + 0.04, 0.7, 0.9, Wd - 0.45, Wd - 0.1, hex('#fff6d0'), hex('#fff6d0'), F_UNLIT);
-  box(B, T, -L - 0.04, -L + 0.02, 0.75, 0.9, -Wd + 0.1, -Wd + 0.4, hex('#d02020'), hex('#d02020'), F_UNLIT);
-  box(B, T, -L - 0.04, -L + 0.02, 0.75, 0.9, Wd - 0.4, Wd - 0.1, hex('#d02020'), hex('#d02020'), F_UNLIT);
-  box(B, T, -L - 0.05, L + 0.05, 0.35, 0.5, -Wd - 0.03, Wd + 0.03, dark, dark);
+// 4 modelos (hatch, sedã, SUV e picape), escolhidos pela cor do carro (cada carro mantém sempre o mesmo modelo)
+function carKinds() { return carKinds.K || (carKinds.K = [
+  { n: 'hatch', L: 1.95, W: 0.86, R: 0.31, b0: 0.3, b1: 0.8, fa: 1.28, ra: -1.25, cab: [[0.9, 0.82], [0.22, 1.42], [-1.42, 1.42], [-1.86, 0.88]] },
+  { n: 'seda', L: 2.2, W: 0.87, R: 0.31, b0: 0.3, b1: 0.8, fa: 1.42, ra: -1.4, cab: [[0.95, 0.82], [0.32, 1.41], [-0.9, 1.41], [-1.48, 0.86]], trunk: 1 },
+  { n: 'suv', L: 2.15, W: 0.9, R: 0.36, b0: 0.38, b1: 0.95, fa: 1.38, ra: -1.35, cab: [[1.02, 0.97], [0.48, 1.66], [-1.9, 1.66], [-2.06, 1.0]], rails: 1 },
+  { n: 'picape', L: 2.22, W: 0.86, R: 0.32, b0: 0.32, b1: 0.8, fa: 1.45, ra: -1.35, cab: [[1.0, 0.82], [0.4, 1.42], [-0.3, 1.42], [-0.38, 0.86]], bed: 1 },
+]); }
+function carKind(col) { return ((Math.round(col[0]) * 7 + Math.round(col[1]) * 13 + Math.round(col[2]) * 31) >>> 0) % carKinds().length; }
+function carMesh(B, T, col, o) {
+  o = o || {};
+  const K = carKinds()[o.kind != null ? o.kind : carKind(col)], L = K.L, W = K.W, R = K.R, b0 = K.b0, b1 = K.b1;
+  const dark = hex('#1b1d22'), trim = hex('#2a2d33'), glass = hex('#2c3d50'), glass2 = hex('#4b6680'), tire = hex('#151619'), tire2 = hex('#222327'), rim = hex('#b9bec4'), rim2 = hex('#8e949b'),
+    shd = (c, k) => c.map(x => Math.max(0, Math.min(255, Math.round(x * k)))), col2 = shd(col, 0.86), col3 = shd(col, 0.72), HL = hex('#fff6d0'), TL = hex('#c81e1e'), chrome = hex('#d5d9dd'), plate = hex('#f2f2ee'), arch = hex('#0f1012');
+  const sideQ = (pts, v, c, fl) => { const s = Math.sign(v); B.quad(P(T, pts[0][0], pts[0][1], v), P(T, pts[1][0], pts[1][1], v), P(T, pts[2][0], pts[2][1], v), P(T, pts[3][0], pts[3][1], v), N(T, 0, 0, s), c, fl || F_PLAIN); };
+  const bandQ = (a, b, v0, v1, c, fl) => { const p0 = P(T, a[0], a[1], v0), p1 = P(T, b[0], b[1], v0), p2 = P(T, b[0], b[1], v1), p3 = P(T, a[0], a[1], v1); B.quad(p0, p1, p2, p3, faceN(p0, p1, p2, true), c, fl || F_PLAIN); };
+  // ---- carroceria de baixo (com caixas de roda escuras) e capô/porta-malas
+  const ar = R + 0.06, cutU = (u0, u1) => { let s = [[u0, u1]]; for (const [h0, h1] of [[K.fa - ar, K.fa + ar], [K.ra - ar, K.ra + ar]]) { const nx = []; for (const [a, b] of s) { if (h1 <= a || h0 >= b) { nx.push([a, b]); continue; } if (h0 > a) nx.push([a, h0]); if (h1 < b) nx.push([h1, b]); } s = nx; } return s; };
+  for (const [a, b] of cutU(-L + 0.08, L - 0.08)) box(B, T, a, b, b0, b1, -W, W, col, col2);
+  for (const u of [K.fa, K.ra]) { box(B, T, u - ar, u + ar, R * 2 + 0.02, b1, -W, W, col, col2); box(B, T, u - ar, u + ar, b0, R * 2 + 0.02, -W + 0.26, W - 0.26, arch, arch); }
+  box(B, T, -W * 0 - L + 0.08, -L + 0.2, b0 + 0.05, b1 - 0.04, -W + 0.04, W - 0.04, col, col2); box(B, T, L - 0.2, L - 0.08, b0 + 0.05, b1 - 0.04, -W + 0.04, W - 0.04, col, col2);   // cantos arredondados
+  for (const sd of [-1, 1]) box(B, T, -L + 0.3, L - 0.3, b0, b0 + 0.07, sd > 0 ? W - 0.02 : -W - 0.01, sd > 0 ? W + 0.01 : -W + 0.02, trim, trim);   // soleira
+  const c0 = K.cab[0], c3 = K.cab[3];
+  bandQ([L - 0.08, b1], [c0[0], c0[1]], -W + 0.03, W - 0.03, col);           // capô (levemente inclinado)
+  for (const sd of [-1, 1]) sideQ([[L - 0.08, b1], [c0[0], c0[1]], [c0[0], b1], [L - 0.08, b1]], sd * (W - 0.03), col2);
+  if (K.trunk) { bandQ([c3[0], c3[1]], [-L + 0.08, b1 + 0.04], -W + 0.03, W - 0.03, col); for (const sd of [-1, 1]) sideQ([[c3[0], c3[1]], [-L + 0.08, b1 + 0.04], [-L + 0.08, b1], [c3[0], b1]], sd * (W - 0.03), col2); }
+  else if (!K.bed) { const rb = [-L + 0.08, b1]; bandQ([c3[0], c3[1]], rb, -W + 0.05, W - 0.05, col); }
+  // ---- cabine: vidros inclinados, colunas e teto
+  const cw = W - 0.07, [p0, p1, p2, p3] = K.cab;
+  bandQ(p0, p1, -cw, cw, glass); bandQ([p0[0] - 0.02, p0[1] + 0.02], [p0[0] - 0.04, p0[1] + 0.04], -cw, cw, trim);   // para-brisa
+  bandQ(p2, p3, -cw, cw, glass);                                                                                        // vidro de trás
+  bandQ(p1, p2, -cw, cw, col);                                                                                          // teto
+  { const q = 0.18, m = (p0[0] + p1[0]) / 2; bandQ([m + 0.12, (p0[1] + p1[1]) / 2 - 0.08], [m - 0.1, (p0[1] + p1[1]) / 2 + 0.12], -cw + q, cw - q, glass2); }   // reflexo no para-brisa
+  for (const sd of [-1, 1]) { const v = sd * cw, v2 = sd * (cw + 0.004);
+    sideQ([p0, p1, p2, p3], v, glass);                                                                                  // janelas laterais
+    const k = 0.07, lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    sideQ([p0, p1, [p1[0] - k, p1[1]], [p0[0] - k * 1.4, p0[1]]], v2, col);                                           // coluna A
+    sideQ([p3, p2, [p2[0] + k, p2[1]], [p3[0] + k * 1.6, p3[1]]], v2, col);                                           // coluna C
+    sideQ([[p1[0], p1[1]], [p2[0], p2[1]], [p2[0], p2[1] - 0.06], [p1[0], p1[1] - 0.06]], v2, col);                     // calha do teto
+    const bu = K.bed ? null : (p1[0] + p2[0]) / 2 + 0.05; if (bu != null) sideQ([[bu - 0.05, p1[1]], [bu + 0.05, p1[1]], [bu + 0.05, p0[1]], [bu - 0.05, p0[1]]], v2, trim);   // coluna B
+    sideQ([[p0[0], p0[1] + 0.005], [p3[0], p3[1] + 0.005], [p3[0], p3[1] - 0.03], [p0[0], p0[1] - 0.03]], v2, trim);   // friso dos vidros
+    // portas: linhas e maçanetas
+    const dz = sd > 0 ? [W, W + 0.006] : [-W - 0.006, -W];
+    const doorsU = K.bed ? [p0[0] + 0.05, p3[0] - 0.02] : [p0[0] + 0.05, bu, p3[0] + (K.trunk ? 0.1 : 0.25)];
+    for (const du of doorsU) box(B, T, du - 0.012, du + 0.012, b0 + 0.1, b1 - 0.02, dz[0], dz[1], col3, col3);
+    for (let i = 0; i < doorsU.length - 1; i++) { const hu = doorsU[i + 1] + 0.12; box(B, T, hu, hu + 0.14, b1 - 0.12, b1 - 0.08, sd > 0 ? W : -W - 0.02, sd > 0 ? W + 0.02 : -W, chrome, chrome); }
+    const mu = p0[0] - 0.12, mv = sd * (W + 0.1); box(B, T, mu - 0.06, mu + 0.06, p0[1] + 0.05, p0[1] + 0.18, Math.min(mv, sd * W), Math.max(mv, sd * W), col, dark);   // retrovisor
+  }
+  if (K.rails) for (const sd of [-1, 1]) box(B, T, p2[0] + 0.15, p1[0] - 0.1, p1[1], p1[1] + 0.06, sd * (cw - 0.12) - 0.03, sd * (cw - 0.12) + 0.03, dark, dark);   // rack do teto
+  // ---- caçamba da picape
+  if (K.bed) { const u0 = -L + 0.08, u1 = p3[0] - 0.08, yt = b1 + 0.22;
+    box(B, T, u0, u1, b1 - 0.02, b1, -W + 0.06, W - 0.06, hex('#2b2b2e'), dark);
+    for (const sd of [-1, 1]) box(B, T, u0, u1, b1, yt, sd > 0 ? W - 0.06 : -W, sd > 0 ? W : -W + 0.06, col, col2);
+    box(B, T, u1 - 0.06, u1, b1, yt + 0.02, -W, W, col, col2); box(B, T, u0, u0 + 0.06, b1, yt, -W, W, col, col2);
+    box(B, T, -L + 0.06, -L + 0.08, b1 + 0.02, yt - 0.03, -0.3, 0.3, col3, col3); }
+  // ---- frente: grade, faróis, para-choque, placa
+  const F = (y0, y1, v0, v1, c, d = 0.02, fl) => box(B, T, L - 0.08, L - 0.08 + d, y0, y1, v0, v1, c, c, fl);
+  box(B, T, L - 0.12, L + 0.02, b0 - 0.02, b0 + 0.24, -W - 0.02, W + 0.02, trim, trim);   // para-choque
+  F(b0 + 0.3, b1 - 0.08, -0.42, 0.42, dark, 0.03); F(b0 + 0.36, b0 + 0.39, -0.4, 0.4, trim, 0.04); F(b0 + 0.3, b0 + 0.33, -0.2, 0.2, chrome, 0.045);   // grade e emblema
+  for (const sd of [-1, 1]) { const v = sd * (W - 0.24); F(b1 - 0.2, b1 - 0.05, v - 0.18, v + 0.18, hex('#3b4048'), 0.025); F(b1 - 0.17, b1 - 0.08, v - 0.14, v + 0.12 * sd, HL, 0.035, F_UNLIT); F(b0 + 0.06, b0 + 0.14, v - 0.08, v + 0.08, hex('#e9e6d6'), 0.12, F_UNLIT); }   // faróis e milha
+  box(B, T, L + 0.02, L + 0.035, b0 + 0.04, b0 + 0.18, -0.25, 0.25, plate, plate);
+  // ---- traseira: lanternas, para-choque, placa
+  const Bk = (y0, y1, v0, v1, c, d = 0.02, fl) => box(B, T, -L + 0.08 - d, -L + 0.08, y0, y1, v0, v1, c, c, fl);
+  box(B, T, -L - 0.02, -L + 0.12, b0 - 0.02, b0 + 0.22, -W - 0.02, W + 0.02, trim, trim);
+  const tl = K.bed ? [b1 - 0.02, b1 + 0.2] : [b1 - 0.14, b1 + 0.02];
+  for (const sd of [-1, 1]) { const v = sd * (W - 0.17); Bk(tl[0], tl[1], v - 0.15, v + 0.15, o.brake ? hex('#ff3a2a') : TL, 0.03, F_UNLIT); Bk(tl[0] + 0.02, tl[0] + 0.06, v - 0.13, v + 0.13, hex('#f2f2f2'), 0.035); }
+  Bk(b0 + 0.28, b0 + 0.44, -0.25, 0.25, plate, 0.03);
+  // ---- rodas: pneu octogonal, aro e cubo
+  const wr = o.wr || 0;
+  for (const u of [K.fa, K.ra]) for (const sd of [-1, 1]) {
+    const v = sd * (W - 0.11), oo = P(T, u, R, v), th = 0.11;
+    for (let k = 0; k < 4; k++) { const a2 = wr + k * Math.PI / 4, c2 = Math.cos(a2), s2 = Math.sin(a2), Tw = { o: oo, ax: [T.ax[0] * c2 + T.ay[0] * s2, T.ax[1] * c2 + T.ay[1] * s2, T.ax[2] * c2 + T.ay[2] * s2], ay: [T.ay[0] * c2 - T.ax[0] * s2, T.ay[1] * c2 - T.ax[1] * s2, T.ay[2] * c2 - T.ax[2] * s2], az: T.az };
+      box(B, Tw, -R, R, -R * 0.414, R * 0.414, -th, th, tire, tire2);
+      const rr = R * 0.62; box(B, Tw, -rr, rr, -rr * 0.414, rr * 0.414, sd > 0 ? th : -th - 0.012, sd > 0 ? th + 0.012 : -th, rim, rim2);
+      if (k < 2) box(B, Tw, -rr * 0.95, rr * 0.95, -0.025, 0.025, sd > 0 ? th + 0.012 : -th - 0.02, sd > 0 ? th + 0.02 : -th - 0.012, rim2, rim2); }   // raios
+    box(B, { o: oo, ax: T.ax, ay: T.ay, az: T.az }, -0.05, 0.05, -0.05, 0.05, sd > 0 ? th : -th - 0.03, sd > 0 ? th + 0.03 : -th, dark, dark);
+  }
 }
 
 // ---------------- objetos "viráveis" (esconde-esconde): mesmo modelo do cenário ----------------
@@ -7317,7 +7381,7 @@ function frame_() {
       else { box(dynB, T, 2.4, 3.0, 7.48, 7.57, -0.19, 0.19, c, c, F_GLOW); box(dynB, T, 2.47, 2.93, 7.42, 7.48, -0.14, 0.14, c, c, F_GLOW); }
     }
     drawSky(dynB, [player.x, groundAt(player.x, player.z) + 2, player.z], SKY); wxDraw(dynB, SKY); ambFrame(dt, SKY); }
-  for (const c of traffic) carMesh(dynB, groundFrame(c.x, c.z, c.a_, 0.0), c.col);
+  for (const c of traffic) { c.wr = ((c.wr || 0) + (c.v || 0) * dt / 0.31) % 6.2832; const br = (c.v || 0) < (c.vp || 0) - 0.02 * 60 * dt || (c.v || 0) < 0.3; c.vp = c.v || 0; carMesh(dynB, groundFrame(c.x, c.z, c.a_, 0.0), c.col, { wr: c.wr, brake: br }); }
   skyMB.reset(); skyMsgFrame(skyMB, t);
   if (skyMB.n) { gl.bindBuffer(gl.ARRAY_BUFFER, skyMVBO); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(skyMB.buf, 0, skyMB.n * 20), gl.DYNAMIC_DRAW); }
   gl.bindBuffer(gl.ARRAY_BUFFER, dynVBO);
