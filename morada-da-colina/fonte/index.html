@@ -3634,7 +3634,7 @@ function carMesh(B, T, col, o) {
   for (const sd of [-1, 1]) { const v = sd * (W - 0.17); Bk(tl[0], tl[1], v - 0.15, v + 0.15, o.brake ? hex('#ff3a2a') : TL, 0.03, F_UNLIT); Bk(tl[0] + 0.02, tl[0] + 0.06, v - 0.13, v + 0.13, hex('#f2f2f2'), 0.035); }
   Bk(b0 + 0.28, b0 + 0.44, -0.25, 0.25, plate, 0.03);
   // ---- rodas: pneu octogonal, aro e cubo
-  const wr = o.wr || 0;
+  const wr = -(o.wr || 0);   // sinal: a roda gira para a frente quando o carro anda para a frente
   for (const u of [K.fa, K.ra]) for (const sd of [-1, 1]) {
     const v = sd * (W - 0.11), oo = P(T, u, R, v), th = 0.11;
     for (let k = 0; k < 4; k++) { const a2 = wr + k * Math.PI / 4, c2 = Math.cos(a2), s2 = Math.sin(a2), Tw = { o: oo, ax: [T.ax[0] * c2 + T.ay[0] * s2, T.ax[1] * c2 + T.ay[1] * s2, T.ax[2] * c2 + T.ay[2] * s2], ay: [T.ay[0] * c2 - T.ax[0] * s2, T.ay[1] * c2 - T.ax[1] * s2, T.ay[2] * c2 - T.ax[2] * s2], az: T.az };
@@ -7574,6 +7574,18 @@ function ambInit() {
     osc.start(); mod.start(); ns.start(0, Math.random() * 2); ts.start(0, Math.random() * 2);
     AMB.cars.push({ out, air, pan, osc, eLP, eG, nBP, am, mod, tBP, tG, car: null, d: 0, v: 0 });
   }
+  { // ônibus: motor diesel grave (6 cilindros), batida de válvula e pneu largo
+    const re2 = new Float32Array(25), im2 = new Float32Array(25); [1, 0.9, 0.75, 0.6, 0.7, 0.45, 0.35, 0.5, 0.25, 0.2, 0.3, 0.15, 0.12, 0.18, 0.08, 0.06, 0.1, 0.05, 0.04, 0.06, 0.03, 0.02, 0.03, 0.02].forEach((a, i) => im2[i + 1] = a);
+    const out = ac.createGain(); out.gain.value = 0; const air = ac.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = 6000;
+    const pan = ac.createStereoPanner ? ac.createStereoPanner() : null, snd = ac.createGain(); snd.gain.value = 0.25;
+    out.connect(air); if (pan) { air.connect(pan); pan.connect(AMB.bus); } else air.connect(AMB.bus); air.connect(snd); snd.connect(AMB.rev);
+    const osc = ac.createOscillator(); osc.setPeriodicWave(ac.createPeriodicWave(re2, im2)); const eLP = ac.createBiquadFilter(); eLP.type = 'lowpass'; eLP.Q.value = 2; const eG = ac.createGain(); eG.gain.value = 0.6; osc.connect(eLP); eLP.connect(eG); eG.connect(out);
+    const ns = ac.createBufferSource(); ns.buffer = AMB.noise; ns.loop = true; const nBP = ac.createBiquadFilter(); nBP.type = 'bandpass'; nBP.Q.value = 1.6; const am = ac.createGain(); am.gain.value = 0;
+    const mod = ac.createOscillator(); const mg = ac.createGain(); mg.gain.value = 0.5; mod.connect(mg); mg.connect(am.gain); ns.connect(nBP); nBP.connect(am); am.connect(out);
+    const ts = ac.createBufferSource(); ts.buffer = AMB.brown || AMB.noise; ts.loop = true; const tBP = ac.createBiquadFilter(); tBP.type = 'bandpass'; tBP.frequency.value = 450; tBP.Q.value = 0.7; const tG = ac.createGain(); tG.gain.value = 0; ts.connect(tBP); tBP.connect(tG); tG.connect(out);
+    osc.start(); mod.start(); ns.start(0, Math.random() * 2); ts.start(0, Math.random() * 2);
+    AMB.busV = { out, air, pan, osc, eLP, eG, nBP, am, mod, tBP, tG, rpm: 650, d: 0, v: 0 };
+  }
   const now = ac.currentTime; AMB.nx = { dog: now + 8 + Math.random() * 15, cig: now + 3, cri: [now + 1, now + 1.7, now + 2.6, now + 3.1], bird: now + 1, owl: now + 30, frog: now + 5, flock: now + 40 + Math.random() * 60 };
 }
 window.__wx = WX; window.__amb = AMB;
@@ -7766,6 +7778,31 @@ function ambCars(now, dt) {
     if (V.pan) V.pan.pan.setTargetAtTime(Math.max(-0.95, Math.min(0.95, ambPanOf(c.x, c.z) * Math.min(1, o.d / 4))), now, 0.05);
   }
 }
+// ---- ônibus: ronco do diesel (marchas longas), pneu, mais abafado quando o jogador está dentro ----
+function ambBus(now, dt) {
+  const V = AMB.busV; if (!V) return;
+  const Tr = BUS.trip;
+  if (!Tr || !Tr.pos) { V.out.gain.setTargetAtTime(0, now, 0.3); return; }
+  const inside = player.onBus, d = inside ? 0 : Math.hypot(Tr.pos[0] - player.x, Tr.pos[1] - player.z), v = Math.max(0, Tr.v || 0), acc = (v - V.v) / Math.max(dt, 0.001); V.v = v;
+  const G = [0, 3, 7, 12, 20], gi = v < G[1] ? 0 : v < G[2] ? 1 : v < G[3] ? 2 : 3;
+  const rpmT = v < 0.3 ? 620 : 800 + 1100 * Math.min(1, (v - G[gi]) / (G[gi + 1] - G[gi])); V.rpm += (rpmT - V.rpm) * Math.min(1, dt * 3);
+  const f = V.rpm / 60 * 3, load = Math.max(0.3, Math.min(1, 0.55 + acc * 0.35));   // 6 cilindros: 3 explosões por volta
+  V.osc.frequency.setTargetAtTime(f, now, 0.06); V.mod.frequency.setTargetAtTime(f, now, 0.06);
+  V.eLP.frequency.setTargetAtTime(f * (4 + 6 * load), now, 0.06); V.nBP.frequency.setTargetAtTime(f * 9, now, 0.06);
+  V.eG.gain.setTargetAtTime(0.55 + 0.35 * load, now, 0.08); V.am.gain.setTargetAtTime(0.2 + 0.25 * load, now, 0.08);
+  V.tBP.frequency.setTargetAtTime(WX.wet > 0.3 ? 1800 : 450, now, 0.1); V.tG.gain.setTargetAtTime(Math.min(0.8, Math.pow(v / 9, 1.4)) * (WX.wet > 0.3 ? 0.9 : 0.6), now, 0.1);
+  if (inside) { V.out.gain.setTargetAtTime(0.32, now, 0.2); V.air.frequency.setTargetAtTime(900, now, 0.2); if (V.pan) V.pan.pan.setTargetAtTime(0, now, 0.1); }
+  else { V.out.gain.setTargetAtTime(0.9 * 10 / (10 + d * d / 10), now, 0.1); V.air.frequency.setTargetAtTime(Math.max(600, 12000 / (1 + d / 14)), now, 0.1);
+    if (V.pan) V.pan.pan.setTargetAtTime(Math.max(-0.95, Math.min(0.95, ambPanOf(Tr.pos[0], Tr.pos[1]) * Math.min(1, d / 5))), now, 0.05); }
+}
+function busHiss(x, z, kind) {   // 'freio': psssh do freio a ar; 'porta': chiado da porta pneumática
+  const ac = AMB.ac; if (!ac || !AMB.noise || !AMB.on) return;
+  const now = ac.currentTime, d = player.onBus ? 2 : Math.hypot(x - player.x, z - player.z); if (d > 70) return;
+  const out = ambAt(d, player.onBus ? 0 : ambPanOf(x, z), kind === 'freio' ? 0.9 : 0.6), s = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain(), L = kind === 'freio' ? 0.9 : 0.55;
+  s.buffer = AMB.noise; hp.type = 'highpass'; hp.frequency.value = kind === 'freio' ? 2500 : 3500;
+  g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.5, now + 0.03); g.gain.exponentialRampToValueAtTime(0.18, now + L * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, now + L);
+  s.connect(hp); hp.connect(g); g.connect(out); s.start(now, Math.random()); s.stop(now + L + 0.05);
+}
 function ambFrame(dt, S) {
   const ac = AMB.ac; if (!ac || ac.state !== 'running' || ac.length) return;   // (ac.length: contexto offline dos testes)
   const now = ac.currentTime, lobby = document.getElementById('lobby').style.display !== 'none';
@@ -7781,7 +7818,7 @@ function ambFrame(dt, S) {
   const h = S.h, day = h > 6 && h < 22;
   AMB.hwy.g.gain.setTargetAtTime((day ? 0.03 : 0.015) * (0.8 + 0.4 * Math.sin(now * 0.07)), now, 1);
   AMB.wind.g.gain.setTargetAtTime((0.006 + 0.008 * (0.5 + 0.5 * Math.sin(now * 0.13) * Math.sin(now * 0.31))) * (1 + r * 2), now, 0.8);
-  ambSteps(now, dt); ambCars(now, dt);
+  ambSteps(now, dt); ambCars(now, dt); ambBus(now, dt);
   AMB.tk = (AMB.tk || 0) - dt; if (AMB.tk > 0) return; AMB.tk = 0.2;
   const N = AMB.nx;
   if (now > N.dog) { if (r < 0.5) sndDog(now); N.dog = now + 25 + Math.random() * 50; }
@@ -8086,7 +8123,7 @@ function busMesh(B, x, z, a, sign, st) {   // ônibus urbano (12 m), piso alto, 
       box(B, Tl, 0, w, 0.42, G.DT - 0.04, -0.025, 0.025, DK, DK); box(B, Tl, 0.06, w - 0.06, 0.55, G.DT - 0.12, -0.032, 0.032, GL, GL); box(B, Tl, 0.06, w - 0.06, 1.3, 1.36, -0.036, 0.036, DK, DK); } };
   door(G.D1, st.door1 || 0); door(G.D2, st.door2 || 0);
   // ---- rodas: pneu octogonal, aro prateado e parafusos (giram)
-  const wr = st.wr || 0;
+  const wr = -(st.wr || 0);   // sinal: a roda gira para a frente quando o ônibus anda para a frente
   for (const [u, dbl] of [[G.FA, 0], [G.RA, 1]]) for (const sd of [-1, 1]) {
     const v = sd * (W - 0.2), c = Math.cos(wr), s = Math.sin(wr), o = P(T, u, G.WR, v), th = dbl ? 0.2 : 0.15;
     for (let k = 0; k < 4; k++) { const a2 = wr + k * Math.PI / 4, c2 = Math.cos(a2), s2 = Math.sin(a2), Tw = { o, ax: [T.ax[0] * c2 + 0 * s2, s2, T.ax[2] * c2], ay: [-T.ax[0] * s2, c2, -T.ax[2] * s2], az: T.az };
@@ -8208,11 +8245,13 @@ function busFrame(B, dt) {
   if (!Tr) return;
   Tr.t += dt; const P_ = Tr.P, skip = document.getElementById('busSkip');
   const drive = (target, vmax, acc) => { const rem = target - Tr.s, v = Math.min(vmax, Math.sqrt(Math.max(0, 2 * acc * Math.max(0, rem))) + 0.3, (Tr.v || 0) + acc * dt * 1.6); Tr.v = Math.max(0, Math.min(v, rem / Math.max(dt, 1e-3))); Tr.s += Tr.v * dt; return rem - Tr.v * dt < 0.05; };
-  if (Tr.ph === 'vem') { if (drive(P_.stop, 11, 2.5)) { Tr.ph = 'para'; Tr.t = 0; Tr.v = 0; } }
+  if (Tr.ph === 'vem') { if (drive(P_.stop, 11, 2.5)) { Tr.ph = 'para'; Tr.t = 0; Tr.v = 0; Tr.hissO = Tr.hissC = 0; if (Tr.pos) busHiss(Tr.pos[0], Tr.pos[1], 'freio'); } }
   else if (Tr.ph === 'para') {   // parado no ponto: abre a porta, o personagem sobe (porta da frente) ou desce (porta do meio), fecha a porta
     const q = busAt(P_, P_.stop);
     if (!Tr.anim) Tr.anim = busBoardAnim(q, Tr.arrive);
     const A = Tr.anim, tt = Tr.t, dk = Tr.arrive ? 'door2' : 'door1';
+    if (!Tr.hissO && tt > 0.15 && Tr.pos) { Tr.hissO = 1; busHiss(Tr.pos[0], Tr.pos[1], 'porta'); }   // porta abrindo
+    if (A.closeAt && !Tr.hissC && tt > A.closeAt && Tr.pos) { Tr.hissC = 1; busHiss(Tr.pos[0], Tr.pos[1], 'porta'); }   // porta fechando
     Tr[dk] = Math.max(0, Math.min(1, (tt - 0.15) / 0.7)) * (A.closeAt ? Math.max(0, 1 - (tt - A.closeAt) / 0.7) : 1);
     const r = A.closeAt ? null : busAnimAt(A.segs, tt - A.t0);
     if (r) {
@@ -8236,6 +8275,7 @@ function busFrame(B, dt) {
     const q = busAt(P2, P2.stop - 55); player.x = q[0]; player.z = q[1]; setTimeout(() => busFade(false), 250); return; }
   const q = busAt(P_, Tr.s); if (player.onBus) { player.x = q[0]; player.z = q[1]; player.a = q[2]; player.speed = 0; }
   Tr.wr = (Tr.wr || 0) + (Tr.v || 0) * dt / BUSG.WR;
+  Tr.pos = [q[0], q[1]];
   busMesh(B, q[0], q[1], q[2], Tr.sign, { door1: Tr.door1, door2: Tr.door2, wr: Tr.wr, brake: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 25), blink: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 40) });
 }
 { const b = document.getElementById('btnBus'); if (b) { b.addEventListener('click', e => { e.stopPropagation(); busGo(); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
@@ -8715,7 +8755,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206135313";
+  const BUILD = "v20261206145908";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
