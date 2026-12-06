@@ -6678,6 +6678,10 @@ function mkSteps(kind) {   // reserva sintética (macia) até as gravações car
 }
 const BTV_SEGS = [[0.0, 0.8], [1.1, 0.87], [2.27, 0.78], [3.35, 3.54], [7.19, 3.4], [10.89, 3.15]];
 const PARDAL_SEGS = [[0.0, 4.0], [4.3, 1.4], [6.0, 1.6], [7.9, 2.1], [10.3, 2.5], [13.1, 2.0], [15.4, 1.5], [17.2, 3.1], [20.6, 1.5], [22.4, 2.5]];
+function recLoad(url, done) {   // baixa e decodifica uma gravação; se vier algo que não é áudio (resposta velha guardada no cache), tenta de novo direto da internet
+  const get = opt => fetch(url, opt).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no)));
+  return get().catch(() => get({ cache: 'reload' })).catch(() => get({ cache: 'no-store' })).then(done).catch(e => { AMB.recErr = url.replace('sons/', '').replace('.mp3', '') + ': ' + ((e && (e.message || e.name)) || 'não carregou'); });
+}
 function recPlay(buf, t, out, off, dur, vol) {   // toca um trecho de uma gravação (com entrada/saída suaves) e devolve a duração
   const ac = AMB.ac, src = ac.createBufferSource(), g = ac.createGain(), d = Math.min(dur, buf.duration - off);
   src.buffer = buf; src.playbackRate.value = 0.97 + Math.random() * 0.06; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + d - 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
@@ -6751,14 +6755,14 @@ function ambInit() {
   AMB.rainG = ac.createGain(); AMB.rainG.gain.value = 0; AMB.rainF = ac.createBiquadFilter(); AMB.rainF.type = 'lowpass'; AMB.rainF.frequency.value = 9000; AMB.rainF.Q.value = 0.5;
   AMB.rainG.connect(AMB.rainF); AMB.rainF.connect(AMB.bus); AMB.rainP = [];
   loadSprite('sons/chuva-v1.mp3', 2, B => { AMB.rainBufs = B; });
-  fetch('sons/coruja-buraqueira-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.owlBuf = buf; }).catch(e => { AMB.recErr = 'coruja-buraqueira-v1: ' + ((e && (e.message || e.name)) || 'não carregou'); });   // coruja-buraqueira real: chiado + "quic-quic" de alarme
-  fetch('sons/pardal-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.parBuf = buf; }).catch(e => { AMB.recErr = 'pardal-v1: ' + ((e && (e.message || e.name)) || 'não carregou'); });   // pardal real: 10 trechos de piados
-  fetch('sons/bem-te-vi-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.btvBuf = buf; }).catch(e => { AMB.recErr = 'bem-te-vi-v1: ' + ((e && (e.message || e.name)) || 'não carregou'); });   // bem-te-vi real: 3 "bem-te-vi" + 3 sequências
-  fetch('sons/maritaca-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => { AMB.marBuf = buf; }).catch(e => { AMB.recErr = 'maritaca-v1: ' + ((e && (e.message || e.name)) || 'não carregou'); });   // maritacas: gravação real (se o arquivo existir)
-  fetch('sons/canario-da-terra-v1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no))).then(buf => {   // canto real do canário-da-terra: 5 frases
+  recLoad('sons/coruja-buraqueira-v1.mp3', buf => { AMB.owlBuf = buf; });   // coruja-buraqueira real: chiado + "quic-quic" de alarme
+  recLoad('sons/pardal-v1.mp3', buf => { AMB.parBuf = buf; });   // pardal real: 10 trechos de piados
+  recLoad('sons/bem-te-vi-v1.mp3', buf => { AMB.btvBuf = buf; });   // bem-te-vi real: 3 "bem-te-vi" + 3 sequências
+  recLoad('sons/maritaca-v2.mp3', buf => { AMB.marBuf = buf; });   // maritacas: gravação real (se o arquivo existir)
+  recLoad('sons/canario-da-terra-v1.mp3', buf => {   // canto real do canário-da-terra: 5 frases
     const d = buf.getChannelData(0), sr = buf.sampleRate;
     AMB.canBufs = [[0.0, 4.7], [5.1, 4.45], [9.95, 2.5], [12.85, 3.2], [16.45, 1.7]].map(([o, l]) => { const a = Math.floor(o * sr), n = Math.min(d.length - a, Math.floor((l + 0.08) * sr)), x = AMB.ac.createBuffer(1, n, sr); x.getChannelData(0).set(d.subarray(a, a + n)); return x; });
-  }).catch(e => { AMB.recErr = 'canario-da-terra-v1: ' + ((e && (e.message || e.name)) || 'não carregou'); });
+  });
   // bicicleta do jogador
   AMB.tire = loop(AMB.brown, 'bandpass', 500, 0.6); AMB.tireHi = loop(AMB.noise, 'bandpass', 1800, 0.7); AMB.chain = loop(AMB.noise, 'bandpass', 2300, 1.4); AMB.bwind = loop(AMB.brown, 'lowpass', 350);
   AMB.bikeF = ac.createBiquadFilter(); AMB.bikeF.type = 'lowpass'; AMB.bikeF.frequency.value = 6000; AMB.bikeF.Q.value = 0.5; AMB.bikeF.connect(AMB.bus);

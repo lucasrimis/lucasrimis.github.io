@@ -1,5 +1,5 @@
 // Morada da Colina: abre mesmo sem internet depois da primeira visita (modo sozinho).
-const CACHE = "morada-v20261206003834";
+const CACHE = "morada-v20261206004631";
 const FOTOS = "morada-fotos";   // fotos e verso: guardadas uma vez, não são apagadas a cada versão nova
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
@@ -38,7 +38,8 @@ self.addEventListener("fetch", e => {
   }
   // fotos do bairro e sons gravados: baixa só quando o jogo pede (chegando perto) e guarda para abrir sem internet depois
   if (url.origin === self.location.origin && (url.pathname.includes("/fotos/") || url.pathname.includes("/sons/") || url.pathname.includes("/personagens/") || url.pathname.endsWith(".jpg"))) {
-    e.respondWith(caches.open(FOTOS).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
+    const fresh = req.cache === "reload" || req.cache === "no-store";   // o jogo pede de novo quando a cópia guardada veio estragada: vai na internet e troca a cópia
+    e.respondWith(caches.open(FOTOS).then(c => (fresh ? Promise.resolve(null) : c.match(req)).then(hit => hit || fetch(req.url, { cache: "no-store" }).then(res => { if (res.ok && res.status === 200) c.put(req.url, res.clone()); return res; }))));
     return;
   }
   // ícones e manifesto: cópia guardada primeiro
