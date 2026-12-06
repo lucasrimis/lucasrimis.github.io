@@ -345,10 +345,6 @@
   <div class="gl">VOLUME DO JOGO <span id="volVal"></span></div>
   <div class="gvol"><span>🔈</span><input type="range" id="cfgVol" min="0" max="100" step="5" aria-label="Volume do jogo"><span>🔊</span></div>
   <div class="gn">Vale para todos os sons do jogo. Os vídeos das fitas usam o volume do próprio vídeo.</div>
-  <div class="gopts"><button class="tbtn" id="sndTest">TESTAR SOM DOS PÁSSAROS</button><span class="gn" id="sndDiag" style="align-self:center"></span></div>
-  <div class="gl">SONS DO BAIRRO</div>
-  <div class="gopts"><button class="tbtn" data-amb="1">LIGADO</button><button class="tbtn" data-amb="0">DESLIGADO</button></div>
-  <div class="gn">Cachorro latindo ao longe, cigarra à tarde, grilo à noite, carro passando, sino da igreja e chuva.</div>
   <div class="gl">VISÃO</div><div class="gn">Aproxime a câmera ao máximo (pinça ou roda do mouse) para entrar em 1ª pessoa; afaste para voltar.</div>
 </div>
 <div id="tour"><div class="who"><canvas id="tourFace" width="12" height="12"></canvas><span>PORTELA, O PORTEIRO</span></div><div id="tourTxt"></div><div class="ft"><span class="dots" id="tourDots"></span><button class="tbtn" id="tourSkip">PULAR</button><button class="tbtn" id="tourNext">PRÓXIMO ▸</button></div></div>
@@ -4199,16 +4195,8 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     G.querySelectorAll('[data-lite]').forEach(b => b.classList.toggle('sel', (b.dataset.lite === '1') === LITE));
     G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
     G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump')));
-    G.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('sel', (b.dataset.amb === '1') === AMB.on));
     G.querySelectorAll('[data-grass]').forEach(b => b.classList.toggle('sel', +b.dataset.grass === (window.__grass ? window.__grass.lv() : 2)));
     const vr = document.getElementById('cfgVol'), vv = document.getElementById('volVal'); if (vr) { vr.value = Math.round(VOL * 100); vv.textContent = Math.round(VOL * 100) + '%'; } };
-  { const bt = document.getElementById('sndTest'), dg = document.getElementById('sndDiag');   // diagnóstico: quais gravações carregaram e se o áudio está ativo; toca cada pássaro gravado em sequência
-    const diag = () => { if (!dg) return; const R = [['maritaca', AMB.marBuf], ['bem-te-vi', AMB.btvBuf], ['pardal', AMB.parBuf], ['canário', AMB.canBufs], ['coruja', AMB.owlBuf]], ok = R.filter(r => r[1]).length;
-      dg.textContent = 'gravações ' + ok + '/' + R.length + (ok < R.length ? ' (faltam: ' + R.filter(r => !r[1]).map(r => r[0]).join(', ') + ')' : '') + ' · áudio ' + (AMB.ac ? AMB.ac.state === 'running' ? 'ativo' : AMB.ac.state : 'desligado') + (AMB.on ? '' : ' · sons do bairro desligados') + (AMB.recErr ? ' · erro: ' + AMB.recErr : ''); };
-    window.__sndDiag = diag;
-    if (bt) bt.addEventListener('click', () => { ambInit(); if (AMB.ac && AMB.ac.resume) AMB.ac.resume().catch(() => {}); setTimeout(() => { diag(); if (!AMB.ac) return;
-      const out = AMB.ac.createGain(); out.gain.value = volGain(); out.connect(AMB.ac.destination); let t = AMB.ac.currentTime + 0.1;
-      if (AMB.marBuf) t += recPlay(AMB.marBuf, t, out, 0.5, 1.6, 1) + 0.3; if (AMB.btvBuf) t += BIRDS.bemtevi(t, out) + 0.3; if (AMB.parBuf) t += BIRDS.pardal(t, out) + 0.3; if (AMB.canBufs) t += BIRDS.canario(t, out) + 0.3; if (AMB.owlBuf) BIRDS.buraqueira(t, out); }, 150); }); }
   { const vr = document.getElementById('cfgVol');   // volume geral: muda na hora enquanto arrasta
     if (vr) { vr.addEventListener('input', () => { ambInit(); volSet(+vr.value / 100); document.getElementById('volVal').textContent = vr.value + '%'; });
       vr.addEventListener('keydown', e => e.stopPropagation()); vr.addEventListener('pointerdown', e => e.stopPropagation()); } }
@@ -4223,9 +4211,8 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
       else if (k === 'go') { C().useCode(document.getElementById('cloudCode').value).then(() => { if (C().mode === 'code') box.classList.remove('using'); }); } });
     const ci = document.getElementById('cloudCode'); if (ci) ci.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') box.querySelector('[data-cl=go]').click(); });
   }
-  G.querySelectorAll('[data-amb]').forEach(b => b.addEventListener('click', () => { ambInit(); ambSet(b.dataset.amb === '1'); mark(); }));
   G.querySelectorAll('[data-grass]').forEach(b => b.addEventListener('click', () => { if (window.__grass) window.__grass.set(+b.dataset.grass); mark(); }));
-  btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); if (window.__sndDiag) window.__sndDiag(); if (window.__net && window.__net.cloud) window.__net.cloud.ui(); });
+  btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); if (window.__net && window.__net.cloud) window.__net.cloud.ui(); });
   document.getElementById('gearClose').addEventListener('click', () => G.classList.remove('on'));
   G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); }));
   for (const el of [btn, G]) el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
@@ -7447,7 +7434,8 @@ function wxDraw(B, S) {
 }
 // ---------------- sons do bairro (WebAudio): carros de verdade passando, pássaros, passos, bicicleta, cachorro, cigarra, grilo, sino, chuva ----------------
 // Os sons com textura (passos, chuva, catraca) são gerados uma vez em buffers; os carros seguem os carros do jogo, com distância, lado e efeito Doppler.
-const AMB = { ac: null, on: lsGet('mdc_amb', '1') !== '0', m: null, bus: null, rev: null, nx: {}, hour: -1, tick: 0, cars: [], step: -1, land: 0, cv: 0 };
+const AMB = { ac: null, on: true,   // sons do bairro sempre ligados (o volume fica na barra da engrenagem)
+  m: null, bus: null, rev: null, nx: {}, hour: -1, tick: 0, cars: [], step: -1, land: 0, cv: 0 };
 function bqf(type, f, Q, sr) {   // biquad (RBJ) para gerar os buffers
   const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, c = Math.cos(w), s = Math.sin(w), al = s / (2 * Q), a0 = 1 + al;
   let b0, b1, b2; if (type === 'lp') { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; } else if (type === 'hp') { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; } else { b0 = al; b1 = 0; b2 = -al; }
@@ -8720,7 +8708,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206134538";
+  const BUILD = "v20261206134906";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
