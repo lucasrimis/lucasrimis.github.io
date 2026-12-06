@@ -4127,14 +4127,17 @@ function bichosPop(B, dt) {
 function bichosSnd(dt, t, night) {
   if (!AMB.ac || !AMB.on || !AMB.bus) return; BX.tk -= dt; if (BX.tk > 0) return; BX.tk = 0.25;
   const now = AMB.ac.currentTime, pl = player, SK = window.__sky || {}, rain = (window.__wx && window.__wx.rain) || 0;
-  const at = (x, z, vol) => ambAt(Math.hypot(x - pl.x, z - pl.z), ambPanOf(x, z), vol);
+  // som que vem do bicho: some de vez depois do alcance R e vai ficando mais fraco com a distância (forte de perto, bem baixinho na borda)
+  const at = (x, z, vol, R) => { const d = Math.hypot(x - pl.x, z - pl.z); R = R || 40; const g = ambAt(d, ambPanOf(x, z), 1); g.gain.value = vol * 1.6 * Math.pow(Math.max(0, 1 - d / R), 1.8); return g; };
+  const RANGE = { pombo: 28, pardal: 26, canario: 30, bemtevi: 48, coruja: 35, sarue: 22 };
   for (const e of BX.ents) {
-    if (!e.day || e.dist > 60) { e.sndF = 0; continue; }
-    if (e.sndF) { e.sndF = 0; if (e.dist < 45) { const o = at(e.cx, e.cz, 0.7); if (e.k === 'sarue') BIRDS.sarue(now, o); else { BIRDS.asas(now, o, e.k === 'pombo' ? 1 : e.k === 'coruja' ? 0.6 : 0.4, e.n); if (e.k === 'coruja') BIRDS.buraqueiraAlarme(now + 0.1, o); if (e.k === 'bemtevi') BIRDS.bemtevi(now + 0.3, o, 1); } } continue; }
+    const RR = RANGE[e.k] || 30;
+    if (!e.day || e.dist > RR) { e.sndF = 0; continue; }
+    if (e.sndF) { e.sndF = 0; { const o = at(e.cx, e.cz, 0.7, RR); if (e.k === 'sarue') BIRDS.sarue(now, o); else { BIRDS.asas(now, o, e.k === 'pombo' ? 1 : e.k === 'coruja' ? 0.6 : 0.4, e.n); if (e.k === 'coruja') BIRDS.buraqueiraAlarme(now + 0.1, o); if (e.k === 'bemtevi') BIRDS.bemtevi(now + 0.3, o, 1); } } continue; }
     if (e.fly || rain > 0.4) continue;
     e.nx = e.nx || now + Math.random() * 8;
     if (now < e.nx) continue;
-    const o = at(e.cx, e.cz, 0.55);
+    const o = at(e.cx, e.cz, 0.55, RR);
     if (e.k === 'pombo') { BIRDS.pombo(now, o); e.nx = now + 6 + Math.random() * 10; }
     else if (e.k === 'pardal') { BIRDS.pardal(now, o); e.nx = now + 3 + Math.random() * 6; }
     else if (e.k === 'canario') { BIRDS.canario(now, o); e.nx = now + 6 + Math.random() * 10; }
@@ -4143,7 +4146,7 @@ function bichosSnd(dt, t, night) {
     else if (e.k === 'sarue') { e.nx = now + 30; }
   }
   if (SK.h > 5.6 && SK.h < 19.7 && rain < 0.4) maritSnd(now, at);
-  if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 25) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35)); b.nx = now + 2 + Math.random() * 5; }
+  if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 15) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35, 15)); b.nx = now + 2 + Math.random() * 5; }
 }
 // ---- maritacas (periquitão): bandos que vão de árvore em árvore e pousam nos fios dos postes.
 // O caminho de cada bando segue o relógio do servidor (um lugar a cada ~1 min), então todo mundo vê o mesmo bando no mesmo lugar.
@@ -4216,10 +4219,10 @@ function maritFrame(B, t, hr) {
 }
 function maritSnd(now, at) {   // gritaria do bando (gravação real; sem o arquivo fica em silêncio). Maritaca é barulhenta: ouve-se de longe
   if (!AMB.marBuf) return;
-  for (const F of MARIT) { if (F.dist > (F.fly ? 180 : 110)) continue; F.nx = F.nx || now + Math.random() * 1.5; if (now < F.nx) continue;
+  for (const F of MARIT) { const MR = F.fly ? 90 : 60; if (F.dist > MR) continue; F.nx = F.nx || now + Math.random() * 1.5; if (now < F.nx) continue;
     const buf = AMB.marBuf, k = F.fly ? 2 + Math.floor(Math.random() * 3) : 1 + (Math.random() < 0.5 ? 1 : 0);
     AMB.marN = (AMB.marN || 0) + 1;
-    for (let i = 0; i < k; i++) { const d = 0.7 + Math.random() * 1.3, off = Math.random() * Math.max(0, buf.duration - d); recPlay(buf, now + i * 0.22 + Math.random() * 0.2, at(F.cx, F.cz, F.fly ? 1.8 : 1.15), off, d, 1); }
+    for (let i = 0; i < k; i++) { const d = 0.7 + Math.random() * 1.3, off = Math.random() * Math.max(0, buf.duration - d); recPlay(buf, now + i * 0.22 + Math.random() * 0.2, at(F.cx, F.cz, F.fly ? 1.4 : 1.0, MR), off, d, 1); }
     F.nx = now + (F.fly ? 0.6 + Math.random() * 0.7 : 2.5 + Math.random() * 3.5); }
 }
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000);
@@ -7188,17 +7191,7 @@ function ambFrame(dt, S) {
   if (now > N.cig) { if (h > 11 && h < 18 && S.cloud < 0.4) sndCigarra(now); N.cig = now + 12 + Math.random() * 25; }
   if (S.night > 0.6 && r < 0.6) for (let i = 0; i < 4; i++) if (now > N.cri[i]) { sndGrilo(now, i); N.cri[i] = now + 2 + Math.random() * 2.5; }
   if (S.night > 0.6 && now > N.frog) { if (r < 0.7) sndSapo(now); N.frog = now + 3 + Math.random() * 6; }
-  // pássaros: coro forte de manhãzinha, mais calmo de dia, quase nada com chuva
-  if (now > N.bird) {
-    const dawn = h > 5.3 && h < 8.5, dusk = h > 16.5 && h < 18.6, dayB = h > 5.3 && h < 18.6;
-    if (dayB && r < 0.5 && S.cloud < 0.95) {
-      const campo = ambCampo() < 160, pool = [['bemtevi', 3], ['pardal', 3], ['canario', 2]];   // só os pássaros com gravação real (os sintetizados saíram)
-      let tot = pool.reduce((a, p) => a + p[1], 0), x = Math.random() * tot, sp = pool[0][0]; for (const [s_, w] of pool) { x -= w; if (x <= 0) { sp = s_; break; } }
-      const out = ambRand(sp === 'queroquero' ? 30 : 12, sp === 'queroquero' ? 90 : 70, 0.5), d = BIRDS[sp](now + 0.05, out);
-      if (d && d < 1.2 && Math.random() < 0.5) BIRDS[sp](now + d + 0.6 + Math.random(), out);   // repete o canto curto
-    }
-    N.bird = now + (dawn ? 0.6 + Math.random() * 1.5 : dusk ? 1.5 + Math.random() * 3 : 3 + Math.random() * 6);
-  }
+  // pássaros: só os bichos que estão no mapa cantam (bichosSnd), cada um do seu lugar e só quando o jogador está perto
   const hh = Math.floor(h);
   if (AMB.hour >= 0 && hh !== AMB.hour && hh >= 6 && hh <= 21) sndSino(now + 0.1, 1, hh % 6 === 0 ? 3 : 1);   // sino na hora cheia (o dia do jogo dura 24 min): 1 badalada, 3 às 6h, 12h e 18h
   AMB.hour = hh;
