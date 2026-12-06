@@ -2136,6 +2136,82 @@ for (const a of W.areas) if (a.t === 'island') {
       carMesh(Bk, frame(p[0], y, p[1], ang), col, { kind: (i * 3 + 1) % 4 });
       maskRect(D, vert ? A[2] : A[0], vert ? A[3] : A[1], vert ? A[0] : A[2], vert ? A[1] : A[3]); }); }
 }
+// ---------------- continuação da avenida depois da AEDB (só cenário, não dá para ir até lá) ----------------
+// A Av. Prof. Darcy Ribeiro vira a RJ-161: pista dupla com canteiro gramado no meio, postes de concreto com luminária dupla e fiação,
+// árvores grandes, ipês floridos, cerca de arame num terreno de capim, uma rua lateral, umas casas e um prédio ao longe.
+// Pouca geometria (caixas simples, cada pedaço no seu bloco do mapa) e uma barreira invisível onde a rua termina hoje.
+{
+  const RD = (W.roads || []).find(r => r.n === 'Avenida Professor Darcy Ribeiro' && r.pts.some(p => p[0] > 450));
+  if (RD) {
+    const pts = RD.pts, E = pts[0][0] > pts[pts.length - 1][0] ? pts[0] : pts[pts.length - 1], Pv = pts[0][0] > pts[pts.length - 1][0] ? pts[1] : pts[pts.length - 2];
+    const a0 = Math.atan2(E[1] - Pv[1], E[0] - Pv[0]), rr = rngFor(461, 77, 5);
+    // lado do canteiro: o lado oposto ao da AEDB
+    const rgt = [-Math.sin(a0), Math.cos(a0)], aedbSide = Math.sign((AEDB_O[0] - E[0]) * rgt[0] + (AEDB_O[1] - E[1]) * rgt[1]) || 1, MS = aedbSide;
+    const LEN = 620, DS = 12, cl = [];   // linha central (curva bem suave para a esquerda)
+    { let x = E[0], z = E[1], a = a0; for (let s = 0; s <= LEN; s += DS) { cl.push({ s, x, z, a }); a += 0.0009 * DS * MS; x += Math.cos(a) * DS; z += Math.sin(a) * DS; } }
+    const at_ = (i, off) => { const c = cl[i], n = [-Math.sin(c.a), Math.cos(c.a)]; return [c.x + n[0] * off, c.z + n[1] * off]; };
+    // altura de cada seção: um pouco acima do chão mais alto da largura toda (nada atravessa o asfalto), suavizada
+    const Hs = cl.map((c, i) => { let m = -1e9; for (let o = -10; o <= 30; o += 5) { const p = at_(i, o * MS); m = Math.max(m, groundAt(p[0], p[1])); } return m + 0.15; });
+    for (let k = 0; k < 3; k++) for (let i = 1; i < Hs.length - 1; i++) Hs[i] = Math.max(Hs[i], (Hs[i - 1] + Hs[i + 1]) / 2);
+    Hs[0] = roadY(E[0], E[1]) + 0.02;
+    const ASF = hex('#4b4e53'), ASF2 = hex('#53565b'), WL = hex('#e9e9e4'), YL = hex('#e8c33a'), GR = hex('#6e9a45'), GR2 = hex('#8aa356'), DRY = hex('#b9a46a'), CUR = hex('#cfcac0'), POLE = hex('#c9c6bf'), DK = hex('#3a3c3f');
+    const strip = (o0, o1, dy, col, i0, i1, fl) => {   // faixa entre dois afastamentos da linha central (o0..o1), da seção i0 até i1
+      for (let i = i0; i < i1; i++) { const B = chunkB(...at_(i, (o0 + o1) / 2)), p0 = at_(i, o0), p1 = at_(i, o1), q1 = at_(i + 1, o1), q0 = at_(i + 1, o0), y0 = Hs[i] + dy, y1 = Hs[i + 1] + dy;
+        B.quad([p0[0], y0, p0[1]], [q0[0], y1, q0[1]], [q1[0], y1, q1[1]], [p1[0], y0, p1[1]], UP, typeof col === 'function' ? col(i) : col, fl || F_TEX); } };
+    const skirt = (o, i0, i1, col) => { for (let i = i0; i < i1; i++) { const B = chunkB(...at_(i, o)), p = at_(i, o), q = at_(i + 1, o), gp = groundAt(p[0], p[1]) - 0.3, gq = groundAt(q[0], q[1]) - 0.3;
+        B.quad([p[0], gp, p[1]], [q[0], gq, q[1]], [q[0], Hs[i + 1], q[1]], [p[0], Hs[i], p[1]], faceN([p[0], gp, p[1]], [q[0], gq, q[1]], [q[0], Hs[i + 1], q[1]], false), DRY, F_PLAIN); } };
+    const N_ = cl.length - 1, m = MS;
+    // pista 1 (a avenida continua) — 10 m; a faixa amarela dupla vira tracejado branco depois do início do canteiro
+    strip(-5 * m, 5 * m, 0, i => i % 2 ? ASF : ASF2, 0, N_);
+    strip(-4.75 * m, -4.6 * m, 0.012, WL, 0, N_, F_PLAIN); strip(4.6 * m, 4.75 * m, 0.012, WL, 2, N_, F_PLAIN);
+    strip(-0.18, -0.06, 0.012, YL, 0, 3, F_PLAIN); strip(0.06, 0.18, 0.012, YL, 0, 3, F_PLAIN);
+    for (let i = 3; i < N_; i++) strip(-0.08, 0.08, 0.012, WL, i, i + 1, F_PLAIN);   // tracejado (um traço por seção)
+    // canteiro central gramado (com meio-fio), postes de concreto com luminária dupla e fiação
+    strip(5.2 * m, 17 * m, 0.12, i => i % 3 ? GR : GR2, 2, N_); strip(5 * m, 5.2 * m, 0.12, CUR, 2, N_, F_PLAIN); strip(17 * m, 17.2 * m, 0.12, CUR, 2, N_, F_PLAIN);
+    // pista 2 (sentido contrário), um pouco mais estreita
+    strip(17.2 * m, 26 * m, 0, i => i % 2 ? ASF2 : ASF, 2, N_); strip(17.5 * m, 17.65 * m, 0.012, WL, 2, N_, F_PLAIN); strip(25.6 * m, 25.75 * m, 0.012, WL, 2, N_, F_PLAIN);
+    for (let i = 3; i < N_; i++) strip(21.5 * m, 21.65 * m, 0.012, WL, i, i + 1, F_PLAIN);
+    strip(-9 * m, -5 * m, 0.08, CUR, 0, N_, F_PLAIN); strip(26 * m, 31 * m, 0.04, i => i % 4 ? GR : DRY, 2, N_);   // calçada e acostamento de grama
+    skirt(-9 * m, 0, N_); skirt(31 * m, 2, N_);
+    // postes do canteiro e da calçada + fiação
+    const poleAt = (i, off, two) => { const p = at_(i, off), B = chunkB(p[0], p[1]), y = Hs[i] + 0.1, T = frame(p[0], y, p[1], cl[i].a);
+      box(B, T, -0.16, 0.16, 0, 10.5, -0.16, 0.16, POLE, hex('#b5b2ab')); box(B, T, -0.12, 0.12, 8.6, 8.8, -1.1, 1.1, DK, DK);   // poste e cruzeta
+      for (const s of two ? [-1, 1] : [1]) { const sd = s * (off > 0 ? 1 : -1); beam(B, P(T, 0, 9.3, 0), P(T, 0, 10.1, sd * 1.4), 0.06, DK); beam(B, P(T, 0, 10.1, sd * 1.4), P(T, 0, 9.9, sd * 2.6), 0.06, DK); box(B, T, -0.18, 0.18, 9.7, 9.85, sd * 2.4 - 0.35, sd * 2.4 + 0.35, hex('#d9d9d4'), hex('#fff6d8')); }
+      return [P(T, 0, 8.7, -1.0), P(T, 0, 8.7, 0), P(T, 0, 8.7, 1.0), P(T, 0, 10.4, 0)]; };
+    let prevM = null, prevS = null;
+    for (let i = 3; i < N_; i += 3) {
+      const tm = poleAt(i, 11 * m, true), ts = poleAt(i, -7.5 * m, false);
+      for (const [cur, prev] of [[tm, prevM], [ts, prevS]]) if (prev) for (let k = 0; k < 4; k++) { const a = prev[k], b = cur[k], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.7, (a[2] + b[2]) / 2]; const B = chunkB(mid[0], mid[2]); beam(B, a, mid, 0.025, DK); beam(B, mid, b, 0.025, DK); }
+      prevM = tm; prevS = ts; }
+    // cerca de arame do terreno de capim (lado da calçada) e o capim seco
+    for (let i = 4; i < N_ - 1; i++) { const p = at_(i, -13 * m), q = at_(i + 1, -13 * m), B = chunkB(p[0], p[1]), gp = groundAt(p[0], p[1]), gq = groundAt(q[0], q[1]);
+      beam(B, [p[0], gp, p[1]], [p[0], gp + 1.6, p[1]], 0.06, hex('#d6d3cc'));
+      for (const h of [0.5, 1.0, 1.45]) beam(B, [p[0], gp + h, p[1]], [q[0], gq + h, q[1]], 0.012, hex('#8f949a')); }
+    for (let i = 4; i < N_ - 1; i += 2) { const p = at_(i, -(16 + rr() * 30) * m), B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]), T = frame(p[0], g, p[1], rr() * 3);
+      box(B, T, -2.5 - rr() * 3, 2.5 + rr() * 3, -0.2, 0.35 + rr() * 0.5, -2 - rr() * 2, 2 + rr() * 2, rr() < 0.5 ? DRY : hex('#a39360'), hex('#9c8b58')); }
+    // árvores: grandes depois da pista 2, ipês rosa e árvores do lado do terreno
+    const ipe = (x, z, s) => { const B = chunkB(x, z), g = groundAt(x, z), T = frame(x, g, z, rr() * 3), PK = hex('#d77fb0'), PK2 = hex('#c76aa0'), BR = hex('#5d4636');
+      box(B, T, -0.2 * s, 0.2 * s, 0, 3.2 * s, -0.2 * s, 0.2 * s, BR, BR); for (const [u, v] of [[0.9, 0], [-0.7, 0.6], [0, -0.9]]) beam(B, P(T, 0, 2.6 * s, 0), P(T, u * 1.6 * s, 4.4 * s, v * 1.6 * s), 0.12 * s, BR);
+      for (const [u, y, v, w] of [[0, 4.6, 0, 1.6], [1.4, 4.3, 0.3, 1.1], [-1.1, 4.4, 1.0, 1.1], [0.2, 4.2, -1.4, 1.0], [0.6, 5.3, 0.4, 0.9]]) box(B, T, (u - w) * s, (u + w) * s, (y - 0.45) * s, (y + 0.45) * s, (v - w) * s, (v + w) * s, rr() < 0.5 ? PK : PK2, PK2); };
+    for (let i = 3; i < N_; i++) {
+      if (rr() < 0.75) { const p = at_(i, (34 + rr() * 40) * m); tree(chunkB(p[0], p[1]), p[0], p[1], rr() < 0.5 ? 2 : 1, 1.1 + rr() * 0.6, false); }
+      if (rr() < 0.35) { const p = at_(i, -(16 + rr() * 26) * m); if (rr() < 0.5) ipe(p[0], p[1], 0.9 + rr() * 0.4); else tree(chunkB(p[0], p[1]), p[0], p[1], 1, 0.9 + rr() * 0.4, false); }
+      if (i % 6 === 2) { const p = at_(i, 11 * m); tree(chunkB(p[0], p[1]), p[0], p[1], 3, 0.8, false); }   // palmeirinhas no canteiro
+    }
+    // rua lateral (do lado da calçada) com meio-fio amarelo e duas casas
+    { const i = 11, c = cl[i], n = [-Math.sin(c.a), Math.cos(c.a)], sd = -m, dir = [n[0] * sd, n[1] * sd], o = at_(i, -5 * m), y = Hs[i];
+      for (let k = 0; k < 4; k++) { const a = [o[0] + dir[0] * k * 8, o[1] + dir[1] * k * 8], b = [o[0] + dir[0] * (k + 1) * 8, o[1] + dir[1] * (k + 1) * 8], tw = [Math.cos(c.a) * 4, Math.sin(c.a) * 4], B = chunkB(a[0], a[1]), ya = Math.max(y - k * 0.1, groundAt(a[0], a[1]) + 0.1), yb = Math.max(y - (k + 1) * 0.1, groundAt(b[0], b[1]) + 0.1);
+        B.quad([a[0] - tw[0], ya + 0.01, a[1] - tw[1]], [b[0] - tw[0], yb + 0.01, b[1] - tw[1]], [b[0] + tw[0], yb + 0.01, b[1] + tw[1]], [a[0] + tw[0], ya + 0.01, a[1] + tw[1]], UP, ASF, F_TEX); }
+      for (const [du, dv, w, d, col] of [[-9, 22, 8, 7, '#ece7dc'], [10, 26, 9, 8, '#e6dccb'], [-12, 40, 10, 8, '#f1eee6']]) { const p = [o[0] + dir[0] * dv + Math.cos(c.a) * du, o[1] + dir[1] * dv + Math.sin(c.a) * du], B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]), T = frame(p[0], g, p[1], c.a);
+        box(B, T, -w / 2, w / 2, -0.4, 3.0, -d / 2, d / 2, hex(col), hex(col).map(v => Math.round(v * 0.9))); hipRoof(B, { o: P(T, 0, 0, 0), ax: T.ax, ay: T.ay, az: T.az }, w, d, 3.0, 1.4, 0.5, hex('#c26a45')); } }
+    // prédio ao longe e um galpão
+    { const p = at_(N_ - 6, 45 * m), B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]), T = frame(p[0], g, p[1], cl[N_ - 6].a); box(B, T, -7, 7, -1, 34, -6, 6, hex('#dcd8cf'), hex('#c9c4ba'));
+      for (let y = 3; y < 33; y += 3.2) box(B, T, -7.05, 7.05, y, y + 1.3, -6.05, 6.05, hex('#7d8a95'), hex('#76828c')); }
+    { const p = at_(N_ - 14, -45 * m), B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]), T = frame(p[0], g, p[1], cl[N_ - 14].a); box(B, T, -14, 14, -0.5, 7, -9, 9, hex('#d5d2cb'), hex('#c3c0b8')); B.quad(P(T, -14.5, 7, -9.5), P(T, 14.5, 7, -9.5), P(T, 14.5, 8.6, 0), P(T, -14.5, 8.6, 0), UP, hex('#a9b0b5'), F_TEX); B.quad(P(T, -14.5, 7, 9.5), P(T, 14.5, 7, 9.5), P(T, 14.5, 8.6, 0), P(T, -14.5, 8.6, 0), UP, hex('#9da4a9'), F_TEX); }
+    // barreira invisível onde a rua termina hoje (de uma beira à outra, com folga)
+    maskRect(frame(E[0], 0, E[1], a0), 1, 400, -40, 40);
+  }
+}
 // ---------------- Serrinha: sítio com piscina natural, casa, churrasqueira e paredão de rocha (só se chega de ônibus) ----------------
 // referencial: u = largura (-17..17), v = comprimento (-36 = entrada ... +36 = paredão de rocha). A casa fica em v 0..4,8 (+ cômodo de trás até 8,2) com a frente para o gramado (v < 0).
 // O terreno tem um desnível: da parede da piscina (v -24) para a frente ele desce ~1 m (a água escoa para baixo).
