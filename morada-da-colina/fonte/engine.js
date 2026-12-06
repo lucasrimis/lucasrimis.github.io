@@ -3395,8 +3395,9 @@ function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src
 function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
 const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;uniform mat4 uVP;uniform mat4 uSVP;
 varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
-uniform float uT;
-void main(){vec3 p=aP;if(aC.a>0.975&&aC.a<0.99){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}
+uniform float uT;uniform vec3 uPl;uniform float uGR;
+void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float k=1.0-smoothstep(uGR*0.5,uGR,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
+ if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
 vN=aN;vC=aC;vW=p;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
 const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
 uniform sampler2D uSM;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
@@ -3434,7 +3435,7 @@ const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=frac
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
 const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
-const U = {}; ['uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
+const U = {}; ['uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
 function upload(B, dyn) {
@@ -4361,19 +4362,19 @@ function grassCell(ci, cj) {   // tufos de uma célula de 4 m (calculados uma ve
 const GCOL = [[hex('#3f7a2c'), hex('#7db04a'), hex('#5f9a3a')], [hex('#7d7a3c'), hex('#c7b56a'), hex('#a39550')]];
 function grassBuild() {
   const B = GR.B; B.reset();
-  const R = LITE ? 14 : 24, px = player.x, pz = player.z, ci0 = Math.floor((px - R) / GRASS_CELL), ci1 = Math.floor((px + R) / GRASS_CELL), cj0 = Math.floor((pz - R) / GRASS_CELL), cj1 = Math.floor((pz + R) / GRASS_CELL);
+  const R = (LITE ? 14 : 24) + 4, px = player.x, pz = player.z,   // monta além do raio visível: na borda os tufos estão dentro da terra e vão saindo conforme o jogador chega
+    ci0 = Math.floor((px - R) / GRASS_CELL), ci1 = Math.floor((px + R) / GRASS_CELL), cj0 = Math.floor((pz - R) / GRASS_CELL), cj1 = Math.floor((pz + R) / GRASS_CELL);
   const N = [0, 1, 0];
   for (let ci = ci0; ci <= ci1; ci++) for (let cj = cj0; cj <= cj1; cj++) {
     for (const [x, y, z, rot, hv, fl, th, kind] of grassCell(ci, cj)) {
       const d = Math.hypot(x - px, z - pz); if (d > R) continue;
-      if (d > R * 0.6 && th > 1 - (d - R * 0.6) / (R * 0.4)) continue;                      // vai rareando na borda
       if (LITE && th < 0.45) continue;
       const tall = kind === 1, H = (tall ? 0.55 + hv * 0.45 : 0.22 + hv * 0.2), wdt = tall ? 0.09 : 0.07, C = GCOL[kind];
       const base = jit(C[0], () => hv, 0.06), tip = jit(C[1], () => fl, 0.08);
       for (let b = 0; b < 3; b++) {
         const a = rot + b * 2.094, ca = Math.cos(a), sa = Math.sin(a), lean = 0.08 + hv * 0.1, ox = Math.cos(a + 1.57) * 0.07 * (b - 1), oz = Math.sin(a + 1.57) * 0.07 * (b - 1);
         const bx = x + ox, bz = z + oz;
-        B.v([bx - ca * wdt, y, bz - sa * wdt], N, base, 255); B.v([bx + ca * wdt, y, bz + sa * wdt], N, base, 255);
+        B.v([bx - ca * wdt, y, bz - sa * wdt], N, base, 248); B.v([bx + ca * wdt, y, bz + sa * wdt], N, base, 248);
         B.v([bx + Math.cos(a + 1.57) * lean, y + H * (1 - b * 0.12), bz + Math.sin(a + 1.57) * lean], N, tip, 250);   // ponta (balança)
       }
       if (!tall && fl > 0.955) { const fc = fl > 0.98 ? hex('#f4f0e6') : hex('#f2d03a'), fy = y + H + 0.03;   // florzinha
@@ -8224,7 +8225,7 @@ function frame_() {
   gl.useProgram(PM);
   gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uSVP, false, SVP);
   gl.uniform3fv(U.uL, LD); gl.uniform3fv(U.uEye, eye); gl.uniform3fv(U.uFog, SKY.fog); gl.uniform2fv(U.uFogR, fogR);
-  gl.uniform1f(U.uT, t); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
+  gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, LITE ? 14 : 24); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
   gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night);
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
