@@ -4073,6 +4073,19 @@ function carNext(c) {   // escolhe a próxima rua no cruzamento (sem voltar pela
     traffic.push({ id: i++, rc: 0, a, b: e.n, L: e.L, h: e.h, t: e.t, s: s0, vmax0: e.t === 'secondary' ? 11 + r() * 5 : 6 + r() * 4, v: 0, col: jit(pick(CARS, r), r, 0.05), x: 0, z: 0, a_: 0, ad: null });
   }
 }
+// quantos carros estão rodando conforme a hora do jogo: cheio de dia, menos à noite, quase nenhum de madrugada
+function trafficFrac(h) {
+  const pts = [[0, 0.12], [4, 0.08], [5.5, 0.25], [7, 1], [9, 0.85], [17, 0.9], [18.5, 1], [20, 0.6], [22, 0.3], [24, 0.12]];
+  for (let i = 1; i < pts.length; i++) if (h <= pts[i][0]) { const [a, fa] = pts[i - 1], [b, fb] = pts[i]; return fa + (fb - fa) * (h - a) / (b - a); }
+  return 0.12;
+}
+function trafficActive(now) {   // cada carro tem a sua "vez" fixa (todos os jogadores veem os mesmos); só some/aparece longe de quem está olhando
+  const SK = window.__sky; if (!SK) return; const f = trafficFrac(SK.h);
+  for (const c of traffic) { const want = ((c.id * 0.6180339887) % 1) < f;
+    if (c.off === undefined) { c.off = !want; continue; }
+    if (want === !c.off) continue;
+    if (Math.hypot(c.x - player.x, c.z - player.z) > 75) c.off = !want; }
+}
 function placeCar(c) {
   const ax = c.a.x, az = c.a.z, bx = c.b.x, bz = c.b.z, t = Math.min(1, c.s / (c.L || 1));
   const fx = (bx - ax) / (c.L || 1), fz = (bz - az) / (c.L || 1), off = Math.min(1.7, Math.max(1.1, c.h * 0.42));
@@ -7282,8 +7295,10 @@ function step(dt) {
   if (player.land > 0) player.land -= dt;
   { const bj = document.getElementById('btnJump'); if (bj) bj.style.display = player.car || player.sit ? 'none' : ''; const bb = document.getElementById('btnBell'); if (bb) bb.style.display = player.car ? '' : 'none'; }
   // traffic
+  trafficActive();
   for (const c of traffic) {
     placeCar(c);
+    if (c.off) continue;   // guardado (fora de circulação nesta hora)
     let block = false;   // só para se alguém (qualquer jogador) estiver na frente dele, dentro da faixa, no leito da rua (quem está na calçada não conta)
     { const fx = Math.cos(c.a_), fz = Math.sin(c.a_), reach = 4 + Math.max(0, c.v) * 0.9;
       for (const p of allPlayers()) { const dx = p.x - c.x, dz = p.z - c.z, along = dx * fx + dz * fz;
@@ -7294,7 +7309,7 @@ function step(dt) {
     const vmax = c.t === 'secondary' ? c.vmax0 : Math.min(c.vmax0, 10);
     // não entra no carro da frente: mantém distância de quem está na mesma faixa (ou atravessando logo à frente)
     let gapV = vmax, queue = false; const fx = Math.cos(c.a_), fz = Math.sin(c.a_);
-    for (const o of traffic) { if (o === c) continue;
+    for (const o of traffic) { if (o === c || o.off) continue;
       if (c.ghost > 0 && Math.cos(o.a_ - c.a_) <= 0.3) continue;
       const dx = o.x - c.x, dz = o.z - c.z; if (dx * dx + dz * dz > 225) continue;
       const along = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx); if (along <= 0.3) continue;
@@ -7792,7 +7807,7 @@ function ambSteps(now, dt) {
 function ambNoiseHit(t, vol) { const ac = AMB.ac, s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = AMB.noise; bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.5; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); s.connect(bp); bp.connect(g); g.connect(AMB.bus); s.start(t, Math.random() * 2); s.stop(t + 0.15); }
 // ---- carros do jogo: motor com marcha, pneu no asfalto, Doppler, distância ----
 function ambCars(now, dt) {
-  const near = traffic.map(c => ({ c, d: Math.hypot(c.x - player.x, c.z - player.z) })).filter(o => o.d < 90).sort((a, b) => a.d - b.d).slice(0, AMB.cars.length);
+  const near = traffic.filter(c => !c.off).map(c => ({ c, d: Math.hypot(c.x - player.x, c.z - player.z) })).filter(o => o.d < 90).sort((a, b) => a.d - b.d).slice(0, AMB.cars.length);
   for (const V of AMB.cars) if (V.car && !near.some(o => o.c === V.car)) { V.car = null; V.out.gain.setTargetAtTime(0, now, 0.25); }
   for (const o of near) { let V = AMB.cars.find(V => V.car === o.c); if (!V) { V = AMB.cars.find(V => !V.car); if (!V) continue; V.car = o.c; V.d = o.d; V.v = o.c.v; V.rpm = 900; }
     const c = o.c, vr = (o.d - V.d) / Math.max(dt, 0.001), dop = Math.max(0.8, Math.min(1.25, 343 / (343 + vr))), acc = (c.v - V.v) / Math.max(dt, 0.001); V.d = o.d; V.v = c.v;
@@ -8659,7 +8674,7 @@ function frame_() {
       else { box(dynB, T, 2.4, 3.0, 7.48, 7.57, -0.19, 0.19, c, c, F_GLOW); box(dynB, T, 2.47, 2.93, 7.42, 7.48, -0.14, 0.14, c, c, F_GLOW); }
     }
     drawSky(dynB, [player.x, groundAt(player.x, player.z) + 2, player.z], SKY); wxDraw(dynB, SKY); ambFrame(dt, SKY); }
-  for (const c of traffic) { c.wr = ((c.wr || 0) + (c.v || 0) * dt / 0.31) % 6.2832; const br = (c.v || 0) < (c.vp || 0) - 0.02 * 60 * dt || (c.v || 0) < 0.3; c.vp = c.v || 0; carMesh(dynB, groundFrame(c.x, c.z, c.a_, 0.0), c.col, { wr: c.wr, brake: br }); }
+  for (const c of traffic) { if (c.off) continue; c.wr = ((c.wr || 0) + (c.v || 0) * dt / 0.31) % 6.2832; const br = (c.v || 0) < (c.vp || 0) - 0.02 * 60 * dt || (c.v || 0) < 0.3; c.vp = c.v || 0; carMesh(dynB, groundFrame(c.x, c.z, c.a_, 0.0), c.col, { wr: c.wr, brake: br }); }
   skyMB.reset(); skyMsgFrame(skyMB, t);
   if (skyMB.n) { gl.bindBuffer(gl.ARRAY_BUFFER, skyMVBO); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(skyMB.buf, 0, skyMB.n * 20), gl.DYNAMIC_DRAW); }
   gl.bindBuffer(gl.ARRAY_BUFFER, dynVBO);
@@ -8786,7 +8801,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206161948";
+  const BUILD = "v20261206162415";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
