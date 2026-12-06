@@ -3131,7 +3131,7 @@ for (const lm of (W.landmarks || [])) {
   { const Bw = yawChild(T, 0.05, 0, d / 2 + 0.55, 0); box(B, Bw, -0.13, 0.13, 0, 0.1, -0.13, 0.13, hex('#2f6fd6'), hex('#2559b0')); box(B, Bw, -0.09, 0.09, 0.1, 0.105, -0.09, 0.09, hex('#5aa8e6'), hex('#5aa8e6'), F_WATER); }
   // bicicleta do Portela: desenhada a cada quadro (some quando ele sai para a volta no bairro)
   { const K = yawChild(T, 2.75, 0, d / 2 + 0.2, 1.45), p = P(K, 0, 0, 0);   // encostada no canto da guarita, longe da porta
-    PORTELA_PARK = { x: p[0], z: p[2], y: p[1], a: angOf(K) };   // y = piso da guarita (não o chão em volta)
+    PORTELA_PARK = { x: p[0], z: p[2], y: p[1], a: angOf(K) }; window.__ppark = PORTELA_PARK;   // y = piso da guarita (não o chão em volta)
     maskRect(K, -0.9, 0.9, -0.2, 0.2); PROPS.push({ k: 'bike', x: p[0], z: p[2], a: angOf(K) }); }
   // the two trees framing the booth (tall one on the left, mangueira on the right)
   { const a = P(T, -4.6, 0, 0.6); tree(chunkB(a[0], a[2]), a[0], a[2], 0, 1.55, true); const b = P(T, 4.7, 0, 0.9); tree(chunkB(b[0], b[2]), b[0], b[2], 2, 1.35, true); }
@@ -6286,6 +6286,11 @@ function worldSetPuppet(on) {
 }
 window.__world = { encDogs: worldEncDogs, recvDogs: worldRecvDogs, encCars: worldEncCars, recvCars: worldRecvCars, puppet: worldSetPuppet, pet: (x, z, i) => typeof i === 'number' ? dogPetAt(i, x, z) : beaglePetAt(x, z), setClock: off => { CLOCK_OFF = off || 0; } };
 // ---------------- Portela: volta de bicicleta pelo bairro, 2x por dia (07:30 e 16:30 do jogo) ----------------
+const MOUNT_ON = 6, MOUNT_OFF = 5.5, RIDE_TA = 2.5, RIDE_TD = 3;   // segundos: subir na bike, descer, acelerar, frear
+function rideTimes(L) { const v = RIDE_SPEED, cr = Math.max(0, L - v * RIDE_TA / 2 - v * RIDE_TD / 2); return { end: RIDE_TA + cr / v + RIDE_TD, cr }; }
+function rideDist(t, L) { const v = RIDE_SPEED, T = rideTimes(L), a = v / RIDE_TA, d = v / RIDE_TD; if (t <= 0) return 0; if (t < RIDE_TA) return 0.5 * a * t * t;
+  const t2 = t - RIDE_TA, cT = T.cr / v; if (t2 < cT) return v * RIDE_TA / 2 + v * t2; const t3 = Math.min(RIDE_TD, t2 - cT); return v * RIDE_TA / 2 + T.cr + v * t3 - 0.5 * d * t3 * t3; }
+function rideSpeed(t, L) { const v = RIDE_SPEED, T = rideTimes(L); if (t < RIDE_TA) return v * t / RIDE_TA; if (t > T.end - RIDE_TD) return Math.max(0, v * (T.end - t) / RIDE_TD); return v; }
 const RIDE_TIMES = [7.5, 16.5], RIDE_SPEED = 5.2, RIDE_SAYS = ['Opa! Tô dando minha volta de bicicleta!', 'Bom dia! Já já eu volto pra guarita.', 'Olha a bicicleta passando, hein!', 'Hoje o bairro tá tranquilo, viu?'];
 let ROAD_G = null;
 function roadGraph() {   // grafo das ruas (sem calçadas/trilhas)
@@ -6328,6 +6333,36 @@ function rideRoute(seed) {   // sai da guarita, passeia ~1 km pelas ruas (mesmo 
   return { pts, cum, len: cum[cum.length - 1] };
 }
 const RIDES = new Map();
+// Portela subindo (on: 0..MOUNT_ON s) ou descendo (off: 0..MOUNT_OFF s) da bicicleta parada no canto da guarita
+function portelaMount(n, on, off) {
+  const K = PORTELA_PARK, H = n.home, a = K.a, side = { x: K.x + Math.sin(a) * 0.5 - Math.cos(a) * 0.1, z: K.z - Math.cos(a) * 0.5 - Math.sin(a) * 0.1 };   // em pé do lado de fora da bike (longe da parede), perto do selim
+  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, lerpA = (a0, a1, k) => { let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a0 + d * k; };
+  const aTo = (p, q) => Math.atan2(q.z - p.z, q.x - p.x);
+  // caminho entre o lugar dele e o lado da bike contornando a roda (sem atravessar a bicicleta)
+  const fx = Math.cos(a), fz = Math.sin(a), sx = Math.sin(a), sz = -Math.cos(a), ends = [1, -1].map(e => ({ x: K.x + fx * 1.2 * e + sx * 0.25, z: K.z + fz * 1.2 * e + sz * 0.25 }));
+  const wp = ends.reduce((b, q) => Math.hypot(q.x - H.x, q.z - H.z) < Math.hypot(b.x - H.x, b.z - H.z) ? q : b);
+  const walkTo = (p, q, k) => { const L1 = Math.hypot(wp.x - p.x, wp.z - p.z), L2 = Math.hypot(q.x - wp.x, q.z - wp.z), d = (L1 + L2) * k;
+    if (d < L1) { const f = d / L1; n.x = p.x + (wp.x - p.x) * f; n.z = p.z + (wp.z - p.z) * f; n.base = aTo(p, wp); } else { const f = (d - L1) / Math.max(1e-6, L2); n.x = wp.x + (q.x - wp.x) * f; n.z = wp.z + (q.z - wp.z) * f; n.base = aTo(wp, q); }
+    n.walking = k > 0 && k < 1; n.wdist = d; };
+  n.riding = false; n.hidden = false; n.walking = false; n.y = H.y; n.hd = a; n.ped = 0;
+  if (on !== null) {
+    if (on < 0.4) { n.x = H.x; n.z = H.z; n.base = lerpA(H.base, aTo(H, wp), sm(on / 0.4)); }
+    else if (on < 2.8) walkTo(H, side, sm((on - 0.4) / 2.4));                                   // anda até a bicicleta
+    else if (on < 3.4) { n.x = side.x; n.z = side.z; n.base = lerpA(aTo(wp, side), a, sm((on - 2.8) / 0.6)); n.mountK = 0; n.mountG = sm((on - 2.8) / 0.6); }   // vira e pega o guidão
+    else if (on < 4.9) { n.mountK = sm((on - 3.4) / 1.5); n.mountSw = Math.sin(Math.PI * Math.min(1, (on - 3.4) / 1.3)); n.mountG = 1; }   // passa a perna por cima e senta
+    else { n.mountK = 1; n.mountG = 1; n.mountPush = sm((on - 4.9) / 1.1); }                     // põe o pé no pedal
+    if (n.mountK !== undefined) { n.x = side.x + (K.x - side.x) * n.mountK; n.z = side.z + (K.z - side.z) * n.mountK; n.base = a; }
+  } else {
+    if (off < 0.5) { n.mountK = 1; n.mountG = 1; n.mountPush = 1 - sm(off / 0.5); }               // parou: pé no chão
+    else if (off < 2.0) { n.mountK = 1 - sm((off - 0.5) / 1.5); n.mountSw = Math.sin(Math.PI * Math.min(1, (off - 0.5) / 1.3)); n.mountG = 1; }   // tira a perna e desce
+    else if (off < 2.4) { n.mountK = 0; n.mountG = 1 - sm((off - 2.0) / 0.4); }                  // solta o guidão
+    else if (off < 4.9) walkTo(side, H, sm((off - 2.4) / 2.5));                                   // volta para o lugar dele
+    else { n.x = H.x; n.z = H.z; n.base = lerpA(aTo(wp, H), H.base, sm((off - 4.9) / 0.6)); }
+    if (n.mountK !== undefined) { n.x = side.x + (K.x - side.x) * n.mountK; n.z = side.z + (K.z - side.z) * n.mountK; n.base = a; }
+  }
+}
+window.__gameH = () => gameClock().h;
+window.__rideEnd = k => { const c = gameClock(), id = c.day * 2 + k; if (!RIDES.has(id)) RIDES.set(id, rideRoute(id)); const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; };
 function portelaUpdate(n) {
   const c = gameClock(); let ride = null;
   for (let k = 0; k < RIDE_TIMES.length; k++) {
@@ -6335,8 +6370,13 @@ function portelaUpdate(n) {
     if (c.sec < t0) continue;
     if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 6) RIDES.delete(RIDES.keys().next().value); }
     const R = RIDES.get(id); if (!R) continue;
-    const sd = (c.sec - t0) * RIDE_SPEED; if (sd < R.len) ride = { R, sd };
+    const rel = c.sec - t0, T = rideTimes(R.len), sd = rideDist(rel, R.len);
+    if (rel < T.end) ride = { R, sd, v: rideSpeed(rel, R.len) }; else if (rel < T.end + MOUNT_OFF) ride = { R, off: rel - T.end };
   }
+  { // montar na bicicleta: 6 s antes da saída
+    for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = c.dayStart + RIDE_TIMES[k] * 60, rel = c.sec - t0; if (rel >= -MOUNT_ON && rel < 0 && !ride) ride = { on: rel + MOUNT_ON }; } }
+  n.mountK = undefined; n.mountSw = 0;
+  if (ride && (ride.on !== undefined || ride.off !== undefined)) { portelaMount(n, ride.on !== undefined ? ride.on : null, ride.off !== undefined ? ride.off : null); return; }
   if (!ride) { if (n.riding) { Object.assign(n, { x: n.home.x, z: n.home.z, y: n.home.y, base: n.home.base, riding: false, says: undefined, near: false }); }
     // à noite fica dentro da guarita. 22h: vira, anda até a porta, a porta de enrolar sobe, ele entra e a porta desce.
     // 7h23: a porta sobe, ele sai, a porta desce e ele volta para o lugar dele (às 7h30 sai de bicicleta)
@@ -6354,8 +6394,8 @@ function portelaUpdate(n) {
         else if (s_ < 0.75) { const k = (s_ - 0.55) / 0.2; go(O, I, k); n.base = aIn; n.wdist = 3 + Math.hypot(I.x - O.x, I.z - O.z) * k; if (k > 0.75) n.hidden = true; }
         else { at(I); n.hidden = true; }
         G.open = s_ < 0.3 ? 0 : s_ < 0.5 ? sm((s_ - 0.3) / 0.2) : s_ < 0.78 ? 1 : 1 - sm((s_ - 0.78) / 0.2); }
-      else if (h >= 22 + D || h < 7.5 - D) { n.hidden = true; at(I); }
-      else if (h >= 7.5 - D && h < 7.5) { const s_ = (h - (7.5 - D)) / D, aOut = aTo(I, O);
+      else if (h >= 22 + D || h < 7.38 - D) { n.hidden = true; at(I); }
+      else if (h >= 7.38 - D && h < 7.38) { const s_ = (h - (7.38 - D)) / D, aOut = aTo(I, O);
         if (s_ < 0.22) { at(I); n.hidden = true; n.base = aOut; }
         else if (s_ < 0.42) { const k = (s_ - 0.22) / 0.2; go(I, O, k); n.base = aOut; n.hidden = k < 0.25; n.wdist = Math.hypot(I.x - O.x, I.z - O.z) * k; }
         else if (s_ < 0.75) { const k = sm((s_ - 0.42) / 0.33); go(O, H, k); n.base = aTo(O, H); n.wdist = 2 + Math.hypot(H.x - O.x, H.z - O.z) * k; }
@@ -6368,7 +6408,7 @@ function portelaUpdate(n) {
   const a = R.pts[i - 1], b = R.pts[i], f = (sd - R.cum[i - 1]) / Math.max(1e-6, R.cum[i] - R.cum[i - 1]);
   n.x = a[0] + (b[0] - a[0]) * f; n.z = a[1] + (b[1] - a[1]) * f; n.y = surfAt(n.x, n.z);
   const hd = Math.atan2(b[1] - a[1], b[0] - a[0]); let dh = hd - (n.hd === undefined ? hd : n.hd); while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
-  n.hd = (n.hd === undefined ? hd : n.hd) + dh * 0.15; n.ped = sd / 0.9; n.riding = true; n.says = RIDE_SAYS;
+  n.hd = (n.hd === undefined ? hd : n.hd) + dh * 0.15; n.ped = sd / 0.9; n.mountK = undefined; n.riding = true; n.says = RIDE_SAYS;
 }
 const PORTELA_O = { skin: P_SKIN, shirt: P_SHIRT, sleeve: P_SHIRT, pants: P_PANTS, belt: hex('#2a2a2a'), buckle: hex('#c9b46a'), shoe: P_SHOE, pocket: true };
 function portelaHead() {   // cabelo grisalho, bigode grisalho, boné azul-marinho com botão amarelo
@@ -6397,6 +6437,22 @@ function buildRider(B, n, t) {   // Portela pedalando, de boné
   const [ath, aal, akb] = ik2(4.5, 5, hz - sz, hy - sy);
   const arm = [ath - aal + lean, akb, 0.02, 0];
   npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y: hipY - 3 * 0, z: hipZ, lean, hp: -lean * 0.8, legs, arms: [arm, arm], halo: true });
+}
+function buildMount(B, n, t) {
+  const K = PORTELA_PARK; buildProp(B, 'bike', K.x, K.z, K.a, { y: K.y });
+  const k = n.mountK, sw = n.mountSw || 0, gr = n.mountG || 0, push = n.mountPush || 0, SC = 0.95, u = 1 / (VX * SC);
+  const T = scaleT(frame(n.x, K.y, n.z, K.a), SC);
+  // sentado (como em buildRider, pedal parado com o pé direito em cima)
+  const hipY = 0.86 * u, hipZ = -0.2 * u, lean = 0.42 * k;
+  const seat = [-1, 1].map(sd => { const pa = sd > 0 ? -0.6 : Math.PI - 0.6, py = (0.33 - Math.sin(pa) * 0.17) * u + 2.6, pz = (-0.05 + Math.cos(pa) * 0.17) * u - 0.5; const [th, al, kb] = ik2(6, 3, pz - hipZ, py - hipY); return [th + al, kb, kb - (th + al) - 0.1]; });
+  { const FG = 1; seat[FG] = [seat[FG][0] * (1 - push) + 0.1 * push, seat[FG][1] * (1 - push) + 0.15 * push, 0.05]; }   // o outro pé fica no chão antes de sair / ao parar
+  const stand = [[0, 0.03, 0.03], [0, 0.03, 0.03]], legs = [0, 1].map(i => stand[i].map((v, j) => v + (seat[i][j] - v) * k));
+  const LG = 0;   // perna do lado da bike (direita: ele fica do lado de fora, com a bike à direita)
+  if (sw > 0) legs[LG] = [legs[LG][0] - 1.55 * sw, legs[LG][1] + 1.2 * sw, legs[LG][2] + 0.3 * sw];   // a perna do lado da bike passa por cima, por trás do selim
+  const sy = hipY + 3 + 6 * Math.cos(0.42), sz = hipZ + 6 * Math.sin(0.42), hy = 1.12 * u, hz = 0.38 * u, [ath, aal, akb] = ik2(4.5, 5, hz - sz, hy - sy), armR = [ath - aal + 0.42, akb, 0.02, 0];
+  const idle = [0.1, 0.35, 0.06, 0], arm = idle.map((v, j) => v + (armR[j] - v) * gr);
+  const y = 12 * PSC / SC + (hipY - 12 * PSC / SC) * k + sw * 0.8;
+  npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y, z: hipZ * k, lean: lean + 0.15 * sw, hp: -lean * 0.8, legs, arms: [arm, arm], halo: true });
 }
 function buildNPC(B, n, t) {
   if (n.style === 'caudinho') return buildCaudinho(B, n, t);
@@ -8735,7 +8791,7 @@ function frame_() {
     if (n.home) {   // Portela
       portelaUpdate(n);
       const poi = POIS.find(p => p.n === 'Portela'), px_ = n.hidden ? 1e6 : n.x; if (poi && (poi.x !== px_ || poi.z !== n.z)) { poi.x = px_; poi.z = n.z; poi.gy = undefined; }   // dentro da guarita: sem o nome flutuando
-      if (!n.riding && PORTELA_PARK) buildProp(dynB, 'bike', PORTELA_PARK.x, PORTELA_PARK.z, PORTELA_PARK.a, { y: PORTELA_PARK.y });
+      if (!n.riding && n.mountK === undefined && PORTELA_PARK) buildProp(dynB, 'bike', PORTELA_PARK.x, PORTELA_PARK.z, PORTELA_PARK.a, { y: PORTELA_PARK.y });
       { const G = GUARITA_TV; if (G && Math.hypot(player.x - G.door.x, player.z - G.door.z) < 90) {   // porta de abrir (dobradiça do lado da janela), abre para fora
           const T = G.T, z = G.wf + 0.01, o = G.open || 0, q = (u0, u1, y0, y1, c, dz) => dynB.quad(P(T, u0, y0, z + (dz || 0)), P(T, u1, y0, z + (dz || 0)), P(T, u1, y1, z + (dz || 0)), P(T, u0, y1, z + (dz || 0)), N(T, 0, 0, 1), c, F_PLAIN);
           if (o > 0.01) { q(0.3, 1.3, 0.25, 2.3, hex('#1e1b17')); q(0.38, 1.22, 0.25, 0.95, hex('#3a2f22'), 0.002); q(0.45, 0.7, 1.0, 1.55, hex('#4a3d2a'), 0.003); }   // vão escuro com um pouco da luz de dentro
@@ -8763,7 +8819,7 @@ function frame_() {
     if (n.walking) want = 0;
     n.look += (want - n.look) * Math.min(1, dt * 4);
     if (n.hidden) { n.show = false; n.near = false; continue; }
-    if (n.riding) buildRider(dynB, n, t); else buildNPC(dynB, n, t);
+    if (n.mountK !== undefined) buildMount(dynB, n, t); else if (n.riding) buildRider(dynB, n, t); else buildNPC(dynB, n, t);
     // speech bubble
     if (dd < (n.r || 6) && !n.near) { n.near = true; const L = n.says || SAYS; n.line = L[(n.k = ((n.k || 0) + 1)) % L.length]; }
     if (dd > (n.r || 6) + 2) n.near = false;
@@ -8911,7 +8967,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206173337";
+  const BUILD = "v20261206183152";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
