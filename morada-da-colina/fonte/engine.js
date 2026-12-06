@@ -4423,6 +4423,19 @@ function emoteArm(E, sd, sw, el) {   // devolve [sw, el, rz extra]
   if (E.k === 'bp_h') return [2.7, 1.5, -sd * 0.15];                                                         // bola acima da cabeça, pronto para arremessar
   return [sw, el, 0];
 }
+// mão do gesto SALVE (como na foto): costas da mão para a frente, dedo do meio em pé, indicador e anelar dobrados (nós aparecendo),
+// mindinho dobrado mais baixo e o polegar aberto para fora. Cubinhos com metade do tamanho, presos no fim do antebraço.
+function salveHand(out, FA, SK) {
+  const S2 = shade(SK, 0.85), NAIL = [Math.min(255, SK[0] + 30), Math.min(255, SK[1] + 18), Math.min(255, SK[2] + 18)];
+  const part = vxPart('salve' + SK.join('.'), b => {
+    b(-1, 2, -3, -1, -1, 0, SK);                        // palma / costas da mão
+    b(0, 0, -8, -4, -1, -1, SK); b(0, 0, -8, -8, 0, 0, NAIL); b(0, 0, -7, -4, 0, 0, S2);   // dedo do meio em pé
+    b(-1, -1, -4, -4, -1, 0, S2); b(1, 1, -4, -4, -1, 0, S2); b(2, 2, -4, -4, 0, 0, S2);   // indicador, anelar e mindinho dobrados
+    b(-2, -2, -2, -1, -1, 0, SK); b(-3, -3, -3, -2, -1, -1, SK); b(-4, -4, -3, -3, -1, -1, SK);   // polegar aberto para fora, levemente para cima
+  });
+  const R = vMM(FA.R, vRy(0)).map(v => v * 0.5), t = vMV(FA.R, [-0.25, -4.1, -0.25]).map((x, i) => x + FA.t[i]);   // gira a mão: costas viradas para a frente
+  out.push([part, { R, t }]);
+}
 function vxHash(s) { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
 function buildPlayerVox(B, p, look, sk, SKN) {
   const SH = look.shirt, SH2 = shade(SH, 0.8), JE = SHORTS, JE2 = shade(SHORTS, 0.82), SK2 = shade(SKN, 0.85), HR = HAIR, WH = hex('#ffffff'), PU = hex('#1a1a1a'), BR = shade(HAIR, 0.8), MO = hex('#6a3424');
@@ -4562,7 +4575,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
-    if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) out.push([vxPart('dedo' + SKN.join('.'), b => b(-1, -1, -9, -6, -1, -1, SKN)), off(fa)]);
+    if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxDraw(B, T, out);
@@ -4663,7 +4676,7 @@ function rigVox(B, p, Pt, shX) {
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
-    if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) { const SKc = Pt.skin || hex('#c9946f'); out.push([vxPart('dedoL' + SKc.join('.'), b => b(-1, -1, -9, -6, -1, -1, SKc)), off(fa)]); }
+    if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxDraw(B, T, out);
