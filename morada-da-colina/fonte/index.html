@@ -3111,8 +3111,7 @@ for (const lm of (W.landmarks || [])) {
   for (const u of [-1.0, -0.6]) B.quad(P(T, u - 0.025, 0.97, wf + 0.02), P(T, u + 0.025, 0.97, wf + 0.02), P(T, u + 0.025, 1.98, wf + 0.02), P(T, u - 0.025, 1.98, wf + 0.02), N(T, 0, 0, 1), hex('#e6e0d2'), F_PLAIN);
   B.quad(P(T, -1.38, 1.45, wf + 0.02), P(T, -0.22, 1.45, wf + 0.02), P(T, -0.22, 1.5, wf + 0.02), P(T, -1.38, 1.5, wf + 0.02), N(T, 0, 0, 1), hex('#e6e0d2'), F_PLAIN);
   // roll-up steel door with ribs
-  wallFeat(B, T, 0.3, 1.3, 0.25, 2.3, vf, 1, hex('#6c7d95'));
-  for (let y = 0.35; y < 2.25; y += 0.14) B.quad(P(T, 0.3, y, wf + 0.01), P(T, 1.3, y, wf + 0.01), P(T, 1.3, y + 0.04, wf + 0.01), P(T, 0.3, y + 0.04, wf + 0.01), N(T, 0, 0, 1), hex('#58687f'), F_PLAIN);
+  wallFeat(B, T, 0.3, 1.3, 0.25, 2.3, vf, 1, hex('#6c7d95'));   // moldura; a porta de enrolar é desenhada a cada quadro (abre quando o Portela entra/sai)
   // "SEGURANÇA" sign and the little plaque
   pixelText(B, T, 'SEGURANÇA', -1.55, 2.5, wf + 0.02, 0.045, hex('#1d2740'));
   wallFeat(B, T, 0.45, 1.05, 2.33, 2.55, vf + 0.01, 1, hex('#2a3446'));
@@ -3139,7 +3138,8 @@ for (const lm of (W.landmarks || [])) {
   // Portela, standing by the door
   const np = P(T, 1.55, 0, d / 2 + 0.95);
   NPCS.push({ name: 'Portela', x: np[0], z: np[2], y: y0 + 0.02, base: lm.front + 0.9, look: 0, t: 0, home: { x: np[0], z: np[2], y: y0 + 0.02, base: lm.front + 0.9 } });
-  { const dp = P(T, 0.8, 0, d / 2 + 0.25); GUARITA_TV = { T, wf, door: { x: dp[0], z: dp[2] }, base: lm.front }; }
+  { const dp0 = P(T, 0.8, 0, d / 2 + 0.25); window.__gdoor = { x: dp0[0], z: dp0[2] }; }
+  { const dp = P(T, 0.8, 0, d / 2 + 0.25), dout = P(T, 0.8, 0, d / 2 + 0.55), din = P(T, 0.8, 0, d / 2 - 0.7); GUARITA_TV = { T, wf, door: { x: dp[0], z: dp[2] }, dout: { x: dout[0], z: dout[2] }, din: { x: din[0], z: din[2] }, base: lm.front, open: 0 }; }
   maskCircle(np[0], np[2], 0.35);
   POIS.push({ n: 'Portela', x: np[0], z: np[2], y: 2.5, npc: true });
 }
@@ -6338,15 +6338,31 @@ function portelaUpdate(n) {
     const sd = (c.sec - t0) * RIDE_SPEED; if (sd < R.len) ride = { R, sd };
   }
   if (!ride) { if (n.riding) { Object.assign(n, { x: n.home.x, z: n.home.z, y: n.home.y, base: n.home.base, riding: false, says: undefined, near: false }); }
-    // à noite fica dentro da guarita: às 22h anda até a porta e entra; às 7h27 sai e volta para o lugar dele (às 7h30 sai de bicicleta)
-    const h = ((c.sec - c.dayStart) / 60 % 24 + 24) % 24, G = GUARITA_TV; n.hidden = false;
-    if (G) { const walk = (k, toDoor) => { const q = toDoor ? k : 1 - k; n.x = n.home.x + (G.door.x - n.home.x) * q; n.z = n.home.z + (G.door.z - n.home.z) * q;
-        const a = Math.atan2(toDoor ? G.door.z - n.home.z : n.home.z - G.door.z, toDoor ? G.door.x - n.home.x : n.home.x - G.door.x); n.base = a; n.walkPh = (n.walkPh || 0) + 0.25; n.walking = true; };
-      n.walking = false;
-      if (h >= 22 && h < 22.06) walk((h - 22) / 0.06, true);
-      else if (h >= 22.06 || h < 7.45) { n.hidden = true; n.x = G.door.x; n.z = G.door.z; }
-      else if (h >= 7.45 && h < 7.5) walk((h - 7.45) / 0.05, false);
-      else if (n.x !== n.home.x || n.z !== n.home.z) { n.x = n.home.x; n.z = n.home.z; n.base = n.home.base; } }
+    // à noite fica dentro da guarita. 22h: vira, anda até a porta, a porta de enrolar sobe, ele entra e a porta desce.
+    // 7h23: a porta sobe, ele sai, a porta desce e ele volta para o lugar dele (às 7h30 sai de bicicleta)
+    const h = ((c.sec - c.dayStart) / 60 % 24 + 24) % 24, G = GUARITA_TV; n.hidden = false; n.walking = false; if (G) G.open = 0;
+    if (G) {
+      const ss = x => Math.max(0, Math.min(1, x)), sm = x => { x = ss(x); return x * x * (3 - 2 * x); }, lerpA = (a0, a1, k) => { let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a0 + d * k; };
+      const H = n.home, O = G.dout, I = G.din, aTo = (p, q) => Math.atan2(q.z - p.z, q.x - p.x), aIn = aTo(O, I);
+      const go = (p, q, k) => { n.x = p.x + (q.x - p.x) * k; n.z = p.z + (q.z - p.z) * k; n.walking = k > 0 && k < 1; n.wd = (n.wd || 0); };
+      const at = (p) => { n.x = p.x; n.z = p.z; };
+      const D = 0.12;   // 0,12 h de jogo ≈ 7 s
+      if (h >= 22 && h < 22 + D) { const s_ = (h - 22) / D;
+        if (s_ < 0.12) { at(H); n.base = lerpA(H.base, aTo(H, O), sm(s_ / 0.12)); }
+        else if (s_ < 0.45) { const k = sm((s_ - 0.12) / 0.33); go(H, O, k); n.base = aTo(H, O); n.wdist = Math.hypot(O.x - H.x, O.z - H.z) * k; }
+        else if (s_ < 0.55) { at(O); n.base = lerpA(aTo(H, O), aIn, sm((s_ - 0.45) / 0.1)); }
+        else if (s_ < 0.75) { const k = (s_ - 0.55) / 0.2; go(O, I, k); n.base = aIn; n.wdist = 3 + Math.hypot(I.x - O.x, I.z - O.z) * k; if (k > 0.75) n.hidden = true; }
+        else { at(I); n.hidden = true; }
+        G.open = s_ < 0.3 ? 0 : s_ < 0.5 ? sm((s_ - 0.3) / 0.2) : s_ < 0.78 ? 1 : 1 - sm((s_ - 0.78) / 0.2); }
+      else if (h >= 22 + D || h < 7.5 - D) { n.hidden = true; at(I); }
+      else if (h >= 7.5 - D && h < 7.5) { const s_ = (h - (7.5 - D)) / D, aOut = aTo(I, O);
+        if (s_ < 0.22) { at(I); n.hidden = true; n.base = aOut; }
+        else if (s_ < 0.42) { const k = (s_ - 0.22) / 0.2; go(I, O, k); n.base = aOut; n.hidden = k < 0.25; n.wdist = Math.hypot(I.x - O.x, I.z - O.z) * k; }
+        else if (s_ < 0.75) { const k = sm((s_ - 0.42) / 0.33); go(O, H, k); n.base = aTo(O, H); n.wdist = 2 + Math.hypot(H.x - O.x, H.z - O.z) * k; }
+        else { at(H); n.base = lerpA(aTo(O, H), H.base, sm((s_ - 0.75) / 0.2)); }
+        G.open = s_ < 0.02 ? 0 : s_ < 0.2 ? sm((s_ - 0.02) / 0.18) : s_ < 0.5 ? 1 : 1 - sm((s_ - 0.5) / 0.2); }
+      else if (n.x !== H.x || n.z !== H.z) { at(H); n.base = H.base; }
+    }
     return; }
   const { R, sd } = ride; let i = 1; while (i < R.cum.length - 1 && R.cum[i] < sd) i++;
   const a = R.pts[i - 1], b = R.pts[i], f = (sd - R.cum[i - 1]) / Math.max(1e-6, R.cum[i] - R.cum[i - 1]);
@@ -6388,6 +6404,12 @@ function buildNPC(B, n, t) {
   if (n.style === 'note') return;
   const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC), br = Math.sin(t * 1.6), g = Math.sin(t * 0.7) * 0.15;
   // Portela parado na guarita: uma mão na cintura, a outra gesticulando devagar; a cabeça vira para quem chega
+  if (n.walking) {   // andando: passadas (fase pela distância percorrida), braços balançando, corpo sobe e desce
+    const q = (n.wdist || 0) / 0.62 * Math.PI, sw = Math.sin(q), bob = Math.abs(Math.cos(q)) * 0.35;
+    npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y: 12 + bob, lean: 0.06, hy: 0,
+      legs: [[sw * 0.45, 0.1 + Math.max(0, -sw) * 0.7, 0.1], [-sw * 0.45, 0.1 + Math.max(0, sw) * 0.7, 0.1]],
+      arms: [[-sw * 0.4, 0.3, 0.06], [sw * 0.4, 0.3, 0.06]], halo: true });
+    return; }
   npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y: 12 + br * 0.08, hy: -(n.look || 0), legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]],
     arms: [[0.15 + g, 0.5 + g, 0.06], [-0.15, 1.9, 0.7, 1.2]], halo: true });
 }
@@ -8714,8 +8736,14 @@ function frame_() {
       portelaUpdate(n);
       const poi = POIS.find(p => p.n === 'Portela'), px_ = n.hidden ? 1e6 : n.x; if (poi && (poi.x !== px_ || poi.z !== n.z)) { poi.x = px_; poi.z = n.z; poi.gy = undefined; }   // dentro da guarita: sem o nome flutuando
       if (!n.riding && PORTELA_PARK) buildProp(dynB, 'bike', PORTELA_PARK.x, PORTELA_PARK.z, PORTELA_PARK.a, { y: PORTELA_PARK.y });
+      { const G = GUARITA_TV; if (G && Math.hypot(player.x - G.door.x, player.z - G.door.z) < 90) {   // porta de enrolar: sobe quando o Portela entra/sai
+          const T = G.T, z = G.wf + 0.01, top = 2.3, bot = 0.25 + (top - 0.25 - 0.18) * (G.open || 0), q = (u0, u1, y0, y1, c, dz) => dynB.quad(P(T, u0, y0, z + (dz || 0)), P(T, u1, y0, z + (dz || 0)), P(T, u1, y1, z + (dz || 0)), P(T, u0, y1, z + (dz || 0)), N(T, 0, 0, 1), c, F_PLAIN);
+          if (bot > 0.26) { q(0.3, 1.3, 0.25, bot, hex('#1e1b17')); q(0.35, 1.25, 0.25, Math.min(bot, 0.9), hex('#3a2f22'), 0.002); q(0.42, 0.62, 0.95, Math.min(bot, 1.35), hex('#4a3d2a'), 0.003); }   // vão escuro com um pouco da luz de dentro
+          q(0.3, 1.3, bot, top, hex('#6c7d95'), 0.001);
+          for (let y = bot + 0.1; y < top - 0.05; y += 0.14) q(0.3, 1.3, y, y + 0.04, hex('#58687f'), 0.002);
+          q(0.3, 1.3, bot, bot + 0.05, hex('#3c4657'), 0.003); } }   // barra de baixo da porta
       { const h = window.__sky ? window.__sky.h : 12, G = GUARITA_TV;   // 22h–23h30: luz da TV piscando pela janela
-        if (G && h >= 22.03 && h < 23.5 && Math.hypot(player.x - G.door.x, player.z - G.door.z) < 45) {
+        if (G && h >= 22.1 && h < 23.5 && Math.hypot(player.x - G.door.x, player.z - G.door.z) < 45) {
           const sc = Math.floor(t / 2.7), cut = Math.floor(t * 3.1), r1 = Math.sin(sc * 12.9898) * 43758.5, r2 = Math.sin(cut * 78.233 + sc) * 12345.6, a = r1 - Math.floor(r1), b = r2 - Math.floor(r2);
           const base = [[150, 190, 255], [225, 235, 255], [170, 230, 190], [255, 220, 170], [195, 175, 255]][Math.floor(a * 5)], k = 0.75 + 0.25 * b, col = base.map(v => Math.min(255, Math.round(v * k)));
           const T = G.T, wf = G.wf + 0.012, q = (u0, u1, y0, y1, c) => dynB.quad(P(T, u0, y0, wf), P(T, u1, y0, wf), P(T, u1, y1, wf), P(T, u0, y1, wf), N(T, 0, 0, 1), c, F_GLOW);
@@ -8729,6 +8757,7 @@ function frame_() {
     const dx = player.x - n.x, dz = player.z - n.z, dd = Math.hypot(dx, dz), NPn = nearestP(n.x, n.z);
     let want = 0;
     if (NPn.d < 14) { want = Math.atan2(NPn.p.z - n.z, NPn.p.x - n.x) - n.base; while (want > Math.PI) want -= 2 * Math.PI; while (want < -Math.PI) want += 2 * Math.PI; want = Math.max(-1.3, Math.min(1.3, want)); }
+    if (n.walking) want = 0;
     n.look += (want - n.look) * Math.min(1, dt * 4);
     if (n.hidden) { n.show = false; n.near = false; continue; }
     if (n.riding) buildRider(dynB, n, t); else buildNPC(dynB, n, t);
@@ -8879,7 +8908,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206171619";
+  const BUILD = "v20261206172534";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
