@@ -538,7 +538,7 @@ function nearestP(x, z) { let b = player, bd = 1e9; for (const p of allPlayers()
 let WORLD_PUPPET = false;   // online e outro jogador é o "dono" do mundo: aqui só mostramos o que ele manda
 function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0); const day = Math.floor(sec / DAY_SEC); return { day, h: (sec - day * DAY_SEC) / 60, sec, dayStart: day * DAY_SEC }; }
 let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra: o sol nasce e se põe atrás dele
-let PORTELA_PARK = null;     // onde a bicicleta do Portela fica parada
+let PORTELA_PARK = null, GUARITA_TV = null;   // GUARITA_TV: janela e porta da guarita (luz da TV à noite)     // onde a bicicleta do Portela fica parada
 let AEDB_GATES = [];          // portões de correr laterais da AEDB
 let GATE116 = null;          // portão de correr da casa 116
 let PLATS = [];              // patamares onde dá para subir pulando (degraus do terreno baldio)
@@ -3139,6 +3139,7 @@ for (const lm of (W.landmarks || [])) {
   // Portela, standing by the door
   const np = P(T, 1.55, 0, d / 2 + 0.95);
   NPCS.push({ name: 'Portela', x: np[0], z: np[2], y: y0 + 0.02, base: lm.front + 0.9, look: 0, t: 0, home: { x: np[0], z: np[2], y: y0 + 0.02, base: lm.front + 0.9 } });
+  { const dp = P(T, 0.8, 0, d / 2 + 0.25); GUARITA_TV = { T, wf, door: { x: dp[0], z: dp[2] }, base: lm.front }; }
   maskCircle(np[0], np[2], 0.35);
   POIS.push({ n: 'Portela', x: np[0], z: np[2], y: 2.5, npc: true });
 }
@@ -6320,7 +6321,17 @@ function portelaUpdate(n) {
     const R = RIDES.get(id); if (!R) continue;
     const sd = (c.sec - t0) * RIDE_SPEED; if (sd < R.len) ride = { R, sd };
   }
-  if (!ride) { if (n.riding) { Object.assign(n, { x: n.home.x, z: n.home.z, y: n.home.y, base: n.home.base, riding: false, says: undefined, near: false }); } return; }
+  if (!ride) { if (n.riding) { Object.assign(n, { x: n.home.x, z: n.home.z, y: n.home.y, base: n.home.base, riding: false, says: undefined, near: false }); }
+    // à noite fica dentro da guarita: às 22h anda até a porta e entra; às 7h27 sai e volta para o lugar dele (às 7h30 sai de bicicleta)
+    const h = ((c.sec - c.dayStart) / 60 % 24 + 24) % 24, G = GUARITA_TV; n.hidden = false;
+    if (G) { const walk = (k, toDoor) => { const q = toDoor ? k : 1 - k; n.x = n.home.x + (G.door.x - n.home.x) * q; n.z = n.home.z + (G.door.z - n.home.z) * q;
+        const a = Math.atan2(toDoor ? G.door.z - n.home.z : n.home.z - G.door.z, toDoor ? G.door.x - n.home.x : n.home.x - G.door.x); n.base = a; n.walkPh = (n.walkPh || 0) + 0.25; n.walking = true; };
+      n.walking = false;
+      if (h >= 22 && h < 22.06) walk((h - 22) / 0.06, true);
+      else if (h >= 22.06 || h < 7.45) { n.hidden = true; n.x = G.door.x; n.z = G.door.z; }
+      else if (h >= 7.45 && h < 7.5) walk((h - 7.45) / 0.05, false);
+      else if (n.x !== n.home.x || n.z !== n.home.z) { n.x = n.home.x; n.z = n.home.z; n.base = n.home.base; } }
+    return; }
   const { R, sd } = ride; let i = 1; while (i < R.cum.length - 1 && R.cum[i] < sd) i++;
   const a = R.pts[i - 1], b = R.pts[i], f = (sd - R.cum[i - 1]) / Math.max(1e-6, R.cum[i] - R.cum[i - 1]);
   n.x = a[0] + (b[0] - a[0]) * f; n.z = a[1] + (b[1] - a[1]) * f; n.y = surfAt(n.x, n.z);
@@ -8670,13 +8681,25 @@ function frame_() {
   for (const n of NPCS) {
     if (n.home) {   // Portela
       portelaUpdate(n);
-      const poi = POIS.find(p => p.n === 'Portela'); if (poi && (poi.x !== n.x || poi.z !== n.z)) { poi.x = n.x; poi.z = n.z; poi.gy = undefined; }
+      const poi = POIS.find(p => p.n === 'Portela'), px_ = n.hidden ? 1e6 : n.x; if (poi && (poi.x !== px_ || poi.z !== n.z)) { poi.x = px_; poi.z = n.z; poi.gy = undefined; }   // dentro da guarita: sem o nome flutuando
       if (!n.riding && PORTELA_PARK) buildProp(dynB, 'bike', PORTELA_PARK.x, PORTELA_PARK.z, PORTELA_PARK.a, { y: PORTELA_PARK.y });
+      { const h = window.__sky ? window.__sky.h : 12, G = GUARITA_TV;   // 22h–23h30: luz da TV piscando pela janela
+        if (G && h >= 22.03 && h < 23.5 && Math.hypot(player.x - G.door.x, player.z - G.door.z) < 45) {
+          const sc = Math.floor(t / 2.7), cut = Math.floor(t * 3.1), r1 = Math.sin(sc * 12.9898) * 43758.5, r2 = Math.sin(cut * 78.233 + sc) * 12345.6, a = r1 - Math.floor(r1), b = r2 - Math.floor(r2);
+          const base = [[150, 190, 255], [225, 235, 255], [170, 230, 190], [255, 220, 170], [195, 175, 255]][Math.floor(a * 5)], k = 0.75 + 0.25 * b, col = base.map(v => Math.min(255, Math.round(v * k)));
+          const T = G.T, wf = G.wf + 0.012, q = (u0, u1, y0, y1, c) => dynB.quad(P(T, u0, y0, wf), P(T, u1, y0, wf), P(T, u1, y1, wf), P(T, u0, y1, wf), N(T, 0, 0, 1), c, F_GLOW);
+          q(-1.38, -0.22, 0.97, 1.98, col.map(v => Math.round(v * 0.7)));
+          q(-1.1, -0.45, 1.15, 1.7, col);   // brilho mais forte no meio (a tela lá dentro)
+          for (const u of [-1.0, -0.6]) q(u - 0.025, u + 0.025, 0.97, 1.98, [40, 44, 52]);   // grades continuam escuras na frente da luz
+          q(-1.38, -0.22, 1.45, 1.5, [40, 44, 52]);
+          const pa = P(T, -1.5, 0.03, G.wf + 0.1), pb = P(T, -0.1, 0.03, G.wf + 0.1), pc = P(T, 0.1, 0.03, G.wf + 1.6), pd = P(T, -1.7, 0.03, G.wf + 1.6);   // reflexo fraco no chão em frente à janela
+          dynB.quad(pa, pb, pc, pd, UP, col.map(v => Math.round(v * 0.22 + 25)), F_GLOW); } }
     }
     const dx = player.x - n.x, dz = player.z - n.z, dd = Math.hypot(dx, dz), NPn = nearestP(n.x, n.z);
     let want = 0;
     if (NPn.d < 14) { want = Math.atan2(NPn.p.z - n.z, NPn.p.x - n.x) - n.base; while (want > Math.PI) want -= 2 * Math.PI; while (want < -Math.PI) want += 2 * Math.PI; want = Math.max(-1.3, Math.min(1.3, want)); }
     n.look += (want - n.look) * Math.min(1, dt * 4);
+    if (n.hidden) { n.show = false; n.near = false; continue; }
     if (n.riding) buildRider(dynB, n, t); else buildNPC(dynB, n, t);
     // speech bubble
     if (dd < (n.r || 6) && !n.near) { n.near = true; const L = n.says || SAYS; n.line = L[(n.k = ((n.k || 0) + 1)) % L.length]; }
@@ -8825,7 +8848,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206162657";
+  const BUILD = "v20261206163034";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
