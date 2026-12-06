@@ -2870,7 +2870,7 @@ for (const lm of (W.landmarks || [])) {
       box(B, K, su - 0.22, su + 0.22, 0.38, 0.46, sv - 0.22, sv + 0.22, CON, CON2);
     }
     maskRect(K, -1.25, 1.25, -1.25, 1.25);
-    { const gy = K.o[1], seat = (su, sv, role) => { const q = P(K, su, 0, sv), st = P(K, su * 1.75, 0, sv * 1.75); return { x: q[0], z: q[2], a: Math.atan2(-(sv ? sv * K.az[2] : su * K.ax[2]), -(sv ? sv * K.az[0] : su * K.ax[0])), sx: st[0], sz: st[2], y: gy + 0.46, dama: role }; };
+    { const gy = K.o[1], seat = (su, sv, role) => { const q = P(K, su, 0, sv), st = P(K, su * 2.05, 0, sv * 2.05); return { x: q[0], z: q[2], a: Math.atan2(-(sv ? sv * K.az[2] : su * K.ax[2]), -(sv ? sv * K.az[0] : su * K.ax[0])), sx: st[0], sz: st[2], y: gy + 0.46, dama: role }; };
       DAMA_MESA = { K, y: gy + 0.805, seats: [seat(-1, 0, 1), seat(1, 0, 2), seat(0, -1, 'w'), seat(0, 1, 'w')] }; }   // jogador 1 (brancas) em u=-1, jogador 2 em u=+1; os outros dois bancos são de quem assiste
     { const p = P(K, 0, 0, 0); PROPS.push({ k: 'mesa', x: p[0], z: p[2], a: angOf(K) }); for (const [su, sv] of [[1.0, 0], [-1.0, 0], [0, 1.0], [0, -1.0]]) { const q = P(K, su, 0, sv); PROPS.push({ k: 'banco', x: q[0], z: q[2], a: angOf(K) }); } }
     // swings (balanço)
@@ -5603,6 +5603,12 @@ function benchFrame() {
       btn.innerHTML = k === 'p' ? '♟️ JOGAR DAMA <span class="k">(X)</span>' : k === 'w' ? '👀 ASSISTIR A DAMA <span class="k">(X)</span>' : '🪑 SENTAR <span class="k">(X)</span>'; } }
   SEAT_NEAR = best; if (BENCH) BENCH.near = best; btn.style.display = best ? '' : 'none';
 }
+function standUp() {   // levanta do banco num lugar livre (procura em volta do ponto de levantar, se ele estiver preso)
+  const S = player.sit; if (!S) return; let px = S.sx, pz = S.sz;
+  if (!freeAt(px, pz, 0.45)) { const a0 = Math.atan2(S.sz - S.z, S.sx - S.x); let ok = false;
+    for (let r = 0.3; r <= 2.4 && !ok; r += 0.3) for (let k = 0; k < 16 && !ok; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, x = S.sx + Math.cos(a) * r, z = S.sz + Math.sin(a) * r; if (freeAt(x, z, 0.45)) { px = x; pz = z; ok = true; } } }
+  player.x = px; player.z = pz; const dm = S.dama; player.sit = null; if (dm) damaStand();
+}
 function benchSit() { const s_ = SEAT_NEAR; if (!s_) return; player.sit = { x: s_.x, z: s_.z, a: s_.a, sx: s_.sx, sz: s_.sz, y: s_.y !== undefined ? s_.y : BENCH.seatY, dama: s_.dama }; player.speed = 0; SEAT_NEAR = null; if (BENCH) BENCH.near = null; if (s_.dama) damaSit(s_.dama); }
 document.getElementById('btnSit').addEventListener('click', e => { e.stopPropagation(); benchSit(); });
 document.getElementById('btnSit').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
@@ -6766,7 +6772,7 @@ function step(dt) {
   player.running = run && (jl > 0.05 || ix || iy);
   if (player.onBus || player.busAnim) { ix = iy = 0; }
   if (player.sit) {   // sentado no banco: mexer levanta
-    if (ix || iy || jl > 0.3 || player.car) { player.x = player.sit.sx; player.z = player.sit.sz; const dm = player.sit.dama; player.sit = null; if (dm) damaStand(); }
+    if (ix || iy || jl > 0.3 || player.car) { standUp(); }
     else { player.x = player.sit.x; player.z = player.sit.z; player.a = player.sit.a; player.speed = 0; ix = iy = 0; }
   }
   if (!player.car) {
@@ -8103,7 +8109,7 @@ function damaUi() {
       if (DAMA.sel >= 0) { const m = legal.find(m => m.f === DAMA.sel && m.path[m.path.length - 1] === i); if (m) { damaPlay(m); return; } }
       DAMA.sel = legal.some(m => m.f === i) ? i : -1; DAMA.hint = ''; damaUi();
     });
-    document.getElementById('damaUp').onclick = () => { if (player.sit && player.sit.dama) { player.x = player.sit.sx; player.z = player.sit.sz; player.sit = null; damaStand(); } };
+    document.getElementById('damaUp').onclick = () => { if (player.sit && player.sit.dama) standUp(); };
     document.getElementById('damaNew').onclick = () => damaNew();
   } }
 window.__dama = { DAMA, damaMoves, damaApply, damaSit, damaStand, damaPlay, DAMA_INI, mesa: () => DAMA_MESA };
