@@ -5065,7 +5065,7 @@ function buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2) {
   const thigh = vxPart('thL', b => { b(-1, 1, -3, -1, -1, 1, LSH); b(-1, 1, -4, -4, -1, 1, LSH2); b(-1, 1, -6, -5, -1, 1, LS); });   // short até o meio da coxa
   const shin = vxPart('shL', b => b(-1, 1, -3, -1, -1, 1, (x, y, z) => z === 1 && y === -1 ? LS2 : LS));
   const foot = vxPart('ftL', (b, put) => { b(-1, 1, -3, -3, -2, 3, hex('#1d1d20')); b(-1, 1, -2, -2, -1, 3, LS); put(0, -2, 2, hex('#1d1d20')); b(-1, 1, -2, -2, 1, 1, hex('#1d1d20')); b(-1, 1, -1, -1, -1, 0, LS2); });   // chinelo de dedo
-  rigVox(B, p, { pelvis, torso, head, glasses, thigh, shin, foot, uArm, fArmL, fArmR, fArmGun }, 5.5);
+  rigVox(B, p, { pelvis, torso, head, glasses, thigh, shin, foot, uArm, fArmL, fArmR, fArmGun, skin: LS }, 5.5);
 }
 // esqueleto animado comum dos personagens em cubinhos com peças próprias (Lucas, Camila...)
 function rigVox(B, p, Pt, shX) {
@@ -5101,7 +5101,7 @@ function rigVox(B, p, Pt, shX) {
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
-    if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) out.push([vxPart('dedoL' + LS.join('.'), b => b(-1, -1, -9, -6, -1, -1, LS)), off(fa)]);
+    if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) { const SKc = Pt.skin || hex('#c9946f'); out.push([vxPart('dedoL' + SKc.join('.'), b => b(-1, -1, -9, -6, -1, -1, SKc)), off(fa)]); }
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxDraw(B, T, out);
@@ -5153,7 +5153,7 @@ function buildCamilaVox(B, p) {
   const coat = vxPart('coCam', b => { b(-2, 2, -4, -1, -2, 2, WH); b(-2, 2, -4, -4, -2, 2, WH2); });   // jaleco comprido até o meio da coxa
   const shin = vxPart('shCam', b => b(-1, 1, -3, -1, -1, 1, (x, y) => y === -3 ? PN2 : PN));
   const foot = vxPart('ftCam', b => { b(-1, 1, -3, -3, -2, 3, hex('#d7d9dc')); b(-1, 1, -2, -1, -1, 3, WH); b(-1, 1, -2, -2, 3, 3, hex('#d7d9dc')); });   // tênis branco
-  rigVox(B, p, { pelvis, torso, head, glasses, thigh, shin, foot, uArm, fArmL: fArm, fArmR: fArm, fArmGun, coat }, 4.5);
+  rigVox(B, p, { pelvis, torso, head, glasses, thigh, shin, foot, uArm, fArmL: fArm, fArmR: fArm, fArmGun, coat, skin: S }, 4.5);
 }
 
 // ================= bicicleta do jogador (BMX prateada) + pose de quem pedala =================
@@ -8866,7 +8866,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206165512";
+  const BUILD = "v20261206170156";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
