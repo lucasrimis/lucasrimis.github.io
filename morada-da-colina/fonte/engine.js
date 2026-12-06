@@ -783,7 +783,7 @@ function cornersH(T, w, d) { const hs = [[-w / 2, -d / 2], [w / 2, -d / 2], [w /
 // Cada casa sai sempre igual (semente da casa), para todo mundo. Perfis: 0 casa antiga, 1 sobrado, 2 moderna, 3 autoconstrução.
 // Texturas (tijolo, pedra, losango, telha, lâminas, grade, pastilha, tábuas) são desenhadas no shader: quase não somam geometria.
 // O que é fino (molduras, grades, peitoris, antenas, relógio de luz) vai para chunkD, que só aparece perto do jogador.
-const CASAS2 = /previa=casas/.test(location.search) || (() => { try { return localStorage.getItem('mdc_casas2') === '1'; } catch (e) { return false; } })();
+const CASAS2 = !/casas=antigas/.test(location.search), GATES2 = [];   // ?casas=antigas mostra o gerador antigo
 const F_TIJOLO = 231, F_PEDRA = 232, F_LOSANGO = 233, F_TELHA = 234, F_LAMINA = 235, F_GRADE = 236, F_GRADEQ = 237, F_JANELA = 238, F_REBOCO = 239, F_PASTILHA = 240, F_TABUA = 241;
 function winFrac(h) {   // parte das janelas com luz acesa conforme a hora
   if (h >= 17.3 && h < 19) return 0.55 * (h - 17.3) / 1.7;
@@ -1032,20 +1032,25 @@ function houseV2(h) {
   };
   if (!condo) {
     const L = gap0 > mu0 ? muro(mu0, gap0) : null, R = gap1 < mu1 ? muro(gap1, mu1) : null;
-    const pa = P(T0, gap0, 0, mv), ga = h.S !== undefined ? h.S : groundAt(pa[0], pa[2]), gh = ms === 4 ? mh : mh - 0.05;
-    for (const [u, s] of [[mu0, L], [gap0, L], [gap1, R], [mu1, R]]) if (s) pillar(u, s.y0, s.hm + (ms === 4 ? mh : mh));
+    // chão no vão do portão: em descida o portão desce até o ponto mais baixo (sem ficar flutuando) e o topo fica no nível do lado mais alto
+    let gLo = 1e9, gHi = -1e9;
+    for (const u of [gap0, (gap0 + gap1) / 2, gap1]) for (const v of [mv - 0.3, mv, mv + 0.35]) { const p = P(T0, u, 0, v), g = groundAt(p[0], p[2]), sf = surfAt(p[0], p[2]); gLo = Math.min(gLo, g, sf); if (v >= mv) gHi = Math.max(gHi, Math.max(g, sf)); }
+    if (h.S !== undefined) gHi = Math.max(gHi, h.S);
+    const ga = gHi, gb = gLo - 0.15, gh = ms === 4 ? mh : mh - 0.05;
+    GATES2.push({ x: P(T0, dwU, 0, mv)[0], z: P(T0, dwU, 0, mv)[2], drop: gHi - gLo, f: face });
+    for (const [u, s] of [[mu0, L], [gap0, L], [gap1, R], [mu1, R]]) if (s) pillar(u, Math.min(s.y0, gb), Math.max(s.hm, (u === gap0 || u === gap1) ? ga : -1e9) + mh);
     // portão: de carro + portãozinho
     const gk = prof === 2 ? pick(['lam', 'lam', 'chapa', 'mad']) : prof === 3 ? pick(['chapa', 'grade']) : prof === 0 ? pick(['grade', 'chapa', 'grade']) : pick(['chapa', 'mad', 'grade', 'lam']);
     const gc = gk === 'mad' ? pick(CV2.wood) : gk === 'lam' ? (ch(0.6) ? CV2.white : CV2.dark) : gcol;
     const small = ch(0.6), g1 = small ? gap1 - 0.95 : gap1 - 0.02;
     const Fg = frame(...P(T0, 0, 0, mv), A); Fg.o = P(T0, 0, 0, mv);
     const leaf = (u0, u1) => {
-      if (gk === 'grade') { box(B, T0, u0, u1, ga - 0.45, ga + 0.55, mv - 0.03, mv + 0.03, gc, gc, F_LAMINA); qv(D, Fg, u0, u1, ga + 0.55, ga + gh - 0.05, 0, gc, F_GRADE);
-        box(B, T0, u0, u1, ga + gh - 0.06, ga + gh, mv - 0.03, mv + 0.03, gc, gc); for (const u of [u0, u1]) box(B, T0, u - 0.03, u + 0.03, ga, ga + gh, mv - 0.03, mv + 0.03, gc, gc); }
-      else box(B, T0, u0, u1, ga - 0.45, ga + gh, mv - 0.04, mv + 0.04, gc, gc, gk === 'mad' ? F_TABUA : gk === 'lam' ? F_LAMINA : ch(0.5) ? F_LAMINA : F_PLAIN);
+      if (gk === 'grade') { box(B, T0, u0, u1, gb, ga + 0.55, mv - 0.03, mv + 0.03, gc, gc, F_LAMINA); qv(D, Fg, u0, u1, ga + 0.55, ga + gh - 0.05, 0, gc, F_GRADE);
+        box(B, T0, u0, u1, ga + gh - 0.06, ga + gh, mv - 0.03, mv + 0.03, gc, gc); for (const u of [u0, u1]) box(B, T0, u - 0.03, u + 0.03, gb, ga + gh, mv - 0.03, mv + 0.03, gc, gc); }
+      else box(B, T0, u0, u1, gb, ga + gh, mv - 0.04, mv + 0.04, gc, gc, gk === 'mad' ? F_TABUA : gk === 'lam' ? F_LAMINA : ch(0.5) ? F_LAMINA : F_PLAIN);
     };
     leaf(gap0 + 0.02, g1);
-    if (small) { box(B, T0, g1, g1 + 0.12, ga - 0.3, ga + gh + 0.05, mv - 0.14, mv + 0.14, capC, pilC); leaf(g1 + 0.12, gap1 - 0.02); }
+    if (small) { box(B, T0, g1, g1 + 0.12, gb, ga + gh + 0.05, mv - 0.14, mv + 0.14, capC, pilC); leaf(g1 + 0.12, gap1 - 0.02); }
     maskRect(T0, gap0, gap1, mv - 0.1, mv + 0.1);
     // relógio de luz, campainha e número no pilar do portão
     { const side = R ? 1 : -1, ub = side > 0 ? gap1 + 0.35 : gap0 - 0.85, Fm = Fg, mvF = (ms === 4 ? 0.12 : 0.12);
@@ -4048,7 +4053,7 @@ function toggleCar() {
 }
 // touch controls
 const joy = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, look = { id: null, x: 0, y: 0 };
-const pinch = {}; window.__touch = { joy, look, pinch }; window.__houses = W.houses;
+const pinch = {}; window.__touch = { joy, look, pinch }; window.__houses = W.houses; window.__gates2 = GATES2;
 const jEl = document.getElementById('joy'), jKnob = document.getElementById('knob');
 cv.addEventListener('touchstart', e => {
   hideHelpSoon();
