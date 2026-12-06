@@ -2149,6 +2149,7 @@ for (const a of W.areas) if (a.t === 'island') {
     const rgt = [-Math.sin(a0), Math.cos(a0)], aedbSide = Math.sign((AEDB_O[0] - E[0]) * rgt[0] + (AEDB_O[1] - E[1]) * rgt[1]) || 1, MS = aedbSide;
     const LEN = 620, DS = 12, cl = [];   // linha central (curva bem suave para a esquerda)
     { let x = E[0], z = E[1], a = a0; for (let s = 0; s <= LEN; s += DS) { cl.push({ s, x, z, a }); a += 0.0009 * DS * MS; x += Math.cos(a) * DS; z += Math.sin(a) * DS; } }
+    const inA = p => { const [u, b] = aedbLoc(p[0], p[1]); return u > -6 && u < 200 && b > -8 && b < 124; };   // dentro do terreno da AEDB (com folga): nada do cenário entra ali
     const at_ = (i, off) => { const c = cl[i], n = [-Math.sin(c.a), Math.cos(c.a)]; return [c.x + n[0] * off, c.z + n[1] * off]; };
     // altura de cada seção: um pouco acima do chão mais alto da largura toda (nada atravessa o asfalto), suavizada
     const Hs = cl.map((c, i) => { let m = -1e9; for (let o = -10; o <= 30; o += 5) { const p = at_(i, o * MS); m = Math.max(m, groundAt(p[0], p[1])); } return m + 0.15; });
@@ -2156,9 +2157,9 @@ for (const a of W.areas) if (a.t === 'island') {
     Hs[0] = roadY(E[0], E[1]) + 0.02;
     const ASF = hex('#4b4e53'), ASF2 = hex('#53565b'), WL = hex('#e9e9e4'), YL = hex('#e8c33a'), GR = hex('#6e9a45'), GR2 = hex('#8aa356'), DRY = hex('#b9a46a'), CUR = hex('#cfcac0'), POLE = hex('#c9c6bf'), DK = hex('#3a3c3f');
     const strip = (o0, o1, dy, col, i0, i1, fl) => {   // faixa entre dois afastamentos da linha central (o0..o1), da seção i0 até i1
-      for (let i = i0; i < i1; i++) { const B = chunkB(...at_(i, (o0 + o1) / 2)), p0 = at_(i, o0), p1 = at_(i, o1), q1 = at_(i + 1, o1), q0 = at_(i + 1, o0), y0 = Hs[i] + dy, y1 = Hs[i + 1] + dy;
+      for (let i = i0; i < i1; i++) { if (inA(at_(i, o0)) || inA(at_(i, o1))) continue; const B = chunkB(...at_(i, (o0 + o1) / 2)), p0 = at_(i, o0), p1 = at_(i, o1), q1 = at_(i + 1, o1), q0 = at_(i + 1, o0), y0 = Hs[i] + dy, y1 = Hs[i + 1] + dy;
         B.quad([p0[0], y0, p0[1]], [q0[0], y1, q0[1]], [q1[0], y1, q1[1]], [p1[0], y0, p1[1]], UP, typeof col === 'function' ? col(i) : col, fl || F_TEX); } };
-    const skirt = (o, i0, i1, col) => { for (let i = i0; i < i1; i++) { const B = chunkB(...at_(i, o)), p = at_(i, o), q = at_(i + 1, o), gp = groundAt(p[0], p[1]) - 0.3, gq = groundAt(q[0], q[1]) - 0.3;
+    const skirt = (o, i0, i1, col) => { for (let i = i0; i < i1; i++) { if (inA(at_(i, o)) || inA(at_(i + 1, o))) continue; const B = chunkB(...at_(i, o)), p = at_(i, o), q = at_(i + 1, o), gp = groundAt(p[0], p[1]) - 0.3, gq = groundAt(q[0], q[1]) - 0.3;
         B.quad([p[0], gp, p[1]], [q[0], gq, q[1]], [q[0], Hs[i + 1], q[1]], [p[0], Hs[i], p[1]], faceN([p[0], gp, p[1]], [q[0], gq, q[1]], [q[0], Hs[i + 1], q[1]], false), DRY, F_PLAIN); } };
     const N_ = cl.length - 1, m = MS;
     // pista 1 (a avenida continua) — 10 m; a faixa amarela dupla vira tracejado branco depois do início do canteiro
@@ -2180,14 +2181,15 @@ for (const a of W.areas) if (a.t === 'island') {
       return [P(T, 0, 8.7, -1.0), P(T, 0, 8.7, 0), P(T, 0, 8.7, 1.0), P(T, 0, 10.4, 0)]; };
     let prevM = null, prevS = null;
     for (let i = 3; i < N_; i += 3) {
-      const tm = poleAt(i, 11 * m, true), ts = poleAt(i, -7.5 * m, false);
-      for (const [cur, prev] of [[tm, prevM], [ts, prevS]]) if (prev) for (let k = 0; k < 4; k++) { const a = prev[k], b = cur[k], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.7, (a[2] + b[2]) / 2]; const B = chunkB(mid[0], mid[2]); beam(B, a, mid, 0.025, DK); beam(B, mid, b, 0.025, DK); }
+      const tm = poleAt(i, 11 * m, true), ts = inA(at_(i, -7.5 * m)) ? null : poleAt(i, -7.5 * m, false);
+      for (const [cur, prev] of [[tm, prevM], [ts, prevS]]) if (prev && cur) for (let k = 0; k < 4; k++) { const a = prev[k], b = cur[k], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.7, (a[2] + b[2]) / 2]; const B = chunkB(mid[0], mid[2]); beam(B, a, mid, 0.025, DK); beam(B, mid, b, 0.025, DK); }
       prevM = tm; prevS = ts; }
     // cerca de arame do terreno de capim (lado da calçada) e o capim seco
-    for (let i = 4; i < N_ - 1; i++) { const p = at_(i, -13 * m), q = at_(i + 1, -13 * m), B = chunkB(p[0], p[1]), gp = groundAt(p[0], p[1]), gq = groundAt(q[0], q[1]);
+    for (let i = 0; i < N_ - 1; i++) { const p = at_(i, -13 * m), q = at_(i + 1, -13 * m); if (inA(p) || inA(q)) continue; const B = chunkB(p[0], p[1]), gp = groundAt(p[0], p[1]), gq = groundAt(q[0], q[1]);
+      maskRect(frame((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, Math.atan2(q[1] - p[1], q[0] - p[0])), -DS / 2 - 0.5, DS / 2 + 0.5, -0.4, 0.4);   // a cerca também é a barreira desse lado
       beam(B, [p[0], gp, p[1]], [p[0], gp + 1.6, p[1]], 0.06, hex('#d6d3cc'));
       for (const h of [0.5, 1.0, 1.45]) beam(B, [p[0], gp + h, p[1]], [q[0], gq + h, q[1]], 0.012, hex('#8f949a')); }
-    for (let i = 4; i < N_ - 1; i += 2) { const p = at_(i, -(16 + rr() * 30) * m), B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]), T = frame(p[0], g, p[1], rr() * 3);
+    for (let i = 4; i < N_ - 1; i += 2) { const p = at_(i, -(16 + rr() * 30) * m); if (inA(p)) { rr(); rr(); rr(); rr(); rr(); rr(); continue; } const B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]), T = frame(p[0], g, p[1], rr() * 3);
       box(B, T, -2.5 - rr() * 3, 2.5 + rr() * 3, -0.2, 0.35 + rr() * 0.5, -2 - rr() * 2, 2 + rr() * 2, rr() < 0.5 ? DRY : hex('#a39360'), hex('#9c8b58')); }
     // árvores: grandes depois da pista 2, ipês rosa e árvores do lado do terreno
     const ipe = (x, z, s) => { const B = chunkB(x, z), g = groundAt(x, z), T = frame(x, g, z, rr() * 3), PK = hex('#d77fb0'), PK2 = hex('#c76aa0'), BR = hex('#5d4636');
@@ -2195,7 +2197,7 @@ for (const a of W.areas) if (a.t === 'island') {
       for (const [u, y, v, w] of [[0, 4.6, 0, 1.6], [1.4, 4.3, 0.3, 1.1], [-1.1, 4.4, 1.0, 1.1], [0.2, 4.2, -1.4, 1.0], [0.6, 5.3, 0.4, 0.9]]) box(B, T, (u - w) * s, (u + w) * s, (y - 0.45) * s, (y + 0.45) * s, (v - w) * s, (v + w) * s, rr() < 0.5 ? PK : PK2, PK2); };
     for (let i = 3; i < N_; i++) {
       if (rr() < 0.75) { const p = at_(i, (34 + rr() * 40) * m); tree(chunkB(p[0], p[1]), p[0], p[1], rr() < 0.5 ? 2 : 1, 1.1 + rr() * 0.6, false); }
-      if (rr() < 0.35) { const p = at_(i, -(16 + rr() * 26) * m); if (rr() < 0.5) ipe(p[0], p[1], 0.9 + rr() * 0.4); else tree(chunkB(p[0], p[1]), p[0], p[1], 1, 0.9 + rr() * 0.4, false); }
+      if (rr() < 0.35) { const p = at_(i, -(16 + rr() * 26) * m); if (inA(p)) continue; if (rr() < 0.5) ipe(p[0], p[1], 0.9 + rr() * 0.4); else tree(chunkB(p[0], p[1]), p[0], p[1], 1, 0.9 + rr() * 0.4, false); }
       if (i % 6 === 2) { const p = at_(i, 11 * m); tree(chunkB(p[0], p[1]), p[0], p[1], 3, 0.8, false); }   // palmeirinhas no canteiro
     }
     // rua lateral (do lado da calçada) com meio-fio amarelo e duas casas
@@ -2209,7 +2211,8 @@ for (const a of W.areas) if (a.t === 'island') {
       for (let y = 3; y < 33; y += 3.2) box(B, T, -7.05, 7.05, y, y + 1.3, -6.05, 6.05, hex('#7d8a95'), hex('#76828c')); }
     { const p = at_(N_ - 14, -45 * m), B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]), T = frame(p[0], g, p[1], cl[N_ - 14].a); box(B, T, -14, 14, -0.5, 7, -9, 9, hex('#d5d2cb'), hex('#c3c0b8')); B.quad(P(T, -14.5, 7, -9.5), P(T, 14.5, 7, -9.5), P(T, 14.5, 8.6, 0), P(T, -14.5, 8.6, 0), UP, hex('#a9b0b5'), F_TEX); B.quad(P(T, -14.5, 7, 9.5), P(T, 14.5, 7, 9.5), P(T, 14.5, 8.6, 0), P(T, -14.5, 8.6, 0), UP, hex('#9da4a9'), F_TEX); }
     // barreira invisível onde a rua termina hoje (de uma beira à outra, com folga)
-    maskRect(frame(E[0], 0, E[1], a0), 1, 400, -40, 40);
+    { const TE = frame(E[0], 0, E[1], a0); maskRect(TE, 1, 3, -9.5, 9.5);   // atravessa a pista onde ela terminava
+      maskRect(TE, 1, 3, m > 0 ? 9 : -70, m > 0 ? 70 : -9); }   // e o gramado do lado de fora (o lado da AEDB já tem o muro dela e a cerca)
   }
 }
 // ---------------- Serrinha: sítio com piscina natural, casa, churrasqueira e paredão de rocha (só se chega de ônibus) ----------------
