@@ -287,6 +287,8 @@
   #lobbyCloud .lmsg:empty{display:none}
   #lobbyMsg{margin-top:10px;font-size:19px;color:#ffb0a0;min-height:20px}
   .lbl.player{border-color:#ffd84a;color:#fff;font-size:12px}
+  .lbl.emo.horn{font-size:14px;color:#1f3f7a;padding:1px 6px}
+  .lbl.emo.au{font-size:12px;color:#6a3f24;padding:1px 5px}
   .lbl.emo{font-family:system-ui,sans-serif;font-size:22px;background:#fffbea;color:#b5532f;border:3px solid #0d1018;padding:2px 8px;box-shadow:3px 3px 0 rgba(0,0,0,.35);font-weight:bold}
   #emoBar{position:fixed;right:84px;bottom:calc(240px + env(safe-area-inset-bottom));display:none;gap:8px;z-index:6;background:rgba(22,26,38,.85);border:3px solid #0d1018;padding:8px}
   #emoBar.on{display:flex}
@@ -4684,6 +4686,117 @@ document.getElementById('mapSide').addEventListener('touchstart', e => e.stopPro
 new MutationObserver(() => mapSideRender()).observe(mini, { attributes: true, attributeFilter: ['class'] });
 
 // ---------------- labels ----------------
+// ================= personagens mais espertos: falas com contexto, memória e reações =================
+// Falas: dependem da hora, do tempo, do que o jogador já achou, de quem está por perto, se veio de ônibus ou de bicicleta
+// e de quando ele viu a pessoa pela última vez (guardado no aparelho). Reações: respondem aos gestos, à campainha e à bicicleta rápida.
+const NPCMEM = (() => { try { return JSON.parse(localStorage.getItem('mdc_npcmem') || '{}') || {}; } catch (e) { return {}; } })();
+const npcMemSave = () => { try { localStorage.setItem('mdc_npcmem', JSON.stringify(NPCMEM)); } catch (e) {} };
+const nomeDe = p => { const s = p === player ? (player.n || (window.__net && window.__net.nick && window.__net.nick.n) || '') : (p.n && p.n !== '?' ? p.n : ''); return s ? esc(String(s).slice(0, 16)) : ''; };
+const pickL = a => a[Math.floor(Math.random() * a.length)];
+function npcCtx() {
+  const c = gameClock(), h = c.h, nome = nomeDe(player), others = (allPlayers() || []).filter(p => p !== player);
+  let fotos = null; try { fotos = albumCounts(); } catch (e) {}
+  return { h, day: c.day, nome, rain: WX.rain, wet: WX.wet, cloud: WX.cloud, bike: !!player.car, others,
+    bus: player.busArr && performance.now() - player.busArr.t < 90000 ? player.busArr : null, fotos };
+}
+function saudacao(h) { return h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite'; }
+// primeira fala ao chegar perto (k = 0) e as próximas enquanto o jogador fica ali (k = 1, 2, 3)
+function portelaLines(n) {
+  const X = npcCtx(), nm = X.nome, vc = nm ? ', ' + nm : '', M = NPCMEM.portela || (NPCMEM.portela = {}), now = Date.now();
+  const L = [];
+  // 1) cumprimento, que depende da memória
+  if (!M.n) L.push(`Opa${vc}! Prazer, eu sou o Portela, tomo conta da entrada do bairro. Qualquer coisa é só chamar!`);
+  else if (M.day === X.day) L.push(pickL([`Você de novo por aqui${vc}!`, `Ué${vc}, esqueceu alguma coisa?`, `Tá rodando o bairro todo hoje, hein${vc}!`, `De novo${vc}? Tá gostando do bairro, né?`]));
+  else if (now - (M.real || 0) > 3 * 864e5) L.push(`${saudacao(X.h)}${vc}! Sumiu, hein? Tava sentindo sua falta por aqui.`);
+  else L.push(pickL([`${saudacao(X.h)}${vc}! Tudo tranquilo?`, `${saudacao(X.h)}${vc}! Como é que tá?`, `Opa, ${saudacao(X.h).toLowerCase()}${vc}!`]));
+  M.n = (M.n || 0) + 1; M.day = X.day; M.real = now; npcMemSave();
+  // 2) o que está acontecendo agora (mais importante primeiro)
+  const C = [];
+  if (X.rain > 0.25) C.push(pickL(['Vixe, olha essa chuva! Vem pra debaixo da guarita.', 'Chuva boa pras plantas, ruim pra quem tá na rua, né?']));
+  else if (X.wet > 0.3) C.push('Choveu, hein? Cuidado que a rua fica escorregando.');
+  else if (X.cloud > 0.45) C.push('Tá com cara de que vai chover, viu?');
+  if (X.bus) C.push(X.bus.ser ? 'Indo pra Serrinha? Aproveita que lá é bonito demais!' : 'Voltou da Serrinha? Lá o ar é outro, né?');
+  if (X.bike) C.push(pickL(['Olha a bicicleta! Cuidado com os carros na avenida.', 'Essa bike aí tá inteira, hein? Cuida bem dela.']));
+  if (X.h >= 5 && X.h < 7) C.push('Cedo assim já na rua? Eu também, o porteiro não dorme!');
+  if (X.h >= 7 && X.h < 7.5) C.push('Daqui a pouquinho vou dar minha volta de bicicleta pelo bairro.');
+  if (X.h >= 15.8 && X.h < 16.5) C.push('Já já é hora da minha volta de bicicleta da tarde.');
+  if (X.h >= 20.5 && X.h < 22) C.push('Daqui a pouco eu entro na guarita pra ver minha novela.');
+  if (X.h >= 11.5 && X.h < 13) C.push('Hora do almoço! Já comeu? Dizem que a padaria do Jorge tá com salgado quentinho.');
+  if (X.fotos) { const f = X.fotos;
+    if (f.ph + f.tp === 0) C.push('Já achou alguma foto da galera? Tem umas escondidas pelo bairro. Procura um brilho dourado no chão!');
+    else if (f.ph + f.tp >= f.PH + f.TP) C.push('Achou todas as fotos e fitas? Você conhece o bairro melhor do que eu!');
+    else C.push(pickL([`Já achou ${f.ph} foto${f.ph === 1 ? '' : 's'} e ${f.tp} fita${f.tp === 1 ? '' : 's'}? Faltam só ${f.PH + f.TP - f.ph - f.tp}!`, `${f.ph + f.tp} lembranças achadas já! Continua procurando que ainda tem mais.`])); }
+  const perto = X.others.filter(p => Math.hypot(p.x - n.x, p.z - n.z) < 30 && nomeDe(p));
+  if (perto.length) C.push(`Olha ${perto.length > 1 ? 'a galera' : 'o ' + nomeDe(perto[0])} aí também! Bairro movimentado hoje.`);
+  else if (X.others.length >= 2) C.push(`Tem ${X.others.length + 1} pessoas andando pelo bairro agora. Tá movimentado!`);
+  if (M.n > 8) C.push(pickL(['Você já é de casa! Daqui a pouco vou te dar a chave da guarita.', 'Já perdi a conta de quantas vezes você passou aqui!']));
+  C.push(pickL(['O Caudinho tá procurando o Kiko de novo... vai dar confusão.', 'Cuidado ao atravessar a avenida, hein!', 'O cachorro tá dormindo na casinha, não acorda ele não.', 'Essa bicicleta aí do lado é minha, viu?', 'Aqui no bairro todo mundo se conhece.']));
+  return L.concat(C.slice(0, 3));
+}
+function caudinhoLines(n) {
+  const X = npcCtx(), nm = X.nome, L = [];
+  if (MY_CHAR === 'kiko') return ['KIKO!! Achei você! Vem cá que eu vou te pegar!', 'Não adianta correr, Kiko, eu conheço o bairro todo!'];
+  const kk = X.others.find(p => p.k === 'kiko' || /kiko/i.test(p.n || ''));
+  if (kk) L.push('Peraí... o Kiko tá aqui no bairro?! Onde ele tá?');
+  L.push(n.says && n.says[0] || 'Sabe onde está o Kiko?');
+  if (X.rain > 0.25) L.push('Nem essa chuva vai salvar o Kiko.');
+  if (X.h >= 19 || X.h < 5) L.push('De noite esse Kiko some... mas uma hora ele aparece.');
+  L.push(pickL([`Se você${nm ? ', ' + nm + ',' : ''} vir o Kiko, me avisa, hein!`, 'Ele roubou a lâmpada de novo, você acredita?', 'Eu tô calmo. Eu tô MUITO calmo.']));
+  return L;
+}
+// reações: o que cada gesto provoca no Portela (e no Caudinho)
+const NPC_REACT = {
+  acenar: { pose: 'acenar', p: nm => [`Ô${nm ? ', ' + nm : ''}! 👋`, 'Opa, opa! Tchau, tchau! 👋', 'Tô te vendo aí! 👋'], c: () => ['Tá acenando por quê? Viu o Kiko?'] },
+  salve: { pose: 'salve', p: nm => [`Salve, salve${nm ? ', ' + nm : ''}! 🖕`, 'Respeito, meu chapa! 🖕', 'Salve! Aqui é tudo família 🖕'], c: () => ['Salve! Mas e o Kiko, cadê? 🖕'] },
+  rir: { pose: 'rir', p: () => ['Kkkkk tá rindo de quê?', 'Kkkk você é figura, hein!'], c: () => ['Tá rindo? Eu não tô achando graça nenhuma!'] },
+  dancar: { pose: 'dancar', p: () => ['Ihh, olha o pé de valsa! 💃', 'Isso aí, dança mesmo! No meu tempo era forró!'], c: () => ['Dançando enquanto o Kiko tá solto por aí...'] },
+  gol: { pose: 'gol', p: () => ['GOOOL! Golaço!', 'Isso que é jogador!'], c: () => ['Gol? Queria era pegar o Kiko!'] },
+  cesta2: { pose: 'gol', p: () => ['Cesta bonita!'], c: () => ['Boa cesta.'] },
+  cesta3: { pose: 'gol', p: () => ['De três! Que mão!'], c: () => ['De três... bom.'] },
+  bike: { pose: null, p: nm => [`Devagar com essa bicicleta${nm ? ', ' + nm : ''}!`, 'Ô, ô! Aqui não é pista de corrida não!'], c: () => ['Opa! Quase me atropela!'] },
+  sino: { pose: 'acenar', p: () => ['Tô ouvindo, tô ouvindo! 😄', 'Trim-trim pra você também!'], c: () => ['Que barulho é esse?!'] },
+};
+function npcReact(n, k, who) {
+  const R = NPC_REACT[k]; if (!R) return; const now = performance.now() / 1000;
+  if (n.react && now - n.react.t0 < 2.5) return;   // ainda respondendo ao último
+  const cau = n.style === 'caudinho', lines = cau ? R.c() : R.p(nomeDe(who));
+  n.react = { k, pose: cau || n.walking || n.riding || n.mountK !== undefined ? null : R.pose, t0: now + 0.5, d: 3.4, line: pickL(lines) };
+}
+// gestos e campainha dos jogadores perto do NPC (inclui quem está online)
+function npcWatch(n, dd) {
+  if (n.style === 'note' || n.style === 'botico' || n.hidden) return;
+  n.emSeen = n.emSeen || new Map();
+  for (const p of allPlayers()) {
+    const d = Math.hypot(p.x - n.x, p.z - n.z); if (d > 12) continue;
+    const E = p.em && EMOTES[p.em] ? p.em : null;
+    if (E && p.emT && n.emSeen.get(p) !== p.emT && performance.now() - p.emT < 1500) { n.emSeen.set(p, p.emT); npcReact(n, E, p); }
+    if (p === player && player.bellT && n.bellSeen !== player.bellT && performance.now() - player.bellT < 1000) { n.bellSeen = player.bellT; npcReact(n, 'sino', p); }
+    if (p.car && (p.speed || 0) > 5.5 && d < 5 && performance.now() - (n.bikeT || 0) > 15000) { n.bikeT = performance.now(); npcReact(n, 'bike', p); }
+  }
+}
+// pose dos braços durante a reação (mesmos gestos do jogador)
+function npcReactArms(n, arms) {
+  const R = n.react; if (!R || !R.pose) return arms;
+  const now = performance.now() / 1000, e = now - R.t0; if (e < 0 || e > R.d) return arms;
+  const f = Math.max(0, Math.min(1, e / 0.3, (R.d - e) / 0.3)), E = { k: R.pose, t: e, f }, one = R.pose === 'acenar' || R.pose === 'salve';
+  return [-1, 1].map((sd, i) => {
+    const a = arms[i]; if (one && sd > 0) return a;
+    const [sw, el, erz] = emoteArm(E, sd, a[0], a[1]);
+    return [sw, el, (a[2] || 0.06) * (1 - f) + (0.06 + erz * sd) * f, (a[3] || 0) * (1 - f)];
+  });
+}
+// buzina dos carros (dois toques curtos)
+function sndHorn(x, z) {
+  if (!AMB.ac || !AMB.on) return; const d = Math.hypot(x - player.x, z - player.z); if (d > 70) return;
+  const ac = AMB.ac, t = ac.currentTime + 0.02, out = ambAt(d, ambPanOf(x, z, floorAt(x, z) + 0.8), 1.5);
+  for (let k = 0; k < 2; k++) { const tt = t + k * 0.26, L = k ? 0.32 : 0.16, g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+    g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.5, tt + 0.015); g.gain.setValueAtTime(0.5, tt + L - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, tt + L);
+    for (const f of [415, 520]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(tt); o.stop(tt + L + 0.02); }
+    lp.connect(g); g.connect(out); }
+}
+// textos flutuando sobre as coisas (buzina, latido)
+const FLOATS = [];
+function floatTxt(x, y, z, txt, dur, cls) { FLOATS.push({ x, y, z, txt, t0: performance.now(), dur: (dur || 1.6) * 1000, cls: cls || '' }); }
 const SAYS = ['Opa! Boa tarde! Tudo tranquilo por aqui.', 'Bem-vindo ao Morada da Colina!', 'Cuidado ao atravessar a avenida, hein!', 'Essa bicicleta aí é minha, viu?', 'O cachorro tá dormindo na casinha, não acorda ele não.', 'Vai dar uma volta no bairro? Bom passeio!'];
 const bubble = document.createElement('div'); bubble.className = 'bubble'; document.getElementById('labels').appendChild(bubble);
 const lblLayer = document.getElementById('labels');
@@ -4993,6 +5106,9 @@ function bichosPop(B, dt) {
     // chegou perto: voa / foge (bem-te-vi no poste só se chegar bem embaixo)
     const R = e.k === 'sarue' ? 6 : e.k === 'coruja' ? 3.6 : e.perch ? 2.2 : e.k === 'pombo' ? 2.8 : 3.4, since = t - e.st.t / 1000;
     if (canFlee && day && near < R && !flying && since > (e.k === 'sarue' ? 76 : 2.5) && performance.now() - (e.lock || 0) > 1500) { e.lock = performance.now(); bxFlee(e, t); }
+    else if (canFlee && day && cn && !flying && !e.perch && e.k !== 'coruja' && since > 2.5 && performance.now() - (e.lock || 0) > 1500) {   // carro passando ou cachorro solto chegando: voam também
+      const thr = traffic.some(c => !c.off && (c.v || 0) > 2 && Math.hypot(c.x - e.cx, c.z - e.cz) < (e.k === 'sarue' ? 4 : 5.5)) || (BEAGLE.d && Math.hypot(BEAGLE.d.x - e.cx, BEAGLE.d.z - e.cz) < 3.2);
+      if (thr) { e.lock = performance.now(); bxFlee(e, t); } }
   }
   // morcegos: voando em volta dos postes de luz e das árvores, à noite
   if (night) for (const b of BX.bats) { if (Math.abs(b.x - pl.x) > 80 || Math.abs(b.z - pl.z) > 80) continue;
@@ -5738,6 +5854,7 @@ function npcPose(B, T, Pt, head, pose) {   // pose: y, lean, legs [[hip,knee,ank
     const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(a[0]), vRz(sd * (a[2] || 0.06))));
     const fa = vX(ua, [0, -4.5, 0], vMM(vRx(a[1]), vRz(-sd * (a[3] || 0))));
     out.push([Pt.uArm, VOFF(ua)], [Pt.fArm, VOFF(fa)]);
+    if (pose.salve && sd < 0) salveHand(out, VOFF(fa), pose.salve);
   });
   if (pose.extra) for (const [part, f] of pose.extra) out.push([part, f(tor)]);
   vxDraw(B, T, out);
@@ -6536,7 +6653,7 @@ function beaglePet() { if (!BEAGLE.near || BEAGLE.scratch > 0 || (BEAGLE.d && BE
   else beaglePetAt(player.x, player.z); }
 // ---------------- carinho nos cachorros dos quintais (a Pantufa tem o dela, com a patinha) ----------------
 const PET = { target: null, hearts: [], label: '' };
-function dogPetAt(i, x, z) { const d = DOGS[i]; if (!d || d.mode === 'escape' || d.mode === 'enter' || d.petT > 0) return; d.petT = 3.5; d.pet = true; d.petA = Math.atan2(z - d.z, x - d.x); }
+function dogPetAt(i, x, z) { const d = DOGS[i]; if (!d || d.mode === 'escape' || d.mode === 'enter' || d.petT > 0) return; d.petT = 3.5; d.pet = true; d.petA = Math.atan2(z - d.z, x - d.x); d.folT = 22; d.chaseT = 0; }
 function petFrame(B, dt) {
   // quem está mais perto: a Pantufa ou um cachorro de quintal
   let best = null, bd = 2.4;
@@ -6579,6 +6696,36 @@ function dogsFrame(B, dt, t) {
     const inside = (x, z) => { const [u, v] = loc(x, z); return u > Y.u0 && u < Y.u1 && v > Y.v0 && v < Y.v1 && !(u > Y.nu0 && u < Y.nu1 && v < Y.nv) && freeAt(x, z, 0.25); };
     const NP = nearestP(d.x, d.z), pd = NP.d, PP = NP.p;
     let want = 0;
+    const goTo = (tx, tz, sp) => {   // corre até um ponto de dentro do quintal
+      const dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz); if (dist < 0.45) { d.spd = 0; return false; }
+      let ta = Math.atan2(dz, dx) - d.a; while (ta > Math.PI) ta -= 2 * Math.PI; while (ta < -Math.PI) ta += 2 * Math.PI;
+      d.a += Math.max(-dt * 6, Math.min(dt * 6, ta));
+      const s = sp * (Math.abs(ta) > 1 ? 0.4 : 1) * Math.min(1, dist / 0.8), nx = d.x + Math.cos(d.a) * s * dt, nz = d.z + Math.sin(d.a) * s * dt;
+      if (inside(nx, nz)) { d.x = nx; d.z = nz; d.spd = s; d.ph += dt * s * (d.kind.startsWith('yorkie') ? 22 : 12); d.sit = false; return true; }
+      d.spd = 0; return false; };
+    const nearIn = (x, z) => { let [u, v] = loc(x, z); u = Math.max(Y.u0 + 0.5, Math.min(Y.u1 - 0.5, u)); v = Math.max(Y.v0 + 0.5, Math.min(Y.v1 - 0.5, v)); return [Y.x + Y.u[0] * u + Y.v[0] * v, Y.z + Y.u[1] * u + Y.v[1] * v]; };
+    const lookAt = (x, z) => { let rel = Math.atan2(z - d.z, x - d.x) - d.a; while (rel > Math.PI) rel -= 2 * Math.PI; while (rel < -Math.PI) rel += 2 * Math.PI; d.look = (d.look || 0) + (Math.max(-0.8, Math.min(0.8, rel)) - (d.look || 0)) * Math.min(1, dt * 5); };
+    // bicicleta passando (ou carro, às vezes): corre junto pelo lado de dentro do muro, latindo
+    if (!(d.petT > 0)) {
+      const bk = allPlayers().find(p => p.car && (p.speed || 0) > 2 && !p.onBus && Math.hypot(p.x - d.x, p.z - d.z) < 16);
+      if (bk) { d.chaseT = 2.2; d.chaseP = bk; }
+      else if (!(d.chaseT > 0) && performance.now() > (d.carNx || 0)) { const car = traffic.find(c => !c.off && (c.v || 0) > 3 && Math.abs(c.x - d.x) < 12 && Math.abs(c.z - d.z) < 12);
+        if (car) { d.carNx = performance.now() + 25000 + Math.random() * 20000; if (Math.random() < 0.55) { d.chaseT = 2.6; d.chaseP = car; d.chaseCar = true; } } }
+    }
+    if (d.chaseT > 0) {
+      d.chaseT -= dt; const Q = d.chaseP, qa = Q.a_ !== undefined ? Q.a_ : (Q.a || 0), lead = Q.a_ !== undefined ? 2.5 : 1.2;
+      const [tx, tz] = nearIn(Q.x + Math.cos(qa) * lead, Q.z + Math.sin(qa) * lead); goTo(tx, tz, D.spd * 2.8); d.wag = 1; d.excite = true; lookAt(Q.x, Q.z);
+      if (d.chaseT <= 0) { d.excite = false; d.chaseCar = false; d.wait = 1.2; d.tx = d.x; d.tz = d.z; }
+      drawDog(B, d, t); continue;
+    }
+    d.excite = false;
+    // depois do carinho: acompanha a pessoa pelo lado de dentro do quintal por um tempo
+    if (d.folT > 0 && !(d.petT > 0)) {
+      d.folT -= dt;
+      if (pd < 18) { const [tx, tz] = nearIn(PP.x, PP.z), far = Math.hypot(tx - d.x, tz - d.z);
+        if (far > 0.9) { goTo(tx, tz, D.spd * 1.7); d.wag = 1; lookAt(PP.x, PP.z); drawDog(B, d, t); continue; } }
+      else d.folT = 0;
+    }
     if (d.mode === 'escape') { if (dogRun(d, dt, 4.2)) { d.mode = 'wait'; d.spd = 0; } d.look = 0; drawDog(B, d, t); continue; }
     if (d.mode === 'wait') {   // esperando na frente do portão
       d.spd = 0; d.sit = !(pd < 7); d.wag = pd < 7 ? 1 : 0.4;
@@ -6861,8 +7008,10 @@ function buildNPC(B, n, t) {
       legs: [[sw * 0.45, 0.1 + Math.max(0, -sw) * 0.7, 0.1], [-sw * 0.45, 0.1 + Math.max(0, sw) * 0.7, 0.1]],
       arms: [[-sw * 0.4, 0.3, 0.06], [sw * 0.4, 0.3, 0.06]], halo: true });
     return; }
-  npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y: 12 + br * 0.08, hy: -(n.look || 0), legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]],
-    arms: [[0.15 + g, 0.5 + g, 0.06], [-0.15, 1.9, 0.7, 1.2]], halo: true });
+  const R = n.react, re = R ? performance.now() / 1000 - R.t0 : -1, act = R && R.pose && re > 0 && re < R.d;
+  const dz = act && R.pose === 'dancar' ? Math.sin(re * 8) * 0.25 : 0, lau = act && R.pose === 'rir' ? Math.abs(Math.sin(re * 14)) * 0.12 : 0;
+  npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y: 12 + br * 0.08 + Math.abs(dz) * 0.6, hy: -(n.look || 0), lean: -lau, twist: dz, legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]],
+    arms: npcReactArms(n, [[0.15 + g, 0.5 + g, 0.06], [-0.15, 1.9, 0.7, 1.2]]), halo: true, salve: act && R.pose === 'salve' && re > 0.2 ? PORTELA_O.skin : null });
 }
 // ---------------- resize ----------------
 function resize() {
@@ -7805,6 +7954,8 @@ function step(dt) {
         if (along <= 0 || along > reach || Math.abs(dx * fz - dz * fx) > 1.4) continue;
         const rs = roadSurf(p.x, p.z); if (!rs || rs.e > 0 || rs.foot || rs.ec > 0) continue;
         block = true; break; } }
+    if (block) { c.blkT = (c.blkT || 0) + dt; if (c.blkT > 1.5 && performance.now() > (c.honkT || 0)) { c.honkT = performance.now() + 3500 + Math.random() * 1500; sndHorn(c.x, c.z); floatTxt(c.x, floorAt(c.x, c.z) + 2.1, c.z, 'BI-BI! 📯', 1.4, 'horn'); } }   // alguém parado na frente: buzina
+    else c.blkT = 0;
     if (c.corr) { const k = Math.min(1, dt * 3), m = c.corr * k; c.s += m; c.corr -= m; if (Math.abs(c.corr) < 0.01) c.corr = 0; }
     const vmax = c.t === 'secondary' ? c.vmax0 : Math.min(c.vmax0, 10);
     // não entra no carro da frente: mantém distância de quem está na mesma faixa (ou atravessando logo à frente)
@@ -8053,6 +8204,7 @@ function bikeBell() {   // campainha da bicicleta: trim-trim
   if (!AMB.ac || !AMB.on) return; const t = AMB.ac.currentTime + 0.01, f = 2650;
   for (let k = 0; k < 2; k++) { const tt = t + k * 0.16; for (const [m, a, dd] of [[1, 0.5, 0.9], [1.52, 0.25, 0.5], [2.02, 0.2, 0.4], [2.76, 0.12, 0.25]]) tone(tt, dd, [f * m * 1.002, f * m], a * 0.35, AMB.bus, { at: 0.002 }); }
   const N = window.__net; if (N && N.online && N.bell) N.bell();
+  player.bellT = performance.now();
 }
 function ambInit() {
   if (AMB.ac) { if (AMB.ac.state === "suspended" && !document.hidden && AMB.ac.resume) AMB.ac.resume().catch(() => {}); return; }
@@ -8280,6 +8432,7 @@ function dogsSnd(now) {
     if (d.thump) { if (now > (d.nxW || 0)) { if (AMB.dogBuf) { dogPlay('fareja', now, ambAt(dist, pos, vol * 2.2), V[0] > 700 ? 1.3 : 1, 1, 2.2); d.nxW = now + 2.6 + Math.random() * 1.5; } else { sndGanido(now, ambAt(dist, pos, vol), V); d.nxW = now + 2.5 + Math.random() * 2; } } d.nearP = close; continue; }
     if (AMB.dogBuf && d.sniff && dist < 15 && now > (d.nxS || 0)) { dogPlay('fareja', now, ambAt(dist, pos, vol * 2), 1.1, 1, 1.6); d.nxS = now + 3 + Math.random() * 3; }   // farejando o chão
     if (AMB.dogBuf && dist < 2.6 && !player.onBus && /pitbull|bull|pastor/.test(d.kind || '') && now > (d.nxR || 0)) { dogPlay('rosna', now, ambAt(dist, pos, vol), d.kind === 'pastor' ? 0.92 : 1, 1); d.nxR = now + 6 + Math.random() * 6; d.nxB = Math.max(d.nxB || 0, now + 1.5); }   // chegou muito perto: rosna antes de latir
+    if (d.excite && dist < 45 && now > (d.nxB || 0)) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 2 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 1.3 + Math.random() * 0.9; if (dist < 30) floatTxt(d.x, floorAt(d.x, d.z) + 1.0, d.z, 'AU! AU!', 1.0, 'au'); d.nearP = close; continue; }   // correndo atrás da bicicleta / do carro
     if (close && !d.nearP && now > (d.nxB || 0)) { sndDog(now + Math.random() * 0.3, { d: dist, out: ambAt(dist, pos, vol), n: 3 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 6 + Math.random() * 6; }   // chegou perto: late
     else if (close && now > (d.nxB || 0) && Math.random() < 0.3) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 1 + Math.floor(Math.random() * 2), v: V }); d.nxB = now + 4 + Math.random() * 6; }
     else if (!close && now > (d.nxB || 0) && Math.random() < 0.004) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 1 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 15 + Math.random() * 25; }   // late sozinho de vez em quando
@@ -8846,7 +8999,7 @@ function busFrame(B, dt) {
     }
     if (!A.closeAt && tt - A.t0 >= A.dur) {   // terminou de subir/descer
       A.closeAt = tt + (Tr.arrive ? 0.2 : 0.35);
-      if (Tr.arrive) { player.busAnim = false; player.by = 0; player.speed = 0; cam.dist = Tr.camDist; }
+      if (Tr.arrive) { player.busAnim = false; player.by = 0; player.speed = 0; cam.dist = Tr.camDist; player.busArr = { t: performance.now(), ser: !!inSerrinha(player.x, player.z) }; }
       else { player.onBus = true; player.busAnim = false; player.by = 0; cam.dist = Math.max(cam.dist, 16); }
     }
     if (A.closeAt && tt > A.closeAt + 0.9) { Tr.ph = 'vai'; Tr.t = 0; Tr[dk] = 0; Tr.anim = null; if (!Tr.arrive && skip) skip.style.display = ''; } }
@@ -9214,11 +9367,18 @@ function frame_() {
     if (n.walking) want = 0;
     n.look += (want - n.look) * Math.min(1, dt * 4);
     if (n.hidden) { n.show = false; n.near = false; continue; }
+    npcWatch(n, dd);
     if (n.mountK !== undefined) buildMount(dynB, n, t); else if (n.riding) buildRider(dynB, n, t); else buildNPC(dynB, n, t);
-    // speech bubble
-    if (dd < (n.r || 6) && !n.near) { n.near = true; const L = n.says || SAYS; n.line = L[(n.k = ((n.k || 0) + 1)) % L.length]; }
+    // fala: ao chegar perto, uma fala com contexto (hora, tempo, memória...); quem fica por ali ouve mais algumas, uma a cada ~5 s
+    const smart = !n.riding && (n.name === 'Portela' || n.style === 'caudinho'), nowS = performance.now() / 1000;
+    if (dd < (n.r || 6) && !n.near) { n.near = true;
+      if (smart) { n.lines = n.style === 'caudinho' ? caudinhoLines(n) : portelaLines(n); n.lk = 0; n.line = n.lines[0]; n.lineT = nowS; }
+      else { const L = n.says || SAYS; n.line = L[(n.k = ((n.k || 0) + 1)) % L.length]; } }
+    else if (smart && n.near && n.lines && nowS - n.lineT > 5.5 && n.lk < n.lines.length - 1) { n.lk++; n.line = n.lines[n.lk]; n.lineT = nowS; }
     if (dd > (n.r || 6) + 2) n.near = false;
     n.show = dd < (n.r || 6);
+    if (n.react) { const e = nowS - n.react.t0; if (e > n.react.d) n.react = null; else if (e > 0 && dd < 14) { n.show = true; n.rline = n.react.line; } }
+    if (!n.react) n.rline = null;
   }
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
@@ -9335,8 +9495,16 @@ function frame_() {
   for (const n of NPCS) {
     const q = xform(VP, [n.x, n.y + (n.style === 'note' ? 0.9 : 2.45), n.z]);
     if (!n.el) { n.el = document.createElement('div'); n.el.className = 'bubble' + (n.style === 'caudinho' ? ' mad' : n.style === 'note' ? ' note' : ''); document.getElementById('labels').appendChild(n.el); }
-    if (n.show && q[3] > 0) { n.el.style.display = 'block'; n.el.innerHTML = (n.name ? '<b>' + n.name + ':</b> ' : '') + n.line; n.el.style.transform = `translate(${(q[0] * 0.5 + 0.5) * innerWidth}px,${(-q[1] * 0.5 + 0.5) * innerHeight}px) translate(-50%,-115%)`; }
+    if (n.show && q[3] > 0) { n.el.style.display = 'block'; { const ln = n.rline || n.line; if (n.el.dataset.l !== ln) { n.el.dataset.l = ln; n.el.innerHTML = (n.name ? '<b>' + n.name + ':</b> ' : '') + ln; } } n.el.style.transform = `translate(${(q[0] * 0.5 + 0.5) * innerWidth}px,${(-q[1] * 0.5 + 0.5) * innerHeight}px) translate(-50%,-115%)`; }
     else n.el.style.display = 'none';
+  }
+  for (let i = FLOATS.length - 1; i >= 0; i--) {   // textos flutuando (buzina, latido)
+    const f = FLOATS[i], a = (performance.now() - f.t0) / f.dur;
+    if (a > 1 || FLOATS.length > 12 && i === 0) { if (f.el) f.el.remove(); FLOATS.splice(i, 1); continue; }
+    if (!f.el) { f.el = document.createElement('div'); f.el.className = 'lbl emo ' + f.cls; f.el.textContent = f.txt; document.getElementById('labels').appendChild(f.el); }
+    const q = xform(VP, [f.x, f.y + a * 0.6, f.z]);
+    if (q[3] > 0 && Math.abs(q[0]) < 1.2 && Math.abs(q[1]) < 1.2) { f.el.style.display = 'block'; f.el.style.opacity = 1 - a * a; f.el.style.transform = `translate(${(q[0] * 0.5 + 0.5) * innerWidth}px,${(-q[1] * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; }
+    else f.el.style.display = 'none';
   }
   for (const d of DOGS.concat(BEAGLE.d ? [BEAGLE.d] : [])) {   // nome dos cães quando o jogador chega perto
     const nm = DOG_NAMES[d.kind]; if (!nm) continue;
@@ -9362,7 +9530,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206205315";
+  const BUILD = "v20261206205926";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
