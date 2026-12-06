@@ -3242,7 +3242,8 @@ for (const lm of (W.landmarks || [])) {
     if (Math.hypot(cu - 29, cv - 27.4) < 1.2) cu += 1.2;
     const cp = WP(cu, cv), yC = groundAt(cp[0], cp[2]) + 0.02;
     const cen = WP(29, VC);
-    NPCS.push({ name: 'Caudinho', style: 'caudinho', x: cp[0], z: cp[2], y: yC, base: Math.atan2(cen[2] - cp[2], cen[0] - cp[0]), look: 0, t: 0, says: ['Sabe onde está o Kiko? Quero quebrar ele na porrada!'] });
+    NPCS.push({ name: 'Caudinho', style: 'caudinho', x: cp[0], z: cp[2], y: yC, base: Math.atan2(cen[2] - cp[2], cen[0] - cp[0]), look: 0, t: 0, says: ['Sabe onde está o Kiko? Quero quebrar ele na porrada!'],
+      home: { x: cp[0], z: cp[2], base: Math.atan2(cen[2] - cp[2], cen[0] - cp[0]) }, field: { T: T0, u0: 8.5, u1: 49.5, v0: 27.4, v1: FE - 0.6 } });
     maskCircle(cp[0], cp[2], 0.35);
     POIS.push({ n: 'Caudinho', x: cp[0], z: cp[2], y: 2.4, npc: true });
     window.__caud = [cu, cv];
@@ -4303,6 +4304,43 @@ function caudinhoLines(n) {
   if (X.h >= 19 || X.h < 5) L.push('De noite esse Kiko some... mas uma hora ele aparece.');
   L.push(pickL([`Se você${nm ? ', ' + nm + ',' : ''} vir o Kiko, me avisa, hein!`, 'Ele roubou a lâmpada de novo, você acredita?', 'Eu tô calmo. Eu tô MUITO calmo.']));
   return L;
+}
+// ---- Caudinho x Kiko: quem entra no campinho como Kiko é perseguido; dois ou mais Kikos perto dele e ele desmaia de susto ----
+const isKiko = p => p === player ? MY_CHAR === 'kiko' : p.k === 'kiko';
+function inCampo(n, x, z, m) { const F = n.field, dx = x - F.T.o[0], dz = z - F.T.o[2], u = dx * F.T.ax[0] + dz * F.T.ax[2], v = dx * F.T.az[0] + dz * F.T.az[2]; m = m || 0; return u > F.u0 - m && u < F.u1 + m && v > F.v0 - m && v < F.v1 + m; }
+function caudinhoUpdate(n, dt) {
+  if (!n.field || !n.home) return;
+  const now = performance.now() / 1000, S = n.cs || (n.cs = { st: 'idle', t: 0, cool: 0 }), kikos = allPlayers().filter(p => isKiko(p) && !p.onBus);
+  const say = (txt, d) => { n.forceLine = txt; n.forceT = now + (d || 2.5); };
+  if (n.forceLine && now > n.forceT) n.forceLine = null;
+  const step = (tx, tz, sp) => { const dx = tx - n.x, dz = tz - n.z, d = Math.hypot(dx, dz); if (d < 0.15) { n.cspd = 0; return d; }
+    const a = Math.atan2(dz, dx); let da = a - n.base; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; n.base += Math.max(-dt * 8, Math.min(dt * 8, da));
+    const k = Math.min(sp * dt, d);
+    for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {   // desvia de poste, trave e cerca
+      const aa = a + off + (off ? (n.side || 0) * 0 : 0), nx = n.x + Math.cos(aa) * k, nz = n.z + Math.sin(aa) * k;
+      if (freeAt(nx, nz, 0.2) || Math.hypot(nx - n.home.x, nz - n.home.z) < 0.7 || (off === 0 && (n.stuck || 0) > 1.2)) { n.x = nx; n.z = nz; n.stuck = 0; break; }
+      if (off === -1.8) n.stuck = (n.stuck || 0) + dt; }   // preso (cerca, árvore): depois de um tempo passa assim mesmo
+    n.y = groundAt(n.x, n.z) + 0.02; n.cspd = sp; n.cph = (n.cph || 0) + k / 0.55 * Math.PI; return d; };
+  // desmaio: dois ou mais Kikos perto (online)
+  const perto = kikos.filter(p => Math.hypot(p.x - n.x, p.z - n.z) < 6);
+  if (S.st !== 'medo' && S.st !== 'caido' && S.st !== 'levanta' && perto.length >= 2 && now > S.cool) { S.st = 'medo'; S.t = now; n.cspd = 0; say(pickL(['D-d-dois Kikos?!', 'NÃO! TEM MAIS DE UM KIKO!', 'Isso... isso não é possível...']), 1.6); }
+  if (S.st === 'medo') { n.look = 0; const p = perto[0]; if (p) n.base = Math.atan2(p.z - n.z, p.x - n.x); if (now - S.t > 1.5) { S.st = 'caido'; S.t = now; say('💫 x_x', 7); } return; }
+  if (S.st === 'caido') { if (now - S.t > 8) { S.st = 'levanta'; S.t = now; say('Ai... que pesadelo... sonhei com vários Kikos.', 3); } return; }
+  if (S.st === 'levanta') { if (now - S.t > 1.0) { S.st = 'volta'; S.cool = now + 25; } return; }
+  // perseguição: o Kiko mais perto dentro do campinho
+  let alvo = null, ad = 1e9; for (const p of kikos) if (inCampo(n, p.x, p.z, 0.5)) { const d = Math.hypot(p.x - n.x, p.z - n.z); if (d < ad) { ad = d; alvo = p; } }
+  if (alvo && now > (S.chase || 0) && S.st !== 'pegou') {
+    if (S.st !== 'corre') { S.st = 'corre'; say(pickL(['KIKOOO! Vem cá!', 'AGORA EU TE PEGO, KIKO!', 'Achei você, Kiko!']), 2.2); }
+    const d = step(alvo.x, alvo.z, 6.4);
+    if (d < 1.0) { S.st = 'pegou'; S.t = now; n.cspd = 0; say(pickL(['TE PEGUEI, KIKO! Cadê minha lâmpada?!', 'Peguei! Agora você vai ver!', 'Pegueeei!']), 2.6);
+      if (alvo === player) { const a = Math.atan2(player.z - n.z, player.x - n.x); for (let k = 0; k < 6; k++) { const nx = player.x + Math.cos(a) * 0.4, nz = player.z + Math.sin(a) * 0.4; if (!freeAt(nx, nz, 0.3)) break; player.x = nx; player.z = nz; } player.jv = 4; } }
+    return;
+  }
+  if (S.st === 'pegou') { n.cspd = 0; if (now - S.t > 2.6) { S.st = 'volta'; S.t = now; S.chase = now + 6; } return; }   // dá uns segundos de vantagem para o Kiko fugir
+  if (S.st === 'corre') { S.st = 'volta'; say(pickL(['Volta aqui, covarde!', 'Fugiu de novo! Mas eu te pego, Kiko!', 'Corre, corre... uma hora você cansa!']), 2.6); S.t = now; }
+  if (S.st === 'volta') { if (now - S.t < 1.2) { n.cspd = 0; return; } const d = step(n.home.x, n.home.z, 2.2); if (d < 0.2) { S.st = 'idle'; n.x = n.home.x; n.z = n.home.z; } return; }
+  // parado: vira devagar para a posição de sempre
+  let da = n.home.base - n.base; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; n.base += da * Math.min(1, dt * 2); n.cspd = 0;
 }
 // reações: o que cada gesto provoca no Portela (e no Caudinho)
 const NPC_REACT = {
@@ -5433,6 +5471,22 @@ function buildCaudinho(B, n, t) {   // sem camisa, short azul de elástico branc
   });
   const cross = vxPart('crossCaud', b => { b(-4, 3, 3, 3, 2, 3, C_SKIN); b(-3, 4, 4, 4, 2, 3, shade(C_SKIN, 0.93)); b(-5, -5, 3, 4, 2, 3, shade(C_SKIN, 0.86)); b(5, 5, 4, 5, 2, 3, shade(C_SKIN, 0.86)); });   // antebraços cruzados no peito
   const up = vxPart('nuaCaudX', b => b(-1, 0, -4, 0, -1, 1, C_SKIN));
+  const S = n.cs, st = S ? S.st : 'idle', now = performance.now() / 1000;
+  if (st === 'caido' || st === 'medo' || st === 'levanta') {   // treme de medo, cai de costas, desmaiado; depois levanta
+    const e = now - S.t, fall = st === 'caido' ? Math.min(1, e / 0.45) : st === 'levanta' ? 1 - Math.min(1, e / 1.0) : 0, sh = st === 'medo' ? Math.sin(e * 60) * 0.04 : 0;
+    const a = fall * Math.PI / 2 * 0.97, c = Math.cos(a), s_ = Math.sin(a), F = frame(n.x, n.y, n.z, n.base);
+    const T2 = scaleT({ o: [F.o[0] - F.az[0] * s_ * 0.05, F.o[1] + (fall > 0.9 ? 0.12 : 0), F.o[2] - F.az[2] * s_ * 0.05], ax: F.ax, ay: F.ay.map((v, i) => v * c - F.az[i] * s_), az: F.az.map((v, i) => v * c + F.ay[i] * s_) }, PSC);
+    const arms = st === 'medo' ? [[2.6 + sh * 5, 0.4, 0.3], [2.6 - sh * 5, 0.4, 0.3]] : [[0.3 + fall * 2.4, 0.2, 0.9 * fall], [0.3 + fall * 2.4, 0.2, 0.9 * fall]];
+    npcPose(B, T2, Pt, head, { y: 12, twist: sh, lean: st === 'medo' ? 0.12 : 0, hp: st === 'medo' ? -0.25 : 0.1 * fall, legs: [[0.15 * fall, 0.3 * fall, 0.1], [-0.1 * fall, 0.15 * fall, 0.1]], arms });
+    if (st === 'caido' && Math.floor(now * 2) % 2 === 0) { const hp = P(F, 0, 0.35, -1.1 * PSC / 0.75); for (let k = 0; k < 3; k++) { const aa = now * 3 + k * 2.1; box(B, frame(hp[0] + Math.cos(aa) * 0.25, hp[1] + 0.1, hp[2] + Math.sin(aa) * 0.25, 0), -0.04, 0.04, 0, 0.08, -0.04, 0.04, [255, 225, 70], [255, 225, 70], F_GLOW); } }   // estrelinhas girando
+    return;
+  }
+  if (n.cspd > 0 || st === 'pegou') {   // correndo atrás do Kiko (braços balançando, punho fechado); comemora quando pega
+    const q = n.cph || 0, sw = Math.sin(q), run = Math.min(1, (n.cspd || 0) / 3), bob = Math.abs(Math.cos(q)) * 0.5 * run;
+    const arms = st === 'pegou' ? [[2.85 + 0.15 * Math.sin(now * 9), 0.25, 0.3], [2.85 + 0.15 * Math.sin(now * 9 + 1), 0.25, 0.3]] : [[-sw * 0.8 * run, 1.2, 0.1], [sw * 0.8 * run, 1.2, 0.1]];
+    npcPose(B, T, Pt, head, { y: 12 + bob, lean: 0.18 * run, hy: 0, legs: [[sw * 0.7 * run, 0.15 + Math.max(0, -sw) * 1.1 * run, 0.1], [-sw * 0.7 * run, 0.15 + Math.max(0, sw) * 1.1 * run, 0.1]], arms });
+    return;
+  }
   npcPose(B, T, Pt, head, { y: 12 + br * 0.12, lean: -0.04 - br * 0.02, hy: -(n.look || 0), hp: -0.08, legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]], arms: [null, null],
     extra: [[up, tor => VOFF(vX(tor, [-4.5, 6, 0], vMM(vRx(0.35), vRz(-0.12))))], [up, tor => VOFF(vX(tor, [4.5, 6, 0], vMM(vRx(0.35), vRz(0.12))))], [cross, tor => tor]] });
 }
@@ -8896,7 +8950,7 @@ function frame_() {
   if (!BOTICO.n) BOTICO.n = NPCS.find(n => n.style === 'botico');
   if (!WORLD_PUPPET) boticoFrame(dt); else if (BOTICO.n && BOTICO.n.spd) BOTICO.n.ph = (BOTICO.n.ph || 0) + dt * BOTICO.n.spd * 4.2;
   for (const n of NPCS) {
-    if (n.home) {   // Portela
+    if (n.home && n.style !== 'caudinho') {   // Portela
       portelaUpdate(n);
       const poi = POIS.find(p => p.n === 'Portela'), px_ = n.hidden ? 1e6 : n.x; if (poi && (poi.x !== px_ || poi.z !== n.z)) { poi.x = px_; poi.z = n.z; poi.gy = undefined; }   // dentro da guarita: sem o nome flutuando
       if (!n.riding && n.mountK === undefined && PORTELA_PARK) buildProp(dynB, 'bike', PORTELA_PARK.x, PORTELA_PARK.z, PORTELA_PARK.a, { y: PORTELA_PARK.y });
@@ -8924,9 +8978,10 @@ function frame_() {
     const dx = player.x - n.x, dz = player.z - n.z, dd = Math.hypot(dx, dz), NPn = nearestP(n.x, n.z);
     let want = 0;
     if (NPn.d < 14) { want = Math.atan2(NPn.p.z - n.z, NPn.p.x - n.x) - n.base; while (want > Math.PI) want -= 2 * Math.PI; while (want < -Math.PI) want += 2 * Math.PI; want = Math.max(-1.3, Math.min(1.3, want)); }
-    if (n.walking) want = 0;
+    if (n.walking || n.cspd > 0 || (n.cs && n.cs.st !== 'idle')) want = 0;
     n.look += (want - n.look) * Math.min(1, dt * 4);
     if (n.hidden) { n.show = false; n.near = false; continue; }
+    if (n.style === 'caudinho') caudinhoUpdate(n, dt);
     npcWatch(n, dd);
     if (n.mountK !== undefined) buildMount(dynB, n, t); else if (n.riding) buildRider(dynB, n, t); else buildNPC(dynB, n, t);
     // fala: ao chegar perto, uma fala com contexto (hora, tempo, memória...); quem fica por ali ouve mais algumas, uma a cada ~5 s
@@ -8939,6 +8994,7 @@ function frame_() {
     n.show = dd < (n.r || 6);
     if (n.react) { const e = nowS - n.react.t0; if (e > n.react.d) n.react = null; else if (e > 0 && dd < 14) { n.show = true; n.rline = n.react.line; } }
     if (!n.react) n.rline = null;
+    if (n.forceLine) { n.rline = n.forceLine; n.show = dd < 35; }
   }
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
