@@ -646,7 +646,7 @@ function serGround(x, z) {   // terreno próprio da Serrinha: vale plano (com o 
 function demRaw(x, z) {
   if (!DEM) return 0;
   const h = demRaw0(x, z), [u, b] = aedbLoc(x, z);   // AEDB: terreno plano, com uma rampa suave de 22 m em volta
-  const du = Math.max(5.4 - u, 0, u - (b < 30 ? 186 : aedbWallU(Math.min(b, 114)))), db = Math.max(-b, 0, b - 114), d = Math.hypot(du, db);
+  const du = Math.max(5.4 - u, 0, u - (b < 30 ? 186 : aedbWallU(Math.min(b, 114)))), db = Math.max(-b - 16, 0, b - 114), d = Math.hypot(du, db);   // na frente, o plano vai até depois da avenida (16 m): a avenida e a calçada ficam na mesma altura do terreno
   const h1 = d >= 22 ? h : h + (AEDB_H - h) * (1 - sstep(0, 22, d));
   return islFlat(x, z, pqFlat(x, z, h1));
 }
@@ -8755,7 +8755,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206145908";
+  const BUILD = "v20261206150947";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
