@@ -7297,16 +7297,40 @@ function birdFlock(t) {   // bando de maritacas passando por cima, de um lado pa
   for (let i = 0; i < n; i++) { const u = Math.random(), tt = t + u * dur, out = ambAt(25 + Math.abs(u - 0.5) * 80, dir * (u * 2 - 1), 0.5); BIRDS.maritaca(tt, out); }
 }
 function ambCampo() { const c = PLACES.find(p => p.n === 'Campo de futebol'); return c ? Math.hypot(c.x - player.x, c.z - player.z) : 999; }
-function sndDog(t) {   // latido de longe (às vezes outro cachorro responde do outro lado)
-  const ac = AMB.ac, d = 50 + Math.random() * 120, pan = Math.random() * 1.8 - 0.9, out = ambAt(d, pan, 1.4), n = 1 + Math.floor(Math.random() * 4), f = 380 + Math.random() * 250;
+const DOG_VOZ = { yorkie: [880, 0.09, 1.6], yorkieRoupa: [940, 0.09, 1.6], beagle: [560, 0.14, 1.2], pitbull: [400, 0.15, 1.0], bull: [430, 0.15, 1.0], labrador: [340, 0.17, 0.9], golden: [360, 0.17, 0.9], pastor: [310, 0.18, 0.85] };   // altura, duração do "au", tamanho do formante
+function sndDog(t, o) {   // latido: de um cachorro do bairro (o) ou, sem ele, de algum cachorro longe
+  o = o || {};
+  const ac = AMB.ac, d = o.d !== undefined ? o.d : 50 + Math.random() * 120, out = o.out || ambAt(d, Math.random() * 1.8 - 0.9, 1.4), n = o.n || 1 + Math.floor(Math.random() * 4), V = o.v || [380 + Math.random() * 250, 0.15, 1], f = V[0] * (0.95 + Math.random() * 0.1), L = V[1], fm = V[2];
   for (let i = 0; i < n; i++) {
-    const tt = t + i * (0.28 + Math.random() * 0.15), o = ac.createOscillator(), src = ac.createGain(), F1 = ac.createBiquadFilter(), F2 = ac.createBiquadFilter(), g = ac.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.25, tt); o.frequency.exponentialRampToValueAtTime(f * 0.7, tt + 0.13);
-    F1.type = 'bandpass'; F1.frequency.value = 650 + Math.random() * 200; F1.Q.value = 3; F2.type = 'bandpass'; F2.frequency.value = 1500 + Math.random() * 400; F2.Q.value = 4;
-    g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(1, tt + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.16);
-    o.connect(src); src.connect(F1); src.connect(F2); F1.connect(g); F2.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.2);
+    const tt = t + i * (L * 1.6 + 0.04 + Math.random() * 0.15), o = ac.createOscillator(), src = ac.createGain(), F1 = ac.createBiquadFilter(), F2 = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.25, tt); o.frequency.exponentialRampToValueAtTime(f * 0.7, tt + L * 0.85);
+    F1.type = 'bandpass'; F1.frequency.value = (650 + Math.random() * 200) * fm; F1.Q.value = 3; F2.type = 'bandpass'; F2.frequency.value = (1500 + Math.random() * 400) * fm; F2.Q.value = 4;
+    g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(1, tt + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, tt + L);
+    o.connect(src); src.connect(F1); src.connect(F2); F1.connect(g); F2.connect(g); g.connect(out); o.start(tt); o.stop(tt + L + 0.05);
     const ns = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); ns.buffer = AMB.noise; nf.type = 'bandpass'; nf.frequency.value = 1100; nf.Q.value = 1;
     ng.gain.setValueAtTime(0.0001, tt); ng.gain.exponentialRampToValueAtTime(0.25, tt + 0.006); ng.gain.exponentialRampToValueAtTime(0.0001, tt + 0.1); ns.connect(nf); nf.connect(ng); ng.connect(out); ns.start(tt, Math.random() * 2); ns.stop(tt + 0.12);
+  }
+}
+function sndGanido(t, out, V) {   // chorinho feliz / ofegante quando ganha carinho
+  const ac = AMB.ac, f = V[0] * 1.6;
+  for (let i = 0; i < 2; i++) { const tt = t + i * 0.35, o = ac.createOscillator(), g = ac.createGain(), bp = ac.createBiquadFilter(); o.type = 'triangle';
+    o.frequency.setValueAtTime(f * 1.3, tt); o.frequency.linearRampToValueAtTime(f * 1.6, tt + 0.12); o.frequency.exponentialRampToValueAtTime(f, tt + 0.3); bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 2;
+    g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.5, tt + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.3); o.connect(bp); bp.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.32); }
+  for (let i = 0; i < 4; i++) { const tt = t + 0.8 + i * 0.22, ns = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); ns.buffer = AMB.noise; bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.8;   // ofegante
+    g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.18, tt + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.15); ns.connect(bp); bp.connect(g); g.connect(out); ns.start(tt, Math.random() * 2); ns.stop(tt + 0.17); }
+}
+// cachorros do bairro: latem quando alguém chega perto do quintal, de vez em quando sozinhos, e choram de alegria no carinho
+function dogsSnd(now) {
+  const list = BEAGLE.d && !DOGS.includes(BEAGLE.d) ? DOGS.concat([BEAGLE.d]) : DOGS;   // inclui a Pantufa (beagle que passeia)
+  for (const d of list) {
+    const dist = Math.hypot(d.x - player.x, d.z - player.z); if (dist > 60) { d.nearP = false; continue; }
+    const V = DOG_VOZ[d.kind || (d === BEAGLE.d ? 'beagle' : '')] || DOG_VOZ.labrador, pos = ambPanOf(d.x, d.z, floorAt(d.x, d.z) + 0.5), vol = 1.3 * Math.max(0, 1 - dist / 60);
+    const close = dist < 7 && !player.onBus;
+    if (d.thump) { if (now > (d.nxW || 0)) { sndGanido(now, ambAt(dist, pos, vol), V); d.nxW = now + 2.5 + Math.random() * 2; } d.nearP = close; continue; }
+    if (close && !d.nearP && now > (d.nxB || 0)) { sndDog(now + Math.random() * 0.3, { d: dist, out: ambAt(dist, pos, vol), n: 3 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 6 + Math.random() * 6; }   // chegou perto: late
+    else if (close && now > (d.nxB || 0) && Math.random() < 0.3) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 1 + Math.floor(Math.random() * 2), v: V }); d.nxB = now + 4 + Math.random() * 6; }
+    else if (!close && now > (d.nxB || 0) && Math.random() < 0.004) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 1 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 15 + Math.random() * 25; }   // late sozinho de vez em quando
+    d.nearP = close;
   }
 }
 function sndCigarra(t) {   // cigarra: chiado pulsado que cresce e morre descendo
@@ -7426,7 +7450,7 @@ function ambFrame(dt, S) {
   const h = S.h, day = h > 6 && h < 22;
   AMB.hwy.g.gain.setTargetAtTime((day ? 0.03 : 0.015) * (0.8 + 0.4 * Math.sin(now * 0.07)), now, 1);
   AMB.wind.g.gain.setTargetAtTime((0.006 + 0.008 * (0.5 + 0.5 * Math.sin(now * 0.13) * Math.sin(now * 0.31))) * (1 + r * 2), now, 0.8);
-  ambSteps(now, dt); ambCars(now, dt); ambBus(now, dt);
+  ambSteps(now, dt); ambCars(now, dt); ambBus(now, dt); dogsSnd(now);
   AMB.tk = (AMB.tk || 0) - dt; if (AMB.tk > 0) return; AMB.tk = 0.2;
   const N = AMB.nx;
   if (now > N.dog) { if (r < 0.5) sndDog(now); N.dog = now + 25 + Math.random() * 50; }
