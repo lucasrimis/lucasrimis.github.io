@@ -3396,7 +3396,7 @@ function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.V
 const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;uniform mat4 uVP;uniform mat4 uSVP;
 varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
 uniform float uT;uniform vec3 uPl;uniform float uGR;
-void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float k=1.0-smoothstep(uGR*0.5,uGR,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
+void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
 vN=aN;vC=aC;vW=p;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
 const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
@@ -3763,7 +3763,7 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
     G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump')));
     G.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('sel', (b.dataset.amb === '1') === AMB.on));
-    G.querySelectorAll('[data-grass]').forEach(b => b.classList.toggle('sel', (b.dataset.grass === '1') === (lsGet('mdc_grass', '1') === '1')));
+    G.querySelectorAll('[data-grass]').forEach(b => b.classList.toggle('sel', +b.dataset.grass === (window.__grass ? window.__grass.lv() : 2)));
     const vr = document.getElementById('cfgVol'), vv = document.getElementById('volVal'); if (vr) { vr.value = Math.round(VOL * 100); vv.textContent = Math.round(VOL * 100) + '%'; } };
   { const bt = document.getElementById('sndTest'), dg = document.getElementById('sndDiag');   // diagnóstico: quais gravações carregaram e se o áudio está ativo; toca cada pássaro gravado em sequência
     const diag = () => { if (!dg) return; const R = [['maritaca', AMB.marBuf], ['bem-te-vi', AMB.btvBuf], ['pardal', AMB.parBuf], ['canário', AMB.canBufs], ['coruja', AMB.owlBuf]], ok = R.filter(r => r[1]).length;
@@ -3787,7 +3787,7 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     const ci = document.getElementById('cloudCode'); if (ci) ci.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') box.querySelector('[data-cl=go]').click(); });
   }
   G.querySelectorAll('[data-amb]').forEach(b => b.addEventListener('click', () => { ambInit(); ambSet(b.dataset.amb === '1'); mark(); }));
-  G.querySelectorAll('[data-grass]').forEach(b => b.addEventListener('click', () => { if (window.__grass) window.__grass.set(b.dataset.grass === '1'); mark(); }));
+  G.querySelectorAll('[data-grass]').forEach(b => b.addEventListener('click', () => { if (window.__grass) window.__grass.set(+b.dataset.grass); mark(); }));
   btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); if (window.__sndDiag) window.__sndDiag(); if (window.__net && window.__net.cloud) window.__net.cloud.ui(); });
   document.getElementById('gearClose').addEventListener('click', () => G.classList.remove('on'));
   G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); }));
@@ -4326,7 +4326,8 @@ function maritSnd(now, at) {   // gritaria do bando (gravação real; sem o arqu
 // Só aparece num raio em volta do jogador (mais rala na borda) e só onde é grama de verdade: fora de ruas, calçadas, pisos,
 // construções, água e das áreas marcadas em NOGRASS (areia, brita, bloquete). Cada tufo tem 3 folhas; a ponta balança com o vento
 // no próprio desenho (vértice com marca 250). O monte de tufos é refeito só quando o jogador anda alguns metros.
-let GRASS_ON = lsGet('mdc_grass', '1') === '1';
+let GRASS_LV = Math.max(0, Math.min(2, parseInt(lsGet('mdc_grass', '2'), 10) || 0));   // 0 desligada, 1 perto (24 m), 2 longe (40 m)
+const grassR = () => LITE ? 14 : GRASS_LV === 1 ? 24 : 40;
 const GR = { cells: new Map(), B: new Builder(1 << 15), vbo: null, n: 0, cx: 1e9, cz: 1e9, t: 0 };
 const GRASS_CELL = 4;
 function noGrass(x, z) {
@@ -4362,15 +4363,13 @@ function grassCell(ci, cj) {   // tufos de uma célula de 4 m (calculados uma ve
 const GCOL = [[hex('#3f7a2c'), hex('#7db04a'), hex('#5f9a3a')], [hex('#7d7a3c'), hex('#c7b56a'), hex('#a39550')]];
 function grassBuild() {
   const B = GR.B; B.reset();
-  const R = (LITE ? 14 : 24) + 4, px = player.x, pz = player.z,   // monta além do raio visível: na borda os tufos estão dentro da terra e vão saindo conforme o jogador chega
+  const RV = grassR(), R = RV + 4, px = player.x, pz = player.z,   // monta além do raio visível: na borda os tufos estão dentro da terra e vão saindo conforme o jogador chega
     ci0 = Math.floor((px - R) / GRASS_CELL), ci1 = Math.floor((px + R) / GRASS_CELL), cj0 = Math.floor((pz - R) / GRASS_CELL), cj1 = Math.floor((pz + R) / GRASS_CELL);
-  const N = [0, 1, 0];
   for (let ci = ci0; ci <= ci1; ci++) for (let cj = cj0; cj <= cj1; cj++) {
     for (const [x, y, z, rot, hv, fl, th, kind] of grassCell(ci, cj)) {
-      const d = Math.hypot(x - px, z - pz); if (d > R) continue;
-      if (LITE && th < 0.45) continue;
+      const d = Math.hypot(x - px, z - pz), rf = RV * (0.45 + 0.55 * (1 - th)); if (d > rf + 4) continue;   // rf: até onde esse tufo aparece (de longe, só alguns)
       const tall = kind === 1, H = (tall ? 0.55 + hv * 0.45 : 0.22 + hv * 0.2), wdt = tall ? 0.09 : 0.07, C = GCOL[kind];
-      const base = jit(C[0], () => hv, 0.06), tip = jit(C[1], () => fl, 0.08);
+      const base = jit(C[0], () => hv, 0.06), tip = jit(C[1], () => fl, 0.08), N = [th * 0.25, 0.97, 0];   // normal quase para cima; o x leva o sorteio do tufo para o shader
       for (let b = 0; b < 3; b++) {
         const a = rot + b * 2.094, ca = Math.cos(a), sa = Math.sin(a), lean = 0.08 + hv * 0.1, ox = Math.cos(a + 1.57) * 0.07 * (b - 1), oz = Math.sin(a + 1.57) * 0.07 * (b - 1);
         const bx = x + ox, bz = z + oz;
@@ -4386,11 +4385,11 @@ function grassBuild() {
   GR.n = B.n; GR.cx = px; GR.cz = pz;
 }
 function grassFrame() {   // chamado antes de desenhar: refaz quando o jogador andou ~3 m
-  if (!GRASS_ON) return null;
-  if (Math.hypot(player.x - GR.cx, player.z - GR.cz) > 3 || GR.lite !== LITE) { GR.lite = LITE; grassBuild(); }
+  if (!GRASS_LV) return null;
+  if (Math.hypot(player.x - GR.cx, player.z - GR.cz) > 3 || GR.lite !== LITE || GR.lv !== GRASS_LV) { GR.lite = LITE; GR.lv = GRASS_LV; grassBuild(); }
   return GR.n ? { vbo: GR.vbo, n: GR.n } : null;
 }
-window.__grass = { set: v => { GRASS_ON = !!v; lsSet('mdc_grass', GRASS_ON ? 1 : 0); GR.cx = 1e9; }, GR };
+window.__grass = { set: v => { GRASS_LV = Math.max(0, Math.min(2, +v || 0)); lsSet('mdc_grass', GRASS_LV); GR.cx = 1e9; }, GR, lv: () => GRASS_LV };
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000);
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
@@ -8225,7 +8224,7 @@ function frame_() {
   gl.useProgram(PM);
   gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uSVP, false, SVP);
   gl.uniform3fv(U.uL, LD); gl.uniform3fv(U.uEye, eye); gl.uniform3fv(U.uFog, SKY.fog); gl.uniform2fv(U.uFogR, fogR);
-  gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, LITE ? 14 : 24); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
+  gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, grassR()); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
   gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night);
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
