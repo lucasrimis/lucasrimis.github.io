@@ -701,10 +701,26 @@ function roadSurf(x, z) {
     const e = d - reach;
     if (!best || e < best.e) best = { e, ec: d - half, px, pz, foot };
   }
-  if (best) best.h = demRaw(x, z); // one continuous surface shared by every road layer
+  if (best) best.h = roadH(x, z);   // mesma altura das ruas desenhadas (o chão embaixo segue a rua)
   return best;
 }
-function roadY(x, z) { return demRaw(x, z); }
+// altura da superfície das ruas: cada rua usa a altura do terreno no MEIO dela (sobe e desce com o terreno, mas não tomba para os lados);
+// perto de um cruzamento, as alturas das ruas que se encontram se misturam suavemente (sem degrau)
+const RH_CACHE = new Map();
+function roadH(x, z) {
+  const key = Math.round(x * 4) + ',' + Math.round(z * 4), c = RH_CACHE.get(key); if (c !== undefined) return c;
+  let sw = 0, sh = 0, fb = null, fd = 1e9;
+  for (const [a, b, reach, half, foot] of roadGrid.get(Math.floor(x / RG) + ',' + Math.floor(z / RG)) || []) {
+    const [d, px, pz] = segDistT(x, z, a[0], a[1], b[0], b[1]), e = Math.max(0, d - half);
+    if (foot) { if (d < fd) { fd = d; fb = [px, pz]; } continue; }
+    if (e > 14) continue;
+    const w = 1 / Math.pow(e + 0.6, 4); sw += w; sh += w * demRaw(px, pz);
+  }
+  const h = sw > 0 ? sh / sw : fb ? demRaw(fb[0], fb[1]) : demRaw(x, z);
+  if (RH_CACHE.size < 400000) RH_CACHE.set(key, h);
+  return h;
+}
+function roadY(x, z) { return roadH(x, z); }
 const LAKE = W.areas.find(a => a.t === 'water');
 const LAKE_LEVEL = LAKE ? Math.min(...LAKE.pts.map(p => demRaw(p[0], p[1]))) - 0.3 : 0;
 const PITCH = W.areas.find(a => a.t === 'pitch'), PITCH_GOALS = [];
@@ -8540,7 +8556,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206114701";
+  const BUILD = "v20261206115456";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
