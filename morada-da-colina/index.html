@@ -330,6 +330,9 @@
   <div class="gl">MODO LEVE (CELULAR FRACO)</div>
   <div class="gopts"><button class="tbtn" data-lite="0">DESLIGADO</button><button class="tbtn" data-lite="1">LIGADO</button></div>
   <div class="gn">Sem sombras, menos coisas ao longe e imagem mais leve: roda mais liso em aparelho simples.</div>
+  <div class="gl">GRAMA</div>
+  <div class="gopts"><button class="tbtn" data-grass="1">LIGADA</button><button class="tbtn" data-grass="0">DESLIGADA</button></div>
+  <div class="gn">Tufos de capim balançando perto do personagem. No modo leve ficam mais ralos e mais perto. Desligue se o jogo ficar lento.</div>
   <div class="gl">TAMANHO DOS CONTROLES</div>
   <div class="gopts g3"><button class="tbtn" data-ctl="0.82">P</button><button class="tbtn" data-ctl="1">M</button><button class="tbtn" data-ctl="1.25">G</button></div>
   <div class="gl">BOTÃO DE PULAR</div>
@@ -446,7 +449,7 @@ const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_AN
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
 let VOL = (() => { try { const v = parseFloat(localStorage.getItem('mdc_vol')); return isNaN(v) ? 1 : Math.max(0, Math.min(1, v)); } catch (e) { return 1; } })();   // volume geral do jogo (0..1), na engrenagem
 const volGain = () => VOL * VOL;   // curva que soa mais natural no controle deslizante
-const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [], WIRES = [];   // WIRES: vãos dos fios de poste (as maritacas pousam neles)   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
+const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [], WIRES = [], NOGRASS = [];   // NOGRASS: áreas sem tufos de grama (areia, brita, bloquete)   // WIRES: vãos dos fios de poste (as maritacas pousam neles)   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
 let DAMA_MESA = null;   // mesa de dama da praça (Parque Colina): frame, assentos
 // placar de recordes em dois postes, de frente para a quadra/campo (f = 1: virado para +b, -1: para -b). cats: 'c' cestas seguidas, 'g' gols seguidos
 function placaAdd(S, u, b, f, cats, yb) { const W = 4.6, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
@@ -2335,12 +2338,14 @@ for (const a of W.areas) if (a.t === 'island') {
         box(B, Tb, -l, l, -0.1, 0.22, -0.13, 0.13, k % 3 ? WHT : WHT2, WHT2); } }
     // caminhos de brita (sinuosos) com bordinha branca dos dois lados
     const path = (pts, w, fromPlaza) => {
-      for (let i = 0; i < pts.length - 1; i++) { const [u0, v0] = pts[i], [u1, v1] = pts[i + 1], du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv) || 1, nu = -dv / l * w / 2, nv = du / l * w / 2;
+      for (let i = 0; i < pts.length - 1; i++) { { const A = P(T, pts[i][0], 0, pts[i][1]), Bq = P(T, pts[i + 1][0], 0, pts[i + 1][1]); NOGRASS.push({ t: 's', a: [A[0], A[2]], b: [Bq[0], Bq[2]], r: w / 2 + 0.25 }); }
+        const [u0, v0] = pts[i], [u1, v1] = pts[i + 1], du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv) || 1, nu = -dv / l * w / 2, nv = du / l * w / 2;
         flat(u0 - nu, v0 - nv, u1 - nu, v1 - nv, u1 + nu, v1 + nv, u0 + nu, v0 + nv, 0.05, i % 2 ? GRV : GRV2);
         if (fromPlaza && i === 0) continue;   // o primeiro pedaço entra no largo: sem bordinha (fica a abertura no anel)
         for (const s of [-1, 1]) { const p = gw((u0 + u1) / 2 + s * nu * 1.08, (v0 + v1) / 2 + s * nv * 1.08), Tb = frame(p[0], p[1], p[2], Math.atan2(P(T, u1, 0, v1)[2] - P(T, u0, 0, v0)[2], P(T, u1, 0, v1)[0] - P(T, u0, 0, v0)[0]));
           box(B, Tb, -l / 2 - 0.04, l / 2 + 0.04, -0.05, 0.14, -0.08, 0.08, WHT, WHT2); } } };
     // largo de brita do banco (raio RP) com anel de pedrinhas brancas, aberto onde cada caminho chega; os caminhos saem retos do largo e depois serpenteiam
+    { const c0 = P(T, 0, 0, 0); NOGRASS.push({ t: 'c', x: c0[0], z: c0[2], r: 3.2 }); }
     const RP = 2.8, PW = 1.5, PATHS = [[-Math.PI / 2, 1.4, 1], [0.15, 1.1, -1], [Math.PI - 0.2, 1.2, 1], [1.5, 0.7, -1]];
     const wiggle = (ang, amp, sg) => { const out = []; for (let s = RP - 0.35; s < 30; s += 0.9) { const t = Math.max(0, s - RP), off = sg * amp * Math.sin(t * 0.3) * sstep(0, 3, t), u = Math.cos(ang) * s - Math.sin(ang) * off, v = Math.sin(ang) * s + Math.cos(ang) * off;
       out.push([u, v]); if (!inIsl(u, v)) break; } return out; };
@@ -2353,7 +2358,7 @@ for (const a of W.areas) if (a.t === 'island') {
     for (const [ang, amp, sg] of PATHS) path(wiggle(ang, amp, sg), PW, true);
     // caixa de areia retangular (muretinha branca) com o balanço colorido
     const sandRect = (cu, cv, w, d, ang) => { const Ts = { o: P(T, cu, 0, cv), ax: [T.ax[0] * Math.cos(ang) + T.az[0] * Math.sin(ang), 0, T.ax[2] * Math.cos(ang) + T.az[2] * Math.sin(ang)], ay: [0, 1, 0], az: [T.az[0] * Math.cos(ang) - T.ax[0] * Math.sin(ang), 0, T.az[2] * Math.cos(ang) - T.ax[2] * Math.sin(ang)] };
-      Ts.o[1] = groundAt(Ts.o[0], Ts.o[2]); box(B, Ts, -w / 2, w / 2, -0.2, 0.12, -d / 2, d / 2, SAND, SAND2);
+      Ts.o[1] = groundAt(Ts.o[0], Ts.o[2]); box(B, Ts, -w / 2, w / 2, -0.2, 0.12, -d / 2, d / 2, SAND, SAND2); NOGRASS.push({ t: 'r', T: Ts, u0: -w / 2 - 0.3, u1: w / 2 + 0.3, v0: -d / 2 - 0.3, v1: d / 2 + 0.3 });
       for (const [a0, a1, b0, b1] of [[-w / 2 - 0.15, w / 2 + 0.15, -d / 2 - 0.15, -d / 2], [-w / 2 - 0.15, w / 2 + 0.15, d / 2, d / 2 + 0.15], [-w / 2 - 0.15, -w / 2, -d / 2, d / 2], [w / 2, w / 2 + 0.15, -d / 2, d / 2]]) box(B, Ts, a0, a1, -0.2, 0.38, b0, b1, WHT, WHT2);
       return Ts; };
     { const Ts = sandRect(-7.5, 7, 6.5, 4.2, 0.25), legs = [hex('#e3b62a'), hex('#d2402f'), hex('#2f8a3e'), hex('#2f5fa8')];
@@ -2362,7 +2367,7 @@ for (const a of W.areas) if (a.t === 'island') {
       for (const u of [-1.0, 1.0]) { for (const dv of [-0.22, 0.22]) beam(B, P(Ts, u, 2.28, dv), P(Ts, u, 0.6, dv), 0.012, hex('#6d7176')); box(B, Ts, u - 0.25, u + 0.25, 0.55, 0.6, -0.28, 0.28, hex('#30343a'), hex('#30343a')); }
       for (const s of [-1, 1]) for (const z of [-1, 1]) maskRect(Ts, s * 2.4 - 0.15, s * 2.4 + 0.15, z * 1.0 - 0.15, z * 1.0 + 0.15); }
     // caixa de areia redonda (anel duplo, terra entre os anéis) com gangorra e escorregador
-    { const cu = 7.5, cv = 6.5, R1 = 2.9, R2 = 3.5, n = 22, C0 = gw(cu, cv), Tc = { o: [C0[0], C0[1], C0[2]], ax: T.ax, ay: [0, 1, 0], az: T.az };
+    { const cu = 7.5, cv = 6.5, R1 = 2.9, R2 = 3.5, n = 22, C0 = gw(cu, cv), _ng = NOGRASS.push({ t: 'c', x: gw(cu, cv)[0], z: gw(cu, cv)[2], r: R2 + 0.35 }), Tc = { o: [C0[0], C0[1], C0[2]], ax: T.ax, ay: [0, 1, 0], az: T.az };
       for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, P_ = (r, a, y) => { const q = P(Tc, Math.cos(a) * r, 0, Math.sin(a) * r); return [q[0], groundAt(q[0], q[2]) + y, q[2]]; };   // acompanha o chão (a ilha fica numa encosta)
         B.quad(P_(R1 - 0.15, a0, 0.06), P_(R1 - 0.15, a1, 0.06), P_(0.01, a1, 0.06), P_(0.01, a0, 0.06), UP, k % 2 ? SAND : SAND2, F_TEX);
         B.quad(P_(R1, a0, 0.05), P_(R1, a1, 0.05), P_(R2, a1, 0.05), P_(R2, a0, 0.05), UP, DIRT, F_TEX);
@@ -2380,8 +2385,8 @@ for (const a of W.areas) if (a.t === 'island') {
         for (const v of [0.6, 1.2]) beam(B, P(Tc, 1.0, 1.75, v), P(Tc, -0.6, 0.3, v), 0.03, hex('#e3b62a')); }
       maskRect(Tc, 1.0, 1.5, 0.5, 1.3); maskRect(Tc, -1.45, -0.95, -0.3, 0.3); }
     // floreira comprida de concreto branco (com terra) e base quadrada de concreto
-    { const g = gw(-3.5, -9.5), Tf = frame(g[0], g[1], g[2], 0.35 + 0.15); box(B, Tf, -2.4, 2.4, -0.1, 0.42, -0.4, 0.4, WHT, WHT2); box(B, Tf, -2.25, 2.25, 0.3, 0.44, -0.26, 0.26, DIRT, DIRT); maskRect(Tf, -2.4, 2.4, -0.4, 0.4); }
-    { const g = gw(7.5, -7.5), Tq = frame(g[0], g[1], g[2], 0.35 - 0.2); box(B, Tq, -1.2, 1.2, -0.1, 0.16, -1.0, 1.0, WHT, WHT2); box(B, Tq, -0.45, 0.25, 0.16, 0.42, -0.3, 0.3, WHT2, WHT2); box(B, Tq, 0.35, 0.7, 0.16, 0.3, -0.2, 0.2, hex('#4a4d52'), hex('#4a4d52')); }
+    { const g = gw(-3.5, -9.5), Tf = frame(g[0], g[1], g[2], 0.35 + 0.15); NOGRASS.push({ t: 'r', T: Tf, u0: -2.6, u1: 2.6, v0: -0.6, v1: 0.6 }); box(B, Tf, -2.4, 2.4, -0.1, 0.42, -0.4, 0.4, WHT, WHT2); box(B, Tf, -2.25, 2.25, 0.3, 0.44, -0.26, 0.26, DIRT, DIRT); maskRect(Tf, -2.4, 2.4, -0.4, 0.4); }
+    { const g = gw(7.5, -7.5), Tq = frame(g[0], g[1], g[2], 0.35 - 0.2); NOGRASS.push({ t: 'r', T: Tq, u0: -1.4, u1: 1.4, v0: -1.2, v1: 1.2 }); box(B, Tq, -1.2, 1.2, -0.1, 0.16, -1.0, 1.0, WHT, WHT2); box(B, Tq, -0.45, 0.25, 0.16, 0.42, -0.3, 0.3, WHT2, WHT2); box(B, Tq, 0.35, 0.7, 0.16, 0.3, -0.2, 0.2, hex('#4a4d52'), hex('#4a4d52')); }
     // pilar do relógio de luz (branco com a base azul) e o poste azul alto ao lado
     { const g = gw(11, 1.5), Tp = frame(g[0], g[1], g[2], 0.35); box(B, Tp, -0.3, 0.3, -0.1, 0.45, -0.3, 0.3, BLU, BLU); box(B, Tp, -0.28, 0.28, 0.45, 2.1, -0.28, 0.28, WHT, WHT2);
       box(B, Tp, 0.29, 0.31, 1.2, 1.6, -0.15, 0.15, hex('#9aa0a6'), hex('#9aa0a6')); box(B, Tp, 0.29, 0.31, 0.8, 1.0, -0.12, 0.12, hex('#6b6f74'), hex('#6b6f74'));
@@ -2962,6 +2967,9 @@ if (SITIO) {
     for (let u = -400; u < 400; u += 8) for (let v = -400; v < 400; v += 8) { if (Math.abs(u + 4) < 104 && v + 4 > -64 && v + 4 < 48) { for (let a = 0; a < 8; a += 4) for (let b = 0; b < 8; b += 4) cell(u + a, v + b, 4); } else cell(u, v, 8); }
     for (let k = 0; k < 260; k++) { const a = r() * Math.PI * 2, d = 60 + r() * 220, u = Math.cos(a) * d * 1.2, v = Math.sin(a) * d; if (Math.abs(u) < 100 && v > -60 && v < 45) continue; if (Math.abs(u) > 395 || Math.abs(v) > 395) continue;
       tree(Bt(u, v), cx + u, cz + v, 1 + (k % 3), 1.0 + r() * 0.9, false); } }
+  { const TS_ = frame(SITIO_C[0], 0, SITIO_C[1], 0);   // Serrinha: sem tufos na piscina, no riacho, na estrada de terra, na fogueira e na casa
+    for (const [u0, u1, v0, v1] of [[-16.2, -8.6, -25.2, -4.8], [-100, 100, -45.5, -37.5], [-9.6, 9.6, -0.6, 8.6], [-4, 6, 9.5, 17]]) NOGRASS.push({ t: 'r', T: TS_, u0, u1, v0, v1 });
+    NOGRASS.push({ t: 'c', x: SITIO_C[0] - 0.5, z: SITIO_C[1] - 15.2, r: 1.6 }); }
   SITIO_DATA = { T, H, roof: ROOF, house: [U1, U0, 0, VB, -2.37, 1.54, VX], road: { a: P(T, 80, 0, -42.8), b: P(T, -80, 0, -42.8) } };
 }
 // ---------------- lamps ----------------
@@ -3169,6 +3177,7 @@ for (const lm of (W.landmarks || [])) {
   drape(7, 30.5, 7, 26, 0.06, SANDC, F_TEX);                                         // beach volleyball sand
   drape(30.5, 50.5, 7, 26, 0.06, (u, v) => hsh(Math.floor(u / 3), Math.floor(v / 3)) < 0.3 ? SAND2 : SANDC, F_TEX); // playground sand
   drape(44.5, 50.5, 5.6, 14, 0.09, hex('#b3aea5'), F_TEX, 1.5);                      // paver path from the entrance
+  for (const [u0, u1, v0, v1] of [[7, 30.5, 7, 26], [30.5, 50.5, 7, 26], [44.5, 50.5, 5.6, 14]]) NOGRASS.push({ t: 'r', T: T0, u0: u0 - 0.3, u1: u1 + 0.3, v0: v0 - 0.3, v1: v1 + 0.3 });   // areia e bloquete: sem tufos de grama
   // pitch lines
   const LC = hex('#e9ecdf');
   lineU(9.5, 48.5, 28.5, 0.08, 0.1, LC); lineU(9.5, 48.5, FE - 1.8, 0.08, 0.1, LC);
@@ -3457,6 +3466,7 @@ for (const lm of (W.landmarks || [])) {
     drape(LU0 + 0.5, 61, 45.5, 48, 0.07, PAV2, F_TEX, 1.2);       // calçadinha em volta da torre
     drape(72, LU1, 16, 22, 0.07, PAV, F_TEX, 1.2);                // entrada de carro pelo portão da rua lateral
     drape(62, 72, 9, 16, 0.07, PAV2, F_TEX, 1.2);                 // pátio da casinha
+    for (const [u0, u1, v0, v1] of [[62.5, 67.5, 55, LV1], [LU0, 61, 45.5, 48], [72, LU1, 16, 22], [62, 72, 9, 16]]) NOGRASS.push({ t: 'r', T: T0, u0: u0 - 0.2, u1: u1 + 0.2, v0: v0 - 0.2, v1: v1 + 0.2 });
     // ---- muro + grade (segue o chão), com os pilares dos portões ----
     const path = [];   // contorno do muro: frente -> esquina curva -> lateral -> esquina curva -> avenida
     path.push([LU0, LV1]); for (let k = 0; k <= 8; k++) { const a = Math.PI / 2 - k / 8 * Math.PI / 2; path.push([LU1 - RC + Math.cos(a) * RC, LV1 - RC + Math.sin(a) * RC]); }
@@ -3822,7 +3832,9 @@ function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src
 function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
 const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;uniform mat4 uVP;uniform mat4 uSVP;
 varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
-void main(){vN=aN;vC=aC;vW=aP;vS=uSVP*vec4(aP,1.0);gl_Position=uVP*vec4(aP,1.0);}`;
+uniform float uT;
+void main(){vec3 p=aP;if(aC.a>0.975&&aC.a<0.99){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}
+vN=aN;vC=aC;vW=p;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
 const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
 uniform sampler2D uSM;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;
@@ -4187,6 +4199,7 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
     G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump')));
     G.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('sel', (b.dataset.amb === '1') === AMB.on));
+    G.querySelectorAll('[data-grass]').forEach(b => b.classList.toggle('sel', (b.dataset.grass === '1') === (lsGet('mdc_grass', '1') === '1')));
     const vr = document.getElementById('cfgVol'), vv = document.getElementById('volVal'); if (vr) { vr.value = Math.round(VOL * 100); vv.textContent = Math.round(VOL * 100) + '%'; } };
   { const bt = document.getElementById('sndTest'), dg = document.getElementById('sndDiag');   // diagnóstico: quais gravações carregaram e se o áudio está ativo; toca cada pássaro gravado em sequência
     const diag = () => { if (!dg) return; const R = [['maritaca', AMB.marBuf], ['bem-te-vi', AMB.btvBuf], ['pardal', AMB.parBuf], ['canário', AMB.canBufs], ['coruja', AMB.owlBuf]], ok = R.filter(r => r[1]).length;
@@ -4210,6 +4223,7 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     const ci = document.getElementById('cloudCode'); if (ci) ci.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') box.querySelector('[data-cl=go]').click(); });
   }
   G.querySelectorAll('[data-amb]').forEach(b => b.addEventListener('click', () => { ambInit(); ambSet(b.dataset.amb === '1'); mark(); }));
+  G.querySelectorAll('[data-grass]').forEach(b => b.addEventListener('click', () => { if (window.__grass) window.__grass.set(b.dataset.grass === '1'); mark(); }));
   btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); if (window.__sndDiag) window.__sndDiag(); if (window.__net && window.__net.cloud) window.__net.cloud.ui(); });
   document.getElementById('gearClose').addEventListener('click', () => G.classList.remove('on'));
   G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); }));
@@ -4744,6 +4758,75 @@ function maritSnd(now, at) {   // gritaria do bando (gravação real; sem o arqu
     for (let i = 0; i < k; i++) { const d = 0.7 + Math.random() * 1.3, off = Math.random() * Math.max(0, buf.duration - d); recPlay(buf, now + i * 0.22 + Math.random() * 0.2, at(F.cx, F.cz, F.fly ? 1.4 : 1.0, MR), off, d, 1); }
     F.nx = now + (F.fly ? 0.6 + Math.random() * 0.7 : 2.5 + Math.random() * 3.5); }
 }
+// ================= grama (tufos de capim perto do jogador) =================
+// Só aparece num raio em volta do jogador (mais rala na borda) e só onde é grama de verdade: fora de ruas, calçadas, pisos,
+// construções, água e das áreas marcadas em NOGRASS (areia, brita, bloquete). Cada tufo tem 3 folhas; a ponta balança com o vento
+// no próprio desenho (vértice com marca 250). O monte de tufos é refeito só quando o jogador anda alguns metros.
+let GRASS_ON = lsGet('mdc_grass', '1') === '1';
+const GR = { cells: new Map(), B: new Builder(1 << 15), vbo: null, n: 0, cx: 1e9, cz: 1e9, t: 0 };
+const GRASS_CELL = 4;
+function noGrass(x, z) {
+  for (const q of NOGRASS) {
+    if (q.t === 'c') { if ((x - q.x) ** 2 + (z - q.z) ** 2 < q.r * q.r) return true; }
+    else if (q.t === 's') { if (segDistT(x, z, q.a[0], q.a[1], q.b[0], q.b[1])[0] < q.r) return true; }
+    else if (q.t === 'r') { const dx = x - q.T.o[0], dz = z - q.T.o[2], u = dx * q.T.ax[0] + dz * q.T.ax[2], v = dx * q.T.az[0] + dz * q.T.az[2]; if (u > q.u0 && u < q.u1 && v > q.v0 && v < q.v1) return true; }
+  }
+  return false;
+}
+const BALDIO_LM = (W.landmarks || []).find(l => l.type === 'baldio');
+function grassKind(x, z) {   // 0 grama baixa, 1 capim alto e seco (terreno baldio / morro da BMX)
+  if (BALDIO_LM) { const L = BALDIO_LM, dx = x - L.x, dz = z - L.z, u = dx * L.u[0] + dz * L.u[1], v = dx * L.v[0] + dz * L.v[1]; if (u > -32 && u < 52 && v > -2 && v < 70) return 1; }
+  return 0;
+}
+function grassCell(ci, cj) {   // tufos de uma célula de 4 m (calculados uma vez e guardados)
+  const key = ci + ',' + cj; let c = GR.cells.get(key); if (c) return c;
+  c = []; const r = rngFor(ci * 13.1, cj * 7.7, 41), n = 15;
+  for (let k = 0; k < n; k++) {
+    const x = (ci + r()) * GRASS_CELL, z = (cj + r()) * GRASS_CELL, rot = r() * Math.PI, hv = r(), fl = r(), th = r();
+    if (noGrass(x, z)) continue;
+    const rs = roadSurf(x, z); if (rs && rs.e < 0.5) continue;                               // rua e calçada
+    if (!freeAt(x, z, 0.12)) continue;                                                     // casas, muros, cercas, troncos...
+    const g = groundAt(x, z); if (floorAt(x, z) > g + 0.03) continue;                       // pisos, decks, quadras
+    if (LAKE && inPoly(x, z, LAKE.pts)) continue;
+    if (CREEK && creekD(x, z, CREEK) < 2.2) continue;
+    if (PITCH && inPoly(x, z, PITCH.pts) && th < 0.5) continue;                             // campo: grama mais rala
+    c.push([x, g, z, rot, hv, fl, th, grassKind(x, z)]);
+  }
+  if (GR.cells.size > 6000) GR.cells.clear();
+  GR.cells.set(key, c); return c;
+}
+const GCOL = [[hex('#3f7a2c'), hex('#7db04a'), hex('#5f9a3a')], [hex('#7d7a3c'), hex('#c7b56a'), hex('#a39550')]];
+function grassBuild() {
+  const B = GR.B; B.reset();
+  const R = LITE ? 14 : 24, px = player.x, pz = player.z, ci0 = Math.floor((px - R) / GRASS_CELL), ci1 = Math.floor((px + R) / GRASS_CELL), cj0 = Math.floor((pz - R) / GRASS_CELL), cj1 = Math.floor((pz + R) / GRASS_CELL);
+  const N = [0, 1, 0];
+  for (let ci = ci0; ci <= ci1; ci++) for (let cj = cj0; cj <= cj1; cj++) {
+    for (const [x, y, z, rot, hv, fl, th, kind] of grassCell(ci, cj)) {
+      const d = Math.hypot(x - px, z - pz); if (d > R) continue;
+      if (d > R * 0.6 && th > 1 - (d - R * 0.6) / (R * 0.4)) continue;                      // vai rareando na borda
+      if (LITE && th < 0.45) continue;
+      const tall = kind === 1, H = (tall ? 0.55 + hv * 0.45 : 0.22 + hv * 0.2), wdt = tall ? 0.09 : 0.07, C = GCOL[kind];
+      const base = jit(C[0], () => hv, 0.06), tip = jit(C[1], () => fl, 0.08);
+      for (let b = 0; b < 3; b++) {
+        const a = rot + b * 2.094, ca = Math.cos(a), sa = Math.sin(a), lean = 0.08 + hv * 0.1, ox = Math.cos(a + 1.57) * 0.07 * (b - 1), oz = Math.sin(a + 1.57) * 0.07 * (b - 1);
+        const bx = x + ox, bz = z + oz;
+        B.v([bx - ca * wdt, y, bz - sa * wdt], N, base, 255); B.v([bx + ca * wdt, y, bz + sa * wdt], N, base, 255);
+        B.v([bx + Math.cos(a + 1.57) * lean, y + H * (1 - b * 0.12), bz + Math.sin(a + 1.57) * lean], N, tip, 250);   // ponta (balança)
+      }
+      if (!tall && fl > 0.955) { const fc = fl > 0.98 ? hex('#f4f0e6') : hex('#f2d03a'), fy = y + H + 0.03;   // florzinha
+        B.tri([x - 0.05, fy, z], [x + 0.05, fy, z], [x, fy + 0.02, z + 0.06], N, fc, 250); B.tri([x - 0.05, fy, z], [x + 0.05, fy, z], [x, fy + 0.02, z - 0.06], N, fc, 250); }
+    }
+  }
+  if (!GR.vbo) GR.vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, GR.vbo); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(B.buf, 0, B.n * 20), gl.STATIC_DRAW);
+  GR.n = B.n; GR.cx = px; GR.cz = pz;
+}
+function grassFrame() {   // chamado antes de desenhar: refaz quando o jogador andou ~3 m
+  if (!GRASS_ON) return null;
+  if (Math.hypot(player.x - GR.cx, player.z - GR.cz) > 3 || GR.lite !== LITE) { GR.lite = LITE; grassBuild(); }
+  return GR.n ? { vbo: GR.vbo, n: GR.n } : null;
+}
+window.__grass = { set: v => { GRASS_ON = !!v; lsSet('mdc_grass', GRASS_ON ? 1 : 0); GR.cx = 1e9; }, GR };
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000);
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
@@ -8594,6 +8677,7 @@ function frame_() {
     bindMain(c.m); gl.drawArrays(gl.TRIANGLES, 0, c.m.n);
   }
   bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n);
+  if (!PORT) { const gm = grassFrame(); if (gm) { bindMain(gm); gl.drawArrays(gl.TRIANGLES, 0, gm.n); } }
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
   if (!PORT && !SER) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
 
@@ -8636,7 +8720,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206132640";
+  const BUILD = "v20261206133330";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
