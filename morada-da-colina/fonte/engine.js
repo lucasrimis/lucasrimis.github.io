@@ -210,10 +210,20 @@ function demRaw(x, z) {
   const h = demRaw0(x, z), [u, b] = aedbLoc(x, z);   // AEDB: terreno plano, com uma rampa suave de 22 m em volta
   const du = Math.max(5.4 - u, 0, u - (b < 30 ? 186 : aedbWallU(Math.min(b, 114)))), db = Math.max(-b, 0, b - 114), d = Math.hypot(du, db);
   const h1 = d >= 22 ? h : h + (AEDB_H - h) * (1 - sstep(0, 22, d));
-  return pqFlat(x, z, h1);
+  return islFlat(x, z, pqFlat(x, z, h1));
 }
 // quadra do Parque Colina + igreja e as ruas em volta: na vida real é tudo plano. Nivela na altura média do parque,
 // com uma rampa suave de 35 m até o terreno original
+// pracinha do alto (ilha da rotatória) e a rua em volta: nivela numa altura só, com rampa suave até o terreno de fora
+const ISL = (() => { const a = (W.areas || []).find(a => a.t === 'island'); if (!a) return null; let x = 0, z = 0; for (const p of a.pts) { x += p[0]; z += p[1]; } x /= a.pts.length; z /= a.pts.length;
+  let r = 0; for (const p of a.pts) r = Math.max(r, Math.hypot(p[0] - x, p[1] - z)); return { x, z, r, h: null }; })();
+function islFlat(x, z, h) {
+  if (!ISL) return h;
+  const d = Math.hypot(x - ISL.x, z - ISL.z), R0 = ISL.r + 9, R1 = R0 + 40;   // plano até a calçada do outro lado da rua da rotatória; rampa de 40 m
+  if (d >= R1) return h;
+  if (ISL.h === null) { let t = 0, n = 0; for (let k = 0; k < 24; k++) for (const f of [0, 0.5, 0.95]) { const a = k / 24 * Math.PI * 2; t += demRaw0(ISL.x + Math.cos(a) * ISL.r * f, ISL.z + Math.sin(a) * ISL.r * f); n++; } ISL.h = t / n; }
+  return h + (ISL.h - h) * (1 - sstep(R0, R1, d));
+}
 const PQ = (W.landmarks || []).find(l => l.type === 'parque');
 let PQ_H = null;
 function pqFlat(x, z, h) {
