@@ -3593,7 +3593,7 @@ let pixel = (() => { try { const v = parseFloat(localStorage.getItem('mdc_px'));
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
 let LITE = lsGet('mdc_lite', '0') === '1', CTL = parseFloat(lsGet('mdc_ctl', '1')) || 1;
 if (LITE) shadowsOn = false;
-document.documentElement.style.setProperty('--ctl', CTL); if (lsGet('mdc_jump', '1') === '0') document.body.classList.add('nojump');   // celular começa mais nítido
+document.documentElement.style.setProperty('--ctl', CTL); if (lsGet('mdc_jump', '1') === '0') document.body.classList.add('nojump'); if (lsGet('mdc_hud', '1') === '0') document.body.classList.add('nohud');   // celular começa mais nítido
 const keys = {};
 function segDist(x, z, s) {
   const ax = s.a[0], az = s.a[1], dx = s.b[0] - ax, dz = s.b[1] - az, L = dx * dx + dz * dz;
@@ -3762,6 +3762,7 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     G.querySelectorAll('[data-lite]').forEach(b => b.classList.toggle('sel', (b.dataset.lite === '1') === LITE));
     G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
     G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump')));
+    G.querySelectorAll('[data-hud]').forEach(b => b.classList.toggle('sel', (b.dataset.hud === '1') !== document.body.classList.contains('nohud')));
     G.querySelectorAll('[data-grass]').forEach(b => b.classList.toggle('sel', +b.dataset.grass === (window.__grass ? window.__grass.lv() : 2)));
     const vr = document.getElementById('cfgVol'), vv = document.getElementById('volVal'); if (vr) { vr.value = Math.round(VOL * 100); vv.textContent = Math.round(VOL * 100) + '%'; } };
   { const vr = document.getElementById('cfgVol');   // volume geral: muda na hora enquanto arrasta
@@ -3770,6 +3771,7 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
   window.__setLite = v => { LITE = !!v; lsSet('mdc_lite', LITE ? 1 : 0); shadowsOn = shadowOK && !LITE; resize(); mark(); };
   G.querySelectorAll('[data-lite]').forEach(b => b.addEventListener('click', () => window.__setLite(b.dataset.lite === '1')));
   G.querySelectorAll('[data-ctl]').forEach(b => b.addEventListener('click', () => { CTL = +b.dataset.ctl; lsSet('mdc_ctl', CTL); document.documentElement.style.setProperty('--ctl', CTL); mark(); }));
+  G.querySelectorAll('[data-hud]').forEach(b => b.addEventListener('click', () => { document.body.classList.toggle('nohud', b.dataset.hud === '0'); lsSet('mdc_hud', b.dataset.hud); mark(); }));
   G.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => { document.body.classList.toggle('nojump', b.dataset.jump === '0'); lsSet('mdc_jump', b.dataset.jump); mark(); }));
   { const box = document.getElementById('cloudBox'), C = () => window.__net && window.__net.cloud;
     if (box) box.addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (!b || !C()) return; e.stopPropagation(); const k = b.dataset.cl;

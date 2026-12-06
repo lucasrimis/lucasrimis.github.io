@@ -85,6 +85,8 @@
   :root{--ctl:1}
   #joy{transform:scale(var(--ctl))} #tbtns{transform:scale(var(--ctl));transform-origin:100% 100%}
   body.nojump #btnJump{display:none!important}
+  body.nohud #hud{display:none!important}
+  body.nohud #online{top:calc(12px + env(safe-area-inset-top))!important}
   #liteAsk{position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:30;display:none;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;font-family:'VT323',monospace;font-size:20px;color:#fff;padding:10px 12px;width:min(460px,92vw);text-align:center}
   #liteAsk span{flex:1 1 100%}
   /* chegada guiada (Portela) e dicas */
@@ -335,6 +337,9 @@
   <div class="gn">Tufos de capim balançando em volta do personagem: PERTO até 24 m, LONGE até 40 m (mais rala de longe). No modo leve fica só bem perto. Se o jogo ficar lento, use PERTO ou DESLIGADA.</div>
   <div class="gl">TAMANHO DOS CONTROLES</div>
   <div class="gopts g3"><button class="tbtn" data-ctl="0.82">P</button><button class="tbtn" data-ctl="1">M</button><button class="tbtn" data-ctl="1.25">G</button></div>
+  <div class="gl">PAINEL DE INFORMAÇÕES</div>
+  <div class="gopts"><button class="tbtn" data-hud="1">MOSTRAR</button><button class="tbtn" data-hud="0">ESCONDER</button></div>
+  <div class="gn">O quadro do canto com o bairro, a rua, a velocidade, a altitude e a hora.</div>
   <div class="gl">BOTÃO DE PULAR</div>
   <div class="gopts"><button class="tbtn" data-jump="1">MOSTRAR</button><button class="tbtn" data-jump="0">ESCONDER</button></div>
   <div class="gl" id="cloudGl">SALVAR PROGRESSO</div>
