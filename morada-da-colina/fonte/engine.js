@@ -280,7 +280,7 @@ function roadH(x, z) {
     const [d, px, pz] = segDistT(x, z, a[0], a[1], b[0], b[1]), e = Math.max(0, d - half);
     if (foot) { if (d < fd) { fd = d; fb = [px, pz]; } continue; }
     if (e > 14) continue;
-    const w = 1 / Math.pow(e + 0.6, 4); sw += w; sh += w * demRaw(px, pz);
+    const w = 1 / Math.pow(e + 1.5, 2); sw += w; sh += w * demRaw(px, pz);   // peso suave: a mistura nos cruzamentos não faz ondas
   }
   const h = sw > 0 ? sh / sw : fb ? demRaw(fb[0], fb[1]) : demRaw(x, z);
   if (RH_CACHE.size < 400000) RH_CACHE.set(key, h);
@@ -507,7 +507,7 @@ function socGoalMask(G, dir) {   // não atravessa as laterais nem o fundo
 // ---------------- roads (draped on the terrain) ----------------
 const SEGS = [];
 function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
-  lat = lat || 1; hf = hf || roadY;
+  lat = Math.max(lat || 1, Math.ceil(2 * half / 2.5)); hf = hf || roadY;   // largura dividida em pedaços de ~2,5 m (acompanha a altura nos cruzamentos)
   const cutT = (L, a, ux, uz, nx, nz, o) => { const sx = a[0] + nx * o, sz = a[1] + nz * o, den = ux * L.d[1] - uz * L.d[0]; if (Math.abs(den) < 0.15) return null; return ((L.p[0] - sx) * L.d[1] - (L.p[1] - sz) * L.d[0]) / den; };   // onde a borda lateral cruza a linha de corte
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
@@ -532,12 +532,14 @@ function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
   }
   for (let i = 0; i < pts.length; i++) {
     if (ends && ((i === 0 && !ends.cap[0]) || (i === pts.length - 1 && !ends.cap[1]))) continue;
-    const [x, z] = pts[i], seg = 12, c = [x, hf(x, z) + off, z];
+    const [x, z] = pts[i], seg = 12, c = [x, hf(x, z) + off, z], rings = Math.max(1, Math.ceil(half / 2.5));
     for (let k = 0; k < seg; k++) {
       const a0 = k / seg * Math.PI * 2, a1 = (k + 1) / seg * Math.PI * 2;
       const p0x = x + Math.cos(a0) * half, p0z = z + Math.sin(a0) * half, p1x = x + Math.cos(a1) * half, p1z = z + Math.sin(a1) * half;
       const q0 = [p0x, hf(p0x, p0z) + off, p0z], q1 = [p1x, hf(p1x, p1z) + off, p1z];
-      B.tri(c, q0, q1, UP, col, fl);
+      const RP = (a, r) => { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; return [px, hf(px, pz) + off, pz]; };   // ponta arredondada em anéis (acompanha a altura)
+      B.tri(c, RP(a0, half / rings), RP(a1, half / rings), UP, col, fl);
+      for (let q = 1; q < rings; q++) { const r0 = half * q / rings, r1 = half * (q + 1) / rings; B.quad(RP(a0, r0), RP(a0, r1), RP(a1, r1), RP(a1, r0), UP, col, fl); }
       if (skirt) B.quad(q0, q1, [q1[0], q1[1] - skirt, q1[2]], [q0[0], q0[1] - skirt, q0[2]], [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)], C.curb, F_PLAIN);
     }
   }
@@ -620,7 +622,7 @@ for (const r of W.roads) {
     const pc = pc0.pts, cx = pc0.cx, cz = pc0.cz;
     const B = chunkB(cx, cz);
     if (r.t === 'footway') { strip(B, pc, r.h, 0.03, C.path, F_TEX, 1, null, 0.5); continue; }
-    if (r.sw > 0) { strip(B, pc, r.h + r.sw, 0.06, C.walk, F_TEX, 1, null, 0.9); strip(B, pc, r.h + 0.25, 0.12, C.curb, F_PLAIN); }
+    if (r.sw > 0) { strip(B, pc, r.h + r.sw, 0.03, C.walk, F_TEX, 1, null, 0.9); strip(B, pc, r.h + 0.25, 0.1, C.curb, F_PLAIN); }
     const pv = pc0.pv;
     strip(B, pc, r.h, pv ? 0.165 : 0.18, pv ? hex('#8f8c84') : r.dirt ? C.dirt : (r.t === 'secondary' ? C.asphalt : r.real ? hex('#5a5b62') : C.asphalt2), pv ? F_PAVE : F_TEX, 1, null, r.sw > 0 ? 0 : 0.9, pc0.ends);
   }
