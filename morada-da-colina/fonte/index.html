@@ -450,7 +450,7 @@ const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_AN
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
 let VOL = (() => { try { const v = parseFloat(localStorage.getItem('mdc_vol')); return isNaN(v) ? 1 : Math.max(0, Math.min(1, v)); } catch (e) { return 1; } })();   // volume geral do jogo (0..1), na engrenagem
 const volGain = () => VOL * VOL;   // curva que soa mais natural no controle deslizante
-const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [], WIRES = [], NOGRASS = [];   // NOGRASS: áreas sem tufos de grama (areia, brita, bloquete)   // WIRES: vãos dos fios de poste (as maritacas pousam neles)   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
+const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [], WIRES = [], NOGRASS = [], MUROS = [];   // MUROS: topo dos muros das casas (corujas pousam à noite)   // NOGRASS: áreas sem tufos de grama (areia, brita, bloquete)   // WIRES: vãos dos fios de poste (as maritacas pousam neles)   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
 let DAMA_MESA = null;   // mesa de dama da praça (Parque Colina): frame, assentos
 // placar de recordes em dois postes, de frente para a quadra/campo (f = 1: virado para +b, -1: para -b). cats: 'c' cestas seguidas, 'g' gols seguidos
 function placaAdd(S, u, b, f, cats, yb) { const W = 4.6, a = S.ang + (f > 0 ? 0 : Math.PI), [x, z] = S.world(u, b), ax = [Math.cos(a), Math.sin(a)];
@@ -1291,6 +1291,8 @@ for (const h of W.houses) {
       for (let u = u0 + 0.12; u < u1 - 0.05; u += 0.22) box(B, T0, u - 0.025, u + 0.025, yb, yt, mv - 0.025, mv + 0.025, gcol, gcol);
       for (const u of [u0, u1]) box(B, T0, u - 0.18, u + 0.18, y0, yt + 0.12, mv - 0.18, mv + 0.18, mcol, mcol);
     } else box(B, T0, u0, u1, Math.min(lo, ha) - 0.6, Math.max(ha, hb) + mh, mv - 0.12, mv + 0.12, hex('#e2ddd2'), mcol);
+    if (!(real && (hf & 2)) && mh >= 1.5 && u1 - u0 > 2) { const um = (u0 + u1) / 2, c = P(T0, um, 0, mv), sw = P(T0, um, 0, mv + sg * 1.3), ax = T0.ax;   // topo do muro (coruja) e calçada em frente (rato)
+      MUROS.push({ x: c[0], z: c[2], y: Math.max(ha, hb) + mh, face: Math.atan2(sw[2] - c[2], sw[0] - c[0]), sx: sw[0], sz: sw[2], ax: ax[0], az: ax[2] }); }
     maskRect(T0, u0, u1, mv - 0.15, mv + 0.15);
   };
   const condo = (hf & 32) !== 0;
@@ -4470,7 +4472,7 @@ function corujaParts(o) {
   const mound = vxPart('bx_coruja_toca', (b, put) => { for (let x = -9; x <= 9; x++) for (let z = -9; z <= 9; z++) { const r = Math.hypot(x, z); if (r > 9) continue; const h = r < 3.2 ? -1 : Math.max(0, Math.round(2.2 - Math.abs(r - 5) * 0.7));
       if (r < 3.2) put(x, 0, z, hex('#1d140d')); else for (let y = 0; y <= h; y++) put(x, y, z, hex(hn3(x, y, z) < 0.4 ? '#8d6b49' : '#a57f57')); } });
   const bob = o.bob || 0;
-  return [...(o.toca ? [[mound, bxM(vxI, [0, -1, -8])]] : []), [body, bxM(vxI, [0, bob, 0])], [head, bxM(vRy(o.look || 0), [0, 12.4 + bob * 1.2, 0])], [wing(1), bxM(vxI, [3.4, 10.6 + bob, -0.5])], [wing(-1), bxM(vxI, [-3.4, 10.6 + bob, -0.5])]];
+  return [...(o.toca ? [[mound, bxM(vxI, [0, -1, -8])]] : []), [body, bxM(vxI, [0, bob, 0])], [head, bxM(vRy(o.look || 0), [0, 12.4 + bob * 1.2, 0])], [wing(1), bxM(vRz(-(o.flap || 0)), [3.4, 10.6 + bob, -0.5])], [wing(-1), bxM(vRz(o.flap || 0), [-3.4, 10.6 + bob, -0.5])]];
 }
 function morcegoParts(o) {
   const body = vxPart('bx_morcego_b', (b, put) => { vxEll(put, 0, 0, 0, 1.6, 1.6, 3, hex('#3b2e26'));
@@ -4498,7 +4500,7 @@ const BICHOS = { pombo: { s: 0.02, nome: 'pombo' }, pardal: { s: PASS.pardal.s, 
   coruja: { s: 0.016, nome: 'coruja-buraqueira' }, morcego: { s: 0.012, nome: 'morcego' }, sarue: { s: 0.02, nome: 'saruê' } };
 function bichoMesh(B, k, x, y, z, a, o) {
   o = o || {}; const s = (o.sc || 1) * BICHOS[k].s;
-  let parts = k === 'maritaca' ? maritacaParts(o) : k === 'pombo' ? pomboParts(o) : k === 'coruja' ? corujaParts(o) : k === 'morcego' ? morcegoParts(o) : k === 'sarue' ? sarueParts(o) : passaroParts(k, o);
+  let parts = k === 'rato' ? ratParts(o) : k === 'maritaca' ? maritacaParts(o) : k === 'pombo' ? pomboParts(o) : k === 'coruja' ? corujaParts(o) : k === 'morcego' ? morcegoParts(o) : k === 'sarue' ? sarueParts(o) : passaroParts(k, o);
   if (o.pitch) { const root = { R: vRx(o.pitch), t: [0, 0, 0] }; parts = parts.map(([r, M]) => [r, vX(root, M.t, M.R)]); }   // corpo inteiro inclinado (saruê subindo na árvore)
   bichoDraw(B, x, y, z, a, s, parts);
 }
@@ -4642,7 +4644,7 @@ function bichosPop(B, dt) {
   const canFlee = !inLob && !pl.onBus && !pl.busAnim;
   for (const p of (BX.tocas || [])) if (Math.abs(p[0] - pl.x) < 70 && Math.abs(p[1] - pl.z) < 70) bxToca(B, p[0], p[1]);
   for (const e of BX.ents) {
-    const day = e.k === 'sarue' ? night : e.k === 'coruja' ? true : !night;   // passarinhos dormem à noite; saruê só aparece de noite
+    const HR = SK.h != null ? SK.h : 12, day = e.k === 'sarue' ? night : e.k === 'coruja' ? !OWL_HUNT_ON(HR) : BIRD_DAY(HR);   // passarinhos param antes do pôr do sol; corujas à noite saem para caçar; saruê só de noite
     const s0 = e.spots[e.st.s] || e.spots[0], dd = Math.hypot(s0[0] - pl.x, s0[1] - pl.z);
     if (dd > 140) continue;
     let near = 1e9, cx = 0, cz = 0, cn = 0, flying = false;
@@ -4663,6 +4665,7 @@ function bichosPop(B, dt) {
     for (let i = 0; i < b.n; i++) { const ph = t * (1.2 + i * 0.17) + b.ph + i * 2.1, an = ph + Math.sin(ph * 2.3) * 0.5, R = b.R * (1 + 0.25 * Math.sin(ph * 1.7));
       bichoMesh(B, 'morcego', b.x + Math.cos(an) * R, b.y + Math.sin(ph * 2.9) * 0.5 + i * 0.3, b.z + Math.sin(an) * R, an + Math.PI / 2, { flap: Math.sin(t * 16 + i * 3) * 0.9 }); } }
   maritFrame(B, t, SK.h != null ? SK.h : 12);
+  owlHunt(B, t, SK.h != null ? SK.h : 12); ratsFrame(B, t, SK.h != null ? SK.h : 12);
   bichosSnd(dt, t, night);
 }
 // ---- sons dos bichos (vêm do lugar onde o bicho está) ----
@@ -4687,7 +4690,8 @@ function bichosSnd(dt, t, night) {
     else if (e.k === 'coruja') { BIRDS.buraqueira(now, o); e.nx = now + 10 + Math.random() * 15; }
     else if (e.k === 'sarue') { e.nx = now + 30; }
   }
-  if (SK.h > 5.6 && SK.h < 19.7 && rain < 0.4) maritSnd(now, at);
+  if (BIRD_DAY(SK.h) && rain < 0.4) maritSnd(now, at);
+  for (const O of OWLN) { const d = Math.hypot(O.x - pl.x, O.z - pl.z); if (d > 40) continue; O.e.nxN = O.e.nxN || now + 3; if (O.dive && !O.e.dv) { O.e.dv = 1; BIRDS.buraqueiraAlarme(now, at(O.x, O.z, 0.8, 40, O.y)); } if (!O.dive) O.e.dv = 0; if (now > O.e.nxN && !O.fly) { BIRDS.buraqueira(now, at(O.x, O.z, 0.6, 40, O.y)); O.e.nxN = now + 9 + Math.random() * 10; } }
   if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 15) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35, 15, b.y)); b.nx = now + 2 + Math.random() * 5; }
 }
 // ---- maritacas (periquitão): bandos que vão de árvore em árvore e pousam nos fios dos postes.
@@ -4750,7 +4754,7 @@ function maritAt(F, m, t) {   // posição de uma maritaca do bando no tempo t (
 }
 function maritFrame(B, t, hr) {
   if (!MARIT.length) { if (MARIT.init) return; MARIT.init = true; maritInit(); }
-  if (!(hr > 5.6 && hr < 19.7)) return;   // ativas do amanhecer até o comecinho da noite (passam gritando no fim da tarde, indo dormir)
+  if (!BIRD_DAY(hr)) return;   // ativas de dia, recolhem um pouco antes do pôr do sol (passam gritando no fim da tarde, indo dormir)
   const pl = player;
   for (const F of MARIT) {
     let cx = 0, cz = 0, fly = 0, near = 1e9;
@@ -4835,6 +4839,63 @@ function grassFrame() {   // chamado antes de desenhar: refaz quando o jogador a
   return GR.n ? { vbo: GR.vbo, n: GR.n } : null;
 }
 window.__grass = { set: v => { GRASS_LV = Math.max(0, Math.min(2, +v || 0)); lsSet('mdc_grass', GRASS_LV); GR.cx = 1e9; }, GR, lv: () => GRASS_LV };
+// ================= noite: ratos e corujas-buraqueiras caçando =================
+// As corujas passam o dia nas tocas do morro do terreno baldio. Das 18h36 às 5h24 elas saem: voam até o muro de uma casa,
+// ficam vigiando a calçada, um rato aparece correndo, a coruja mergulha, pega o rato e volta voando para a toca com ele.
+// Tudo calculado pelo relógio do servidor (todo mundo vê a mesma caçada). Alguns ratos também andam pelas calçadas à noite.
+const OWL_HUNT_ON = h => h >= 18.6 || h < 5.4;
+const BIRD_DAY = h => h > 6.2 && h < 17.4;   // passarinhos e maritacas: param um pouco antes do pôr do sol (18h)
+function ratParts(o) {
+  const body = vxPart('rato_b', (b, put) => { vxEll(put, 0, 2.2, 0, 1.8, 1.7, 3.2, (x, y, z) => hex(y < 1.3 ? '#8b8178' : hn3(x, y, z) < 0.4 ? '#5c5149' : '#6c6157'));
+    vxEll(put, 0, 2.2, 3.6, 1.3, 1.3, 1.6, hex('#6c6157')); put(0, 2, 5, hex('#d9a0a0')); for (const s of [-1, 1]) { put(s, 3, 4, hex('#101010')); put(s, 4, 3, hex('#d9a0a0')); put(s * 2, 4, 3, hex('#d9a0a0')); } });
+  const tail = vxPart('rato_t', (b, put) => { for (let i = 0; i < 9; i++) put(Math.round(Math.sin(i * 0.6) * 0.8), Math.max(0, 1.5 - i * 0.25), -i, hex('#c99a92')); });
+  const leg = vxPart('rato_l', b => b(0, 0, -1, 0, 0, 0, hex('#c99a92')));
+  const w = o.walk || 0, s = k => Math.sin(w + k) * 0.7;
+  return [[body, bxM(vxI, [0, 0, 0])], [tail, bxM(vRy(Math.sin(w * 0.7) * 0.3), [0, 1.6, -3])], [leg, bxM(vRx(s(0)), [1.2, 1, 2])], [leg, bxM(vRx(s(Math.PI)), [-1.2, 1, 2])], [leg, bxM(vRx(s(Math.PI)), [1.2, 1, -2])], [leg, bxM(vRx(s(0)), [-1.2, 1, -2])]];
+}
+BICHOS.rato = { s: 0.011, nome: 'rato' };
+const OWLN = [];   // corujas caçando agora (para o som)
+window.__owln = OWLN; window.__muros = MUROS;
+function owlHunt(B, t, h) {
+  OWLN.length = 0;
+  if (!OWL_HUNT_ON(h) || !MUROS.length) return;
+  const owls = BX.ents.filter(e => e.k === 'coruja');
+  owls.forEach((e, oi) => {
+    const toca = e.spots[0], TY = floorAt(toca[0], toca[1]);
+    if (!e.muros) e.muros = MUROS.filter(m => Math.hypot(m.x - toca[0], m.z - toca[1]) < 260).sort(() => 0).filter((m, i) => (i + oi) % 3 === 0).slice(0, 30);
+    const M = e.muros; if (!M.length) return;
+    const P = 110, ph = oi * 37.3, k = Math.floor((t + ph) / P), loc = (t + ph) - k * P, hs = Math.sin(k * 91.7 + oi * 13.1) * 43758.5, m = M[Math.floor((hs - Math.floor(hs)) * M.length)];
+    const d = Math.hypot(m.x - toca[0], m.z - toca[1]), fd = Math.max(5, Math.min(22, d / 10));
+    const T1 = fd, T2 = 62, T3 = T2 + 2.2, T4 = T3 + fd + 1;   // chega no muro, mergulha, pega, chega na toca
+    const ratA = { x: m.sx + m.ax * 7, z: m.sz + m.az * 7 }, ratB = { x: m.sx + m.ax * 0.4, z: m.sz + m.az * 0.4 }, RY = floorAt(m.sx, m.sz);
+    const fly = (ax, ay, az, bx, by, bz, q, hgt) => { const e2 = q * q * (3 - 2 * q); return { x: ax + (bx - ax) * e2, y: ay + (by - ay) * e2 + Math.sin(q * Math.PI) * hgt, z: az + (bz - az) * e2, a: Math.atan2(bz - az, bx - ax) }; };
+    let O = null, rat = null, carry = false;
+    if (loc < T1) { const q = loc / T1; O = fly(toca[0], TY, toca[1], m.x, m.y, m.z, q, 6 + d * 0.04); O.st = { flap: Math.sin(t * 16) * 1.2 }; }
+    else if (loc < T2) { O = { x: m.x, y: m.y, z: m.z, a: m.face, st: { look: Math.sin(t * 0.6 + oi) * 1.3, bob: (loc % 5) < 0.5 ? 1 : 0 } };
+      if (loc > 44) { const q = Math.min(1, (loc - 44) / 12); rat = { x: ratA.x + (ratB.x - ratA.x) * q, z: ratA.z + (ratB.z - ratA.z) * q, a: Math.atan2(ratB.z - ratA.z, ratB.x - ratA.x), st: { walk: q < 1 ? t * 30 : 0 } };
+        O.st.look = Math.max(-1.5, Math.min(1.5, Math.atan2(rat.z - m.z, rat.x - m.x) - m.face)); } }
+    else if (loc < T3) { const q = (loc - T2) / (T3 - T2), e2 = q * q; O = { x: m.x + (ratB.x - m.x) * e2, y: m.y + (RY + 0.05 - m.y) * Math.min(1, q * 1.3), z: m.z + (ratB.z - m.z) * e2, a: Math.atan2(ratB.z - m.z, ratB.x - m.x), st: { flap: q < 0.7 ? 0.3 : Math.sin(t * 20) * 1.3, up: 0.4 } };
+      rat = { x: ratB.x, z: ratB.z, a: Math.atan2(ratB.z - ratA.z, ratB.x - ratA.x), st: { walk: 0 } }; if (q > 0.85) { carry = true; rat = null; } }
+    else if (loc < T4) { const q = (loc - T3) / (T4 - T3); O = fly(ratB.x, RY + 0.05, ratB.z, toca[0], TY, toca[1], q, 5 + d * 0.04); O.st = { flap: Math.sin(t * 16) * 1.2 }; carry = q < 0.97; }
+    // depois de T4: está dentro/na toca comendo (não aparece, a coruja do dia fica escondida à noite)
+    if (O) { if (Math.hypot(O.x - player.x, O.z - player.z) < 90) { bichoMesh(B, 'coruja', O.x, O.y, O.z, O.a, O.st);
+        if (carry) bichoMesh(B, 'rato', O.x, O.y - 0.1, O.z, O.a + 1.2, { walk: t * 8 }); }
+      OWLN.push({ x: O.x, z: O.z, y: O.y, fly: !!(O.st && O.st.flap), dive: loc >= T2 && loc < T3, e }); }
+    if (rat && Math.hypot(rat.x - player.x, rat.z - player.z) < 60) bichoMesh(B, 'rato', rat.x, floorAt(rat.x, rat.z), rat.z, rat.a, rat.st);
+  });
+}
+// ratos soltos pelas calçadas à noite (correm um pouco, param, cheiram, correm de novo)
+function ratsFrame(B, t, h) {
+  if (!(h >= 18.8 || h < 5.2) || !MUROS.length) return;
+  for (let i = 0; i < MUROS.length; i += 7) {
+    const m = MUROS[i]; if (Math.abs(m.sx - player.x) > 50 || Math.abs(m.sz - player.z) > 50) continue;
+    const ph = i * 7.13, T = (t + ph) % 24, seg = Math.floor((t + ph) / 24), dir = seg % 2 ? 1 : -1, L = 9;
+    let q, walk = 0; if (T < 3) { q = T / 3; walk = t * 30; } else if (T < 8) q = 1; else if (T < 11) { q = 1 + (T - 8) / 3; walk = t * 30; } else q = 2;
+    if (T > 16) continue;   // some no bueiro / no mato
+    const s = (q - 1) * L * 0.5 * dir, x = m.sx + m.ax * s - m.az * 0.3, z = m.sz + m.az * s + m.ax * 0.3;
+    bichoMesh(B, 'rato', x, floorAt(x, z), z, Math.atan2(m.az * dir, m.ax * dir) + (walk ? 0 : Math.sin(t * 2 + i) * 0.4), { walk });
+  }
+}
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000);
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
@@ -8967,7 +9028,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206183152";
+  const BUILD = "v20261206184746";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
