@@ -4218,16 +4218,16 @@ function bichosSnd(dt, t, night) {
   if (!AMB.ac || !AMB.on || !AMB.bus) return; BX.tk -= dt; if (BX.tk > 0) return; BX.tk = 0.25;
   const now = AMB.ac.currentTime, pl = player, SK = window.__sky || {}, rain = (window.__wx && window.__wx.rain) || 0;
   // som que vem do bicho: some de vez depois do alcance R e vai ficando mais fraco com a distância (forte de perto, bem baixinho na borda)
-  const at = (x, z, vol, R) => { const d = Math.hypot(x - pl.x, z - pl.z); R = R || 40; const g = ambAt(d, ambPanOf(x, z), 1); g.gain.value = vol * 1.6 * Math.pow(Math.max(0, 1 - d / R), 1.8); return g; };
+  const at = (x, z, vol, R, y) => { const d = Math.hypot(x - pl.x, z - pl.z); R = R || 40; const g = ambAt(d, ambPanOf(x, z, y !== undefined ? y : floorAt(x, z) + 0.5), 1); g.gain.value = vol * 1.6 * Math.pow(Math.max(0, 1 - d / R), 1.8); return g; };
   const RANGE = { pombo: 28, pardal: 26, canario: 30, bemtevi: 48, coruja: 35, sarue: 22 };
   for (const e of BX.ents) {
     const RR = RANGE[e.k] || 30;
     if (!e.day || e.dist > RR) { e.sndF = 0; continue; }
-    if (e.sndF) { e.sndF = 0; { const o = at(e.cx, e.cz, 0.7, RR); if (e.k === 'sarue') BIRDS.sarue(now, o); else { BIRDS.asas(now, o, e.k === 'pombo' ? 1 : e.k === 'coruja' ? 0.6 : 0.4, e.n); if (e.k === 'coruja') BIRDS.buraqueiraAlarme(now + 0.1, o); if (e.k === 'bemtevi') BIRDS.bemtevi(now + 0.3, o, 1); } } continue; }
+    if (e.sndF) { e.sndF = 0; { const o = at(e.cx, e.cz, 0.7, RR, e.perch ? (e.spots[e.st.s] || e.spots[0])[2] : undefined); if (e.k === 'sarue') BIRDS.sarue(now, o); else { BIRDS.asas(now, o, e.k === 'pombo' ? 1 : e.k === 'coruja' ? 0.6 : 0.4, e.n); if (e.k === 'coruja') BIRDS.buraqueiraAlarme(now + 0.1, o); if (e.k === 'bemtevi') BIRDS.bemtevi(now + 0.3, o, 1); } } continue; }
     if (e.fly || rain > 0.4) continue;
     e.nx = e.nx || now + Math.random() * 8;
     if (now < e.nx) continue;
-    const o = at(e.cx, e.cz, 0.55, RR);
+    const o = at(e.cx, e.cz, 0.55, RR, e.perch ? (e.spots[e.st.s] || e.spots[0])[2] : undefined);
     if (e.k === 'pombo') { BIRDS.pombo(now, o); e.nx = now + 6 + Math.random() * 10; }
     else if (e.k === 'pardal') { BIRDS.pardal(now, o); e.nx = now + 3 + Math.random() * 6; }
     else if (e.k === 'canario') { BIRDS.canario(now, o); e.nx = now + 6 + Math.random() * 10; }
@@ -4236,7 +4236,7 @@ function bichosSnd(dt, t, night) {
     else if (e.k === 'sarue') { e.nx = now + 30; }
   }
   if (SK.h > 5.6 && SK.h < 19.7 && rain < 0.4) maritSnd(now, at);
-  if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 15) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35, 15)); b.nx = now + 2 + Math.random() * 5; }
+  if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 15) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35, 15, b.y)); b.nx = now + 2 + Math.random() * 5; }
 }
 // ---- maritacas (periquitão): bandos que vão de árvore em árvore e pousam nos fios dos postes.
 // O caminho de cada bando segue o relógio do servidor (um lugar a cada ~1 min), então todo mundo vê o mesmo bando no mesmo lugar.
@@ -7133,7 +7133,7 @@ function ambInit() {
   const wave = ac.createPeriodicWave(re, im);
   for (let k = 0; k < 4; k++) {
     const out = ac.createGain(); out.gain.value = 0; const air = ac.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = 8000;
-    const pan = ac.createStereoPanner ? ac.createStereoPanner() : null, snd = ac.createGain(); snd.gain.value = 0.2;
+    const pan = ambPanner(ac), snd = ac.createGain(); snd.gain.value = 0.2;
     out.connect(air); if (pan) { air.connect(pan); pan.connect(AMB.bus); } else air.connect(AMB.bus); air.connect(snd); snd.connect(AMB.rev);
     const osc = ac.createOscillator(); osc.setPeriodicWave(wave); const eLP = ac.createBiquadFilter(); eLP.type = 'lowpass'; eLP.Q.value = 3; const eG = ac.createGain(); eG.gain.value = 0.5; osc.connect(eLP); eLP.connect(eG); eG.connect(out);
     const ns = ac.createBufferSource(); ns.buffer = AMB.noise; ns.loop = true; const nBP = ac.createBiquadFilter(); nBP.type = 'bandpass'; nBP.Q.value = 1.2; const am = ac.createGain(); am.gain.value = 0;
@@ -7145,7 +7145,7 @@ function ambInit() {
   { // ônibus: motor diesel grave (6 cilindros), batida de válvula e pneu largo
     const re2 = new Float32Array(25), im2 = new Float32Array(25); [1, 0.9, 0.75, 0.6, 0.7, 0.45, 0.35, 0.5, 0.25, 0.2, 0.3, 0.15, 0.12, 0.18, 0.08, 0.06, 0.1, 0.05, 0.04, 0.06, 0.03, 0.02, 0.03, 0.02].forEach((a, i) => im2[i + 1] = a);
     const out = ac.createGain(); out.gain.value = 0; const air = ac.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = 6000;
-    const pan = ac.createStereoPanner ? ac.createStereoPanner() : null, snd = ac.createGain(); snd.gain.value = 0.25;
+    const pan = ambPanner(ac), snd = ac.createGain(); snd.gain.value = 0.25;
     out.connect(air); if (pan) { air.connect(pan); pan.connect(AMB.bus); } else air.connect(AMB.bus); air.connect(snd); snd.connect(AMB.rev);
     const osc = ac.createOscillator(); osc.setPeriodicWave(ac.createPeriodicWave(re2, im2)); const eLP = ac.createBiquadFilter(); eLP.type = 'lowpass'; eLP.Q.value = 2; const eG = ac.createGain(); eG.gain.value = 0.6; osc.connect(eLP); eLP.connect(eG); eG.connect(out);
     const ns = ac.createBufferSource(); ns.buffer = AMB.noise; ns.loop = true; const nBP = ac.createBiquadFilter(); nBP.type = 'bandpass'; nBP.Q.value = 1.6; const am = ac.createGain(); am.gain.value = 0;
@@ -7162,14 +7162,38 @@ document.addEventListener('visibilitychange', () => { if (!AMB.ac) return; if (d
 function ambSet(on) { AMB.on = !!on; lsSet('mdc_amb', on ? 1 : 0); if (AMB.m) AMB.m.gain.setTargetAtTime(on ? volGain() : 0, AMB.ac.currentTime, 0.1); }
 function volSet(v) { VOL = Math.max(0, Math.min(1, v)); lsSet('mdc_vol', VOL); if (AMB.m) AMB.m.gain.setTargetAtTime(AMB.on ? volGain() : 0, AMB.ac.currentTime, 0.05); }
 // saída de um som num lugar do mundo (distância → volume, abafado, mais eco; lado → esquerda/direita)
+// ---- som 3D: cada som sai de um ponto do mundo (HRTF: dá para saber se vem da esquerda, da direita, da frente ou de trás) ----
+const LIS = { x: 0, y: 0, z: 0 };
+function ambPanner(ac) {
+  const p = ac.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1; p.rolloffFactor = 0;   // a distância já é tratada no volume e no filtro
+  p.coneInnerAngle = 360; p.coneOuterAngle = 360; return p;
+}
+function panSet(p, x, y, z, now) {
+  if (p.positionX) { if (now !== undefined) { p.positionX.setTargetAtTime(x, now, 0.03); p.positionY.setTargetAtTime(y, now, 0.03); p.positionZ.setTargetAtTime(z, now, 0.03); } else { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } }
+  else p.setPosition(x, y, z);
+}
+function ambListener(now) {   // o "ouvido" fica no jogador (altura da cabeça), virado para onde a câmera olha
+  const ac = AMB.ac, L = ac.listener, fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+  LIS.x = player.x; LIS.z = player.z; LIS.y = floorAt(player.x, player.z) + 1.6;
+  if (L.positionX) { L.positionX.setTargetAtTime(LIS.x, now, 0.02); L.positionY.setTargetAtTime(LIS.y, now, 0.02); L.positionZ.setTargetAtTime(LIS.z, now, 0.02);
+    L.forwardX.setTargetAtTime(fx, now, 0.02); L.forwardY.setTargetAtTime(0, now, 0.02); L.forwardZ.setTargetAtTime(fz, now, 0.02); L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+  else { L.setPosition(LIS.x, LIS.y, LIS.z); L.setOrientation(fx, 0, fz, 0, 1, 0); }
+}
+// pan: número (-1 esquerda .. 1 direita, para sons sem lugar certo) ou ponto do mundo {x, z, y?} (ambPanOf)
 function ambAt(dist, pan, vol) {
   const ac = AMB.ac, g = ac.createGain(), lp = ac.createBiquadFilter(), s = ac.createGain();
   g.gain.value = vol * 14 / (14 + dist); lp.type = 'lowpass'; lp.frequency.value = Math.max(900, 16000 / (1 + dist / 35)); s.gain.value = Math.min(0.9, 0.15 + dist / 120);
-  g.connect(lp); let o = lp; if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); lp.connect(p); o = p; }
-  o.connect(AMB.bus); lp.connect(s); s.connect(AMB.rev); return g;
+  g.connect(lp);
+  let px, py, pz;
+  if (pan && typeof pan === 'object') { px = pan.x; pz = pan.z; py = pan.y !== undefined ? pan.y : LIS.y; }
+  else {   // sem lugar: um ponto na direção indicada (esquerda/direita), às vezes atrás
+    const sd = Math.max(-1, Math.min(1, pan || 0)), back = Math.random() < 0.35 ? -1 : 1, fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = -fz, rz = fx, d = Math.max(3, dist), fw = Math.sqrt(Math.max(0, 1 - sd * sd)) * back;
+    px = LIS.x + (rx * sd + fx * fw) * d; pz = LIS.z + (rz * sd + fz * fw) * d; py = LIS.y + 1; }
+  const p = ambPanner(ac); panSet(p, px, py, pz); lp.connect(p); p.connect(AMB.bus);
+  lp.connect(s); s.connect(AMB.rev); return g;
 }
 function ambRand(dmin, dmax, vol) { return ambAt(dmin + Math.random() * (dmax - dmin), Math.random() * 1.8 - 0.9, vol); }
-function ambPanOf(x, z) { const dx = x - player.x, dz = z - player.z, d = Math.hypot(dx, dz) || 1; return (dx * Math.cos(cam.yaw) - dz * Math.sin(cam.yaw)) / d; }
+function ambPanOf(x, z, y) { return { x, z, y }; }
 // tom com contorno de frequência (pássaros, grilos, sino)
 function tone(t, dur, fs, vol, out, o) {
   o = o || {}; const ac = AMB.ac, osc = ac.createOscillator(), g = ac.createGain(); osc.type = o.type || 'sine';
@@ -7343,7 +7367,7 @@ function ambCars(now, dt) {
     V.tBP.frequency.setTargetAtTime((WX.wet > 0.3 ? 2600 : 900) * dop, now, 0.1); V.tG.gain.setTargetAtTime(Math.min(0.9, Math.pow(v / 10, 1.5)) * (WX.wet > 0.3 ? 0.8 : 0.5), now, 0.08);
     V.out.gain.setTargetAtTime(0.5 * 6 / (6 + o.d * o.d / 8), now, 0.1);
     V.air.frequency.setTargetAtTime(Math.max(700, 14000 / (1 + o.d / 12)), now, 0.1);
-    if (V.pan) V.pan.pan.setTargetAtTime(Math.max(-0.95, Math.min(0.95, ambPanOf(c.x, c.z) * Math.min(1, o.d / 4))), now, 0.05);
+    panSet(V.pan, c.x, floorAt(c.x, c.z) + 0.6, c.z, now);
   }
 }
 // ---- ônibus: ronco do diesel (marchas longas), pneu, mais abafado quando o jogador está dentro ----
@@ -7359,14 +7383,14 @@ function ambBus(now, dt) {
   V.eLP.frequency.setTargetAtTime(f * (4 + 6 * load), now, 0.06); V.nBP.frequency.setTargetAtTime(f * 9, now, 0.06);
   V.eG.gain.setTargetAtTime(0.55 + 0.35 * load, now, 0.08); V.am.gain.setTargetAtTime(0.2 + 0.25 * load, now, 0.08);
   V.tBP.frequency.setTargetAtTime(WX.wet > 0.3 ? 1800 : 450, now, 0.1); V.tG.gain.setTargetAtTime(Math.min(0.8, Math.pow(v / 9, 1.4)) * (WX.wet > 0.3 ? 0.9 : 0.6), now, 0.1);
-  if (inside) { V.out.gain.setTargetAtTime(0.32, now, 0.2); V.air.frequency.setTargetAtTime(900, now, 0.2); if (V.pan) V.pan.pan.setTargetAtTime(0, now, 0.1); }
+  if (inside) { V.out.gain.setTargetAtTime(0.32, now, 0.2); V.air.frequency.setTargetAtTime(900, now, 0.2); panSet(V.pan, LIS.x, LIS.y - 0.5, LIS.z, now); }
   else { V.out.gain.setTargetAtTime(0.9 * 10 / (10 + d * d / 10), now, 0.1); V.air.frequency.setTargetAtTime(Math.max(600, 12000 / (1 + d / 14)), now, 0.1);
-    if (V.pan) V.pan.pan.setTargetAtTime(Math.max(-0.95, Math.min(0.95, ambPanOf(Tr.pos[0], Tr.pos[1]) * Math.min(1, d / 5))), now, 0.05); }
+    panSet(V.pan, Tr.pos[0], floorAt(Tr.pos[0], Tr.pos[1]) + 1.2, Tr.pos[1], now); }
 }
 function busHiss(x, z, kind) {   // 'freio': psssh do freio a ar; 'porta': chiado da porta pneumática
   const ac = AMB.ac; if (!ac || !AMB.noise || !AMB.on) return;
   const now = ac.currentTime, d = player.onBus ? 2 : Math.hypot(x - player.x, z - player.z); if (d > 70) return;
-  const out = ambAt(d, player.onBus ? 0 : ambPanOf(x, z), kind === 'freio' ? 0.9 : 0.6), s = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain(), L = kind === 'freio' ? 0.9 : 0.55;
+  const out = ambAt(d, player.onBus ? 0 : ambPanOf(x, z, floorAt(x, z) + 1), kind === 'freio' ? 0.9 : 0.6), s = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain(), L = kind === 'freio' ? 0.9 : 0.55;
   s.buffer = AMB.noise; hp.type = 'highpass'; hp.frequency.value = kind === 'freio' ? 2500 : 3500;
   g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.5, now + 0.03); g.gain.exponentialRampToValueAtTime(0.18, now + L * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, now + L);
   s.connect(hp); hp.connect(g); g.connect(out); s.start(now, Math.random()); s.stop(now + L + 0.05);
@@ -7374,6 +7398,7 @@ function busHiss(x, z, kind) {   // 'freio': psssh do freio a ar; 'porta': chiad
 function ambFrame(dt, S) {
   const ac = AMB.ac; if (!ac || ac.state !== 'running' || ac.length) return;   // (ac.length: contexto offline dos testes)
   const now = ac.currentTime, lobby = document.getElementById('lobby').style.display !== 'none';
+  ambListener(now);
   AMB.bus.gain.setTargetAtTime(lobby ? 0 : 1, now, 0.3);
   if (lobby || !AMB.on) return;
   const r = WX.rain, inside = floorAt(player.x, player.z) > surfAt(player.x, player.z) + 0.08;
