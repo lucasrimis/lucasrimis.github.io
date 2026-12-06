@@ -1900,14 +1900,23 @@ for (const a of W.areas) if (a.t === 'island') {
       for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = p0[0] + (p1[0] - p0[0]) * t, z = p0[1] + (p1[1] - p0[1]) * t, Tb = frame(x, groundAt(x, z), z, ang), l = L / n / 2 - 0.03;
         box(B, Tb, -l, l, -0.1, 0.22, -0.13, 0.13, k % 3 ? WHT : WHT2, WHT2); } }
     // caminhos de brita (sinuosos) com bordinha branca dos dois lados
-    const path = (pts, w) => {
+    const path = (pts, w, fromPlaza) => {
       for (let i = 0; i < pts.length - 1; i++) { const [u0, v0] = pts[i], [u1, v1] = pts[i + 1], du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv) || 1, nu = -dv / l * w / 2, nv = du / l * w / 2;
         flat(u0 - nu, v0 - nv, u1 - nu, v1 - nv, u1 + nu, v1 + nv, u0 + nu, v0 + nv, 0.05, i % 2 ? GRV : GRV2);
+        if (fromPlaza && i === 0) continue;   // o primeiro pedaço entra no largo: sem bordinha (fica a abertura no anel)
         for (const s of [-1, 1]) { const p = gw((u0 + u1) / 2 + s * nu * 1.08, (v0 + v1) / 2 + s * nv * 1.08), Tb = frame(p[0], p[1], p[2], Math.atan2(P(T, u1, 0, v1)[2] - P(T, u0, 0, v0)[2], P(T, u1, 0, v1)[0] - P(T, u0, 0, v0)[0]));
           box(B, Tb, -l / 2 - 0.04, l / 2 + 0.04, -0.05, 0.14, -0.08, 0.08, WHT, WHT2); } } };
-    const wiggle = (ang, amp, ph) => { const out = []; for (let s = 2.6; s < 30; s += 0.9) { const off = Math.sin(s * 0.32 + ph) * amp, u = Math.cos(ang) * s - Math.sin(ang) * off, v = Math.sin(ang) * s + Math.cos(ang) * off; if (!inIsl(u, v)) { out.push([u, v]); break; } out.push([u, v]); } return out; };
-    for (let k = 0; k < 14; k++) { const a0 = k / 14 * Math.PI * 2, a1 = (k + 1) / 14 * Math.PI * 2; flat(0, 0, Math.cos(a0) * 2.7, Math.sin(a0) * 2.7, Math.cos(a1) * 2.7, Math.sin(a1) * 2.7, Math.cos(a1) * 0.01, Math.sin(a1) * 0.01, 0.05, k % 2 ? GRV : GRV2); }   // largo de brita do banco
-    for (const [ang, amp, ph] of [[-Math.PI / 2, 1.4, 0.3], [0.15, 1.1, 1.7], [Math.PI - 0.2, 1.2, 2.9], [1.5, 0.7, 0.8]]) path(wiggle(ang, amp, ph), 1.5);
+    // largo de brita do banco (raio RP) com anel de pedrinhas brancas, aberto onde cada caminho chega; os caminhos saem retos do largo e depois serpenteiam
+    const RP = 2.8, PW = 1.5, PATHS = [[-Math.PI / 2, 1.4, 1], [0.15, 1.1, -1], [Math.PI - 0.2, 1.2, 1], [1.5, 0.7, -1]];
+    const wiggle = (ang, amp, sg) => { const out = []; for (let s = RP - 0.35; s < 30; s += 0.9) { const t = Math.max(0, s - RP), off = sg * amp * Math.sin(t * 0.3) * sstep(0, 3, t), u = Math.cos(ang) * s - Math.sin(ang) * off, v = Math.sin(ang) * s + Math.cos(ang) * off;
+      out.push([u, v]); if (!inIsl(u, v)) break; } return out; };
+    for (let k = 0; k < 20; k++) { const a0 = k / 20 * Math.PI * 2, a1 = (k + 1) / 20 * Math.PI * 2; flat(0, 0, Math.cos(a0) * RP, Math.sin(a0) * RP, Math.cos(a1) * RP, Math.sin(a1) * RP, Math.cos(a1) * 0.01, Math.sin(a1) * 0.01, 0.05, k % 2 ? GRV : GRV2); }
+    { const gap = (PW / 2 + 0.22) / RP, n = 40;   // anel de pedra branca em volta do largo, com as aberturas dos caminhos
+      for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, am = (a0 + a1) / 2;
+        if (PATHS.some(([ang]) => { let d = Math.abs(am - ang) % (Math.PI * 2); d = Math.min(d, Math.PI * 2 - d); return d < gap; })) continue;
+        const r = RP + 0.08, p = gw(Math.cos(am) * r, Math.sin(am) * r), q0 = P(T, Math.cos(a0) * r, 0, Math.sin(a0) * r), q1 = P(T, Math.cos(a1) * r, 0, Math.sin(a1) * r), Tb = frame(p[0], p[1], p[2], Math.atan2(q1[2] - q0[2], q1[0] - q0[0])), l = Math.hypot(q1[0] - q0[0], q1[2] - q0[2]) / 2 + 0.02;
+        box(B, Tb, -l, l, -0.05, 0.14, -0.08, 0.08, WHT, WHT2); } }
+    for (const [ang, amp, sg] of PATHS) path(wiggle(ang, amp, sg), PW, true);
     // caixa de areia retangular (muretinha branca) com o balanço colorido
     const sandRect = (cu, cv, w, d, ang) => { const Ts = { o: P(T, cu, 0, cv), ax: [T.ax[0] * Math.cos(ang) + T.az[0] * Math.sin(ang), 0, T.ax[2] * Math.cos(ang) + T.az[2] * Math.sin(ang)], ay: [0, 1, 0], az: [T.az[0] * Math.cos(ang) - T.ax[0] * Math.sin(ang), 0, T.az[2] * Math.cos(ang) - T.ax[2] * Math.sin(ang)] };
       Ts.o[1] = groundAt(Ts.o[0], Ts.o[2]); box(B, Ts, -w / 2, w / 2, -0.2, 0.12, -d / 2, d / 2, SAND, SAND2);
