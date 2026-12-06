@@ -5641,7 +5641,7 @@ const FOTO_AEDB_TIME = 'fotos/aedb-time.jpg', FOTO_AEDB_TURMA = 'fotos/aedb-turm
 const PHOTOS = [
   { pos: [47.7, 56.15], src: FOTO_MOLECADA, caption: 'Neste local aconteceu o último pique‑esconde da molecada.' },   // calçada da R. João Manoel M. Guedes Maneco, em frente à grade verde
   { pos: [-208.2, 515.2], src: FOTO_MORRO, caption: '' },   // no alto do morro, ao lado da fita entre as árvores
-  { pos: [-15.74, 121.89], src: FOTO_PRACA, caption: '' },   // praça redonda do alto do bairro, ao lado da fita do banco
+  { pos: [-17.18, 131.03], src: FOTO_PRACA, caption: '' },   // praça redonda do alto do bairro, junto da gangorra (caixa de areia redonda)
   { pos: SOB9_FOTOS && SOB9_FOTOS[0], src: FOTO_SOBRADO, caption: '' },   // terreno do sobrado da Layca, junto ao muro perto das fitas
   { pos: SOB9_FOTOS && SOB9_FOTOS[1], src: FOTO_CARRO, caption: '' },   // calçada da frente do mesmo sobrado
   { pos: SOB9_FOTOS && SOB9_FOTOS[2], src: FOTO_PAOQ, back: 'verso-paodequeijo.jpg.jpg', caption: '' },   // porta-retrato de dois lados: dá para girar   // dentro do terreno, no jardim da frente perto das fitas
@@ -5663,7 +5663,7 @@ const PHOTOS = [
 ].filter(o => o.pos).map(o => Object.assign(o, { near: false, px: null }));
 // pistas do álbum para cada foto ainda escondida
 { const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
-    'praca.jpg': 'na pracinha redonda do alto do bairro, perto do banco', 'sobrado-layca.jpg': 'no terreno do sobrado da Layca, perto das fitas', 'carro.jpg': 'na calçada da frente da casa da Layca',
+    'praca.jpg': 'na pracinha redonda do alto do bairro, junto da gangorra', 'sobrado-layca.jpg': 'no terreno do sobrado da Layca, perto das fitas', 'carro.jpg': 'na calçada da frente da casa da Layca',
     'pao-de-queijo.jpg': 'no jardim da frente do sobrado da Layca (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa 116, à direita do portão',
     'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'atrás da casa 116, no quintal', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
     'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão',
@@ -8627,7 +8627,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206123121";
+  const BUILD = "v20261206123548";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
