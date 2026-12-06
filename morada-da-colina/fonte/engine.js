@@ -2692,7 +2692,7 @@ for (const lm of (W.landmarks || [])) {
   // blue water bowl
   { const Bw = yawChild(T, 0.05, 0, d / 2 + 0.55, 0); box(B, Bw, -0.13, 0.13, 0, 0.1, -0.13, 0.13, hex('#2f6fd6'), hex('#2559b0')); box(B, Bw, -0.09, 0.09, 0.1, 0.105, -0.09, 0.09, hex('#5aa8e6'), hex('#5aa8e6'), F_WATER); }
   // bicicleta do Portela: desenhada a cada quadro (some quando ele sai para a volta no bairro)
-  { const K = yawChild(T, 0.85, 0, d / 2 + 1.05, Math.PI / 2 + 0.12), p = P(K, 0, 0, 0);
+  { const K = yawChild(T, 2.75, 0, d / 2 + 0.2, 1.45), p = P(K, 0, 0, 0);   // encostada no canto da guarita, longe da porta
     PORTELA_PARK = { x: p[0], z: p[2], y: p[1], a: angOf(K) };   // y = piso da guarita (não o chão em volta)
     maskRect(K, -0.9, 0.9, -0.2, 0.2); PROPS.push({ k: 'bike', x: p[0], z: p[2], a: angOf(K) }); }
   // the two trees framing the booth (tall one on the left, mangueira on the right)
@@ -2700,7 +2700,7 @@ for (const lm of (W.landmarks || [])) {
   // Portela, standing by the door
   const np = P(T, 1.55, 0, d / 2 + 0.95);
   NPCS.push({ name: 'Portela', x: np[0], z: np[2], y: y0 + 0.02, base: lm.front + 0.9, look: 0, t: 0, home: { x: np[0], z: np[2], y: y0 + 0.02, base: lm.front + 0.9 } });
-  { const dp0 = P(T, 0.8, 0, d / 2 + 0.25); window.__gdoor = { x: dp0[0], z: dp0[2] }; }
+  { const dp0 = P(T, 0.8, 0, d / 2 + 0.25); window.__gdoor = { x: dp0[0], z: dp0[2], nx: T.az[0], nz: T.az[2], ux: T.ax[0], uz: T.ax[2] }; }
   { const dp = P(T, 0.8, 0, d / 2 + 0.25), dout = P(T, 0.8, 0, d / 2 + 0.55), din = P(T, 0.8, 0, d / 2 - 0.7); GUARITA_TV = { T, wf, door: { x: dp[0], z: dp[2] }, dout: { x: dout[0], z: dout[2] }, din: { x: din[0], z: din[2] }, base: lm.front, open: 0 }; }
   maskCircle(np[0], np[2], 0.35);
   POIS.push({ n: 'Portela', x: np[0], z: np[2], y: 2.5, npc: true });
@@ -8298,12 +8298,15 @@ function frame_() {
       portelaUpdate(n);
       const poi = POIS.find(p => p.n === 'Portela'), px_ = n.hidden ? 1e6 : n.x; if (poi && (poi.x !== px_ || poi.z !== n.z)) { poi.x = px_; poi.z = n.z; poi.gy = undefined; }   // dentro da guarita: sem o nome flutuando
       if (!n.riding && PORTELA_PARK) buildProp(dynB, 'bike', PORTELA_PARK.x, PORTELA_PARK.z, PORTELA_PARK.a, { y: PORTELA_PARK.y });
-      { const G = GUARITA_TV; if (G && Math.hypot(player.x - G.door.x, player.z - G.door.z) < 90) {   // porta de enrolar: sobe quando o Portela entra/sai
-          const T = G.T, z = G.wf + 0.01, top = 2.3, bot = 0.25 + (top - 0.25 - 0.18) * (G.open || 0), q = (u0, u1, y0, y1, c, dz) => dynB.quad(P(T, u0, y0, z + (dz || 0)), P(T, u1, y0, z + (dz || 0)), P(T, u1, y1, z + (dz || 0)), P(T, u0, y1, z + (dz || 0)), N(T, 0, 0, 1), c, F_PLAIN);
-          if (bot > 0.26) { q(0.3, 1.3, 0.25, bot, hex('#1e1b17')); q(0.35, 1.25, 0.25, Math.min(bot, 0.9), hex('#3a2f22'), 0.002); q(0.42, 0.62, 0.95, Math.min(bot, 1.35), hex('#4a3d2a'), 0.003); }   // vão escuro com um pouco da luz de dentro
-          q(0.3, 1.3, bot, top, hex('#6c7d95'), 0.001);
-          for (let y = bot + 0.1; y < top - 0.05; y += 0.14) q(0.3, 1.3, y, y + 0.04, hex('#58687f'), 0.002);
-          q(0.3, 1.3, bot, bot + 0.05, hex('#3c4657'), 0.003); } }   // barra de baixo da porta
+      { const G = GUARITA_TV; if (G && Math.hypot(player.x - G.door.x, player.z - G.door.z) < 90) {   // porta de abrir (dobradiça do lado da janela), abre para fora
+          const T = G.T, z = G.wf + 0.01, o = G.open || 0, q = (u0, u1, y0, y1, c, dz) => dynB.quad(P(T, u0, y0, z + (dz || 0)), P(T, u1, y0, z + (dz || 0)), P(T, u1, y1, z + (dz || 0)), P(T, u0, y1, z + (dz || 0)), N(T, 0, 0, 1), c, F_PLAIN);
+          if (o > 0.01) { q(0.3, 1.3, 0.25, 2.3, hex('#1e1b17')); q(0.38, 1.22, 0.25, 0.95, hex('#3a2f22'), 0.002); q(0.45, 0.7, 1.0, 1.55, hex('#4a3d2a'), 0.003); }   // vão escuro com um pouco da luz de dentro
+          const an = o * 1.75, ca = Math.cos(an), sa = Math.sin(an), ax = [T.ax[0] * ca + T.az[0] * sa, 0, T.ax[2] * ca + T.az[2] * sa], az = [-T.ax[0] * sa + T.az[0] * ca, 0, -T.ax[2] * sa + T.az[2] * ca];
+          const D = { o: P(T, 0.3, 0.25, z + 0.03), ax, ay: [0, 1, 0], az }, ST = hex('#6c7d95'), ST2 = hex('#5a6a80'), DK = hex('#3c4657');
+          box(dynB, D, 0.02, 1.0, 0, 2.05, -0.03, 0.03, ST, ST2);                                       // folha da porta
+          for (const [y0, y1] of [[0.15, 0.95], [1.1, 1.9]]) for (const sd of [-1, 1]) box(dynB, D, 0.12, 0.9, y0, y1, sd * 0.03 - 0.006, sd * 0.03 + 0.006, ST2, ST2);   // almofadas (dos dois lados)
+          for (const sd of [-1, 1]) { box(dynB, D, 0.82, 0.88, 0.95, 1.0, sd * 0.04 - 0.012, sd * 0.04 + 0.012, hex('#c9ccd1'), hex('#c9ccd1')); box(dynB, D, 0.84, 0.86, 0.85, 0.92, sd * 0.035 - 0.008, sd * 0.035 + 0.008, DK, DK); }   // maçaneta e fechadura
+          for (const y of [0.25, 1.8]) box(dynB, D, -0.01, 0.04, y, y + 0.12, -0.04, 0.04, DK, DK); } }   // dobradiças
       { const h = window.__sky ? window.__sky.h : 12, G = GUARITA_TV;   // 22h–23h30: luz da TV piscando pela janela
         if (G && h >= 22.1 && h < 23.5 && Math.hypot(player.x - G.door.x, player.z - G.door.z) < 45) {
           const sc = Math.floor(t / 2.7), cut = Math.floor(t * 3.1), r1 = Math.sin(sc * 12.9898) * 43758.5, r2 = Math.sin(cut * 78.233 + sc) * 12345.6, a = r1 - Math.floor(r1), b = r2 - Math.floor(r2);
