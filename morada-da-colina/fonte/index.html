@@ -4446,12 +4446,13 @@ function maritFrame(B, t, hr) {
     F.cx = cx / F.n; F.cz = cz / F.n; F.fly = fly; F.dist = near;
   }
 }
-function maritSnd(now, at) {   // gritaria do bando (gravação real; sem o arquivo fica em silêncio)
+function maritSnd(now, at) {   // gritaria do bando (gravação real; sem o arquivo fica em silêncio). Maritaca é barulhenta: ouve-se de longe
   if (!AMB.marBuf) return;
-  for (const F of MARIT) { if (F.dist > (F.fly ? 140 : 70)) continue; F.nx = F.nx || now + Math.random() * 3; if (now < F.nx) continue;
-    const buf = AMB.marBuf, k = F.fly ? 2 + Math.floor(Math.random() * 3) : 1;
-    for (let i = 0; i < k; i++) { const d = 0.6 + Math.random() * 1.2, off = Math.random() * Math.max(0, buf.duration - d); recPlay(buf, now + i * 0.25 + Math.random() * 0.2, at(F.cx, F.cz, F.fly ? 0.8 : 0.5), off, d, 0.9); }
-    F.nx = now + (F.fly ? 1.2 + Math.random() * 1.5 : 6 + Math.random() * 10); }
+  for (const F of MARIT) { if (F.dist > (F.fly ? 180 : 110)) continue; F.nx = F.nx || now + Math.random() * 1.5; if (now < F.nx) continue;
+    const buf = AMB.marBuf, k = F.fly ? 2 + Math.floor(Math.random() * 3) : 1 + (Math.random() < 0.5 ? 1 : 0);
+    AMB.marN = (AMB.marN || 0) + 1;
+    for (let i = 0; i < k; i++) { const d = 0.7 + Math.random() * 1.3, off = Math.random() * Math.max(0, buf.duration - d); recPlay(buf, now + i * 0.22 + Math.random() * 0.2, at(F.cx, F.cz, F.fly ? 1.8 : 1.15), off, d, 1); }
+    F.nx = now + (F.fly ? 0.6 + Math.random() * 0.7 : 2.5 + Math.random() * 3.5); }
 }
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000);
 // ---- emotes rápidos: acenar, rir, dançar ----
@@ -8351,7 +8352,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261205235706";
+  const BUILD = "v20261206001652";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
