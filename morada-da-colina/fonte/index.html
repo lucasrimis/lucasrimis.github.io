@@ -2970,7 +2970,6 @@ for (const lm of (W.landmarks || [])) {
 
   // ---- ground surfaces ----
   const hsh = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
-  drape(52, lm.L - 5.2, 5.6, lm.W - 5.6, 0.05, hex('#c4bfb4'), F_TEX);                       // church yard (concrete)
   drape(8.5, 49.5, 27.4, FE - 0.6, 0.06, (u, v) => { const r = hsh(Math.floor(u / 4), Math.floor(v / 4)); return r < 0.18 ? hex('#a59a63') : r < 0.5 ? hex('#6da047') : hex('#78a84d'); }, F_TEX); // worn football pitch
   drape(7, 30.5, 7, 26, 0.06, SANDC, F_TEX);                                         // beach volleyball sand
   drape(30.5, 50.5, 7, 26, 0.06, (u, v) => hsh(Math.floor(u / 3), Math.floor(v / 3)) < 0.3 ? SAND2 : SANDC, F_TEX); // playground sand
@@ -3245,44 +3244,118 @@ for (const lm of (W.landmarks || [])) {
       NPCS.push({ name: '', style: 'note', x: pp[0], z: pp[2], y: base, base: 0, look: 0, t: 0, r: 2.6, says: ['Você não acreditaria que essa obra saiu de uma criança que pesava 20 quilos.'] }); }
     lab('Banheiro', (U0 + U1) / 2, (V0 + V1) / 2, 4);
   }
-  // ---- church (igreja) ----
+  // ---- igreja (Paróquia Santa Teresinha do Menino Jesus), como nas fotos da rua ----
+  // lote: u 52..79,5 (u maior = rua lateral), v 5,6..58,2 (v maior = rua da frente, ao lado do campo; v menor = Av. Antenor O'Reilly).
+  // Muro baixo bege com grade preta em cima, curvo nas duas esquinas; gramado com caminhos de bloquete; cruz preta grande na esquina da frente;
+  // bloco de dois andares na frente (faixa de vidro em cima, entrada com colunas), torre redonda (caixa d'água) ao lado,
+  // nave comprida com a parede da rua lateral em curva, beiral de metal curvo, óculo redondo e janelões; casinha de telha perto da avenida.
   {
-    const u0 = 55.5, u1 = 77.5, v0 = 12, v1 = 41;
-    const corner = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => gA(u, v));
-    const base = Math.max(...corner) + 0.15, low = Math.min(...corner) - 0.5;
+    const LU0 = 52, LU1 = 79.5, LV0 = 5.6, LV1 = 58.2, RC = 5;
+    const corner = [[56, 14], [78, 14], [78, 56], [56, 56]].map(([u, v]) => gA(u, v));
+    const base = Math.max(...corner) + 0.12, low = Math.min(...corner) - 0.6;
     const Tc = { o: [WP(0, 0)[0], base, WP(0, 0)[2]], ax: T0.ax, ay: T0.ay, az: T0.az };
-    const WALLC = hex('#d8c59c'), TRIM = hex('#efe6d2'), ROOFC = hex('#cfd3d6'), RW = hex('#7a3fa8');
-    box(B, Tc, u0 - 0.3, u1 + 0.3, low - base, 0.3, v0 - 0.3, v1 + 0.3, hex('#a59f92'), hex('#a59f92'));
-    box(B, Tc, u0, u1, 0.3, 7.5, v0, v1, WALLC, WALLC);
-    box(B, Tc, u0 - 0.1, u1 + 0.1, 7.3, 7.6, v0 - 0.1, v1 + 0.1, TRIM, TRIM);
-    // fan-shaped roof: wide at the back, narrowing to the front (towards the pitch)
     const R = (u, y, v) => P(Tc, u, y, v);
-    const rf0 = R(u0 - 0.6, 7.6, v0 + 4), rf1 = R(u0 - 0.6, 7.6, v1 - 4), rb0 = R(u1 + 0.6, 7.6, v0 - 0.6), rb1 = R(u1 + 0.6, 7.6, v1 + 0.6), ridgeF = R(u0 + 1, 10.4, (v0 + v1) / 2), ridgeB = R(u1 - 2, 11.2, (v0 + v1) / 2);
-    B.tri(rf0, rb0, ridgeB, faceN(rf0, rb0, ridgeB, true), ROOFC, F_TEX); B.tri(rf0, ridgeB, ridgeF, faceN(rf0, ridgeB, ridgeF, true), ROOFC, F_TEX);
-    B.tri(rf1, ridgeF, ridgeB, faceN(rf1, ridgeF, ridgeB, true), jit(ROOFC, () => 0.3, 0.05), F_TEX); B.tri(rf1, ridgeB, rb1, faceN(rf1, ridgeB, rb1, true), jit(ROOFC, () => 0.3, 0.05), F_TEX);
-    B.tri(rf0, ridgeF, rf1, faceN(rf0, ridgeF, rf1, true), hex('#bfc4c8'), F_TEX); B.tri(rb0, rb1, ridgeB, faceN(rb0, rb1, ridgeB, true), hex('#bfc4c8'), F_TEX);
-    B.quad(rf0, rb0, R(u1 + 0.6, 7.6, v0 + 4), R(u0 - 0.6, 7.6, v0 + 4), UP, ROOFC, F_TEX);
-    // facade towards the pitch: round purple rose window, doors, cross
-    const fu = u0 - 0.04;
-    const Tf = { o: P(Tc, fu, 0, (v0 + v1) / 2), ax: [-T0.ax[0], 0, -T0.ax[2]], ay: [0, 1, 0], az: [T0.az[0], 0, T0.az[2]] };
-    const Fq = (a0, a1, y0, y1, col) => B.quad(P(Tc, fu, y0, a0), P(Tc, fu, y0, a1), P(Tc, fu, y1, a1), P(Tc, fu, y1, a0), N(T0, -1, 0, 0), col, F_PLAIN);
-    const vc = (v0 + v1) / 2;
-    for (let k = 0; k < 16; k++) { const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2, r = 1.7, cy = 5.2; B.tri(P(Tc, fu - 0.02, cy, vc), P(Tc, fu - 0.02, cy + Math.sin(a0) * r, vc + Math.cos(a0) * r), P(Tc, fu - 0.02, cy + Math.sin(a1) * r, vc + Math.cos(a1) * r), N(T0, -1, 0, 0), k % 2 ? RW : hex('#9a5cc8'), F_PLAIN); }
-    for (let k = 0; k < 16; k++) { const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2, r = 1.9, r2 = 1.7, cy = 5.2; B.quad(P(Tc, fu - 0.01, cy + Math.sin(a0) * r2, vc + Math.cos(a0) * r2), P(Tc, fu - 0.01, cy + Math.sin(a0) * r, vc + Math.cos(a0) * r), P(Tc, fu - 0.01, cy + Math.sin(a1) * r, vc + Math.cos(a1) * r), P(Tc, fu - 0.01, cy + Math.sin(a1) * r2, vc + Math.cos(a1) * r2), N(T0, -1, 0, 0), TRIM, F_PLAIN); }
-    Fq(vc - 1.4, vc + 1.4, 0.3, 3.2, hex('#6b4128')); Fq(vc - 0.04, vc + 0.04, 0.3, 3.2, hex('#3e2516'));
-    Fq(vc - 1.7, vc + 1.7, 3.2, 3.45, TRIM);
-    for (const vv of [v0 + 2.5, v1 - 2.5]) Fq(vv - 0.5, vv + 0.5, 1.4, 4.2, hex('#7f5aa6'));
-    box(B, Tc, u0 + 0.6, u0 + 0.8, 10.3, 12.4, vc - 0.1, vc + 0.1, TRIM, TRIM); box(B, Tc, u0 + 0.6, u0 + 0.8, 11.4, 11.6, vc - 0.7, vc + 0.7, TRIM, TRIM); // cross
-    // side windows (stained glass) on both long walls
-    for (let u = u0 + 3; u < u1 - 1; u += 3.2) for (const [vv, sg] of [[v0, -1], [v1, 1]]) B.quad(P(Tc, u - 0.45, 2.2, vv + sg * 0.04), P(Tc, u + 0.45, 2.2, vv + sg * 0.04), P(Tc, u + 0.45, 5.6, vv + sg * 0.04), P(Tc, u - 0.45, 5.6, vv + sg * 0.04), N(T0, 0, 0, sg), u % 2 < 1 ? hex('#5a7fb0') : hex('#8a68b0'), F_PLAIN);
-    // cylindrical tower (as in the street photo)
-    { const tu = u0 + 2.2, tv = v1 + 1.2, r = 2.0, n = 14, h = 9.5; for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2; const p0 = P(Tc, tu + Math.cos(a0) * r, 0.3, tv + Math.sin(a0) * r), p1 = P(Tc, tu + Math.cos(a1) * r, 0.3, tv + Math.sin(a1) * r); const q0 = [p0[0], base + h, p0[2]], q1 = [p1[0], base + h, p1[2]]; B.quad([p0[0], low, p0[2]], [p1[0], low, p1[2]], q1, q0, N(T0, Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)), WALLC, F_PLAIN); const c = P(Tc, tu, h + 1.3, tv); B.tri(q0, q1, c, faceN(q0, q1, c, true), ROOFC, F_TEX); }
-      maskCircle(...(() => { const p = P(Tc, tu, 0, tv); return [p[0], p[2], r]; })()); }
-    // low annex with AC units (back, towards the houses)
-    box(B, Tc, u0 + 5, u1, low - base, 4.2, v1, v1 + 5, WALLC, WALLC); box(B, Tc, u0 + 5, u1, 4.2, 4.45, v1, v1 + 5, TRIM, TRIM);
-    for (let u = u0 + 6.5; u < u1 - 1; u += 3) { B.quad(P(Tc, u - 0.8, 1.4, v1 + 5.04), P(Tc, u + 0.8, 1.4, v1 + 5.04), P(Tc, u + 0.8, 2.5, v1 + 5.04), P(Tc, u - 0.8, 2.5, v1 + 5.04), N(T0, 0, 0, 1), hex('#3f7a5c'), F_PLAIN); }
-    for (const u of [u0 + 8, u0 + 14]) box(B, Tc, u - 0.45, u + 0.45, 2.8, 3.4, v1 + 5, v1 + 5.35, hex('#e8e8e8'), hex('#d0d0d0'));
-    maskRect(Tc, u0 - 0.3, u1 + 0.3, v0 - 0.3, v1 + 5.2);
+    const BEI = hex('#dccbaa'), BEI2 = hex('#cdbb98'), TRIM = hex('#eadfc8'), GLASS = hex('#2f6b63'), GLASS2 = hex('#3d8277'), FRAME = hex('#2b3133'), MET = hex('#9aa3a8'), MET2 = hex('#7f888d'), BLK = hex('#1c1d1f'), GRASS = hex('#5fa043'), GRASS2 = hex('#6aab4b'), PAV = hex('#9d9a94'), PAV2 = hex('#8e8b85');
+    // chão: gramado e caminhos de bloquete
+    drape(LU0, LU1, LV0, LV1, 0.05, (u, v) => hsh(Math.floor(u / 3), Math.floor(v / 3)) < 0.5 ? GRASS : GRASS2, F_TEX);
+    drape(62.5, 67.5, 55, LV1, 0.07, PAV, F_TEX, 1.2);            // da porta da frente até o portão
+    drape(LU0 + 0.5, 61, 45.5, 48, 0.07, PAV2, F_TEX, 1.2);       // calçadinha em volta da torre
+    drape(72, LU1, 16, 22, 0.07, PAV, F_TEX, 1.2);                // entrada de carro pelo portão da rua lateral
+    drape(62, 72, 9, 16, 0.07, PAV2, F_TEX, 1.2);                 // pátio da casinha
+    // ---- muro + grade (segue o chão), com os pilares dos portões ----
+    const path = [];   // contorno do muro: frente -> esquina curva -> lateral -> esquina curva -> avenida
+    path.push([LU0, LV1]); for (let k = 0; k <= 8; k++) { const a = Math.PI / 2 - k / 8 * Math.PI / 2; path.push([LU1 - RC + Math.cos(a) * RC, LV1 - RC + Math.sin(a) * RC]); }
+    for (let k = 0; k <= 8; k++) { const a = -k / 8 * Math.PI / 2; path.push([LU1 - RC + Math.cos(a) * RC, LV0 + RC + Math.sin(a) * RC]); } path.push([LU0, LV0]);
+    const gates = [{ c: [65, LV1], w: 4.2 }, { c: [LU1, 19], w: 4.4 }];   // portão da frente (com o ST) e o da entrada de carro
+    const inGate = (u, v) => gates.find(g => Math.hypot(u - g.c[0], v - g.c[1]) < g.w / 2);
+    const BARS = [];
+    for (let i = 0; i < path.length - 1; i++) {
+      const [a0, b0] = path[i], [a1, b1] = path[i + 1], len = Math.hypot(a1 - a0, b1 - b0), n = Math.max(1, Math.round(len / 0.6));
+      for (let k = 0; k < n; k++) {
+        const s0 = k / n, s1 = (k + 1) / n, ua = a0 + (a1 - a0) * s0, va = b0 + (b1 - b0) * s0, ub = a0 + (a1 - a0) * s1, vb = b0 + (b1 - b0) * s1, um = (ua + ub) / 2, vm = (va + vb) / 2;
+        if (inGate(um, vm)) continue;
+        const Ts = at(um, vm, Math.atan2(vb - va, ub - ua)), l = len / n / 2 + 0.01;
+        box(B, Ts, -l, l, -0.9, 1.15, -0.11, 0.11, BEI, BEI2); box(B, Ts, -l - 0.005, l + 0.005, 1.15, 1.2, -0.13, 0.13, TRIM, TRIM);   // muro e capa
+        BARS.push([Ts, l]); maskRect(Ts, -l, l, -0.15, 0.15);
+      }
+    }
+    for (const [Ts, l] of BARS) {   // grade preta: barras finas e dois corrimãos (montantes mais grossos de vez em quando)
+      box(B, Ts, -l, l, 2.28, 2.34, -0.025, 0.025, BLK, BLK); box(B, Ts, -l, l, 1.38, 1.43, -0.025, 0.025, BLK, BLK);
+      for (let x = -l + 0.075; x < l; x += 0.15) box(B, Ts, x - 0.012, x + 0.012, 1.2, 2.42, -0.012, 0.012, BLK, BLK);
+    }
+    for (const [Ts, l] of BARS.filter((_, i) => i % 4 === 0)) box(B, Ts, -l - 0.04, -l + 0.04, 1.2, 2.5, -0.04, 0.04, BLK, BLK);
+    for (const g of gates) {   // pilares bege e portão preto de barras com arabescos; o da frente tem o medalhão "ST"
+      const front = g.c[1] === LV1, ang = front ? 0 : Math.PI / 2, Tg = at(g.c[0], g.c[1], ang), h = g.w / 2;
+      for (const s of [-1, 1]) { box(B, Tg, s * h - 0.25, s * h + 0.25, -0.35, 2.55, -0.25, 0.25, BEI, BEI2); box(B, Tg, s * h - 0.29, s * h + 0.29, 2.55, 2.65, -0.29, 0.29, TRIM, TRIM); maskRect(Tg, s * h - 0.25, s * h + 0.25, -0.25, 0.25); }
+      box(B, Tg, -h + 0.25, h - 0.25, 0.05, 0.12, -0.03, 0.03, BLK, BLK); box(B, Tg, -h + 0.25, h - 0.25, 1.95, 2.02, -0.03, 0.03, BLK, BLK); box(B, Tg, -h + 0.25, h - 0.25, 1.0, 1.05, -0.03, 0.03, BLK, BLK);
+      for (let x = -h + 0.35; x < h - 0.25; x += 0.13) box(B, Tg, x - 0.012, x + 0.012, 0.05, 2.0, -0.012, 0.012, BLK, BLK);
+      for (let k = 0; k < 14; k++) { const a0 = Math.PI * k / 14, a1 = Math.PI * (k + 1) / 14, r = h - 0.3; beam(B, P(Tg, Math.cos(a0) * r, 2.0 + Math.sin(a0) * 0.45, 0), P(Tg, Math.cos(a1) * r, 2.0 + Math.sin(a1) * 0.45, 0), 0.02, BLK); }   // arco de arabesco
+      if (front) { for (let k = 0; k < 16; k++) { const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2; beam(B, P(Tg, Math.cos(a0) * 0.42, 1.25 + Math.sin(a0) * 0.42, 0.03), P(Tg, Math.cos(a1) * 0.42, 1.25 + Math.sin(a1) * 0.42, 0.03), 0.025, BLK); }
+        for (const [x0, y0, x1, y1] of [[-0.2, 1.45, 0.05, 1.45], [-0.2, 1.45, -0.2, 1.25], [-0.2, 1.25, 0.05, 1.25], [0.05, 1.25, 0.05, 1.05], [0.05, 1.05, -0.2, 1.05], [0.1, 1.45, 0.3, 1.45], [0.2, 1.45, 0.2, 1.05]]) beam(B, P(Tg, x0, y0, 0.03), P(Tg, x1, y1, 0.03), 0.02, BLK); }   // "ST"
+    }
+    // ---- cruz preta grande no gramado, perto da esquina da frente ----
+    { const Tx = at(73.5, 51.5, 0.6); box(B, Tx, -0.11, 0.11, 0, 5.6, -0.11, 0.11, BLK, BLK); box(B, Tx, -0.11, 0.11, 3.85, 4.07, -0.95, 0.95, BLK, BLK); maskRect(Tx, -0.15, 0.15, -0.15, 0.15); }
+    // ---- base (piso) dos prédios ----
+    box(B, Tc, 55.4, 79.0, low - base, 0.12, 13.4, 55.8, hex('#b4ab9c'), hex('#a39a8b'));
+    const wallQ = (a, b, y0, y1, c, out) => { const p0 = R(a[0], y0, a[1]), p1 = R(b[0], y0, b[1]), p2 = R(b[0], y1, b[1]), p3 = R(a[0], y1, a[1]); B.quad(p0, p1, p2, p3, out || faceN(p0, p1, p2, true), c, F_PLAIN); };
+    const sideN = (a, b, cx, cv) => { const du = b[0] - a[0], dv = b[1] - a[1], l = Math.hypot(du, dv) || 1; let nu = dv / l, nv = -du / l; const mu = (a[0] + b[0]) / 2 - cx, mv = (a[1] + b[1]) / 2 - cv; if (nu * mu + nv * mv < 0) { nu = -nu; nv = -nv; } return [nu, nv]; };
+    const panel = (a, b, y0, y1, c, cx, cv, d) => { const [nu, nv] = sideN(a, b, cx, cv), e = d || 0.03; wallQ([a[0] + nu * e, a[1] + nv * e], [b[0] + nu * e, b[1] + nv * e], y0, y1, c, N(T0, nu, 0, nv)); };
+    // ---- nave: parede oeste reta, parede da rua lateral em curva (arco), teto de metal levemente inclinado ----
+    const NV0 = 14, NV1 = 44, NU0 = 61, NU1 = 73.5, BUL = 4.6, NH = 8.2;
+    const arc = []; for (let k = 0; k <= 14; k++) { const t = k / 14, v = NV1 - (NV1 - NV0) * t; arc.push([NU1 + Math.sin(t * Math.PI) * BUL, v]); }
+    const poly = [[NU0, NV0], [NU0, NV1], ...arc];   // contorno da nave
+    const cu = (NU0 + NU1) / 2, cv = (NV0 + NV1) / 2;
+    for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], [nu, nv] = sideN(a, b, cu, cv); wallQ(a, b, 0.12, NH, i % 2 ? BEI : BEI2, N(T0, nu, 0, nv)); }
+    for (let i = 1; i < arc.length - 1; i += 2) { const [nu, nv] = sideN(arc[i - 1], arc[i + 1], cu, cv), p = arc[i]; box(B, at(p[0] + nu * 0.08, p[1] + nv * 0.08, Math.atan2(nv, nu), 0), -0.12, 0.12, 0, NH - 0.1, -0.22, 0.22, BEI2, BEI2); }   // pilastras na curva
+    { const ctr = R(cu + 1.5, NH + 0.9, cv); for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], p0 = R(a[0], NH, a[1]), p1 = R(b[0], NH, b[1]); B.tri(p0, p1, ctr, faceN(p0, p1, ctr, true), i % 3 ? MET : MET2, F_TEX); } }   // teto de metal
+    for (let i = 0; i < arc.length - 1; i++) {   // beiral curvo de metal ondulado em volta da curva
+      const a = arc[i], b = arc[i + 1], [nu, nv] = sideN(a, b, cu, cv), o = 0.55;
+      const p0 = R(a[0] + nu * o, NH - 0.75, a[1] + nv * o), p1 = R(b[0] + nu * o, NH - 0.75, b[1] + nv * o), p2 = R(b[0] + nu * o, NH + 0.35, b[1] + nv * o), p3 = R(a[0] + nu * o, NH + 0.35, a[1] + nv * o);
+      B.quad(p0, p1, p2, p3, N(T0, nu, 0, nv), i % 2 ? MET : MET2, F_TEX);
+      B.quad(R(a[0], NH - 0.75, a[1]), R(b[0], NH - 0.75, b[1]), p1, p0, [0, -1, 0], hex('#5d6569'), F_PLAIN);
+      B.quad(R(a[0], NH + 0.35, a[1]), R(b[0], NH + 0.35, b[1]), p2, p3, [0, 1, 0], MET, F_PLAIN); }
+    for (let i = 2; i < arc.length - 3; i++) if (i !== 6) panel(arc[i], arc[i + 1], 0.75, 3.4, i % 2 ? GLASS : GLASS2, cu, cv, 0.04);   // janelões de vidro embaixo da curva
+    for (let i = 2; i < arc.length - 3; i++) if (i !== 6) panel(arc[i], arc[i + 1], 0.75, 0.85, FRAME, cu, cv, 0.05);
+    { const p = arc[3], q = arc[4], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], [nu, nv] = sideN(p, q, cu, cv), cy = 6.1;   // óculo redondo (vitral azul) perto da ponta da curva
+      for (let k = 0; k < 18; k++) { const a0 = k / 18 * Math.PI * 2, a1 = (k + 1) / 18 * Math.PI * 2, tu = -nv, tv = nu, r = 0.95, e = 0.06;
+        const P0 = R(m[0] + nu * e, cy, m[1] + nv * e), P1 = R(m[0] + nu * e + tu * Math.cos(a0) * r, cy + Math.sin(a0) * r, m[1] + nv * e + tv * Math.cos(a0) * r), P2 = R(m[0] + nu * e + tu * Math.cos(a1) * r, cy + Math.sin(a1) * r, m[1] + nv * e + tv * Math.cos(a1) * r);
+        B.tri(P0, P1, P2, N(T0, nu, 0, nv), k % 2 ? hex('#3b5f8a') : hex('#4c74a3'), F_PLAIN);
+        beam(B, P1, P2, 0.05, FRAME); if (k % 3 === 0) beam(B, P0, P1, 0.02, FRAME); } }
+    panel([NU0, NV0 + 3], [NU0, NV1 - 6], 2.3, 3.0, GLASS, cu, cv); panel([NU0 + 1, NV0], [NU1 - 1, NV0], 2.3, 3.0, GLASS, cu, cv);   // faixas de janela baixas (lado do campo e da avenida)
+    maskRect(Tc, NU0, NU1 + BUL, NV0, NV1);
+    // ---- bloco da frente (dois andares): térreo com faixa de vidro, entrada com colunas, andar de cima com faixa de vidro grande ----
+    { const U0 = 57, U1 = 72.5, V0 = 44, V1 = 54, H1 = 3.6, H2 = 7.2, EU0 = 61.8, EU1 = 68.2;
+      box(B, Tc, U0, U1, 0.12, H1, V0, V1 - 1.6, BEI, BEI2);                         // térreo (recuado na entrada)
+      box(B, Tc, U0, EU0, 0.12, H1, V1 - 1.6, V1, BEI, BEI2); box(B, Tc, EU1, U1, 0.12, H1, V1 - 1.6, V1, BEI, BEI2);
+      box(B, Tc, U0 + 1.5, U1, H1, H2, V0 + 1, V1 - 0.8, BEI, BEI2);                // andar de cima
+      box(B, Tc, EU0 - 0.4, EU1 + 0.4, H1 - 0.2, H2 + 0.4, V1 - 1.2, V1 + 0.3, BEI, BEI2);   // volume da frente (avança sobre a entrada)
+      for (const u of [EU0 + 0.3, EU1 - 0.3]) box(B, Tc, u - 0.22, u + 0.22, 0.12, H1 - 0.2, V1 - 0.1, V1 + 0.3, TRIM, TRIM);   // colunas
+      const fz = V1 + 0.31; const FQ = (u0, u1, y0, y1, c, z) => B.quad(R(u0, y0, z || fz), R(u1, y0, z || fz), R(u1, y1, z || fz), R(u0, y1, z || fz), N(T0, 0, 0, 1), c, F_PLAIN);
+      FQ(EU0 + 0.1, EU1 - 0.1, H1 + 0.6, H2 - 0.2, GLASS); for (let u = EU0 + 0.1; u <= EU1; u += 1.6) FQ(u - 0.04, u + 0.04, H1 + 0.6, H2 - 0.2, FRAME, fz + 0.01);   // faixa de vidro de cima
+      FQ(EU0 + 0.6, EU1 - 0.6, 0.12, 2.6, GLASS, V1 - 1.58); FQ(EU0 + 0.6, EU1 - 0.6, 2.6, 2.75, FRAME, V1 - 1.57); for (const u of [63.6, 65, 66.4]) FQ(u - 0.04, u + 0.04, 0.12, 2.6, FRAME, V1 - 1.57);   // portas de vidro
+      FQ(EU0 + 1.2, EU1 - 1.2, H1 - 0.05, H1 + 0.35, hex('#e8e2d2'), V1 + 0.32);   // placa com o nome
+      for (const [a, b] of [[U0 + 0.6, EU0 - 0.8], [EU1 + 0.8, U1 - 0.6]]) { FQ(a, b, 1.2, 2.5, GLASS, V1 + 0.01); FQ(a, b, 2.5, 2.6, FRAME, V1 + 0.02); }   // faixa de vidro do térreo
+      for (const u of [65.8, 68.4, 71]) { FQ(u - 1, u + 1, 4.3, 6.4, GLASS, V1 - 0.79); }   // janelas de cima (lado direito)
+      // telhado de fibrocimento em uma água com beiral (cobertura cinza clara)
+      const rf = (u0, u1, v0, v1, y0, y1) => { const a = R(u0, y0, v1), b = R(u1, y0, v1), c = R(u1, y1, v0), d = R(u0, y1, v0); B.quad(a, b, c, d, faceN(a, b, c, true), hex('#c2c4c0'), F_TEX); B.quad(a, b, R(u1, y0 - 0.12, v1), R(u0, y0 - 0.12, v1), N(T0, 0, 0, 1), hex('#a9aba7'), F_PLAIN); };
+      rf(U0 + 1.1, U1 + 0.5, V0 + 0.5, V1 - 0.3, H2 + 0.05, H2 + 0.9); rf(EU0 - 0.8, EU1 + 0.8, V1 - 1.6, V1 + 1.0, H2 + 0.45, H2 + 1.1); rf(U0 - 0.4, U0 + 1.6, V0 - 0.4, V1 + 0.5, H1 + 0.05, H1 + 0.35);
+      for (const u of [58.5, 60.5, 69.5]) box(B, Tc, u - 0.45, u + 0.45, H2 + 0.6, H2 + 1.25, V0 + 1.3, V0 + 1.9, hex('#ececea'), hex('#d4d4d2'));   // ar-condicionado no telhado
+      maskRect(Tc, U0, U1, V0, V1 + 0.3); }
+    // ---- torre redonda (caixa d'água) com tampa arredondada, entre o bloco e o campo ----
+    { const tu = 56.4, tv = 41.6, r = 2.2, n = 18, h = 8.4;
+      for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, p0 = R(tu + Math.cos(a0) * r, low - base, tv + Math.sin(a0) * r), p1 = R(tu + Math.cos(a1) * r, low - base, tv + Math.sin(a1) * r);
+        const q0 = R(tu + Math.cos(a0) * r, h, tv + Math.sin(a0) * r), q1 = R(tu + Math.cos(a1) * r, h, tv + Math.sin(a1) * r), am = (a0 + a1) / 2;
+        B.quad(p0, p1, q1, q0, N(T0, Math.cos(am), 0, Math.sin(am)), k % 2 ? BEI : BEI2, F_PLAIN);
+        const c0 = R(tu + Math.cos(a0) * r * 0.75, h + 0.45, tv + Math.sin(a0) * r * 0.75), c1 = R(tu + Math.cos(a1) * r * 0.75, h + 0.45, tv + Math.sin(a1) * r * 0.75), top = R(tu, h + 0.7, tv);
+        B.quad(q0, q1, c1, c0, faceN(q0, q1, c1, true), hex('#d9d6cf'), F_PLAIN); B.tri(c0, c1, top, faceN(c0, c1, top, true), hex('#e2dfd8'), F_PLAIN); }
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; beam(B, R(tu + Math.cos(a) * (r + 0.05), h - 0.1, tv + Math.sin(a) * (r + 0.05)), R(tu + Math.cos(a + 0.39) * (r + 0.05), h - 0.1, tv + Math.sin(a + 0.39) * (r + 0.05)), 0.04, TRIM); }
+      const p = R(tu, 0, tv); maskCircle(p[0], p[2], r); }
+    // ---- casinha de telha (secretaria/salão) perto da avenida ----
+    { const hu = 69, hv = 9.6, Th = at(hu, hv, 0, 0), y0 = gA(hu, hv);
+      box(B, Th, -5, 5, -0.4, 2.9, -3, 3, BEI, BEI2); hipRoof(B, Th, 10, 6, 2.9, 1.3, 0.55, hex('#b4553b'));
+      for (const [a, b, c] of [[-3.6, -2.4, hex('#7a3f2b')], [-0.8, 0.8, GLASS], [2.4, 3.6, hex('#7a3f2b')]]) box(B, Th, a, b, 0, c === GLASS ? 2.2 : 2.3, 3.0, 3.04, c, c);
+      box(B, Th, -5.1, 5.1, 2.6, 2.9, 3.0, 3.6, BEI2, BEI2); for (const u of [-4.8, 4.8]) box(B, Th, u - 0.12, u + 0.12, 0, 2.6, 3.4, 3.6, TRIM, TRIM);   // varandinha
+      maskRect(Th, -5, 5, -3, 3); }
   }
   lab('Parque Colina', 47.5, 6.9, 6); lab('Igreja', 66, 24.5, 14); lab('Campo', 29, (28.5 + lm.W - 8.6) / 2, 3); lab('Vôlei de areia', 18.75, 17, 3.5);
 }
@@ -8375,7 +8448,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206111538";
+  const BUILD = "v20261206112411";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
