@@ -643,7 +643,20 @@ function demRaw(x, z) {
   if (!DEM) return 0;
   const h = demRaw0(x, z), [u, b] = aedbLoc(x, z);   // AEDB: terreno plano, com uma rampa suave de 22 m em volta
   const du = Math.max(5.4 - u, 0, u - (b < 30 ? 186 : aedbWallU(Math.min(b, 114)))), db = Math.max(-b, 0, b - 114), d = Math.hypot(du, db);
-  return d >= 22 ? h : h + (AEDB_H - h) * (1 - sstep(0, 22, d));
+  const h1 = d >= 22 ? h : h + (AEDB_H - h) * (1 - sstep(0, 22, d));
+  return pqFlat(x, z, h1);
+}
+// quadra do Parque Colina + igreja e as ruas em volta: na vida real é tudo plano. Nivela na altura média do parque,
+// com uma rampa suave de 35 m até o terreno original
+const PQ = (W.landmarks || []).find(l => l.type === 'parque');
+let PQ_H = null;
+function pqFlat(x, z, h) {
+  if (!PQ) return h;
+  const c = Math.cos(PQ.ang), s = Math.sin(PQ.ang), dx = x - PQ.x, dz = z - PQ.z, u = dx * c + dz * s, v = -dx * s + dz * c;
+  const du = Math.max(-10 - u, 0, u - (PQ.L + 14)), dv = Math.max(-14 - v, 0, v - (PQ.W + 14)), d = Math.hypot(du, dv);
+  if (d >= 35) return h;
+  if (PQ_H === null) { let t = 0, n = 0; for (let a = 4; a < PQ.L - 4; a += 6) for (let b = 4; b < PQ.W - 4; b += 6) { t += demRaw0(PQ.x + a * c - b * s, PQ.z + a * s + b * c); n++; } PQ_H = n ? t / n : h; }
+  return h + (PQ_H - h) * (1 - sstep(0, 35, d));
 }
 function demRaw0(x, z) {
   if (!DEM) return 0;
@@ -8448,7 +8461,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206112411";
+  const BUILD = "v20261206113244";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
