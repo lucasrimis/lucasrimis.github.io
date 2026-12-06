@@ -7503,6 +7503,12 @@ function mkSteps(kind) {   // reserva sintética (macia) até as gravações car
   }));
 }
 const BTV_SEGS = [[0.0, 0.8], [1.1, 0.87], [2.27, 0.78], [3.35, 3.54], [7.19, 3.4], [10.89, 3.15]];
+const DOG_SEGS = { med: [[0.0, 0.3], [0.5, 0.32], [1.02, 0.32], [1.54, 0.47]], big: [[2.21, 0.36], [2.77, 0.68], [3.65, 0.36], [4.21, 0.36], [4.77, 0.38], [5.35, 0.36], [5.91, 0.68], [6.79, 0.88], [7.87, 0.64], [8.71, 0.68]], serie: [[9.59, 1.62]], far: [[11.41, 0.55]], rosna: [[12.16, 1.22]], fareja: [[13.58, 4.8]] };
+function dogPlay(g, t, out, rate, vol, dur) {   // toca um pedaço da gravação dos cachorros (rate: mais agudo para cachorro pequeno)
+  const S = DOG_SEGS[g], [o, d] = S[Math.floor(Math.random() * S.length)], ac = AMB.ac, src = ac.createBufferSource(), gn = ac.createGain(), L = Math.min(d, dur || d);
+  src.buffer = AMB.dogBuf; src.playbackRate.value = rate; gn.gain.setValueAtTime(vol, t); gn.gain.setValueAtTime(vol, t + L / rate - 0.05); gn.gain.linearRampToValueAtTime(0, t + L / rate);
+  src.connect(gn); gn.connect(out); src.start(t, o, L + 0.02); return L / rate;
+}
 const PARDAL_SEGS = [[0.0, 4.0], [4.3, 1.4], [6.0, 1.6], [7.9, 2.1], [10.3, 2.5], [13.1, 2.0], [15.4, 1.5], [17.2, 3.1], [20.6, 1.5], [22.4, 2.5]];
 function recLoad(url, done) {   // baixa e decodifica uma gravação; se vier algo que não é áudio (resposta velha guardada no cache), tenta de novo direto da internet
   const get = opt => fetch(url, opt).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))).then(b => new Promise((ok, no) => AMB.ac.decodeAudioData(b, ok, no)));
@@ -7585,6 +7591,7 @@ function ambInit() {
   recLoad('sons/pardal-v1.mp3', buf => { AMB.parBuf = buf; });   // pardal real: 10 trechos de piados
   recLoad('sons/bem-te-vi-v1.mp3', buf => { AMB.btvBuf = buf; });   // bem-te-vi real: 3 "bem-te-vi" + 3 sequências
   recLoad('sons/maritaca-v2.mp3', buf => { AMB.marBuf = buf; });   // maritacas: gravação real (se o arquivo existir)
+  recLoad('sons/cachorros-v1.mp3', buf => { AMB.dogBuf = buf; });   // latidos reais (pequeno/médio, grande, de longe), rosnado e farejada
   recLoad('sons/canario-da-terra-v1.mp3', buf => {   // canto real do canário-da-terra: 5 frases
     const d = buf.getChannelData(0), sr = buf.sampleRate;
     AMB.canBufs = [[0.0, 4.7], [5.1, 4.45], [9.95, 2.5], [12.85, 3.2], [16.45, 1.7]].map(([o, l]) => { const a = Math.floor(o * sr), n = Math.min(d.length - a, Math.floor((l + 0.08) * sr)), x = AMB.ac.createBuffer(1, n, sr); x.getChannelData(0).set(d.subarray(a, a + n)); return x; });
@@ -7749,6 +7756,12 @@ function ambCampo() { const c = PLACES.find(p => p.n === 'Campo de futebol'); re
 const DOG_VOZ = { yorkie: [880, 0.09, 1.6], yorkieRoupa: [940, 0.09, 1.6], beagle: [560, 0.14, 1.2], pitbull: [400, 0.15, 1.0], bull: [430, 0.15, 1.0], labrador: [340, 0.17, 0.9], golden: [360, 0.17, 0.9], pastor: [310, 0.18, 0.85] };   // altura, duração do "au", tamanho do formante
 function sndDog(t, o) {   // latido: de um cachorro do bairro (o) ou, sem ele, de algum cachorro longe
   o = o || {};
+  if (AMB.dogBuf) {   // gravação real
+    const n = o.n || 1 + Math.floor(Math.random() * 3), out = o.out || ambAt(o.d !== undefined ? o.d : 50 + Math.random() * 120, Math.random() * 1.8 - 0.9, 1.6);
+    const V = o.v, size = !V ? 'far' : V[0] > 700 ? 'p' : V[0] > 380 ? 'm' : 'g', base = size === 'p' ? 1.5 + Math.random() * 0.12 : size === 'm' ? 0.98 + Math.random() * 0.1 : size === 'g' ? 0.95 + Math.random() * 0.08 : 0.9 + Math.random() * 0.2;
+    if (size === 'm' && n >= 3 && Math.random() < 0.4) { dogPlay('serie', t, out, base, 1); return; }
+    let tt = t; for (let i = 0; i < n; i++) { const r = base * (0.97 + Math.random() * 0.06); tt += dogPlay(size === 'g' ? 'big' : size === 'far' ? 'far' : 'med', tt, out, r, size === 'p' ? 0.8 : 1) + 0.08 + Math.random() * (size === 'g' ? 0.35 : 0.2); }
+    return; }
   const ac = AMB.ac, d = o.d !== undefined ? o.d : 50 + Math.random() * 120, out = o.out || ambAt(d, Math.random() * 1.8 - 0.9, 1.4), n = o.n || 1 + Math.floor(Math.random() * 4), V = o.v || [380 + Math.random() * 250, 0.15, 1], f = V[0] * (0.95 + Math.random() * 0.1), L = V[1], fm = V[2];
   for (let i = 0; i < n; i++) {
     const tt = t + i * (L * 1.6 + 0.04 + Math.random() * 0.15), o = ac.createOscillator(), src = ac.createGain(), F1 = ac.createBiquadFilter(), F2 = ac.createBiquadFilter(), g = ac.createGain();
@@ -7775,7 +7788,9 @@ function dogsSnd(now) {
     const dist = Math.hypot(d.x - player.x, d.z - player.z); if (dist > 60) { d.nearP = false; continue; }
     const V = DOG_VOZ[d.kind || (d === BEAGLE.d ? 'beagle' : '')] || DOG_VOZ.labrador, pos = ambPanOf(d.x, d.z, floorAt(d.x, d.z) + 0.5), vol = 1.3 * Math.max(0, 1 - dist / 60);
     const close = dist < 7 && !player.onBus;
-    if (d.thump) { if (now > (d.nxW || 0)) { sndGanido(now, ambAt(dist, pos, vol), V); d.nxW = now + 2.5 + Math.random() * 2; } d.nearP = close; continue; }
+    if (d.thump) { if (now > (d.nxW || 0)) { if (AMB.dogBuf) { dogPlay('fareja', now, ambAt(dist, pos, vol * 2.2), V[0] > 700 ? 1.3 : 1, 1, 2.2); d.nxW = now + 2.6 + Math.random() * 1.5; } else { sndGanido(now, ambAt(dist, pos, vol), V); d.nxW = now + 2.5 + Math.random() * 2; } } d.nearP = close; continue; }
+    if (AMB.dogBuf && d.sniff && dist < 15 && now > (d.nxS || 0)) { dogPlay('fareja', now, ambAt(dist, pos, vol * 2), 1.1, 1, 1.6); d.nxS = now + 3 + Math.random() * 3; }   // farejando o chão
+    if (AMB.dogBuf && dist < 2.6 && !player.onBus && /pitbull|bull|pastor/.test(d.kind || '') && now > (d.nxR || 0)) { dogPlay('rosna', now, ambAt(dist, pos, vol), d.kind === 'pastor' ? 0.92 : 1, 1); d.nxR = now + 6 + Math.random() * 6; d.nxB = Math.max(d.nxB || 0, now + 1.5); }   // chegou muito perto: rosna antes de latir
     if (close && !d.nearP && now > (d.nxB || 0)) { sndDog(now + Math.random() * 0.3, { d: dist, out: ambAt(dist, pos, vol), n: 3 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 6 + Math.random() * 6; }   // chegou perto: late
     else if (close && now > (d.nxB || 0) && Math.random() < 0.3) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 1 + Math.floor(Math.random() * 2), v: V }); d.nxB = now + 4 + Math.random() * 6; }
     else if (!close && now > (d.nxB || 0) && Math.random() < 0.004) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 1 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 15 + Math.random() * 25; }   // late sozinho de vez em quando
@@ -8848,7 +8863,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261206163034";
+  const BUILD = "v20261206164229";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
