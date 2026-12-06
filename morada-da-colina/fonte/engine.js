@@ -3676,7 +3676,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && window.__net && window.__net.online) { e.preventDefault(); window.__net.openChat(); return; }
   if (!e.repeat && window.__hunt && window.__hunt.key(e.code)) { e.preventDefault(); return; }
   keys[e.code] = true;
-  if ((e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') && !e.repeat) { doEmote(['acenar', 'rir', 'dancar'][+e.code.slice(5) - 1]); return; }
+  if ((e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') && !e.repeat) { doEmote(['acenar', 'rir', 'dancar', 'salve'][+e.code.slice(5) - 1]); return; }
   if (e.code === 'KeyC') toggleCar();
   if (e.code === 'Space' && !e.repeat) { if (player.car) bikeBell(); else playerJump(); }
   if (e.code === 'KeyV') setFP(!cam.fp);
@@ -4399,7 +4399,7 @@ function grassFrame() {   // chamado antes de desenhar: refaz quando o jogador a
 window.__grass = { set: v => { GRASS_LV = Math.max(0, Math.min(2, +v || 0)); lsSet('mdc_grass', GRASS_LV); GR.cx = 1e9; }, GR, lv: () => GRASS_LV };
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000);
 // ---- emotes rápidos: acenar, rir, dançar ----
-const EMOTES = { acenar: { ic: '👋', d: 3.2 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
+const EMOTES = { acenar: { ic: '👋', d: 3.2 }, salve: { ic: '🖕 salve!', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
 function emoteOf(p) {
   if (p.bp && !p.car && !p.sit && !(p.em && EMOTES[p.em] && performance.now() - (p.emT || 0) < EMOTES[p.em].d * 1000)) return { k: 'bp_' + p.bp, t: performance.now() / 1000, f: 1, ph: p.bph };   // segurando a bola de basquete
   if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;
@@ -4415,6 +4415,7 @@ function emoteRoot(E, root) {
 function emoteArm(E, sd, sw, el) {   // devolve [sw, el, rz extra]
   if (!E) return [sw, el, 0]; const t = E.t, f = E.f, L = (a, b) => a + (b - a) * f;
   if (E.k === 'acenar') return sd < 0 ? [L(sw, 2.75), L(el, 0.35 + 0.45 * Math.sin(t * 11)), sd * 0.35 * f] : [sw, el, 0];
+  if (E.k === 'salve') return sd < 0 ? [L(sw, 1.3 + 0.06 * Math.sin(t * 7)), L(el, 1.55), sd * 0.5 * f] : [sw, el, 0];   // braço para a frente, antebraço em pé, dedo do meio levantado
   if (E.k === 'rir') return [L(sw, 0.55), L(el, 1.75), -sd * 0.1 * f];
   if (E.k === 'dancar') return [L(sw, 2.3 + 0.6 * Math.sin(t * 8 + (sd > 0 ? Math.PI : 0))), L(el, 0.9), sd * 0.4 * f];
   if (E.k === 'gol' || E.k === 'cesta2' || E.k === 'cesta3') return [L(sw, 2.85 + 0.15 * Math.sin(t * 9 + sd)), L(el, 0.25), sd * 0.3 * f];   // braços para cima comemorando
@@ -4561,6 +4562,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
+    if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) out.push([vxPart('dedo' + SKN.join('.'), b => b(-1, -1, -9, -6, -1, -1, SKN)), off(fa)]);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxDraw(B, T, out);
@@ -4661,6 +4663,7 @@ function rigVox(B, p, Pt, shX) {
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
+    if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) out.push([vxPart('dedoL' + LS.join('.'), b => b(-1, -1, -9, -6, -1, -1, LS)), off(fa)]);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxDraw(B, T, out);
@@ -6951,7 +6954,7 @@ const DICAS = [
   { k: 'mapa', when: G => G.playT > 80, used: () => document.getElementById('mini').classList.contains('big'), t: () => TOUCH ? 'Dica: toque no <b>mapinha</b> para abrir o mapa grande' : 'Dica: aperte <b>M</b> para abrir o mapa grande' },
   { k: 'conta', when: G => G.playT > 240 && tourCloud() && (() => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } })(), used: () => !tourCloud(), t: () => 'Dica: entre com o <b>Google</b> na <b>⚙</b> para suas conquistas ficarem salvas e não se perderem' },
   { k: 'album', when: () => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } }, used: () => typeof ALBUM !== 'undefined' && ALBUM.open, t: () => 'Sua memória foi para o <b>álbum 📔</b>' + (TOUCH ? ' — toque nele lá em cima' : ' — abra com <b>B</b>') },
-  { k: 'emote', when: G => G.playT > 150, used: () => !!player.emN, t: () => TOUCH ? 'Dica: toque no <b>😀</b> para acenar, rir ou dançar' : 'Dica: aperte <b>1</b>, <b>2</b> ou <b>3</b> para acenar, rir ou dançar' },
+  { k: 'emote', when: G => G.playT > 150, used: () => !!player.emN, t: () => TOUCH ? 'Dica: toque no <b>😀</b> para acenar, rir, dançar ou mandar um salve' : 'Dica: aperte <b>1</b>, <b>2</b>, <b>3</b> ou <b>4</b> para acenar, rir ou dançar' },
   { k: 'online', when: G => G.playT > 240 && !(window.__net && window.__net.online), used: () => !!(window.__net && window.__net.online), t: () => 'Dica: toque em <b>ENTRAR</b> para jogar online com a galera' },
 ];
 function guideFrame(dt) {
