@@ -284,6 +284,7 @@ for (const r of W.roads) {
   }
 }
 // single road-surface field: height of the nearest road centreline (constant across the road width)
+class RSurf { constructor(b, x, z) { this.e = b.e; this.ec = b.ec; this.px = b.px; this.pz = b.pz; this.foot = b.foot; this._x = x; this._z = z; this._h = undefined; } get h() { return this._h === undefined ? (this._h = roadH(this._x, this._z)) : this._h; } set h(v) { this._h = v; } }
 function roadSurf(x, z) {
   let best = null;
   for (const [a, b, reach, half, foot] of roadGrid.get(Math.floor(x / RG) + ',' + Math.floor(z / RG)) || []) {
@@ -291,8 +292,7 @@ function roadSurf(x, z) {
     const e = d - reach;
     if (!best || e < best.e) best = { e, ec: d - half, px, pz, foot };
   }
-  if (best) best.h = roadH(x, z);   // mesma altura das ruas desenhadas (o chão embaixo segue a rua)
-  return best;
+  return best ? new RSurf(best, x, z) : null;   // altura (cara) só quando alguém pede
 }
 // altura da superfície das ruas: cada rua usa a altura do terreno no MEIO dela (sobe e desce com o terreno, mas não tomba para os lados);
 // perto de um cruzamento, as alturas das ruas que se encontram se misturam suavemente (sem degrau)
@@ -365,9 +365,13 @@ for (const lm of (W.landmarks || [])) if (lm.type === 'sobrado9') {   // sobrado
 }
 function inLmLot(x, z, m) { for (const Q of LM_LOTS) { let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = Q[i], [x2, z2] = Q[(i + 1) % 4], l = Math.hypot(x2 - x1, z2 - z1) || 1, c = ((x2 - x1) * (z - z1) - (z2 - z1) * (x - x1)) / l; if (c > -(m || 0)) pos++; if (c < (m || 0)) neg++; } if (pos === 4 || neg === 4) return true; } return false; }
 // muros já construídos (divisas e frentes), para que vizinhos compartilhem a mesma parede em vez de fazer duas
-const DIVISA = [];
-function nearWall(x, z, self, tol, ux, uz) { for (const w of DIVISA) { if (w.h === self) continue; if (ux !== undefined) { const wx = w.b[0] - w.a[0], wz = w.b[1] - w.a[1], wl = Math.hypot(wx, wz) || 1; if (Math.abs((wx * ux + wz * uz) / wl) < 0.9) continue; } const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], L2 = dx * dx + dz * dz || 1; let t = ((x - w.a[0]) * dx + (z - w.a[1]) * dz) / L2; if (ux !== undefined && (t < 0.01 || t > 0.99)) continue; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = w.a[0] + dx * t - x, ez = w.a[1] + dz * t - z; if (ex * ex + ez * ez < tol * tol) return true; } return false; }
-function crossWall(ax, az, bx, bz, self) { const o = (p0, p1, q0, q1, r0, r1) => (q0 - p0) * (r1 - p1) - (q1 - p1) * (r0 - p0); for (const w of DIVISA) { if (w.h === self || Math.abs(w.a[0] - ax) > 30 || Math.abs(w.a[1] - az) > 30) continue;
+const DIVISA = [], DGRID = new Map(), DG = 8;
+function addWall(w) { DIVISA.push(w); const x0 = Math.floor(Math.min(w.a[0], w.b[0]) / DG) - 1, x1 = Math.floor(Math.max(w.a[0], w.b[0]) / DG) + 1, z0 = Math.floor(Math.min(w.a[1], w.b[1]) / DG) - 1, z1 = Math.floor(Math.max(w.a[1], w.b[1]) / DG) + 1;
+  for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = i * 100003 + j; let c = DGRID.get(k); if (!c) DGRID.set(k, c = []); c.push(w); } }
+const wallsNear = (x, z) => DGRID.get(Math.floor(x / DG) * 100003 + Math.floor(z / DG)) || [];
+function nearWall(x, z, self, tol, ux, uz) { for (const w of wallsNear(x, z)) { if (w.h === self) continue; if (ux !== undefined) { const wx = w.b[0] - w.a[0], wz = w.b[1] - w.a[1], wl = Math.hypot(wx, wz) || 1; if (Math.abs((wx * ux + wz * uz) / wl) < 0.9) continue; } const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], L2 = dx * dx + dz * dz || 1; let t = ((x - w.a[0]) * dx + (z - w.a[1]) * dz) / L2; if (ux !== undefined && (t < 0.01 || t > 0.99)) continue; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = w.a[0] + dx * t - x, ez = w.a[1] + dz * t - z; if (ex * ex + ez * ez < tol * tol) return true; } return false; }
+crossWall.st = 0;
+function crossWall(ax, az, bx, bz, self) { const o = (p0, p1, q0, q1, r0, r1) => (q0 - p0) * (r1 - p1) - (q1 - p1) * (r0 - p0); const cand = []; const stamp = ++crossWall.st; const sl = Math.hypot(bx - ax, bz - az), ns = Math.max(1, Math.ceil(sl / DG)); for (let k = 0; k <= ns; k++) for (const w of wallsNear(ax + (bx - ax) * k / ns, az + (bz - az) * k / ns)) if (w._st !== stamp) { w._st = stamp; cand.push(w); } for (const w of cand) { if (w.h === self || Math.abs(w.a[0] - ax) > 30 || Math.abs(w.a[1] - az) > 30) continue;
   if (o(ax, az, bx, bz, w.a[0], w.a[1]) * o(ax, az, bx, bz, w.b[0], w.b[1]) < 0 && o(w.a[0], w.a[1], w.b[0], w.b[1], ax, az) * o(w.a[0], w.a[1], w.b[0], w.b[1], bx, bz) < 0) return true; } return false; }
 // ---- terreno (lote) de cada casa: começa num retângulo em volta da casa e é cortado
 //  * pela calçada (frente, e laterais/fundo de esquina) — o muro fica alinhado com a calçada, mesmo na diagonal;
@@ -403,7 +407,8 @@ function houseLot(h, T0, W2, D2, vFront) {
   if (me) for (const o of HOUSE_FP) { if (o.h === h || Math.abs(o.h[0] - cx) > 30 || Math.abs(o.h[1] - cz) > 30) continue; const sl = sepLine(me.r0, o.r0); if (sl.g > 2 * E + 4) continue; Pl = clipHalf(Pl, sl.nx, sl.nz, sl.c); }
   return Pl;
 }
-function inOtherHouse(x, z, self, roof) { for (const o of HOUSE_FP) { if (o.h === self || Math.abs(o.h[0] - x) > 20 || Math.abs(o.h[1] - z) > 20) continue; const P = roof ? o.pr : o.p; let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % 4], c = (x2 - x1) * (z - z1) - (z2 - z1) * (x - x1); if (c > 0) pos++; else neg++; } if (pos === 4 || neg === 4) return true; } return false; }
+let HFG = null; const hfNear = (x, z) => { if (!HFG) { HFG = new Map(); for (const o of HOUSE_FP) { const i0 = Math.floor((o.h[0] - 22) / 20), i1 = Math.floor((o.h[0] + 22) / 20), j0 = Math.floor((o.h[1] - 22) / 20), j1 = Math.floor((o.h[1] + 22) / 20); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * 100003 + j; let c = HFG.get(k); if (!c) HFG.set(k, c = []); c.push(o); } } } return HFG.get(Math.floor(x / 20) * 100003 + Math.floor(z / 20)) || []; };
+function inOtherHouse(x, z, self, roof) { for (const o of hfNear(x, z)) { if (o.h === self || Math.abs(o.h[0] - x) > 20 || Math.abs(o.h[1] - z) > 20) continue; const P = roof ? o.pr : o.p; let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % 4], c = (x2 - x1) * (z - z1) - (z2 - z1) * (x - x1); if (c > 0) pos++; else neg++; } if (pos === 4 || neg === 4) return true; } return false; }
 // Parque Colina: o chão de dentro da cerca fica plano, no nível da calçada em volta (a cerca fica encostada e no nível)
 const PARK_FILL = (() => {
   if (!PQ) return null;
@@ -1216,10 +1221,11 @@ function houseV2(h) {
   const walkAt = (x, z) => { const rs = roadSurf(x, z); return !!(rs && rs.e <= 0 && !rs.foot); };
   // calçada "colada" no muro: do pé do muro até o meio-fio, para não sobrar fresta de terra/grama entre os dois (esquinas, curvas)
   const padWalk = (qa, qb, nx, nz) => { const L = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]), n = Math.max(1, Math.ceil(L / 0.6));
-    const reach = (x, z) => { for (let t = 0.1; t < 3.5; t += 0.05) if (isCarr(x + nx * t, z + nz * t)) return t - 0.22; return null; };
+    const reach = (x, z) => { const rs = roadSurf(x, z); if (!rs || rs.foot || rs.ec > 3.5 || rs.ec < 0) return null; const dd = Math.hypot(rs.px - x, rs.pz - z) || 1, cosn = Math.abs(((rs.px - x) * nx + (rs.pz - z) * nz) / dd); return cosn < 0.5 ? null : rs.ec / cosn - 0.22; };   // distância até o asfalto (uma consulta só)
     const pt = (x, z, t) => { const px = x + nx * t, pz = z + nz * t; return [px, roadY(px, pz) + SW_Y + 0.006, pz]; };
+    let wPrev = reach(qa[0], qa[1]);
     for (let k = 0; k < n; k++) { const x0 = qa[0] + (qb[0] - qa[0]) * k / n, z0 = qa[1] + (qb[1] - qa[1]) * k / n, x1 = qa[0] + (qb[0] - qa[0]) * (k + 1) / n, z1 = qa[1] + (qb[1] - qa[1]) * (k + 1) / n;
-      const w0 = reach(x0, z0), w1 = reach(x1, z1); if (w0 === null || w1 === null || w0 < 0.15 || w1 < 0.15) continue;
+      const w0 = wPrev, w1 = reach(x1, z1); wPrev = w1; if (w0 === null || w1 === null || w0 < 0.15 || w1 < 0.15) continue;
       B.quad(pt(x0, z0, 0.1), pt(x1, z1, 0.1), pt(x1, z1, w1), pt(x0, z0, w0), [0, 1, 0], C.walk, F_TEX); } };
   let FE = -1; if (LOT && LOT.length >= 3) { let bv = -1e9; for (let i = 0; i < LOT.length; i++) { const a = loc(LOT[i]), b = loc(LOT[(i + 1) % LOT.length]); if (Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) || Math.hypot(b[0] - a[0], b[1] - a[1]) < 2) continue; const vm = (a[1] + b[1]) / 2; if (vm > bv && vm > D2 + 0.3) { bv = vm; FE = i; } } }
   let TF = T0, AF = A, fU0 = -W2 - 0.4, fU1 = W2 + 0.4, fMv = D2 + setb, fV0 = 0, fV1 = 0;
@@ -1231,10 +1237,10 @@ function houseV2(h) {
     const n = LOT.length, ia = LOT.indexOf(a), ib = LOT.indexOf(b);
     for (const [iv, ip] of [[ia, (ia - 1 + n) % n === ib ? (ia + 1) % n : (ia - 1 + n) % n], [ib, (ib + 1) % n === ia ? (ib - 1 + n) % n : (ib + 1) % n]]) {
       const V = LOT[iv], Q = LOT[ip]; let dx = V[0] - Q[0], dz = V[1] - Q[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      for (let t = -2.5; t < 4; t += 0.04) { const x = V[0] + dx * t, z = V[1] + dz * t; if (walkAt(x, z)) { LOT[iv] = [x - dx * 0.03, z - dz * 0.03]; break; } } }
+      for (let t = -2.5; t < 4; t += 0.25) { if (walkAt(V[0] + dx * t, V[1] + dz * t)) { let lo = t - 0.25, hi = t; for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (walkAt(V[0] + dx * m, V[1] + dz * m)) hi = m; else lo = m; } LOT[iv] = [V[0] + dx * (lo - 0.03), V[1] + dz * (lo - 0.03)]; break; } } }
     const pu = p => (p[0] - ox) * ex + (p[1] - oz) * ez, pv = p => -(p[0] - ox) * ez + (p[1] - oz) * ex; fU0 = pu(LOT[ia]); fU1 = pu(LOT[ib]); fV0 = pv(LOT[ia]); fV1 = pv(LOT[ib]); }
   const curbOff = u => { for (let t = -2.5; t < 4; t += 0.04) { const p = P(TF, u, 0, t); if (walkAt(p[0], p[2])) return t - 0.13; } return 0; };
-  const regWF = (Tf, u0, v0, u1, v1) => { const a = P(Tf, u0, 0, v0), b = P(Tf, u1, 0, v1); DIVISA.push({ h, a: [a[0], a[2]], b: [b[0], b[2]] }); };
+  const regWF = (Tf, u0, v0, u1, v1) => { const a = P(Tf, u0, 0, v0), b = P(Tf, u1, 0, v1); addWall({ h, a: [a[0], a[2]], b: [b[0], b[2]] }); };
   { const T0 = TF, A = AF;
   const mh = prof === 2 ? 2.15 : 1.9, gradil = (hf & 2) !== 0;
   const uG = (() => { const p = P(TF, 0, 0, 0), q = P(T0_, garage ? gu : du, 0, D2); return (q[0] - p[0]) * TF.ax[0] + (q[2] - p[2]) * TF.ax[2]; })();
@@ -1292,7 +1298,7 @@ function houseV2(h) {
       // o muro liga pontos encostados na calçada (segue a curva dela); trechos alinhados viram um pedaço só
       let last = null, run = null; const Qp = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n, p = P(T0, u, 0, OFF(u)); Qp.push([p[0], p[2]]); }
       const flush = () => { if (!run) return; const [qa, qb] = run, sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); run = null; if (sl < 0.2) return;
-        const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an); last = muro(0, sl, 0, Ts, an); DIVISA.push({ h, a: qa, b: qb }); padWalk(qa, qb, -Math.sin(an), Math.cos(an)); };
+        const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an); last = muro(0, sl, 0, Ts, an); addWall({ h, a: qa, b: qb }); padWalk(qa, qb, -Math.sin(an), Math.cos(an)); };
       for (let i = 0; i < n; i++) { const qa = Qp[i], qb = Qp[i + 1]; if (ok[i] !== 1) { flush(); continue; }
         const dx = qb[0] - qa[0], dz = qb[1] - qa[1], dl = Math.hypot(dx, dz) || 1;
         if (run) { const ex = run[1][0] - run[0][0], ez = run[1][1] - run[0][1], el = Math.hypot(ex, ez) || 1; if (Math.abs((ex * dz - ez * dx) / (el * dl)) < 0.03) { run[1] = qb; continue; } flush(); }
@@ -1341,16 +1347,16 @@ function houseV2(h) {
     const mine = [], nearMine = (x, z, ie) => mine.some(w => { if (w[4] === ie) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L2 = dx * dx + dz * dz || 1; let t = ((x - w[0]) * dx + (z - w[1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z) < 0.35; });
     for (let i = 0; i < LOT.length; i++) { if (i === FE) continue;
       const a = LOT[i], b = LOT[(i + 1) % LOT.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.3) continue;
-      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), Te = frame(a[0], 0, a[1], ang), n = Math.max(1, Math.ceil(len / 0.6));
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), Te = frame(a[0], 0, a[1], ang), n = Math.max(1, Math.ceil(len / 1.0));
       // lado de fora do muro (longe da casa): se a calçada está logo ali, o muro encosta nela
       const mx0 = (a[0] + b[0]) / 2 - cx, mz0 = (a[1] + b[1]) / 2 - cz, sgo = (-Math.sin(ang) * mx0 + Math.cos(ang) * mz0) > 0 ? 1 : -1;
       const offE = sm => { let pv = null; for (let t = -4; t < 1.2; t += 0.04) { const p = P(Te, sm, 0, sgo * t); if (!walkAt(p[0], p[2])) pv = t; else if (pv !== null) return sgo * (pv - 0.09); } return null; };   // encosta na calçada (para dentro ou para fora; rua curva)
       // pontos ao longo da borda, cada um encostado na calçada quando ela está perto; o muro liga os pontos (segue a curva da calçada)
-      const OE = []; for (let k = 0; k <= n; k++) OE.push(offE(len * k / n)); const street = OE.filter(v => v !== null).length > (n + 1) * 0.5;   // borda de rua (não a divisa que só encosta na calçada na ponta)
+      let sh = 0; for (const f of [0.25, 0.5, 0.75]) { const p = P(Te, len * f, 0, sgo * 0.5); if (walkAt(p[0], p[2])) sh++; } const street = sh >= 2;   // borda de rua (não a divisa que só encosta na calçada na ponta)
       const Q = []; for (let k = 0; k <= n; k++) { const sk = len * k / n, p = P(Te, sk, 0, street ? -sgo * 0.08 : 0); Q.push([p[0], p[2]]); }   // muro reto na borda do terreno (a borda já é a reta da calçada)
       const seg = (qa, qb) => { const sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); if (sl < 0.05) return; const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an), ga = groundAt(qa[0], qa[1]), gb = groundAt(qb[0], qb[1]), top = Math.max(ga, gb) + 1.95;
         box(B, Ts, -0.1, sl + 0.1, Math.min(ga, gb) - 0.6, top, -0.1, 0.1, dcap, dcol, dfl); slab(B, Ts, -0.12, sl + 0.12, top, top + 0.05, -0.13, 0.13, dcap);
-        maskRect(Ts, 0, sl, -0.15, 0.15); DIVISA.push({ h, a: qa, b: qb }); mine.push([qa[0], qa[1], qb[0], qb[1], i]); if (street) padWalk(qa, qb, -Math.sin(ang) * sgo, Math.cos(ang) * sgo); };
+        maskRect(Ts, 0, sl, -0.15, 0.15); addWall({ h, a: qa, b: qb }); mine.push([qa[0], qa[1], qb[0], qb[1], i]); if (street) padWalk(qa, qb, -Math.sin(ang) * sgo, Math.cos(ang) * sgo); };
       let run = null;   // junta pedaços seguidos e alinhados num só
       const flush = () => { if (run) seg(run[0], run[1]); run = null; };
       for (let k = 0; k < n; k++) { const qa = Q[k], qb = Q[k + 1], m = [(qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2], rs = roadSurf(m[0], m[1]), lm = loc(m);
