@@ -1219,6 +1219,60 @@ function sideFeat(B, T, v0, v1, y0, y1, uf, sg, col) {
 }
 const GLASS = hex('#2c3f58'), GLASS2 = hex('#3d5675'), SILL = hex('#f4f1ea'), DOOR = hex('#7a4b2a'), GARAGE = hex('#8d939b'), WALLGRAY = hex('#c9c5bb'), STONE = hex('#9b968b');
 function cornersH(T, w, d) { const hs = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0]].map(([u, v]) => { const p = P(T, u, 0, v); return groundAt(p[0], p[2]); }); return [Math.min(...hs), Math.max(...hs)]; }
+// ================= bueiros: grelha de ferro na sarjeta e boca de lobo com tampa de concreto (como nas fotos) =================
+// Ficam na beira das ruas, alternando os lados, longe dos cruzamentos. À noite os ratos saem de um bueiro e correm até o próximo.
+const BUEIROS = [], RLINKS = [];
+{
+  const roadArc = r => { const c = [0]; for (let i = 1; i < r.pts.length; i++) c.push(c[i - 1] + Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1])); return c; };
+  const atS = (r, C, s) => { let i = 1; while (i < C.length - 1 && C[i] < s) i++; const a = r.pts[i - 1], b = r.pts[i], L = C[i] - C[i - 1] || 1, q = Math.max(0, Math.min(1, (s - C[i - 1]) / L)), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; return { x: a[0] + (b[0] - a[0]) * q, z: a[1] + (b[1] - a[1]) * q, ux, uz }; };
+  const onOther = (r, x, z) => {   // perto de outra rua (cruzamento): não põe bueiro
+    const L = roadGrid.get(Math.floor(x / RG) + ',' + Math.floor(z / RG)) || [];
+    for (const [a, b, reach] of L) { if (r.pts.includes(a) || r.pts.includes(b)) continue; const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, q = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)); if (Math.hypot(x - a[0] - dx * q, z - a[1] - dz * q) < reach + 6) return true; }
+    return false; };
+  const IRON = hex('#4a3d33'), HOLE = hex('#0d0c0b'), LID = hex('#e6e3da'), LID2 = hex('#d2cec4');
+  let ri = 0;
+  for (const r of W.roads) {
+    ri++; if (r.t === 'footway' || r.dirt || !(r.sw > 0)) continue;
+    const C = roadArc(r), Ltot = C[C.length - 1]; if (Ltot < 30) continue;
+    const list = [];
+    for (let s = 12 + (ri * 7.3) % 20, k = 0; s < Ltot - 12; s += 48 + ((ri * 13 + k * 7) % 17), k++) {
+      const p = atS(r, C, s), side = (k + ri) % 2 ? 1 : -1, nx = -p.uz * side, nz = p.ux * side;   // n: aponta da rua para a calçada
+      const gx = p.x + nx * (r.h - 0.3), gz = p.z + nz * (r.h - 0.3);
+      if (onOther(r, gx, gz)) continue;
+      const type = srand(Math.floor(gx), Math.floor(gz)) < 0.55 ? 'grelha' : 'boca', B = chunkB(gx, gz), y = roadY(gx, gz);
+      const T = { o: [gx, y, gz], ax: [p.ux, 0, p.uz], ay: [0, 1, 0], az: [nx, 0, nz] };   // u ao longo da rua, v para a calçada
+      if (type === 'grelha') {
+        const yy = 0.186; B.quad(P(T, -0.5, yy, -0.24), P(T, 0.5, yy, -0.24), P(T, 0.5, yy, 0.24), P(T, -0.5, yy, 0.24), UP, HOLE, F_PLAIN);
+        for (let i = 0; i <= 6; i++) { const v = -0.24 + i * 0.08; B.quad(P(T, -0.5, yy + 0.004, v - 0.018), P(T, 0.5, yy + 0.004, v - 0.018), P(T, 0.5, yy + 0.004, v + 0.018), P(T, -0.5, yy + 0.004, v + 0.018), UP, IRON, F_PLAIN); }
+        for (const u of [-0.5, -0.02, 0.46]) B.quad(P(T, u, yy + 0.006, -0.26), P(T, u + 0.05, yy + 0.006, -0.26), P(T, u + 0.05, yy + 0.006, 0.26), P(T, u, yy + 0.006, 0.26), UP, IRON, F_PLAIN);
+      } else {   // boca de lobo: fenda escura na beira e tampa branca de concreto na calçada
+        const v0 = 0.3, yS = 0.07;
+        B.quad(P(T, -0.65, 0.19, 0.05), P(T, 0.65, 0.19, 0.05), P(T, 0.65, 0.19, v0), P(T, -0.65, 0.19, v0), UP, HOLE, F_PLAIN);
+        box(B, T, -0.65, 0.65, yS, 0.24, v0, v0 + 0.85, LID, LID);
+        box(B, T, -0.6, 0.6, 0.24, 0.27, v0 + 0.32, v0 + 0.42, LID2, LID2);
+        B.quad(P(T, -0.62, 0.0, v0 - 0.005), P(T, 0.62, 0.0, v0 - 0.005), P(T, 0.62, 0.17, v0 - 0.005), P(T, -0.62, 0.17, v0 - 0.005), [-nx, 0, -nz], HOLE, F_PLAIN);
+        maskRect(T, -0.65, 0.65, v0, v0 + 0.85);
+      }
+      const b = { x: gx, z: gz, s, side, ux: p.ux, uz: p.uz, nx, nz, type, r };
+      list.push(b); BUEIROS.push(b);
+    }
+    for (let i = 0; i + 1 < list.length; i++) {   // ratos andam de um bueiro ao próximo da mesma rua, pela beira (às vezes atravessando)
+      const A = list[i], Bb = list[i + 1]; if (Bb.s - A.s > 75) continue;
+      RLINKS.push({ A, B: Bb, r, C, len: Bb.s - A.s, id: RLINKS.length });
+    }
+  }
+  // caminho do rato: segue a rua pela beira, do lado do bueiro de saída, e no fim vai até o bueiro de chegada
+  for (const L of RLINKS) {
+    const pts = [], n = Math.max(2, Math.ceil(L.len / 3));
+    for (let k = 0; k <= n; k++) { const s = L.A.s + (L.B.s - L.A.s) * k / n, p = atS(L.r, L.C, s), side = k === n ? L.B.side : L.A.side, off = L.r.h - 0.3;
+      pts.push([p.x - p.uz * side * off, p.z + p.ux * side * off]); }
+    if (L.A.side !== L.B.side) { const last = pts[pts.length - 1], p = atS(L.r, L.C, L.B.s - 4); pts.splice(pts.length - 1, 0, [p.x - p.uz * L.A.side * (L.r.h - 0.3), p.z + p.ux * L.A.side * (L.r.h - 0.3)], [p.x - p.uz * L.B.side * (L.r.h - 0.3), p.z + p.ux * L.B.side * (L.r.h - 0.3)]); }
+    const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    L.pts = pts; L.acc = acc; L.L = acc[acc.length - 1]; L.mx = (L.A.x + L.B.x) / 2; L.mz = (L.A.z + L.B.z) / 2;
+    delete L.C;
+  }
+}
+window.__bueiros = BUEIROS; window.__rlinks = RLINKS;
 // ================= casas v2: geradas por regras (perfis, peças e "pedreiro") =================
 // Cada casa sai sempre igual (semente da casa), para todo mundo. Perfis: 0 casa antiga, 1 sobrado, 2 moderna, 3 autoconstrução.
 // Texturas (tijolo, pedra, losango, telha, lâminas, grade, pastilha, tábuas) são desenhadas no shader: quase não somam geometria.
@@ -5428,46 +5482,70 @@ function ratParts(o) {
   return [[body, bxM(vxI, [0, 0, 0])], [tail, bxM(vRy(Math.sin(w * 0.7) * 0.3), [0, 1.6, -3])], [leg, bxM(vRx(s(0)), [1.2, 1, 2])], [leg, bxM(vRx(s(Math.PI)), [-1.2, 1, 2])], [leg, bxM(vRx(s(Math.PI)), [1.2, 1, -2])], [leg, bxM(vRx(s(0)), [-1.2, 1, -2])]];
 }
 BICHOS.rato = { s: 0.011, nome: 'rato' };
+// rato num caminho de bueiro a bueiro: sai da grelha, corre pela beira com duas paradas para cheirar e entra no próximo bueiro
+function ratPath(L, d) { d = Math.max(0, Math.min(L.L, d)); let i = 1; while (i < L.acc.length - 1 && L.acc[i] < d) i++; const a = L.pts[i - 1], b = L.pts[i], l = (L.acc[i] - L.acc[i - 1]) || 1, q = (d - L.acc[i - 1]) / l; return { x: a[0] + (b[0] - a[0]) * q, z: a[1] + (b[1] - a[1]) * q, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; }
+const RAT_V = 2.8, RAT_STOP = 1.6;
+function ratRun(L) { return L.L / RAT_V + 2 * RAT_STOP; }
+function ratOnLink(L, loc, t) {   // loc = segundos desde que começou a sair do bueiro A
+  if (loc < 0) return null;
+  const run = ratRun(L), T0 = 1.2;
+  if (loc < T0) { const p = ratPath(L, 0), q = loc / T0; return { x: p.x, z: p.z, dy: -0.14 * (1 - q), a: p.a + Math.sin(t * 3) * 0.6 * (1 - q), walk: 0 }; }   // focinho saindo da grelha
+  let tm = loc - T0;
+  if (tm < run) { const s1 = L.L * 0.36 / RAT_V, s2 = L.L * 0.72 / RAT_V; let d, walk = true;
+    if (tm < s1) d = tm * RAT_V; else if (tm < s1 + RAT_STOP) { d = L.L * 0.36; walk = false; } else if (tm < s2 + RAT_STOP) d = (tm - RAT_STOP) * RAT_V; else if (tm < s2 + 2 * RAT_STOP) { d = L.L * 0.72; walk = false; } else d = (tm - 2 * RAT_STOP) * RAT_V;
+    const p = ratPath(L, d); return { x: p.x, z: p.z, dy: 0, a: p.a + (walk ? 0 : Math.sin(t * 2.5 + L.id) * 0.5), walk: walk ? t * 30 : 0, d }; }
+  tm -= run; if (tm < 0.6) { const p = ratPath(L, L.L); return { x: p.x, z: p.z, dy: -0.16 * tm / 0.6, a: p.a, walk: t * 30 }; }   // entrando no outro bueiro
+  return null;
+}
 const OWLN = [];   // corujas caçando agora (para o som)
 window.__owln = OWLN; window.__muros = MUROS;
 function owlHunt(B, t, h) {
-  OWLN.length = 0;
-  if (!OWL_HUNT_ON(h) || !MUROS.length) return;
+  OWLN.length = 0; for (const L of RLINKS) L.hunt = null;
+  if (!OWL_HUNT_ON(h) || !MUROS.length || !RLINKS.length) return;
   const owls = BX.ents.filter(e => e.k === 'coruja');
   owls.forEach((e, oi) => {
     const toca = e.spots[0], TY = floorAt(toca[0], toca[1]);
-    if (!e.muros) e.muros = MUROS.filter(m => Math.hypot(m.x - toca[0], m.z - toca[1]) < 260).sort(() => 0).filter((m, i) => (i + oi) % 3 === 0).slice(0, 30);
-    const M = e.muros; if (!M.length) return;
-    const P = 110, ph = oi * 37.3, k = Math.floor((t + ph) / P), loc = (t + ph) - k * P, hs = Math.sin(k * 91.7 + oi * 13.1) * 43758.5, m = M[Math.floor((hs - Math.floor(hs)) * M.length)];
+    if (!e.links) {   // caminhos de rato perto da toca que têm um muro por perto para a coruja esperar em cima
+      e.links = [];
+      for (const L of RLINKS) { if (Math.hypot(L.mx - toca[0], L.mz - toca[1]) > 260 || L.L < 10) continue;
+        let best = null, bd = 22; for (const m of MUROS) { const d = Math.hypot(m.x - L.mx, m.z - L.mz); if (d < bd) { bd = d; best = m; } }
+        if (best) e.links.push({ L, m: best }); }
+      e.links = e.links.filter((x, i) => (i + oi) % 2 === 0).slice(0, 40);
+    }
+    if (!e.links.length) return;
+    const P = 110, ph = oi * 37.3, k = Math.floor((t + ph) / P), loc = (t + ph) - k * P, hs = Math.sin(k * 91.7 + oi * 13.1) * 43758.5, { L, m } = e.links[Math.floor((hs - Math.floor(hs)) * e.links.length)];
     const d = Math.hypot(m.x - toca[0], m.z - toca[1]), fd = Math.max(5, Math.min(22, d / 10));
-    const T1 = fd, T2 = 62, T3 = T2 + 2.2, T4 = T3 + fd + 1;   // chega no muro, mergulha, pega, chega na toca
-    const ratA = { x: m.sx + m.ax * 7, z: m.sz + m.az * 7 }, ratB = { x: m.sx + m.ax * 0.4, z: m.sz + m.az * 0.4 }, RY = floorAt(m.sx, m.sz);
+    const RS = 44, tc = Math.min(18, 1.2 + (ratRun(L)) * 0.55), T1 = fd, T2 = RS + tc, T3 = T2 + 2.2, T4 = T3 + fd + 1;   // chega no muro, espera, rato sai do bueiro, mergulha, pega, volta para a toca
+    if (loc > RS - 4 && loc < T4) L.hunt = e;
+    const RC = ratOnLink(L, tc, t) || ratPath(L, L.L * 0.5), RY = floorAt(RC.x, RC.z);
     const fly = (ax, ay, az, bx, by, bz, q, hgt) => { const e2 = q * q * (3 - 2 * q); return { x: ax + (bx - ax) * e2, y: ay + (by - ay) * e2 + Math.sin(q * Math.PI) * hgt, z: az + (bz - az) * e2, a: Math.atan2(bz - az, bx - ax) }; };
     let O = null, rat = null, carry = false;
     if (loc < T1) { const q = loc / T1; O = fly(toca[0], TY, toca[1], m.x, m.y, m.z, q, 6 + d * 0.04); O.st = { flap: Math.sin(t * 16) * 1.2 }; }
     else if (loc < T2) { O = { x: m.x, y: m.y, z: m.z, a: m.face, st: { look: Math.sin(t * 0.6 + oi) * 1.3, bob: (loc % 5) < 0.5 ? 1 : 0 } };
-      if (loc > 44) { const q = Math.min(1, (loc - 44) / 12); rat = { x: ratA.x + (ratB.x - ratA.x) * q, z: ratA.z + (ratB.z - ratA.z) * q, a: Math.atan2(ratB.z - ratA.z, ratB.x - ratA.x), st: { walk: q < 1 ? t * 30 : 0 } };
-        O.st.look = Math.max(-1.5, Math.min(1.5, Math.atan2(rat.z - m.z, rat.x - m.x) - m.face)); } }
-    else if (loc < T3) { const q = (loc - T2) / (T3 - T2), e2 = q * q; O = { x: m.x + (ratB.x - m.x) * e2, y: m.y + (RY + 0.05 - m.y) * Math.min(1, q * 1.3), z: m.z + (ratB.z - m.z) * e2, a: Math.atan2(ratB.z - m.z, ratB.x - m.x), st: { flap: q < 0.7 ? 0.3 : Math.sin(t * 20) * 1.3, up: 0.4 } };
-      rat = { x: ratB.x, z: ratB.z, a: Math.atan2(ratB.z - ratA.z, ratB.x - ratA.x), st: { walk: 0 } }; if (q > 0.85) { carry = true; rat = null; } }
-    else if (loc < T4) { const q = (loc - T3) / (T4 - T3); O = fly(ratB.x, RY + 0.05, ratB.z, toca[0], TY, toca[1], q, 5 + d * 0.04); O.st = { flap: Math.sin(t * 16) * 1.2 }; carry = q < 0.97; }
-    // depois de T4: está dentro/na toca comendo (não aparece, a coruja do dia fica escondida à noite)
+      if (loc > RS) { rat = ratOnLink(L, loc - RS, t);
+        if (rat) { let rel = Math.atan2(rat.z - m.z, rat.x - m.x) - m.face; while (rel > Math.PI) rel -= 2 * Math.PI; while (rel < -Math.PI) rel += 2 * Math.PI; O.st.look = Math.max(-2.2, Math.min(2.2, -rel)); } } }
+    else if (loc < T3) { const q = (loc - T2) / (T3 - T2), e2 = q * q; O = { x: m.x + (RC.x - m.x) * e2, y: m.y + (RY + 0.05 - m.y) * Math.min(1, q * 1.3), z: m.z + (RC.z - m.z) * e2, a: Math.atan2(RC.z - m.z, RC.x - m.x), st: { flap: q < 0.7 ? 0.3 : Math.sin(t * 20) * 1.3, up: 0.4 } };
+      rat = { x: RC.x, z: RC.z, dy: 0, a: RC.a, walk: 0 }; if (q > 0.85) { carry = true; rat = null; } }   // o rato congela de medo
+    else if (loc < T4) { const q = (loc - T3) / (T4 - T3); O = fly(RC.x, RY + 0.05, RC.z, toca[0], TY, toca[1], q, 5 + d * 0.04); O.st = { flap: Math.sin(t * 16) * 1.2 }; carry = q < 0.97; }
     if (O) { if (Math.hypot(O.x - player.x, O.z - player.z) < 90) { bichoMesh(B, 'coruja', O.x, O.y, O.z, O.a, O.st);
         if (carry) bichoMesh(B, 'rato', O.x, O.y - 0.1, O.z, O.a + 1.2, { walk: t * 8 }); }
       OWLN.push({ x: O.x, z: O.z, y: O.y, fly: !!(O.st && O.st.flap), dive: loc >= T2 && loc < T3, e }); }
-    if (rat && Math.hypot(rat.x - player.x, rat.z - player.z) < 60) bichoMesh(B, 'rato', rat.x, floorAt(rat.x, rat.z), rat.z, rat.a, rat.st);
+    if (rat && Math.hypot(rat.x - player.x, rat.z - player.z) < 60) bichoMesh(B, 'rato', rat.x, floorAt(rat.x, rat.z) + rat.dy, rat.z, rat.a, { walk: rat.walk });
   });
 }
-// ratos soltos pelas calçadas à noite (correm um pouco, param, cheiram, correm de novo)
+// ratos à noite: cada caminho entre dois bueiros tem o seu rato, que sai, corre pela beira da rua e entra no próximo
+function ratNow(L, t) {   // vai e volta: num ciclo do bueiro A para o B, no seguinte do B para o A
+  const P = Math.max(38, ratRun(L) + 14), ph = L.id * 13.7, loc = (t + ph) % P, rev = Math.floor((t + ph) / P) % 2 === 1;
+  return ratOnLink(rev ? L.rev || (L.rev = { ...L, pts: L.pts.slice().reverse(), acc: L.acc.map(a => L.L - a).reverse() }) : L, loc, t);
+}
+window.__ratNow = L => ratNow(L, bxNow() / 1000);
 function ratsFrame(B, t, h) {
-  if (!(h >= 18.8 || h < 5.2) || !MUROS.length) return;
-  for (let i = 0; i < MUROS.length; i += 7) {
-    const m = MUROS[i]; if (Math.abs(m.sx - player.x) > 50 || Math.abs(m.sz - player.z) > 50) continue;
-    const ph = i * 7.13, T = (t + ph) % 24, seg = Math.floor((t + ph) / 24), dir = seg % 2 ? 1 : -1, L = 9;
-    let q, walk = 0; if (T < 3) { q = T / 3; walk = t * 30; } else if (T < 8) q = 1; else if (T < 11) { q = 1 + (T - 8) / 3; walk = t * 30; } else q = 2;
-    if (T > 16) continue;   // some no bueiro / no mato
-    const s = (q - 1) * L * 0.5 * dir, x = m.sx + m.ax * s - m.az * 0.3, z = m.sz + m.az * s + m.ax * 0.3;
-    bichoMesh(B, 'rato', x, floorAt(x, z), z, Math.atan2(m.az * dir, m.ax * dir) + (walk ? 0 : Math.sin(t * 2 + i) * 0.4), { walk });
+  if (!(h >= 18.8 || h < 5.2)) return;
+  for (const L of RLINKS) {
+    if (L.hunt || Math.abs(L.mx - player.x) > 60 + L.L / 2 || Math.abs(L.mz - player.z) > 60 + L.L / 2) continue;
+    const R = ratNow(L, t); if (!R) continue;
+    if (Math.hypot(R.x - player.x, R.z - player.z) > 55) continue;
+    bichoMesh(B, 'rato', R.x, floorAt(R.x, R.z) + R.dy, R.z, R.a, { walk: R.walk });
   }
 }
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000); window.__bxNoise = bxNoise;
@@ -9672,7 +9750,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207013740";
+  const BUILD = "v20261207104123";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
