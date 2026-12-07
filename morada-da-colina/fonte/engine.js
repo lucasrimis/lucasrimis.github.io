@@ -374,7 +374,7 @@ for (const h of W.houses) {
 }
 function groundAt(x, z) {
   if (inSerrinha(x, z)) return serGround(x, z);
-  if (PARK_FILL && PARK_FILL.inside(x, z)) return PARK_FILL.Y;
+  if (PARK_FILL && PARK_FILL.inside(x, z, 0.25)) return PARK_FILL.Y;   // (com folga: a cerca fica exatamente na borda)
   const fx = (x - EX0) / TS, fz = (z - EZ0) / TS;
   if (fx < 0 || fz < 0 || fx >= LW - 1 || fz >= LH - 1) return demFar(x, z);
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
