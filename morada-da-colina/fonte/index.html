@@ -2672,29 +2672,25 @@ for (const h of W.houses) {
     // Cores de antes: paredes branco encardido, telhado de barro. u cresce para a esquerda de quem olha da rua (sul), v para o fundo.
     const WALL = hex('#e0ded6'), WALL2 = hex('#d2d0c8'), DARK = hex('#3a2c25'), BASE = hex('#bdb9ae'), SLAB = hex('#c9c7bf'), SLAB2 = hex('#b3b1a9'), COL = hex('#ecebe5'), COL2 = hex('#dcdbd4');
     const GL = hex('#3d4f63'), ALU = hex('#c9ccd0'), GRADE = hex('#7fa0b6'), STREAK = hex('#b8b6ad');
-    const M = { u0: 1.4, u1: 8.5, uv: 10.4, v0: 16.0, v1: 27.1 }, S = { u0: 1.4, u1: 5.56, uv: 7.13, v0: 11.0, v1: 16.0 };   // paredes (u0..u1) e varanda (u1..uv)
+    const DU = -7.0, M = { u0: 1.4 + DU, u1: 8.5 + DU, uv: 10.4 + DU, v0: 16.0, v1: 27.1 }, S = { u0: 1.4 + DU, u1: 7.13 + DU, uv: 7.13 + DU, v0: 11.0, v1: 16.0 };   // encostada no muro lateral; o bloco menor é inteiro embaixo (varanda só em cima)   // paredes (u0..u1) e varanda (u1..uv)
     const HC = at(5.9, 19, 0), ext = [[M.u0, S.v0], [M.uv, S.v0], [M.uv, M.v1], [M.u0, M.v1]].map(([u, v]) => g0(u, v));
-    const gMin = Math.min(...ext), gMax = Math.max(...ext), FL = 0.8, T = at(0, 0, gMax + 0.05);   // térreo elevado 80 cm
+    const gMin = Math.min(...ext), gMax = Math.max(...ext), FL = 0.45, T = at(0, 0, gMax + 0.05);   // térreo elevado 80 cm
     const U1 = FL + 2.9, U2 = FL + 3.05, TOP = FL + 5.8;                                           // laje entre os andares e beiral
     const wallBox = (Q) => { box(B, T, Q.u0, Q.u1, FL, U1, Q.v0, Q.v1, WALL2, WALL2); box(B, T, Q.u0, Q.u1, U1, TOP, Q.v0, Q.v1, WALL, WALL); };
+    const SU1 = 5.56 + DU;   // parede de cima do bloco menor (a varanda de cima fica entre ela e a beira)
     for (const Q of [M, S]) {
-      box(B, T, Q.u0 - 0.05, Q.uv + 0.05, gMin - gMax - 0.6, FL, Q.v0 - 0.05, Q.v1 + 0.05, BASE, BASE);        // base elevada (paredes + piso da varanda de baixo)
-      wallBox(Q);
-      box(B, T, Q.u1, Q.uv, U1 - 0.05, U2, Q.v0, Q.v1, SLAB, SLAB2);                                           // laje da varanda de cima
+      box(B, T, Q.u0 - 0.05, Q.uv + 0.05, gMin - gMax - 0.6, FL, Q.v0 - 0.05, Q.v1 + 0.05, BASE, BASE);        // base (paredes + piso da varanda de baixo)
+      if (Q === M) { wallBox(Q); box(B, T, Q.u1, Q.uv, FL - 0.02, FL + 0.03, Q.v0, Q.v1, hex('#b9a48c'), hex('#b9a48c')); }   // piso de cerâmica da varanda de baixo
+      else { box(B, T, Q.u0, Q.uv, FL, U1, Q.v0, Q.v1, WALL2, WALL2); box(B, T, Q.u0, SU1, U1, TOP, Q.v0, Q.v1, WALL, WALL); }   // embaixo, parede cheia; em cima, recuada
+      const ua = Q === M ? Q.u1 : SU1;
+      box(B, T, ua, Q.uv, U1 - 0.05, U2, Q.v0, Q.v1, SLAB, SLAB2);                                             // laje / piso da varanda de cima
       box(B, T, Q.uv - 0.04, Q.uv + 0.02, U1 - 0.3, U2, Q.v0, Q.v1, GRIME, GRIME);                              // borda encardida da laje
-      box(B, T, Q.u1, Q.uv, FL - 0.02, FL + 0.03, Q.v0, Q.v1, hex('#b9a48c'), hex('#b9a48c'));                 // piso de cerâmica da varanda de baixo
-      box(B, T, Q.u1, Q.uv, TOP - 0.12, TOP, Q.v0, Q.v1, SLAB, SLAB);                                           // forro da varanda de cima
+      box(B, T, ua, Q.uv, TOP - 0.12, TOP, Q.v0, Q.v1, SLAB, SLAB);                                             // forro da varanda de cima
     }
     // pilares que seguram o telhado (do piso da varanda de baixo até o beiral)
     const pil = (u, v) => box(B, T, u - 0.13, u + 0.13, FL, TOP, v - 0.13, v + 0.13, COL, COL2);
     pil(M.uv - 0.15, 25.36); pil(M.uv - 0.15, 18.85); pil(M.uv - 0.15, M.v0 + 0.15);
-    pil(S.uv - 0.15, 14.8); pil(S.uv - 0.15, 11.7);
-    // mureta baixa na beira da varanda elevada de baixo (aberta na escada da frente)
-    box(B, T, M.uv - 0.12, M.uv, FL, FL + 0.55, M.v0 + 1.3, M.v1, WALL2, WALL2);
-    box(B, T, M.u1, M.uv, FL, FL + 0.55, M.v1 - 0.12, M.v1, WALL2, WALL2);
-    // escadas: da varanda do bloco principal (na frente dela, ao lado do bloco menor) e da varanda do bloco menor (para o pátio da frente)
-    for (let k = 0; k < 3; k++) { const h = FL * (3 - k) / 4; box(B, T, M.u1 + 0.05, M.uv - 0.15, gMin - gMax - 0.3, h, M.v0 - 0.3 * (k + 1), M.v0 - 0.3 * k, BASE, BASE); }
-    for (let k = 0; k < 3; k++) { const h = FL * (3 - k) / 4; box(B, T, S.u1 + 0.05, S.uv - 0.1, gMin - gMax - 0.3, h, S.v0 - 0.3 * (k + 1), S.v0 - 0.3 * k, BASE, BASE); }
+    for (const v of [14.8, 11.7]) box(B, T, S.uv - 0.28, S.uv - 0.02, U2, TOP, v - 0.13, v + 0.13, COL, COL2);   // pilares da varanda de cima do bloco menor (em cima da parede de baixo)
     // portas e janelas numa parede de frente para +u (lado da varanda)
     const Fu = u => ({ o: P(T, u, 0, 0), ax: [-AZ[0], 0, -AZ[2]], ay: [0, 1, 0], az: AX });   // frame na parede u: eixo ao longo de -v, normal +u
     const door = (F, v, y0, w, h) => { const a = -v - w / 2, b = -v + w / 2;
@@ -2711,31 +2707,33 @@ for (const h of W.houses) {
         box(B, F, a - 0.07, b + 0.07, y0, y0 + 2.2, -0.02, 0.04, ALU, ALU); box(B, F, a, b, y0, y0 + 2.12, 0.0, 0.05, GL, GL);
         for (const x of [a, (a + b) / 2, b]) box(B, F, x - 0.035, x + 0.035, y0, y0 + 2.12, 0.05, 0.08, ALU, ALU); }
       win(F, 17.3, FL + 0.95, 1.4, 1.2, true); }                                            // janela da sala, mais para a frente
-    { const F = Fu(S.u1);
-      door(F, 13.2, U2, 0.9, 2.1);                                                           // porta da varanda do bloco menor
-      win(F, 13.4, FL + 0.6, 2.6, 1.3, true); }                                              // embaixo: a janela larga de grade azul
+    door(Fu(SU1), 13.2, U2, 0.9, 2.1);                                                      // porta da varanda de cima do bloco menor
+    win(Fu(S.uv), 13.4, FL + 0.6, 2.6, 1.3, true);                                           // embaixo, na parede cheia: a janela larga de grade azul
     // fachada da rua (blocos lisos e encardidos, como nas fotos) e janelas das outras paredes
     const Fv0 = (v) => ({ o: P(T, 0, 0, v), ax: [-AX[0], 0, -AX[2]], ay: [0, 1, 0], az: [-AZ[0], 0, -AZ[2]] });   // parede v, normal -v (para a rua); eixo ao longo de -u
     { const F = Fv0(S.v0);
-      box(B, F, -S.u1, -S.u0, TOP - 0.45, TOP - 0.1, -0.02, 0.01, GRIME, GRIME); box(B, F, -S.u1, -S.u0, U1 - 0.25, U1, -0.02, 0.01, GRIME, GRIME);
-      for (const su of [1.8, 2.6, 3.9, 4.7]) box(B, F, -su - 0.22, -su, U1 + 0.3 + r() * 0.8, TOP - 0.4, -0.02, 0.012, STREAK, STREAK);
-      for (const su of [2.1, 4.2]) box(B, F, -su - 0.25, -su, FL + 0.6, U1 - 0.2, -0.02, 0.012, STREAK, STREAK); }
+      box(B, F, -SU1, -S.u0, TOP - 0.45, TOP - 0.1, -0.02, 0.01, GRIME, GRIME); box(B, F, -S.uv, -S.u0, U1 - 0.25, U1, -0.02, 0.01, GRIME, GRIME);
+      for (const su of [1.8, 2.6, 3.9, 4.7].map(x => x + DU)) box(B, F, -su - 0.22, -su, U1 + 0.3 + r() * 0.8, TOP - 0.4, -0.02, 0.012, STREAK, STREAK);
+      for (const su of [2.1, 4.2, 6.2].map(x => x + DU)) box(B, F, -su - 0.25, -su, FL + 0.6, U1 - 0.2, -0.02, 0.012, STREAK, STREAK); }
     { const F = Fv0(M.v0); box(B, F, -M.u1, -S.uv, TOP - 0.45, TOP - 0.1, -0.02, 0.01, GRIME, GRIME); }
     for (const sv of [18.5, 21.5, 24.5]) { sideFeat(B, T, sv - 0.5, sv + 0.5, U2 + 0.95, U2 + 1.85, M.u0, -1, DARK); sideFeat(B, T, sv - 0.5, sv + 0.5, FL + 1.0, FL + 2.0, M.u0, -1, DARK); }
     sideFeat(B, T, 12.7, 13.6, U2 + 0.95, U2 + 1.85, S.u0, -1, DARK);
-    for (const su of [3.0, 6.5]) wallFeat(B, T, su - 0.5, su + 0.5, U2 + 0.95, U2 + 1.85, M.v1, 1, DARK);
-    wallFeat(B, T, 4.2, 5.0, FL, FL + 2.1, M.v1, 1, DARK);                                    // porta dos fundos
+    for (const su of [3.0 + DU, 6.5 + DU]) wallFeat(B, T, su - 0.5, su + 0.5, U2 + 0.95, U2 + 1.85, M.v1, 1, DARK);
+    wallFeat(B, T, 4.2 + DU, 5.0 + DU, FL, FL + 2.1, M.v1, 1, DARK);                                    // porta dos fundos
     // telhados de barro: o grande cobre a casa e a varanda inteira (com beiral); o do bloco menor é separado
     { const Tr = { o: P(T, (M.u0 + M.uv) / 2, 0, (M.v0 + M.v1) / 2), ax: AZ, ay: [0, 1, 0], az: [-AX[0], 0, -AX[2]] };
       hipRoof(B, Tr, M.v1 - M.v0, M.uv - M.u0, TOP, 2.0, 0.55, hex('#b8653f')); }
     { const Ts = { o: P(T, (S.u0 + S.uv) / 2, 0, (S.v0 + S.v1) / 2), ax: AX, ay: [0, 1, 0], az: AZ };
       hipRoof(B, Ts, S.uv - S.u0, S.v1 - S.v0 + 0.4, TOP - 0.1, 1.45, 0.5, hex('#ad5c39')); }
     // antena parabólica no telhado
-    { const p = P(T, 3.2, TOP + 1.2, 24.5); const Td = frame(p[0], p[1], p[2], Math.atan2(uz, ux) + 2.4); box(B, Td, -0.03, 0.03, -0.4, 0.2, -0.03, 0.03, hex('#777'), hex('#777')); box(B, Td, -0.06, 0.06, 0.05, 0.75, -0.36, 0.36, hex('#d7d7d2'), hex('#bdbdb7')); }
-    maskRect(at(0, 0, 0), M.u0, M.uv, M.v0 - 1.0, M.v1); maskRect(at(0, 0, 0), S.u0, S.uv, S.v0 - 1.0, S.v1);   // casa, varandas e escadas
+    { const p = P(T, 3.2 + DU, TOP + 1.2, 24.5); const Td = frame(p[0], p[1], p[2], Math.atan2(uz, ux) + 2.4); box(B, Td, -0.03, 0.03, -0.4, 0.2, -0.03, 0.03, hex('#777'), hex('#777')); box(B, Td, -0.06, 0.06, 0.05, 0.75, -0.36, 0.36, hex('#d7d7d2'), hex('#bdbdb7')); }
+    maskRect(at(0, 0, 0), M.u0, M.uv, M.v0, M.v1); maskRect(at(0, 0, 0), S.u0, S.uv, S.v0, S.v1);
+    { const pa = WP(14.2, MV), pb = WP(14.2, 29), l = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), Tw = frame(pa[0], 0, pa[1], Math.atan2(pb[1] - pa[1], pb[0] - pa[0]));
+      for (let k = 0; k < 6; k++) { const a = l * k / 6, b2 = l * (k + 1) / 6, q = WP(14.2, MV + (a + b2) / 2), y = groundAt(q[0], q[1]); box(B, Tw, a, b2, y - 0.6, y + 2.0, -0.1, 0.1, PL2, PL2); }
+      mx.beginPath(); mx.lineWidth = 0.4; mx.moveTo(pa[0], pa[1]); mx.lineTo(pb[0], pb[1]); mx.stroke(); }   // divisa com o terreno vazio ao lado (a casa não tem aquele quintal enorme)
     // os 4 cachorros do quintal: pitbull, bull terrier e dois yorkshires (um de roupinha com brinquedo)
-    { const yard = { x: lm.x, z: lm.z, u: lm.u, v: lm.v, u0: -5.2, u1: 23.2, v0: 5.6, v1: 28.2, nu0: 3.3, nu1: 11.8, nv: 8.0 };
-      for (const [kind, du, dv] of [['pitbull', 14, 10], ['bull', 18, 14], ['yorkie', -2, 7], ['yorkieRoupa', 13, 18]]) {
+    { const yard = { x: lm.x, z: lm.z, u: lm.u, v: lm.v, u0: -5.2, u1: 13.6, v0: 5.6, v1: 28.2, nu0: 3.3, nu1: 11.8, nv: 8.0 };
+      for (const [kind, du, dv] of [['pitbull', 10, 10], ['bull', 11, 15], ['yorkie', 6, 9], ['yorkieRoupa', 9, 20]]) {
         const p = WP(du, dv); DOGS.push({ kind, x: p[0], z: p[1], a: Math.random() * 6.28, yard, tx: p[0], tz: p[1], wait: Math.random() * 3, ph: Math.random() * 6, wag: 0, spd: 0 }); } }
     // árvores: mangueiras grandes ao sul, coqueiro atrás do muro, arbusto que passa por cima do muro
     for (const [tu, tv, s] of [[17.5, 9.5, 2.1]]) { const p = WP(tu, tv); tree(chunkB(p[0], p[1]), p[0], p[1], 0, s, true); }   // só a mangueira perto do muro da frente
@@ -9934,7 +9932,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207123718";
+  const BUILD = "v20261207124015";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
