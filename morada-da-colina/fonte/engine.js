@@ -357,6 +357,11 @@ const HOUSE_FP = [];
   for (const h of W.houses) HOUSE_FP.push({ h, p: poly(h, 1, 0.25), pr: poly(h, 1, 1.0) });
 }
 // ponto dentro de outra casa (com folga): para muros e grades não atravessarem a casa do vizinho
+// muros já construídos (divisas e frentes), para que vizinhos compartilhem a mesma parede em vez de fazer duas
+const DIVISA = [];
+function nearWall(x, z, self, tol) { for (const w of DIVISA) { if (w.h === self) continue; const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], L2 = dx * dx + dz * dz || 1; let t = ((x - w.a[0]) * dx + (z - w.a[1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = w.a[0] + dx * t - x, ez = w.a[1] + dz * t - z; if (ex * ex + ez * ez < tol * tol) return true; } return false; }
+function crossWall(ax, az, bx, bz, self) { const o = (p0, p1, q0, q1, r0, r1) => (q0 - p0) * (r1 - p1) - (q1 - p1) * (r0 - p0); for (const w of DIVISA) { if (w.h === self || Math.abs(w.a[0] - ax) > 30 || Math.abs(w.a[1] - az) > 30) continue;
+  if (o(ax, az, bx, bz, w.a[0], w.a[1]) * o(ax, az, bx, bz, w.b[0], w.b[1]) < 0 && o(w.a[0], w.a[1], w.b[0], w.b[1], ax, az) * o(w.a[0], w.a[1], w.b[0], w.b[1], bx, bz) < 0) return true; } return false; }
 function inOtherHouse(x, z, self, roof) { for (const o of HOUSE_FP) { if (o.h === self || Math.abs(o.h[0] - x) > 20 || Math.abs(o.h[1] - z) > 20) continue; const P = roof ? o.pr : o.p; let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % 4], c = (x2 - x1) * (z - z1) - (z2 - z1) * (x - x1); if (c > 0) pos++; else neg++; } if (pos === 4 || neg === 4) return true; } return false; }
 // Parque Colina: o chão de dentro da cerca fica plano, no nível da calçada em volta (a cerca fica encostada e no nível)
 const PARK_FILL = (() => {
@@ -1164,7 +1169,12 @@ function houseV2(h) {
   }
   // ---- muro da frente, portão e acessórios
   const mv = D2 + setb, mh = prof === 2 ? 2.15 : 1.9, gradil = (hf & 2) !== 0;
-  const dwU = garage ? gu : du, gap0 = dwU - 1.7, gap1 = dwU + 1.7, mu0 = -W2 - 0.4, mu1 = W2 + 0.4;
+  const dwU = garage ? gu : du, gap0 = dwU - 1.7, gap1 = dwU + 1.7;
+  // divisa de cada lado: no meio do caminho até a casa vizinha (os dois vizinhos chegam à mesma linha e só um faz o muro)
+  const divU = sgn => { let best = 1e9; for (const v of [-D2 * 0.8, 0, D2 * 0.8, D2 + setb * 0.5]) for (let t = 0; t <= 4; t += 0.1) { const q = P(T0, sgn * (W2 + t), 0, v); if (inOtherHouse(q[0], q[2], h)) { best = Math.min(best, t + 0.25); break; } }
+    if (best > 3.5) return sgn * (W2 + 0.4); if (best < 0.5) return null; return sgn * (W2 + Math.min(1.4, best / 2)); };
+  const dvL = divU(-1), dvR = divU(1), mu0 = dvL === null ? -W2 : dvL, mu1 = dvR === null ? W2 : dvR;
+  const regW = (u0, v0, u1, v1) => { const a = P(T0, u0, 0, v0), b = P(T0, u1, 0, v1); DIVISA.push({ h, a: [a[0], a[2]], b: [b[0], b[2]] }); };
   const ms = gradil ? 4 : pick(prof === 0 ? [0, 0, 2, 6] : prof === 1 ? [2, 3, 0, 1, 3] : prof === 2 ? [0, 1, 0, 2] : [5, 5, 0]);
   const MS = {
     0: () => [ch(0.6) ? wallC : pick(HX(['#f2f0ea', '#d9d6cf', '#e8dcc0'])), wallF],
@@ -1208,19 +1218,24 @@ function houseV2(h) {
   };
   if (!condo && !noMuro) {
     // muro em pedaços: o que cairia dentro da casa do vizinho não é feito
-    const okAt = u => { const p = P(T0, u, 0, mv); return !inOtherHouse(p[0], p[2], h); };
-    const muroClip = (a, b) => { const n = Math.max(1, Math.ceil((b - a) / 0.8)); let last = null, r0 = null;
-      for (let i = 0; i <= n; i++) { const u0 = a + (b - a) * i / n, ok = i < n && okAt(u0 + (b - a) / n / 2);
-        if (ok && r0 === null) r0 = u0; if (!ok && r0 !== null) { if (u0 - r0 > 0.3) last = muro(r0, u0); r0 = null; } }
+    const okAt = u => { const p = P(T0, u, 0, mv); return !inOtherHouse(p[0], p[2], h) && !nearWall(p[0], p[2], h, 0.3); };
+    // pedaços de 0,5 m; o que cruza o muro do vizinho corta dali para fora (o resto já é terreno dele); o que coincide com um muro existente não se repete
+    const muroClip = (a, b, outA) => { const n = Math.max(1, Math.ceil((b - a) / 0.5)), ok = [];
+      for (let i = 0; i < n; i++) { const u0 = a + (b - a) * i / n, u1 = a + (b - a) * (i + 1) / n, p = P(T0, u0 - (outA ? 0.15 : 0), 0, mv), q = P(T0, u1 + (outA ? 0 : 0.15), 0, mv);
+        ok.push(crossWall(p[0], p[2], q[0], q[2], h) ? -1 : okAt((u0 + u1) / 2) ? 1 : 0); }
+      if (outA) { const k = ok.lastIndexOf(-1); for (let i = 0; i <= k; i++) ok[i] = 0; } else { const k = ok.indexOf(-1); if (k >= 0) for (let i = k; i < n; i++) ok[i] = 0; }
+      let last = null, r0 = null;
+      for (let i = 0; i <= n; i++) { const u0 = a + (b - a) * i / n, g = i < n && ok[i] === 1;
+        if (g && r0 === null) r0 = u0; if (!g && r0 !== null) { if (u0 - r0 > 0.3) { last = muro(r0, u0); regW(r0, mv, u0, mv); } r0 = null; } }
       return last; };
-    const L = gap0 > mu0 ? muroClip(mu0, gap0) : null, R = gap1 < mu1 ? muroClip(gap1, mu1) : null;
+    const L = gap0 > mu0 ? muroClip(mu0, gap0, true) : null, R = gap1 < mu1 ? muroClip(gap1, mu1, false) : null;
     // chão no vão do portão: em descida o portão desce até o ponto mais baixo (sem ficar flutuando) e o topo fica no nível do lado mais alto
     let gLo = 1e9, gHi = -1e9;
     for (const u of [gap0, (gap0 + gap1) / 2, gap1]) for (const v of [mv - 0.3, mv, mv + 0.35]) { const p = P(T0, u, 0, v), g = groundAt(p[0], p[2]), sf = surfAt(p[0], p[2]); gLo = Math.min(gLo, g, sf); if (v >= mv) gHi = Math.max(gHi, Math.max(g, sf)); }
     if (h.S !== undefined) gHi = Math.max(gHi, h.S);
     const ga = gHi, gb = gLo - 0.15, gh = ms === 4 ? mh : mh - 0.05;
     GATES2.push({ x: P(T0, dwU, 0, mv)[0], z: P(T0, dwU, 0, mv)[2], drop: gHi - gLo, f: face });
-    for (const [u, s] of [[mu0, L], [gap0, L], [gap1, R], [mu1, R]]) if (s) pillar(u, Math.min(s.y0, gb), Math.max(s.hm, (u === gap0 || u === gap1) ? ga : -1e9) + mh);
+    for (const [u, s] of [[mu0, L], [gap0, L], [gap1, R], [mu1, R]]) if (s && ((u !== mu0 && u !== mu1) || ((q => !inOtherHouse(q[0], q[2], h) && !nearWall(q[0], q[2], h, 0.3))(P(T0, u, 0, mv))))) pillar(u, Math.min(s.y0, gb), Math.max(s.hm, (u === gap0 || u === gap1) ? ga : -1e9) + mh);
     // portão: de carro + portãozinho
     const gk = prof === 2 ? pick(['lam', 'lam', 'chapa', 'mad']) : prof === 3 ? pick(['chapa', 'grade']) : prof === 0 ? pick(['grade', 'chapa', 'grade']) : pick(['chapa', 'mad', 'grade', 'lam']);
     const gc = gk === 'mad' ? pick(CV2.wood) : gk === 'lam' ? (ch(0.6) ? CV2.white : CV2.dark) : gcol;
@@ -1240,8 +1255,15 @@ function houseV2(h) {
       slab(D, Fm, ub + 0.6, ub + 0.75, ga + 1.35, ga + 1.55, mvF, mvF + 0.04, hex('#2b2b2d'));
       if (ch(0.6)) slab(D, Fm, ub + 0.85, ub + 1.15, ga + 1.6, ga + 1.75, mvF, mvF + 0.02, ch(0.5) ? hex('#2d5c8a') : hex('#c9b26a')); }
     // muros laterais (divisa com o vizinho), do muro da frente até a casa
-    for (const su of [-W2 - 0.4, W2 + 0.4]) { if ([0.2, 0.5, 0.8].some(f => { const q = P(T0, su, 0, D2 + (mv - D2) * f); return inOtherHouse(q[0], q[2], h); })) continue;   // divisa que atravessaria o vizinho: não faz
-      const pa2 = P(T0, su, 0, mv), g2r = groundAt(pa2[0], pa2[2]), g2 = h.S !== undefined ? h.S : g2r; box(B, T0, su - 0.1, su + 0.1, Math.min(g2, g2r) - 0.6, g2 + 1.9, D2, mv, capC, ms === 4 || ms === 1 ? wallC : mcol, ms === 4 || ms === 1 ? wallF : mfl); }
+    for (const [su, dv] of [[mu0, dvL], [mu1, dvR]]) { if (dv === null) continue;   // casas coladas: a parede da casa já é a divisa
+      const n = Math.max(1, Math.ceil((mv - D2) / 0.6)); let r0 = null;
+      const put = (va, vb) => { const pm = P(T0, su, 0, (va + vb) / 2), g2r = groundAt(pm[0], pm[2]), g2 = h.S !== undefined ? h.S : g2r;
+        box(B, T0, su - 0.1, su + 0.1, Math.min(g2, g2r) - 0.6, g2 + 1.9, va, vb, capC, ms === 4 || ms === 1 ? wallC : mcol, ms === 4 || ms === 1 ? wallF : mfl); regW(su, va, su, vb); };
+      let cut = false;
+      for (let i = 0; i <= n; i++) { const va = D2 + (mv - D2) * i / n, vb = D2 + (mv - D2) * (i + 1) / n, vm = (va + vb) / 2, q = P(T0, su, 0, vm), qa = P(T0, su, 0, va), qb = P(T0, su, 0, vb + 0.15);
+        if (i < n && !cut && crossWall(qa[0], qa[2], qb[0], qb[2], h)) cut = true;
+        const ok = i < n && !cut && !inOtherHouse(q[0], q[2], h) && !nearWall(q[0], q[2], h, 0.45);
+        if (ok && r0 === null) r0 = va; if (!ok && r0 !== null) { if (va - r0 > 0.25) put(r0, va); r0 = null; } } }
     // lixeira de grade num poste, na calçada
     if (hf & 16) {
       const lu = (gap1 < W2 - 0.6 ? W2 - 0.8 : -W2 + 0.8), p = P(T0, lu, 0, mv + 0.6), gy = surfAt(p[0], p[2]), TL = frame(p[0], gy, p[2], A);
@@ -4323,7 +4345,7 @@ function toggleCar() {
 }
 // touch controls
 const joy = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, look = { id: null, x: 0, y: 0 };
-const pinch = {}; window.__touch = { joy, look, pinch }; window.__houses = W.houses; window.__gates2 = GATES2;
+const pinch = {}; window.__touch = { joy, look, pinch }; window.__houses = W.houses; window.__gates2 = GATES2; window.__divisa = DIVISA;
 const jEl = document.getElementById('joy'), jKnob = document.getElementById('knob');
 cv.addEventListener('touchstart', e => {
   hideHelpSoon();
