@@ -321,6 +321,38 @@ const creekD = (x, z, C) => { let d = 1e9; for (let k = 0; k < C.length - 1; k++
 const TS = 5; // terrain lattice spacing (m)
 const LW = Math.ceil((EX1 - EX0) / TS) + 1, LH = Math.ceil((EZ1 - EZ0) / TS) + 1;
 const LAT = new Float32Array(LW * LH), LOT = 26;   // profundidade dos lotes nivelados com a calçada (m)
+// ---- arruma as casas do mapa antes de construir: nenhuma entra na calçada/rua e nenhuma atravessa outra ----
+{
+  const fr = h => { const c = Math.cos(h[4]), s = Math.sin(h[4]); return { ax: [c, s], az: [-s, c] }; };
+  const onRoad = (x, z) => { const r = roadSurf(x, z); return !!(r && r.e <= 0 && !r.foot); };
+  // 1) frente e lados: se o corpo da casa encosta/entra na calçada, a casa encolhe daquele lado
+  for (const h of W.houses) {
+    for (let pass = 0; pass < 2; pass++) for (const [ia, sgn] of [[1, 1], [1, -1], [0, 1], [0, -1]]) {   // ia=1: lados em v (frente/fundo), ia=0: lados em u
+      const F = fr(h), W2 = h[2] / 2, D2 = h[3] / 2, half = ia ? D2 : W2, span = ia ? W2 : D2, n = ia ? F.az : F.ax, t_ = ia ? F.ax : F.az;
+      let eff = 1e9;
+      for (const k of [-0.85, 0, 0.85]) for (let t = -half; t < 1.0; t += 0.1) { const x = h[0] + n[0] * sgn * (half + t) + t_[0] * span * k, z = h[1] + n[1] * sgn * (half + t) + t_[1] * span * k; if (onRoad(x, z)) { eff = Math.min(eff, t); break; } }
+      if (eff >= 0.35) continue;
+      const cut = 0.35 - eff; if (cut > half * 1.2) { h.skip = true; break; }
+      if (ia) h[3] -= cut; else h[2] -= cut;
+      h[0] -= n[0] * sgn * cut / 2; h[1] -= n[1] * sgn * cut / 2;
+      if (h[2] < 3.5 || h[3] < 3.5) { h.skip = true; break; }
+    }
+  }
+  // 2) casas que se atravessam: a maior fica; a menor encolhe até não encostar (ou sai, se precisar encolher demais)
+  const poly = (h, k) => { const F = fr(h), W2 = h[2] * k / 2, D2 = h[3] * k / 2; return [[-W2, -D2], [W2, -D2], [W2, D2], [-W2, D2]].map(([u, v]) => [h[0] + F.ax[0] * u + F.az[0] * v, h[1] + F.ax[1] * u + F.az[1] * v]); };
+  const sat = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % 4], nx = z2 - z1, nz = x1 - x2;
+      let a0 = 1e18, a1 = -1e18, b0 = 1e18, b1 = -1e18; for (const [x, z] of A) { const d = nx * x + nz * z; a0 = Math.min(a0, d); a1 = Math.max(a1, d); } for (const [x, z] of B) { const d = nx * x + nz * z; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+      if (a1 <= b0 || b1 <= a0) return false; } return true; };
+  const order = W.houses.filter(h => !h.skip).sort((a, b) => b[2] * b[3] - a[2] * a[3]), kept = [];
+  for (const h of order) {
+    const near = kept.filter(o => Math.abs(o.h[0] - h[0]) < 30 && Math.abs(o.h[1] - h[1]) < 30);
+    let k = 1; while (k >= 0.55 && near.some(o => sat(poly(h, k), o.p))) k -= 0.05;
+    if (k < 0.55) { h.skip = true; continue; }
+    if (k < 1) { h[2] *= k; h[3] *= k; }
+    kept.push({ h, p: poly(h, 1.0) });
+  }
+  W.houses = W.houses.filter(h => !h.skip);
+}
 // Parque Colina: o chão de dentro da cerca fica plano, no nível da calçada em volta (a cerca fica encostada e no nível)
 const PARK_FILL = (() => {
   if (!PQ) return null;
