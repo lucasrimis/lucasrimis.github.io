@@ -4385,6 +4385,7 @@ function npcReactArms(n, arms) {
 }
 // buzina dos carros (dois toques curtos)
 function sndHorn(x, z) {
+  bxNoise(x, z, 22);
   if (!AMB.ac || !AMB.on) return; const d = Math.hypot(x - player.x, z - player.z); if (d > 70) return;
   const ac = AMB.ac, t = ac.currentTime + 0.02, out = ambAt(d, ambPanOf(x, z, floorAt(x, z) + 0.8), 1.5);
   for (let k = 0; k < 2; k++) { const tt = t + k * 0.26, L = k ? 0.32 : 0.16, g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
@@ -4533,12 +4534,14 @@ function sarueParts(o) {
     vxEll(put, 0, 0, 1.4, 2.6, 2.4, 2.8, (x, y, z) => hex(x === 0 && y >= 1 && z <= 3 ? '#3a3634' : (Math.abs(x) >= 1 && y >= 0 && y <= 1 && z >= 1 && z <= 3) ? '#1a1716' : '#efece4'));
     for (let z = 4; z <= 6; z++) { const r = z === 6 ? 0 : 1; b(-r, r, -1, z === 6 ? -1 : 0, z, z, hex('#ece6dc')); } put(0, -1, 7, hex('#e39aa4'));
     for (const sd of [-1, 1]) { put(sd * 2, 1, 3, hex('#0d0d0d')); b(sd * 2, sd * 3, 2, 4, 0, 0, hex('#f0ece6')); put(sd * 2, 3, 0, hex('#e8c4c0')); } });
+  const tongue = vxPart('bx_sarue_lg', (b, put) => { put(0, -2, 6, hex('#e0727f')); put(0, -3, 6, hex('#e0727f')); put(1, -3, 5, hex('#d9606f')); });
   const leg = vxPart('bx_sarue_l', (b, put) => { b(-1, 0, -4, 0, -1, 0, hex('#1e1c1b')); b(-1, 0, -4, -4, 1, 1, hex('#e5b5b5')); });
   const tail = vxPart('bx_sarue_t', (b, put) => { let x = 0, y = 0, z = 0, a = 0;
     for (let i = 0; i < 18; i++) { const c = i < 3 ? '#77726c' : i < 9 ? '#2a2626' : '#eadcd4'; put(Math.round(x), Math.round(y), Math.round(z), hex(c)); if (i < 4) put(Math.round(x), Math.round(y) + 1, Math.round(z), hex(c));
       a += i > 11 ? 0.42 : 0.04; z -= Math.cos(a); y -= Math.sin(a) * 0.55 - (i < 6 ? 0.05 : 0); x += i > 11 ? 0.15 : 0; } });
   const w = o.walk || 0, sw = k => Math.sin(w + k) * 0.5;
-  return [[body, bxM(vxI, [0, 0, 0])], [head, bxM(vMM(vRx(o.sniff || 0), vRy(o.look || 0)), [0, 7.6, 6.6])], [tail, bxM(vRy(Math.sin(w * 0.5) * 0.2), [0, 6.4, -6.2])],
+  const HM = bxM(vMM(vRx(o.sniff || 0), vRy(o.look || 0)), [0, 7.6, 6.6]);
+  return [...(o.dead ? [[tongue, HM]] : []), [body, bxM(vxI, [0, 0, 0])], [head, HM], [tail, bxM(vRy(Math.sin(w * 0.5) * 0.2), [0, 6.4, -6.2])],
     [leg, bxM(vRx(sw(0)), [2.2, 4.2, 3.6])], [leg, bxM(vRx(sw(Math.PI)), [-1.2, 4.2, 3.6])], [leg, bxM(vRx(sw(Math.PI)), [2.2, 4.2, -3.6])], [leg, bxM(vRx(sw(0)), [-1.2, 4.2, -3.6])]];
 }
 const BICHOS = { pombo: { s: 0.02, nome: 'pombo' }, pardal: { s: PASS.pardal.s, nome: 'pardal' }, canario: { s: PASS.canario.s, nome: 'canário-da-terra' }, bemtevi: { s: PASS.bemtevi.s, nome: 'bem-te-vi' },
@@ -4547,6 +4550,7 @@ function bichoMesh(B, k, x, y, z, a, o) {
   o = o || {}; const s = (o.sc || 1) * BICHOS[k].s;
   let parts = k === 'rato' ? ratParts(o) : k === 'maritaca' ? maritacaParts(o) : k === 'pombo' ? pomboParts(o) : k === 'coruja' ? corujaParts(o) : k === 'morcego' ? morcegoParts(o) : k === 'sarue' ? sarueParts(o) : passaroParts(k, o);
   if (o.pitch) { const root = { R: vRx(o.pitch), t: [0, 0, 0] }; parts = parts.map(([r, M]) => [r, vX(root, M.t, M.R)]); }   // corpo inteiro inclinado (saruê subindo na árvore)
+  if (o.roll) { const root = { R: vRz(o.roll), t: [0, 3.6 * Math.min(1, o.roll / 1.45), 0] }; parts = parts.map(([r, M]) => [r, vX(root, M.t, M.R)]); }   // deitado de lado (saruê fingindo de morto)
   bichoDraw(B, x, y, z, a, s, parts);
 }
 // prévia: ?previa=bichos coloca os bichos enfileirados num gramado, cada um com a sua animação
@@ -4682,6 +4686,29 @@ function bxToca(B, x, z) {   // toca da coruja: buraco escuro com um montinho de
   box(B, T, -0.13, 0.13, 0.0, 0.03, -0.13, 0.13, BL, BL);
   for (const [u, v, h, w] of [[0.24, 0, 0.09, 0.12], [-0.22, 0.06, 0.07, 0.11], [0.04, 0.24, 0.08, 0.12], [-0.05, -0.23, 0.06, 0.12], [0.2, 0.2, 0.05, 0.09], [-0.2, -0.18, 0.05, 0.09]]) box(B, T, u - w, u + w, -0.02, h, v - w, v + w, h > 0.07 ? D2 : D1, D1);
 }
+// saruê: se alguém chega devagar, às vezes finge de morto (tanatose: deita de lado, língua de fora, e só levanta quando a pessoa vai embora);
+// à noite, se o farol de um carro bate nele, congela olhando para a luz até o carro passar
+function sarueMind(e, near, spd, runP, t) {
+  const now = performance.now(), I = () => { const q = bxIdle(e, 0, e.st.s, t); return q; };
+  if (e.dead) { if (near > 9 && now - e.dead.t0 > 6000) { e.dead = null; e.lock = now; } return; }
+  if (!e.st.t || t - e.st.t / 1000 > 76) {
+    if (near < 6 && !runP && spd < 2.6 && now - (e.deadNx || 0) > 60000) { e.deadNx = now; if (bxH(Math.floor(now / 1000), e.ph) < 0.45) { const q = I(); e.dead = { x: q.x, z: q.z, a: q.a, t0: now }; return; } }
+    const car = traffic.find(c => !c.off && (c.v || 0) > 1 && Math.hypot(c.x - e.cx, c.z - e.cz) < 16 && Math.cos(Math.atan2(e.cz - c.z, e.cx - c.x) - c.a_) > 0.88);
+    if (car && !e.frz) { const q = I(); e.frz = { x: q.x, z: q.z, a: q.a, look: 0, until: now + 1500 }; }
+    if (e.frz) { if (car) { e.frz.until = now + 1500; let rel = Math.atan2(car.z - e.frz.z, car.x - e.frz.x) - e.frz.a; while (rel > Math.PI) rel -= 2 * Math.PI; while (rel < -Math.PI) rel += 2 * Math.PI; e.frz.look = Math.max(-1.2, Math.min(1.2, -rel)); }
+      else if (now > e.frz.until) e.frz = null; }
+  } else e.frz = null;
+}
+// barulho forte (buzina, campainha, latido): o bando todo voa de uma vez (os mais medrosos primeiro) e fica desconfiado por um tempo
+function bxNoise(x, z, rad) {
+  if (!BX.init) return; const t = bxNow() / 1000;
+  for (const e of BX.ents) {
+    if (!e.day || e.fly || e.dead || (e.dist || 1e9) > 140) continue;
+    const d = Math.hypot((e.cx || 0) - x, (e.cz || 0) - z), r = e.k === 'coruja' ? rad * 0.5 : e.perch ? rad * 0.7 : rad;
+    if (d > r || t - e.st.t / 1000 < 2.5 || performance.now() - (e.lock || 0) < 1500) continue;
+    e.lock = performance.now(); e.calm = 0; e.wary = 1; bxFlee(e, t);
+  }
+}
 function bichosPop(B, dt) {
   if (!BX.init) { if (!W || !SEGS.length) return; bichosInit(); }
   bxListen();
@@ -4692,18 +4719,42 @@ function bichosPop(B, dt) {
     const HR = SK.h != null ? SK.h : 12, day = e.k === 'sarue' ? night : e.k === 'coruja' ? !OWL_HUNT_ON(HR) : BIRD_DAY(HR);   // passarinhos param antes do pôr do sol; corujas à noite saem para caçar; saruê só de noite
     const s0 = e.spots[e.st.s] || e.spots[0], dd = Math.hypot(s0[0] - pl.x, s0[1] - pl.z);
     if (dd > 140) continue;
-    let near = 1e9, cx = 0, cz = 0, cn = 0, flying = false;
+    let near = 1e9, cx = 0, cz = 0, cn = 0, flying = false, seen = false;
+    const spd = pl.speed || 0, runP = pl.car ? spd > 3 : spd > 6, small = e.k === 'pombo' || e.k === 'pardal' || e.k === 'canario';
+    // costume: quem chega devagar e fica quieto perto vai deixando o bando tranquilo; quem corre assusta e eles desconfiam por um tempo
+    if (small) { const slow = !pl.car && spd < 2.2, prox = e.dist !== undefined && e.dist < 10;
+      if (pl.sit && prox) e.calm = Math.min(1, (e.calm || 0) + dt / 3);
+      else if (prox && slow && !e.fly) e.calm = Math.min(1, (e.calm || 0) + dt / (e.k === 'pombo' ? 6 : 11));
+      else if (runP && e.dist < 16) e.calm = 0;
+      else e.calm = Math.max(0, (e.calm || 0) - dt / 30); }
+    e.wary = Math.max(0, (e.wary || 0) - dt / 40);
+    if (e.k === 'pombo') { const g = day && !e.fly && e.dist < 14 ? (pl.sit ? 1 : Math.max(0, ((e.calm || 0) - 0.45) * 1.8)) : 0; e.gth = (e.gth || 0) + (Math.min(1, g) - (e.gth || 0)) * Math.min(1, dt / 2.5); }
     for (let m = 0; m < e.n; m++) {
       const q = bxMember(e, m, t); if (!q.vis) continue;
-      const d = Math.hypot(q.x - pl.x, q.z - pl.z); near = Math.min(near, d); cx += q.x; cz += q.z; cn++; if (q.fly) flying = true;
+      if (e.k === 'pombo' && e.gth > 0.01 && !q.fly) {   // pombos mansos chegam perto (e ciscam em volta de quem está sentado no banco)
+        const o = e.off[m], an = o[2] * 7 + t * 0.06 * (m % 2 ? 1 : -1), rr = 0.85 + (m % 3) * 0.4 + Math.sin(t * 0.7 + o[2]) * 0.15, k = e.gth * (pl.sit ? 0.95 : 0.6);
+        const tx = pl.x + Math.cos(an) * rr, tz = pl.z + Math.sin(an) * rr; q.x += (tx - q.x) * k; q.z += (tz - q.z) * k;
+        if (k > 0.5) { q.a = Math.atan2(pl.z - q.z, pl.x - q.x) + Math.sin(t * 0.8 + o[2] * 5) * 1.2; q.st.peck = ((t + o[2] * 3) % 1.6) < 0.35 ? 0.9 : 0; q.st.walk = 0; } }
+      if (e.k === 'coruja' && !q.fly && day) {   // vira a cabeça e acompanha quem passa perto da toca
+        const dp = Math.hypot(pl.x - q.x, pl.z - q.z); if (dp < 22) { let rel = Math.atan2(pl.z - q.z, pl.x - q.x) - q.a; while (rel > Math.PI) rel -= 2 * Math.PI; while (rel < -Math.PI) rel += 2 * Math.PI;
+          const w = Math.min(1, (22 - dp) / 6); q.st.look = (q.st.look || 0) * (1 - w) + Math.max(-2.4, Math.min(2.4, -rel)) * w; if (dp < 7) q.st.bob = Math.abs(Math.sin(t * 5)) * 1.6; } }
+      if (e.k === 'sarue' && day && !q.fly) {
+        if (e.dead) { const k = Math.min(1, (performance.now() - e.dead.t0) / 400); q.x = e.dead.x; q.z = e.dead.z; q.a = e.dead.a; q.st = { roll: 1.45 * k, sniff: 0.4 * k, dead: 1 }; }   // fingindo de morto
+        else if (e.frz) { q.x = e.frz.x; q.z = e.frz.z; q.a = e.frz.a; q.st = { look: e.frz.look, sniff: 0 }; } }
+      const d = Math.hypot(q.x - pl.x, q.z - pl.z); if (d < near) { near = d; let rel = Math.atan2(pl.z - q.z, pl.x - q.x) - q.a; seen = Math.cos(rel) > -0.35; } cx += q.x; cz += q.z; cn++; if (q.fly) flying = true;
       if (!day || d > (e.k === 'pardal' || e.k === 'canario' ? 35 : e.k === 'coruja' ? 40 : 50)) continue;   // bicho pequeno longe não aparece (economiza no celular)
       const y = q.abs ? q.yy : (e.perch ? (e.spots[e.st.s] || s0)[2] : floorAt(q.x, q.z)) + (q.y || 0);
       bichoMesh(B, e.k, q.x, y, q.z, q.a, q.st);
     }
     e.cx = cn ? cx / cn : s0[0]; e.cz = cn ? cz / cn : s0[1]; e.dist = near; e.fly = flying; e.day = day;
-    // chegou perto: voa / foge (bem-te-vi no poste só se chegar bem embaixo)
-    const R = e.k === 'sarue' ? 6 : e.k === 'coruja' ? 3.6 : e.perch ? 2.2 : e.k === 'pombo' ? 2.8 : 3.4, since = t - e.st.t / 1000;
-    if (canFlee && day && near < R && !flying && since > (e.k === 'sarue' ? 76 : 2.5) && performance.now() - (e.lock || 0) > 1500) { e.lock = performance.now(); bxFlee(e, t); }
+    // chegou perto: voa / foge (bem-te-vi no poste só se chegar bem embaixo). O raio depende de como a pessoa chega:
+    // correndo assusta de longe; devagar e quieto deixa chegar bem perto; por trás (fora da vista) só percebe mais tarde; desconfiado depois de um susto
+    let R = e.k === 'sarue' ? 6 : e.k === 'coruja' ? (runP ? 5 : spd < 2.2 ? 2.2 : 3.6) : e.perch ? (runP ? 3.3 : 2.2) : e.k === 'pombo' ? 2.8 : 3.4;
+    if (small) R = Math.max(e.gth > 0.3 ? 0.45 : 0.7, R * (runP ? 2 : 1) * (1 - 0.8 * (e.calm || 0)) * (1 + (e.wary || 0)) * (seen || runP ? 1 : 0.55));
+    const since = t - e.st.t / 1000;
+    if (e.k === 'sarue' && day) sarueMind(e, near, spd, runP, t);
+    if (e.k === 'sarue' && (e.dead || e.frz)) { /* parado: fingindo de morto ou congelado no farol */ }
+    else if (canFlee && day && near < R && !flying && since > (e.k === 'sarue' ? 76 : 2.5) && performance.now() - (e.lock || 0) > 1500) { e.lock = performance.now(); e.calm = 0; e.wary = Math.min(1, (e.wary || 0) + 0.6); bxFlee(e, t); }
     else if (canFlee && day && cn && !flying && !e.perch && e.k !== 'coruja' && since > 2.5 && performance.now() - (e.lock || 0) > 1500) {   // carro passando ou cachorro solto chegando: voam também
       const thr = traffic.some(c => !c.off && (c.v || 0) > 2 && Math.hypot(c.x - e.cx, c.z - e.cz) < (e.k === 'sarue' ? 4 : 5.5)) || (BEAGLE.d && Math.hypot(BEAGLE.d.x - e.cx, BEAGLE.d.z - e.cz) < 3.2);
       if (thr) { e.lock = performance.now(); bxFlee(e, t); } }
@@ -4792,13 +4843,27 @@ function maritInit() {
   for (let f = 0; f < 4 && TR.length; f++) flock(TR[Math.floor(r() * TR.length)], 130, 5 + Math.floor(r() * 6), 4, 3);
 }
 function maritAt(F, m, t) {   // posição de uma maritaca do bando no tempo t (segundos do servidor)
+  // a líder (0) sai primeiro e as outras vão atrás; antes de pousar o bando dá uma volta indeciso em cima do lugar; no fio, às vezes duas brigam por espaço
   const k = Math.floor((t + F.ph) / F.P), loc = (t + F.ph) - k * F.P, n = F.spots.length, A = F.spots[((k - 1) % n + n) % n], B_ = F.spots[(k % n + n) % n];
-  const a = A.pts[m], b = B_.pts[m], d = Math.hypot(b[0] - a[0], b[2] - a[2]), D = Math.min(10, Math.max(3, d / 10)), o = F.off[m], dl = o[0] * 0.6, ft = loc - dl;
+  const a = A.pts[m], b = B_.pts[m], o = F.off[m], HV = 2.2, a0 = (F.ph * 3.1) % 6.283, rr = 3.2 + o[1] * 1.2;
+  const c0 = [b[0] + Math.cos(a0) * rr, b[1] + 1.8 + o[1], b[2] + Math.sin(a0) * rr];   // começo da volta de indecisão
+  const d = Math.hypot(c0[0] - a[0], c0[2] - a[2]), D = Math.min(10, Math.max(3, d / 10)), dl = m === 0 ? 0 : 0.35 + o[0] * 0.5 + m * 0.06, ft = loc - dl;
   if (ft >= 0 && ft < D) { const q = ft / D, e = bxEase(q), H = 5 + d * 0.08 + o[1] * 2, wob = Math.sin(t * 2 + o[2] * 9) * 0.6;
-    const dx = b[0] - a[0], dz = b[2] - a[2], l = d || 1;
-    return { x: a[0] + dx * e - dz / l * wob * Math.sin(q * Math.PI), y: a[1] + (b[1] - a[1]) * e + Math.sin(q * Math.PI) * H, z: a[2] + dz * e + dx / l * wob * Math.sin(q * Math.PI), a: Math.atan2(dz, dx), st: { flap: Math.sin(t * 22 + o[2] * 7) * 1.0, up: -0.1, tail: 0.15 }, fly: 1 }; }
-  const p = ft < 0 ? a : b, tt = t + o[2] * 10;
-  return { x: p[0], y: p[1], z: p[2], a: p[3] + Math.sin(tt * 0.3) * (B_.fio ? 0.05 : 0.6), st: { look: Math.sin(tt * 1.1) * 0.8, peck: (tt % 7) < 0.5 ? 0.5 : 0, flap: (tt % 13) < 0.4 ? 0.8 : 0 }, fly: 0 };
+    const dx = c0[0] - a[0], dz = c0[2] - a[2], l = d || 1;
+    return { x: a[0] + dx * e - dz / l * wob * Math.sin(q * Math.PI), y: a[1] + (c0[1] - a[1]) * e + Math.sin(q * Math.PI) * H, z: a[2] + dz * e + dx / l * wob * Math.sin(q * Math.PI), a: Math.atan2(dz, dx), st: { flap: Math.sin(t * 22 + o[2] * 7) * 1.0, up: -0.1, tail: 0.15 }, fly: 1 }; }
+  if (ft >= D && ft < D + HV) { const h = (ft - D) / HV, eh = bxEase(h), an = a0 + eh * Math.PI * 1.4 * (m % 2 ? 1 : 1), r = rr * (1 - eh);
+    const x = b[0] + Math.cos(an) * r, z = b[2] + Math.sin(an) * r, y = b[1] + (1.8 + o[1]) * Math.pow(1 - h, 1.6) + Math.sin(h * Math.PI * 3 + o[2] * 5) * 0.25 * (1 - h);
+    return { x, y, z, a: h > 0.85 ? b[3] : an + Math.PI / 2, st: { flap: Math.sin(t * 26 + o[2] * 7) * (h > 0.9 ? 0.6 : 1.0), up: -0.25 * (1 - h), tail: 0.3 }, fly: 1 }; }
+  const p = ft < 0 ? a : b, tt = t + o[2] * 10, onWire = ft < 0 ? A.fio : B_.fio;
+  const st = { look: Math.sin(tt * 1.1) * 0.8, peck: (tt % 7) < 0.5 ? 0.5 : 0, flap: (tt % 13) < 0.4 ? 0.8 : 0 };
+  let y = p[1], ang = p[3] + Math.sin(tt * 0.3) * (onWire ? 0.05 : 0.6);
+  if (onWire && ft >= D + HV) {   // briga no fio
+    const w = Math.floor((t + F.ph) / 19), lt = (t + F.ph) - w * 19, i = Math.floor(bxH(F.ph, w) * (F.n - 1));
+    if (bxH(w, F.ph) < 0.55 && lt < 2.6 && (m === i || m === i + 1)) { const f = Math.sin(lt / 2.6 * Math.PI);
+      ang = p[3] + (m === i ? 1 : -1) * 1.1 * f; st.flap = Math.abs(Math.sin(t * 30)) * 1.1 * f; st.peck = (lt * 5 % 1) < 0.4 ? 0.7 : 0; st.look = 0;
+      if (m === i + 1) y += Math.abs(Math.sin(lt * Math.PI / 0.65)) * 0.35 * f; }
+  }
+  return { x: p[0], y, z: p[2], a: ang, st, fly: 0 };
 }
 function maritFrame(B, t, hr) {
   if (!MARIT.length) { if (MARIT.init) return; MARIT.init = true; maritInit(); }
@@ -4944,7 +5009,7 @@ function ratsFrame(B, t, h) {
     bichoMesh(B, 'rato', x, floorAt(x, z), z, Math.atan2(m.az * dir, m.ax * dir) + (walk ? 0 : Math.sin(t * 2 + i) * 0.4), { walk });
   }
 }
-window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000);
+window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000); window.__bxNoise = bxNoise;
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
 function emoteOf(p) {
@@ -7818,7 +7883,7 @@ function bikeBell() {   // campainha da bicicleta: trim-trim
   if (!AMB.ac || !AMB.on) return; const t = AMB.ac.currentTime + 0.01, f = 2650;
   for (let k = 0; k < 2; k++) { const tt = t + k * 0.16; for (const [m, a, dd] of [[1, 0.5, 0.9], [1.52, 0.25, 0.5], [2.02, 0.2, 0.4], [2.76, 0.12, 0.25]]) tone(tt, dd, [f * m * 1.002, f * m], a * 0.35, AMB.bus, { at: 0.002 }); }
   const N = window.__net; if (N && N.online && N.bell) N.bell();
-  player.bellT = performance.now();
+  player.bellT = performance.now(); bxNoise(player.x, player.z, 13);
 }
 function ambInit() {
   if (AMB.ac) { if (AMB.ac.state === "suspended" && !document.hidden && AMB.ac.resume) AMB.ac.resume().catch(() => {}); return; }
@@ -8046,7 +8111,7 @@ function dogsSnd(now) {
     if (d.thump) { if (now > (d.nxW || 0)) { if (AMB.dogBuf) { dogPlay('fareja', now, ambAt(dist, pos, vol * 2.2), V[0] > 700 ? 1.3 : 1, 1, 2.2); d.nxW = now + 2.6 + Math.random() * 1.5; } else { sndGanido(now, ambAt(dist, pos, vol), V); d.nxW = now + 2.5 + Math.random() * 2; } } d.nearP = close; continue; }
     if (AMB.dogBuf && d.sniff && dist < 15 && now > (d.nxS || 0)) { dogPlay('fareja', now, ambAt(dist, pos, vol * 2), 1.1, 1, 1.6); d.nxS = now + 3 + Math.random() * 3; }   // farejando o chão
     if (AMB.dogBuf && dist < 2.6 && !player.onBus && /pitbull|bull|pastor/.test(d.kind || '') && now > (d.nxR || 0)) { dogPlay('rosna', now, ambAt(dist, pos, vol), d.kind === 'pastor' ? 0.92 : 1, 1); d.nxR = now + 6 + Math.random() * 6; d.nxB = Math.max(d.nxB || 0, now + 1.5); }   // chegou muito perto: rosna antes de latir
-    if (d.excite && dist < 45 && now > (d.nxB || 0)) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 2 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 1.3 + Math.random() * 0.9; if (dist < 30) floatTxt(d.x, floorAt(d.x, d.z) + 1.0, d.z, 'AU! AU!', 1.0, 'au'); d.nearP = close; continue; }   // correndo atrás da bicicleta / do carro
+    if (d.excite && dist < 45 && now > (d.nxB || 0)) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 2 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 1.3 + Math.random() * 0.9; if (dist < 30) floatTxt(d.x, floorAt(d.x, d.z) + 1.0, d.z, 'AU! AU!', 1.0, 'au'); bxNoise(d.x, d.z, 11); d.nearP = close; continue; }   // correndo atrás da bicicleta / do carro
     if (close && !d.nearP && now > (d.nxB || 0)) { sndDog(now + Math.random() * 0.3, { d: dist, out: ambAt(dist, pos, vol), n: 3 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 6 + Math.random() * 6; }   // chegou perto: late
     else if (close && now > (d.nxB || 0) && Math.random() < 0.3) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 1 + Math.floor(Math.random() * 2), v: V }); d.nxB = now + 4 + Math.random() * 6; }
     else if (!close && now > (d.nxB || 0) && Math.random() < 0.004) { sndDog(now, { d: dist, out: ambAt(dist, pos, vol), n: 1 + Math.floor(Math.random() * 3), v: V }); d.nxB = now + 15 + Math.random() * 25; }   // late sozinho de vez em quando
