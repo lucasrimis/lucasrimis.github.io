@@ -1205,6 +1205,13 @@ function houseV2(h) {
   const loc = p => { const dx = p[0] - T0.o[0], dz = p[1] - T0.o[2]; return [dx * T0.ax[0] + dz * T0.ax[2], dx * T0.az[0] + dz * T0.az[2]]; };
   (window.__lots = window.__lots || []).push({ c: [cx, cz], L: LOT });
   const walkAt = (x, z) => { const rs = roadSurf(x, z); return !!(rs && rs.e <= 0 && !rs.foot); };
+  // calçada "colada" no muro: do pé do muro até o meio-fio, para não sobrar fresta de terra/grama entre os dois (esquinas, curvas)
+  const padWalk = (qa, qb, nx, nz) => { const L = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]), n = Math.max(1, Math.ceil(L / 0.6));
+    const reach = (x, z) => { for (let t = 0.1; t < 3.5; t += 0.05) if (isCarr(x + nx * t, z + nz * t)) return t - 0.22; return null; };
+    const pt = (x, z, t) => { const px = x + nx * t, pz = z + nz * t; return [px, roadY(px, pz) + SW_Y + 0.006, pz]; };
+    for (let k = 0; k < n; k++) { const x0 = qa[0] + (qb[0] - qa[0]) * k / n, z0 = qa[1] + (qb[1] - qa[1]) * k / n, x1 = qa[0] + (qb[0] - qa[0]) * (k + 1) / n, z1 = qa[1] + (qb[1] - qa[1]) * (k + 1) / n;
+      const w0 = reach(x0, z0), w1 = reach(x1, z1); if (w0 === null || w1 === null || w0 < 0.15 || w1 < 0.15) continue;
+      B.quad(pt(x0, z0, 0.1), pt(x1, z1, 0.1), pt(x1, z1, w1), pt(x0, z0, w0), [0, 1, 0], C.walk, F_TEX); } };
   let FE = -1; if (LOT && LOT.length >= 3) { let bv = -1e9; for (let i = 0; i < LOT.length; i++) { const a = loc(LOT[i]), b = loc(LOT[(i + 1) % LOT.length]); if (Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) || Math.hypot(b[0] - a[0], b[1] - a[1]) < 2) continue; const vm = (a[1] + b[1]) / 2; if (vm > bv && vm > D2 + 0.3) { bv = vm; FE = i; } } }
   let TF = T0, AF = A, fU0 = -W2 - 0.4, fU1 = W2 + 0.4, fMv = D2 + setb;
   if (FE >= 0) { let a = LOT[FE], b = LOT[(FE + 1) % LOT.length]; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); const mx = (a[0] + b[0]) / 2 - cx, mz = (a[1] + b[1]) / 2 - cz;
@@ -1276,7 +1283,7 @@ function houseV2(h) {
       // o muro liga pontos encostados na calçada (segue a curva dela); trechos alinhados viram um pedaço só
       let last = null, run = null; const Qp = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n, p = P(T0, u, 0, OFF(u)); Qp.push([p[0], p[2]]); }
       const flush = () => { if (!run) return; const [qa, qb] = run, sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); run = null; if (sl < 0.2) return;
-        const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an); last = muro(0, sl, 0, Ts, an); DIVISA.push({ h, a: qa, b: qb }); };
+        const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an); last = muro(0, sl, 0, Ts, an); DIVISA.push({ h, a: qa, b: qb }); padWalk(qa, qb, -Math.sin(an), Math.cos(an)); };
       for (let i = 0; i < n; i++) { const qa = Qp[i], qb = Qp[i + 1]; if (ok[i] !== 1) { flush(); continue; }
         const dx = qb[0] - qa[0], dz = qb[1] - qa[1], dl = Math.hypot(dx, dz) || 1;
         if (run) { const ex = run[1][0] - run[0][0], ez = run[1][1] - run[0][1], el = Math.hypot(ex, ez) || 1; if (Math.abs((ex * dz - ez * dx) / (el * dl)) < 0.03) { run[1] = qb; continue; } flush(); }
@@ -1334,7 +1341,7 @@ function houseV2(h) {
       const Q = []; for (let k = 0; k <= n; k++) { const sk = len * k / n, p = P(Te, sk, 0, street && OE[k] !== null ? OE[k] : 0); Q.push([p[0], p[2]]); }
       const seg = (qa, qb) => { const sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); if (sl < 0.05) return; const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an), ga = groundAt(qa[0], qa[1]), gb = groundAt(qb[0], qb[1]), top = Math.max(ga, gb) + 1.95;
         box(B, Ts, -0.1, sl + 0.1, Math.min(ga, gb) - 0.6, top, -0.1, 0.1, dcap, dcol, dfl); slab(B, Ts, -0.12, sl + 0.12, top, top + 0.05, -0.13, 0.13, dcap);
-        maskRect(Ts, 0, sl, -0.15, 0.15); DIVISA.push({ h, a: qa, b: qb }); mine.push([qa[0], qa[1], qb[0], qb[1], i]); };
+        maskRect(Ts, 0, sl, -0.15, 0.15); DIVISA.push({ h, a: qa, b: qb }); mine.push([qa[0], qa[1], qb[0], qb[1], i]); if (street) padWalk(qa, qb, -Math.sin(ang) * sgo, Math.cos(ang) * sgo); };
       let run = null;   // junta pedaços seguidos e alinhados num só
       const flush = () => { if (run) seg(run[0], run[1]); run = null; };
       for (let k = 0; k < n; k++) { const qa = Q[k], qb = Q[k + 1], m = [(qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2], rs = roadSurf(m[0], m[1]), lm = loc(m);
