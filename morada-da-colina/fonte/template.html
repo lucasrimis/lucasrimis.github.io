@@ -436,9 +436,17 @@
 <script>window.FIREBASE_CONFIG=__FIREBASE__;</script>
 <script>window.WORLD=__WORLD__;</script>
 <script>
-setTimeout(function(){
+// cache no aparelho: tabelas que só dependem do mapa (altura das ruas) ficam guardadas para abrir mais rápido da próxima vez
+window.MDC_CACHE_KEY = "__WORLDHASH__";
+window.mdcIDB = (mode, fn) => new Promise(res => { try { const rq = indexedDB.open('mdc_cache', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('t'); rq.onerror = () => res(null);
+  rq.onsuccess = () => { try { const db = rq.result, tx = db.transaction('t', mode), st = tx.objectStore('t'); const r = fn(st); tx.oncomplete = () => { res(r && r.result !== undefined ? r.result : true); db.close(); }; tx.onerror = tx.onabort = () => { res(null); db.close(); }; } catch (e) { res(null); } }; } catch (e) { res(null); } });
+(function () {
+  let started = false; const go = c => { if (started) return; started = true; window.MDC_CACHED = c && c.k === window.MDC_CACHE_KEY ? c : null; setTimeout(function(){
 __ENGINE__
-},30);
+},0); };
+  setTimeout(() => go(null), 1500);   // se o cache demorar, abre sem ele
+  if (window.indexedDB) mdcIDB('readonly', st => st.get('rhg')).then(go, () => go(null)); else go(null);
+})();
 </script>
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------

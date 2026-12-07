@@ -279,36 +279,46 @@ for (const r of W.roads) {
     const a = r.pts[i], b = r.pts[i + 1], m = reach + 16;
     for (let gx = Math.floor((Math.min(a[0], b[0]) - m) / RG); gx <= Math.floor((Math.max(a[0], b[0]) + m) / RG); gx++)
       for (let gz = Math.floor((Math.min(a[1], b[1]) - m) / RG); gz <= Math.floor((Math.max(a[1], b[1]) + m) / RG); gz++) {
-        const k = gx + ',' + gz; if (!roadGrid.has(k)) roadGrid.set(k, []); roadGrid.get(k).push([a, b, reach, r.h, r.t === 'footway']);
+        const k = gx * 100003 + gz; if (!roadGrid.has(k)) roadGrid.set(k, []); roadGrid.get(k).push([a, b, reach, r.h, r.t === 'footway']);
       }
   }
 }
 // single road-surface field: height of the nearest road centreline (constant across the road width)
-class RSurf { constructor(b, x, z) { this.e = b.e; this.ec = b.ec; this.px = b.px; this.pz = b.pz; this.foot = b.foot; this._x = x; this._z = z; this._h = undefined; } get h() { return this._h === undefined ? (this._h = roadH(this._x, this._z)) : this._h; } set h(v) { this._h = v; } }
+class RSurf { constructor(e, ec, px, pz, foot, x, z) { this.e = e; this.ec = ec; this.px = px; this.pz = pz; this.foot = foot; this._x = x; this._z = z; this._h = undefined; } get h() { return this._h === undefined ? (this._h = roadH(this._x, this._z)) : this._h; } set h(v) { this._h = v; } }
 function roadSurf(x, z) {
-  let best = null;
-  for (const [a, b, reach, half, foot] of roadGrid.get(Math.floor(x / RG) + ',' + Math.floor(z / RG)) || []) {
-    const [d, px, pz] = segDistT(x, z, a[0], a[1], b[0], b[1]);
-    const e = d - reach;
-    if (!best || e < best.e) best = { e, ec: d - half, px, pz, foot };
-  }
-  return best ? new RSurf(best, x, z) : null;   // altura (cara) só quando alguém pede
+  const L = roadGrid.get(Math.floor(x / RG) * 100003 + Math.floor(z / RG)); if (!L) return null;
+  let be = 1e9, bd = 0, bh = 0, bpx = 0, bpz = 0, bf = false, any = false;
+  for (let k = 0; k < L.length; k++) { const sg = L[k], a = sg[0], b = sg[1], dx = b[0] - a[0], dz = b[1] - a[1], LL = dx * dx + dz * dz;
+    let t = LL ? ((x - a[0]) * dx + (z - a[1]) * dz) / LL : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = a[0] + t * dx, pz = a[1] + t * dz, d = Math.hypot(x - px, z - pz), e = d - sg[2];
+    if (!any || e < be) { any = true; be = e; bd = d; bh = sg[3]; bpx = px; bpz = pz; bf = sg[4]; } }
+  return any ? new RSurf(be, bd - bh, bpx, bpz, bf, x, z) : null;   // altura (cara) só quando alguém pede
 }
 // altura da superfície das ruas: cada rua usa a altura do terreno no MEIO dela (sobe e desce com o terreno, mas não tomba para os lados);
 // perto de um cruzamento, as alturas das ruas que se encontram se misturam suavemente (sem degrau)
-const RH_CACHE = new Map();
-function roadH(x, z) {
-  const key = Math.round(x * 4) + ',' + Math.round(z * 4), c = RH_CACHE.get(key); if (c !== undefined) return c;
+// altura das ruas: conta exata só nos nós de uma grade de 1 m (guardados), e no meio mistura os 4 nós vizinhos
+function roadHx(x, z) {
   let sw = 0, sh = 0, fb = null, fd = 1e9;
-  for (const [a, b, reach, half, foot] of roadGrid.get(Math.floor(x / RG) + ',' + Math.floor(z / RG)) || []) {
+  for (const [a, b, reach, half, foot] of roadGrid.get(Math.floor(x / RG) * 100003 + Math.floor(z / RG)) || []) {
     const [d, px, pz] = segDistT(x, z, a[0], a[1], b[0], b[1]), e = Math.max(0, d - half);
     if (foot) { if (d < fd) { fd = d; fb = [px, pz]; } continue; }
     if (e > 14) continue;
     const w = 1 / Math.pow(e + 1.5, 2); sw += w; sh += w * demRaw(px, pz);   // peso suave: a mistura nos cruzamentos não faz ondas
   }
-  const h = sw > 0 ? sh / sw : fb ? demRaw(fb[0], fb[1]) : demRaw(x, z);
-  if (RH_CACHE.size < 400000) RH_CACHE.set(key, h);
-  return h;
+  return sw > 0 ? sh / sw : fb ? demRaw(fb[0], fb[1]) : demRaw(x, z);
+}
+const RHG_X0 = Math.floor(EX0) - 2, RHG_Z0 = Math.floor(EZ0) - 2, RHG_W = Math.ceil(EX1 - EX0) + 5, RHG_H = Math.ceil(EZ1 - EZ0) + 5;
+let RHG = new Float32Array(RHG_W * RHG_H).fill(NaN), RHG_NEW = 0; window.__rhg = () => RHG;
+{ const C = window.MDC_CACHED; if (C && C.w === RHG_W && C.h === RHG_H && C.i && C.v) { const I = C.i, V = C.v; for (let k = 0; k < I.length; k++) RHG[I[k]] = V[k]; } }
+// depois de abrir, guarda os nós novos para a próxima vez
+setTimeout(() => { if ((RHG_NEW < 2000 && window.MDC_CACHED && window.MDC_CACHED.hp) || !window.mdcIDB) return; let n = 0; for (let k = 0; k < RHG.length; k++) if (RHG[k] === RHG[k]) n++;
+  const I = new Int32Array(n), V = new Float32Array(n); for (let k = 0, m = 0; k < RHG.length; k++) if (RHG[k] === RHG[k]) { I[m] = k; V[m++] = RHG[k]; }
+  RHG_NEW = 0; mdcIDB('readwrite', st => st.put({ k: window.MDC_CACHE_KEY, w: RHG_W, h: RHG_H, i: I, v: V, hp: window.MDC_HP }, 'rhg')); }, 8000);
+const rhNode = (i, j) => { if (i < 0 || j < 0 || i >= RHG_W || j >= RHG_H) return roadHx(RHG_X0 + i, RHG_Z0 + j); const k = j * RHG_W + i; let v = RHG[k]; if (v !== v) { v = RHG[k] = roadHx(RHG_X0 + i, RHG_Z0 + j); RHG_NEW++; } return v; };
+function roadH(x, z) {
+  const fx = x - RHG_X0, fz = z - RHG_Z0, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  const a = rhNode(i, j), b = rhNode(i + 1, j), c = rhNode(i, j + 1), d = rhNode(i + 1, j + 1);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
 }
 function roadY(x, z) { return roadH(x, z); }
 const LAKE = W.areas.find(a => a.t === 'water');
@@ -326,12 +336,15 @@ const HOUSE_FP = [];
 {
   const fr = h => { const c = Math.cos(h[4]), s = Math.sin(h[4]); return { ax: [c, s], az: [-s, c] }; };
   const onRoad = (x, z) => { const r = roadSurf(x, z); return !!(r && r.e <= 0 && !r.foot); };
+  const HC = window.MDC_CACHED && window.MDC_CACHED.hp && window.MDC_CACHED.hp.length === W.houses.length * 5 ? window.MDC_CACHED.hp : null;   // resultado guardado no aparelho
+  if (HC) W.houses.forEach((h, i) => { h[0] = HC[i * 5]; h[1] = HC[i * 5 + 1]; h[2] = HC[i * 5 + 2]; h[3] = HC[i * 5 + 3]; if (HC[i * 5 + 4]) h.skip = true; });
   // 1) frente e lados: se o corpo da casa encosta/entra na calçada, a casa encolhe daquele lado
-  for (const h of W.houses) {
+  if (!HC) for (const h of W.houses) {
     for (let pass = 0; pass < 2; pass++) for (const [ia, sgn] of [[1, 1], [1, -1], [0, 1], [0, -1]]) {   // ia=1: lados em v (frente/fundo), ia=0: lados em u
       const F = fr(h), W2 = h[2] / 2, D2 = h[3] / 2, half = ia ? D2 : W2, span = ia ? W2 : D2, n = ia ? F.az : F.ax, t_ = ia ? F.ax : F.az;
       let eff = 1e9;
-      for (const k of [-0.85, 0, 0.85]) for (let t = -half; t < 1.0; t += 0.1) { const x = h[0] + n[0] * sgn * (half + t) + t_[0] * span * k, z = h[1] + n[1] * sgn * (half + t) + t_[1] * span * k; if (onRoad(x, z)) { eff = Math.min(eff, t); break; } }
+      for (const k of [-0.85, 0, 0.85]) { const at = t => onRoad(h[0] + n[0] * sgn * (half + t) + t_[0] * span * k, h[1] + n[1] * sgn * (half + t) + t_[1] * span * k); let t0 = 0.95;   // passo largo de dentro para fora e depois afina
+        for (let t = -half; t < 1.0; t += 0.5) if (at(t)) { t0 = t; break; } if (t0 !== 0.95 || at(0.95)) { let t = Math.max(-half, t0 - 0.5); while (t < t0 && !at(t)) t += 0.1; eff = Math.min(eff, t); } }
       if (eff >= 0.35) continue;
       const cut = 0.35 - eff; if (cut > half * 1.2) { h.skip = true; break; }
       if (ia) h[3] -= cut; else h[2] -= cut;
@@ -344,7 +357,7 @@ const HOUSE_FP = [];
   const sat = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % 4], nx = z2 - z1, nz = x1 - x2;
       let a0 = 1e18, a1 = -1e18, b0 = 1e18, b1 = -1e18; for (const [x, z] of A) { const d = nx * x + nz * z; a0 = Math.min(a0, d); a1 = Math.max(a1, d); } for (const [x, z] of B) { const d = nx * x + nz * z; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
       if (a1 <= b0 || b1 <= a0) return false; } return true; };
-  const order = W.houses.filter(h => !h.skip).sort((a, b) => b[2] * b[3] - a[2] * a[3]), kept = [];
+  const order = HC ? [] : W.houses.filter(h => !h.skip).sort((a, b) => b[2] * b[3] - a[2] * a[3]), kept = [];
   for (const h of order) {
     const near = kept.filter(o => Math.abs(o.h[0] - h[0]) < 30 && Math.abs(o.h[1] - h[1]) < 30);
     let k = 1, m = 0.6; while (k >= 0.62 && near.some(o => sat(poly(h, k, m), o.p))) k -= 0.04;   // de preferência com espaço entre as casas (beirais não se tocam)
@@ -353,6 +366,7 @@ const HOUSE_FP = [];
     if (k < 1) { h[2] *= k; h[3] *= k; }
     kept.push({ h, p: poly(h, 1.0), q: poly(h, 1.0, 0.1) });
   }
+  { const hp = new Float32Array(W.houses.length * 5); W.houses.forEach((h, i) => { hp[i * 5] = h[0]; hp[i * 5 + 1] = h[1]; hp[i * 5 + 2] = h[2]; hp[i * 5 + 3] = h[3]; hp[i * 5 + 4] = h.skip ? 1 : 0; }); window.MDC_HP = hp; }
   W.houses = W.houses.filter(h => !h.skip);
   for (const h of W.houses) HOUSE_FP.push({ h, p: poly(h, 1, 0.25), pr: poly(h, 1, 1.0), r0: poly(h, 1, 0) });
 }
@@ -391,7 +405,7 @@ function houseLot(h, T0, W2, D2, vFront) {
   // calçada: o terreno termina na linha de fora da calçada de cada trecho de rua por perto (reta por trecho; curva vira polígono)
   const cx0 = h[0], cz0 = h[1], seen = new Set(), corners = [L(-W2, -D2), L(W2, -D2), L(W2, D2), L(-W2, D2)], fz = L(0, 1), fo = L(0, 0), fvx = fz[0] - fo[0], fvz = fz[1] - fo[1];
   for (let gx = Math.floor((cx0 - 32) / RG); gx <= Math.floor((cx0 + 32) / RG); gx++) for (let gz = Math.floor((cz0 - 32) / RG); gz <= Math.floor((cz0 + 32) / RG); gz++)
-    for (const sgm of roadGrid.get(gx + ',' + gz) || []) { if (seen.has(sgm)) continue; seen.add(sgm); const [a, b, reach, , foot] = sgm; if (foot) continue;
+    for (const sgm of roadGrid.get(gx * 100003 + gz) || []) { if (seen.has(sgm)) continue; seen.add(sgm); const [a, b, reach, , foot] = sgm; if (foot) continue;
       let dx = b[0] - a[0], dz = b[1] - a[1]; const len = Math.hypot(dx, dz); if (len < 0.05) continue; dx /= len; dz /= len;
       let nx = -dz, nz = dx; const sd = corners.map(p => (p[0] - a[0]) * nx + (p[1] - a[1]) * nz);
       if (sd.every(v => v < 0)) { nx = -nx; nz = -nz; for (let k = 0; k < 4; k++) sd[k] = -sd[k]; } else if (!sd.every(v => v > 0)) continue;
@@ -953,7 +967,7 @@ const BUEIROS = [], RLINKS = [];
   const roadArc = r => { const c = [0]; for (let i = 1; i < r.pts.length; i++) c.push(c[i - 1] + Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1])); return c; };
   const atS = (r, C, s) => { let i = 1; while (i < C.length - 1 && C[i] < s) i++; const a = r.pts[i - 1], b = r.pts[i], L = C[i] - C[i - 1] || 1, q = Math.max(0, Math.min(1, (s - C[i - 1]) / L)), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; return { x: a[0] + (b[0] - a[0]) * q, z: a[1] + (b[1] - a[1]) * q, ux, uz }; };
   const onOther = (r, x, z) => {   // perto de outra rua (cruzamento): não põe bueiro
-    const L = roadGrid.get(Math.floor(x / RG) + ',' + Math.floor(z / RG)) || [];
+    const L = roadGrid.get(Math.floor(x / RG) * 100003 + Math.floor(z / RG)) || [];
     for (const [a, b, reach] of L) { if (r.pts.includes(a) || r.pts.includes(b)) continue; const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, q = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)); if (Math.hypot(x - a[0] - dx * q, z - a[1] - dz * q) < reach + 6) return true; }
     return false; };
   const IRON = hex('#4a3d33'), HOLE = hex('#0d0c0b'), LID = hex('#e6e3da'), LID2 = hex('#d2cec4');
