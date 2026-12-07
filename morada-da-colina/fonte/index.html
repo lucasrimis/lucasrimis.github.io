@@ -7238,27 +7238,44 @@ function roadGraph() {   // grafo das ruas (sem calçadas/trilhas)
     if (r.t === 'footway' || r.dirt) continue;
     for (let i = 0; i < r.pts.length - 1; i++) { const a = node(r.pts[i]), b = node(r.pts[i + 1]); if (a === b) continue; const L = Math.hypot(a.x - b.x, a.z - b.z); a.e.push({ n: b, L }); b.e.push({ n: a, L }); }
   }
-  return ROAD_G = [...nodes.values()];
+  // liga as ruas que terminam no meio de outra (cruzamento em T): divide o trecho da outra rua ali e junta
+  const link = (a, b) => { if (a === b || a.e.some(e => e.n === b)) return; const L = Math.hypot(a.x - b.x, a.z - b.z); a.e.push({ n: b, L }); b.e.push({ n: a, L }); };
+  const unlink = (a, b) => { a.e = a.e.filter(e => e.n !== b); b.e = b.e.filter(e => e.n !== a); };
+  const splitAt = (x, z, maxD, skip) => {   // ponto mais perto numa rua (a menos de maxD): devolve um nó ali (novo, dividindo o trecho, ou um que já existe)
+    let best = null;
+    for (const a of nodes.values()) for (const e of a.e) { const b = e.n; if (skip && (a === skip || b === skip || skip.e.some(f => f.n === a || f.n === b))) continue;
+      const [d, px, pz] = segDistT(x, z, a.x, a.z, b.x, b.z); if (d < maxD && (!best || d < best.d)) best = { d, a, b, px, pz }; }
+    if (!best) return null;
+    const { a, b, px, pz } = best;
+    if (Math.hypot(px - a.x, pz - a.z) < 1) return a; if (Math.hypot(px - b.x, pz - b.z) < 1) return b;
+    const m = node([px, pz]); unlink(a, b); link(a, m); link(m, b); return m;
+  };
+  for (const n of [...nodes.values()]) if (n.e.length === 1) { const m = splitAt(n.x, n.z, 3, n); if (m) link(n, m); }
+  ROAD_G = [...nodes.values()]; ROAD_G.splitAt = splitAt; return ROAD_G;
 }
 function rideRoute(seed) {   // sai da guarita, passeia ~1 km pelas ruas (mesmo trajeto para todo mundo) e volta pelo caminho mais curto
+  // usa a mesma rede de ruas dos carros (toda ligada nos cruzamentos): nunca corta caminho por praça, campo ou casa
   const G = roadGraph(), park = PORTELA_PARK; if (!park || !G.length) return null;
   let st = G[0], bd = 1e9; for (const n of G) { const d = Math.hypot(n.x - park.x, n.z - park.z); if (d < bd && n.e.length) { bd = d; st = n; } }
+  if (bd > 4) { const m = G.splitAt(park.x, park.z, 60, null); if (m) { st = m; if (!G.includes(m)) G.push(m); } }   // começa na rua em frente à guarita (não num cruzamento longe)
   let rs = seed * 9301 + 49297; const rnd = () => (rs = (rs * 9301 + 49297) % 233280) / 233280;
-  const path = [st], seen = new Set([st.k]); let cur = st, prev = null, len = 0;
+  const path = [st], seen = new Set([st]); let cur = st, prev = null, len = 0;
   for (let it = 0; it < 400 && len < 520; it++) {
     let opts = cur.e.filter(e => e.n !== prev); if (!opts.length) opts = cur.e;
-    const fresh = opts.filter(e => !seen.has(e.n.k)), pick = (fresh.length ? fresh : opts)[Math.floor(rnd() * (fresh.length ? fresh : opts).length)];
-    prev = cur; cur = pick.n; len += pick.L; path.push(cur); seen.add(cur.k);
+    const fresh = opts.filter(e => !seen.has(e.n)), pick = (fresh.length ? fresh : opts)[Math.floor(rnd() * (fresh.length ? fresh : opts).length)];
+    prev = cur; cur = pick.n; len += pick.L; path.push(cur); seen.add(cur);
   }
-  // volta: Dijkstra simples até o ponto de partida
-  const dist = new Map([[cur.k, 0]]), from = new Map(), todo = new Set([cur]);
+  // volta: caminho mais curto pelas ruas até o ponto de partida (se por algum motivo não achar, volta pelo mesmo caminho da ida)
+  const dist = new Map([[cur, 0]]), from = new Map(), todo = new Set([cur]);
   while (todo.size) {
-    let u = null, du = 1e18; for (const n of todo) { const d = dist.get(n.k); if (d < du) { du = d; u = n; } }
+    let u = null, du = 1e18; for (const n of todo) { const d = dist.get(n); if (d < du) { du = d; u = n; } }
     todo.delete(u); if (u === st) break;
-    for (const e of u.e) { const nd = du + e.L; if (nd < (dist.has(e.n.k) ? dist.get(e.n.k) : 1e18)) { dist.set(e.n.k, nd); from.set(e.n.k, u); todo.add(e.n); } }
+    for (const e of u.e) { const nd = du + e.L; if (nd < (dist.has(e.n) ? dist.get(e.n) : 1e18)) { dist.set(e.n, nd); from.set(e.n, u); todo.add(e.n); } }
   }
-  const back = []; for (let n = st; n && n !== cur; n = from.get(n.k)) back.push(n); back.reverse();
-  const nodes = [{ x: park.x, z: park.z }, ...path, ...back.slice(1), { x: park.x, z: park.z }];
+  let back = [];
+  if (dist.has(st)) { for (let n = st; n && n !== cur; n = from.get(n)) back.push(n); back.reverse(); }
+  else back = path.slice(0, -1).reverse();
+  const nodes = [{ x: park.x, z: park.z }, ...path, ...back, st, { x: park.x, z: park.z }].filter((n, i, A) => i === 0 || n !== A[i - 1]);   // (antes pulava um cruzamento na volta e cortava em linha reta)
   // pedala pela direita da rua
   const pts = [];
   for (let i = 0; i < nodes.length; i++) {
@@ -7269,7 +7286,7 @@ function rideRoute(seed) {   // sai da guarita, passeia ~1 km pelas ruas (mesmo 
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   return { pts, cum, len: cum[cum.length - 1] };
 }
-const RIDES = new Map();
+const RIDES = new Map(); window.__rideRoute = s => rideRoute(s); window.__roadSurf = (x, z) => roadSurf(x, z);
 // Portela subindo (on: 0..MOUNT_ON s) ou descendo (off: 0..MOUNT_OFF s) da bicicleta parada no canto da guarita
 function portelaMount(n, on, off) {
   const K = PORTELA_PARK, H = n.home, a = K.a, side = { x: K.x + Math.sin(a) * 0.5 - Math.cos(a) * 0.1, z: K.z - Math.cos(a) * 0.5 - Math.sin(a) * 0.1 };   // em pé do lado de fora da bike (longe da parede), perto do selim
@@ -9932,7 +9949,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207124015";
+  const BUILD = "v20261207124539";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
