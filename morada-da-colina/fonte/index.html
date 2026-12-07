@@ -495,6 +495,7 @@ const F_SKYF = 2;   // céu com dissolver (uFade)
 const F_PLAIN = 255, F_TEX = 204, F_WATER = 140, F_PAVE = 100, F_FAR = 50, F_UNLIT = 20, F_GLOW = 11, F_SKY = 5;
 
 // ---------------- mesh builder ----------------
+let GLASSIFY = false;   // ligado enquanto as casas feitas à mão são montadas
 class Builder {
   constructor(cap) { this.cap = cap || 2048; this._alloc(this.cap); this.n = 0; }
   _alloc(cap) {
@@ -511,7 +512,11 @@ class Builder {
     this.n++;
   }
   tri(a, b, c, n, col, fl) { this.v(a, n, col, fl); this.v(b, n, col, fl); this.v(c, n, col, fl); }
-  quad(a, b, c, d, n, col, fl) { this.tri(a, b, c, n, col, fl); this.tri(a, c, d, n, col, fl); }
+  quad(a, b, c, d, n, col, fl) {
+    if (GLASSIFY && (fl === 255 || fl === undefined) && Math.abs(n[1]) < 0.5 && col[2] >= col[0] + 14 && col[2] >= col[1] - 6 && col[0] + col[1] + col[2] < 330) {   // vidro das casas feitas à mão: reflete o céu e acende à noite
+      const cx = (a[0] + c[0]) / 2, cy = (a[1] + c[1]) / 2, cz = (a[2] + c[2]) / 2, h = srand(Math.floor(cx / 1.6) * 7 + Math.floor(cy / 2.2), Math.floor(cz / 1.6) * 13 + 5);
+      col = [Math.floor(h * 250), h > 0.93 ? 255 : Math.floor(h * 1000) % 200, Math.floor(h * 7919) % 255]; fl = 238; }
+    this.tri(a, b, c, n, col, fl); this.tri(a, c, d, n, col, fl); }
   reset() { this.n = 0; }
 }
 function faceN(a, b, c, up) {
@@ -1251,7 +1256,16 @@ function maskCircle(x, z, r) { mx.beginPath(); mx.arc(x, z, r, 0, Math.PI * 2); 
 for (const a of W.areas) if (a.t === 'water' || a.t === 'building') { mx.beginPath(); a.pts.forEach((p, i) => i ? mx.lineTo(p[0], p[1]) : mx.moveTo(p[0], p[1])); mx.closePath(); mx.fill(); }
 
 // ---------------- houses ----------------
+const isBarro = c => c[0] > c[1] + 35 && c[0] > c[2] + 45;   // cor de telha de barro
+function roofTrim(T, W2o, D2o, yE, ridgeY, rr, col, hip) {   // testeira nas beiradas e cumeeira (só detalhe, perto do jogador), na cor do telhado escurecida
+  const D = chunkD(T.o[0], T.o[2]), k = col.map(c => Math.round(c * 0.72)), kr = col.map(c => Math.round(c * 0.82));
+  for (const s of [-1, 1]) box(D, T, -W2o, W2o, yE - 0.16, yE + 0.02, s * D2o - 0.035, s * D2o + 0.035, k, k);
+  if (hip) for (const s of [-1, 1]) box(D, T, s * W2o - 0.035, s * W2o + 0.035, yE - 0.16, yE + 0.02, -D2o, D2o, k, k);
+  box(D, T, -rr - 0.04, rr + 0.04, ridgeY - 0.03, ridgeY + 0.09, -0.09, 0.09, kr, kr);
+  if (hip) for (const su of [-1, 1]) for (const sv of [-1, 1]) beam(D, P(T, su * W2o, yE + 0.02, sv * D2o), P(T, su * rr, ridgeY + 0.02, 0), 0.08, kr);
+}
 function gableRoof(B, T, w, d, H, rh, o, col, wallCol, rfl) {
+  if (!rfl && isBarro(col)) { rfl = F_TELHA; roofTrim(T, w / 2 + o, d / 2 + o, H - o * rh / (d / 2), H + rh, w / 2 + o, col, false); }
   rfl = rfl || F_TEX;
   const p = (u, y, v) => P(T, u, y, v);
   const a = p(-w / 2 - o, H - o * rh / (d / 2), -d / 2 - o), b = p(w / 2 + o, H - o * rh / (d / 2), -d / 2 - o), c = p(w / 2 + o, H + rh, 0), dd = p(-w / 2 - o, H + rh, 0);
@@ -1262,6 +1276,7 @@ function gableRoof(B, T, w, d, H, rh, o, col, wallCol, rfl) {
   B.tri(p(w / 2, H, -d / 2), p(w / 2, H + rh, 0), p(w / 2, H, d / 2), N(T, 1, 0, 0), wallCol, F_PLAIN);
 }
 function hipRoof(B, T, w, d, H, rh, o, col, rfl) {
+  if (!rfl && isBarro(col)) { rfl = F_TELHA; const W2 = w / 2 + o, D2 = d / 2 + o; roofTrim(T, W2, D2, H - 0.15, H + rh, Math.max(0, W2 - D2), col, true); }
   rfl = rfl || F_TEX;
   const p = (u, y, v) => P(T, u, y, v);
   const W2 = w / 2 + o, D2 = d / 2 + o, rr = Math.max(0, W2 - D2), y0 = H - 0.15;
@@ -1805,6 +1820,7 @@ for (const h of W.houses) {
       for (let k = 1; k <= n; k++) { const t = k / n, sag = Math.sin(t * Math.PI) * 0.55; const p = [pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t - sag, pa[2] + (pb[2] - pa[2]) * t]; beam(B, prev, p, 0.03, wire, F_UNLIT); prev = p; }
     }
   }
+  GLASSIFY = true;
   for (const lm of (W.landmarks || [])) if (lm.type === 'esquina' && !(W.landmarks || []).some(l => l.type === 'as2011' && l.id === '84')) {   // substituída pela casa 84 (Street View 2011) // casa de esquina com jardim (Albert Sabin x Cel. Bruno)
     const [ux, uz] = lm.u, [vx, vz] = lm.v;
     const WP2 = (u, v) => [lm.x + ux * u + vx * v, lm.z + uz * u + vz * v];
@@ -2690,6 +2706,7 @@ for (const h of W.houses) {
   }
 }
 
+GLASSIFY = false;
 // ---------------- trees ----------------
 function tree(B, x, z, kind, s, castMask) {
   const r = rngFor(x, z, 7);
@@ -3276,6 +3293,7 @@ if (SITIO) {
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4 + 0.3, g0 = gy(FC[0], FC[1]); beam(Bt(FC[0], FC[1]), P(T, FC[0] + Math.cos(a) * 0.35, g0 + 0.05, FC[1] + Math.sin(a) * 0.35), P(T, FC[0] - Math.cos(a) * 0.35, g0 + 0.12, FC[1] - Math.sin(a) * 0.35), 0.07, k % 2 ? hex('#5b3d26') : hex('#4a3020')); }
     flatG(FC[0] - 0.4, FC[0] + 0.4, FC[1] - 0.4, FC[1] + 0.4, 0.035, hex('#2a2522'), F_PLAIN);   // cinzas
     maskCircle(cx + FC[0], cz + FC[1], 0.62); FIRE = P(T, FC[0], gy(FC[0], FC[1]), FC[1]); }
+  GLASSIFY = true;
   // ---- casa (pela planta): frente em v = 0. Da esquerda para a direita de quem olha do gramado (u de +8,9 a -8,9):
   // quarto (janela) | sala (porta de entrada, sofá de concreto) | cozinha (janela, geladeira, fogão, bancada com pia) | 2 banheiros + corredor (porta) | sauna (forno com pedras, banco de madeira).
   // Atrás da cozinha, um cômodo a mais (banheiro do fundo). Na frente, cobertura de fora a fora.
@@ -3361,6 +3379,7 @@ if (SITIO) {
     low(U1 + step + 0.1, U1 + 2 * step - 0.1); low(0.3, U0 + 0.1);   // uma só abertura, em frente à janela da cozinha
     bx(U0 - 0.1, U0 + 0.1, 0, 0.55, vv0, 0, BR, BR2); bx(U0 - 0.13, U0 + 0.13, 0.55, 0.6, vv0, 0, CON, CON2); maskRect(T, U0 - 0.1, U0 + 0.1, vv0, 0); }   // e dá a volta até a parede do quarto
   const ROOF = { y0: HH, y1: HH + 1.3, u0: U1 - 0.45, u1: U0 + 0.45, v0: -0.3, v1: VB + 0.4, b: { u0: -2.7, u1: 1.9, v1: VX + 0.4 } };
+  GLASSIFY = false;
   // ---- área coberta da churrasqueira atrás da casa, mesa de madeira com bancos
   { const v0 = 11, v1 = 16, WD = hex('#6e4b30'), WD2 = hex('#5c3e27'), TB = hex('#8a6440'), TB2 = hex('#76542f');
     flat(-5, 5, v0, v1, 0.05, hex('#8a8478'), F_PLAIN);
@@ -9839,7 +9858,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207120818";
+  const BUILD = "v20261207121019";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
