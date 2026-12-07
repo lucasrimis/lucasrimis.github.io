@@ -583,6 +583,7 @@ function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
 }
 // ---- calçada elevada: 15 cm acima do asfalto, com meio-fio. Cada pedaço só é desenhado onde a superfície é calçada
 // (a mesma conta que o jogo usa para a altura do chão), então nos cruzamentos a calçada para onde começa o asfalto da outra rua.
+function swLevel(x, z) { const r = roadSurf(x, z); return r && !r.foot ? r.h + SW_Y : groundAt(x, z) + 0.18; }   // altura da calçada da rua mais perto (lisa, acompanha a rua)
 function walkW(x, z) { const s = roadSurf(x, z); if (!s || s.foot) return -1; return Math.min(-s.e, s.ec); }   // > 0 na calçada; < 0 no asfalto ou fora da rua
 function isWalk(x, z) { return walkW(x, z) > 0; }
 function isCarr(x, z) { const s = roadSurf(x, z); return !!(s && s.e <= 0 && s.ec <= 0); }
@@ -1863,8 +1864,8 @@ for (const h of W.houses) {
     const at = (u, v, y) => { const p = WP(u, v); return { o: [p[0], y === undefined ? groundAt(p[0], p[1]) : y, p[1]], ax: AX, ay: [0, 1, 0], az: AZ }; };
     const B = chunkB(...WP(20, 12)), T0 = at(0, 0, 0), r = rngFor(lm.x, lm.z, 77);
     const gp = (u, v) => { const p = WP(u, v); return groundAt(p[0], p[1]); };
-    const gs = [gp(5.3, 5.3), gp(33, 5.3), gp(5.3, 19), gp(33, 19), gp(13, 9), gp(20, 5.3)], g = Math.max(...gs), LB = Math.min(...gs) - g - 0.6, T = at(0, 0, g);
-    const fy = (u, v) => gp(u, v) + 0.18;   // nível da calçada
+    const gs = [gp(5.3, 5.3), gp(33, 5.3), gp(5.3, 19), gp(33, 19), gp(13, 9), gp(20, 5.3)], g = Math.max(...gs, ...[[13, 9], [33, 9], [20, 5.3]].map(([a, b]) => { const p = WP(a, b); return swLevel(p[0], p[1]); })), LB = Math.min(...gs) - g - 0.6, T = at(0, 0, g);
+    const fy = (u, v) => { const p = WP(u, v); return swLevel(p[0], p[1]) + 0.01; };   // nível da calçada (liso, sem acompanhar os degraus do terreno)
     const CR = hex('#e9dcbf'), CR2 = hex('#dccfb1'), STN = hex('#8e9093'), STN2 = hex('#7d7f82'), BRN = hex('#7a5038'), TILE = hex('#c2643f'), BLK = hex('#232426'), WHT = hex('#eeefec'), WHT2 = hex('#dcdedb');
     const stone = (Tt, u0, u1, y0, y1, v, sg) => { wallFeat(B, Tt, u0, u1, y0, y1, v, sg, STN); for (let y = y0 + 0.2; y < y1; y += 0.2) wallFeat(B, Tt, u0, u1, y, y + 0.02, v + sg * 0.005, sg, STN2); for (let y = y0; y < y1; y += 0.2) for (let u = u0 + ((y - y0) / 0.2 % 2 ? 0.2 : 0); u < u1; u += 0.4) wallFeat(B, Tt, u, u + 0.02, y, Math.min(y1, y + 0.2), v + sg * 0.005, sg, STN2); };
     const awning = (Tt, u0, u1, y, v, sg) => { for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI / 2, b = (k + 1) / 5 * Math.PI / 2; const q = [P(Tt, u0, y + Math.sin(a) * 0.45, v + sg * Math.cos(a) * 0.6), P(Tt, u1, y + Math.sin(a) * 0.45, v + sg * Math.cos(a) * 0.6), P(Tt, u1, y + Math.sin(b) * 0.45, v + sg * Math.cos(b) * 0.6), P(Tt, u0, y + Math.sin(b) * 0.45, v + sg * Math.cos(b) * 0.6)]; B.quad(q[0], q[1], q[2], q[3], faceN(q[0], q[1], q[2], true), k % 2 ? hex('#8c5a44') : hex('#9b6a52'), F_PLAIN); } };
@@ -2028,7 +2029,13 @@ for (const h of W.houses) {
     const at = (u, v, y) => { const p = WP(u, v); return { o: [p[0], y === undefined ? groundAt(p[0], p[1]) : y, p[1]], ax: AX, ay: [0, 1, 0], az: AZ }; };
     const B = chunkB(...WP(0, 10)), T0 = at(0, 0, 0);
     const gp = (u, v) => { const p = WP(u, v); return groundAt(p[0], p[1]); };
-    const g = Math.min(gp(-5.5, VF), gp(5.5, VF), gp(-5.5, VF + 11), gp(5.5, VF + 11)), T = at(0, 0, g);
+    const swF = (() => { const p = WP(0, VF - 0.3); return swLevel(p[0], p[1]); })();   // calçada em frente
+    const g = swF - 0.1, T = at(0, 0, g);   // piso da padaria no nível da calçada
+    { // chão cimentado em volta da loja (na vida real não é grama), no nível da calçada
+      for (let u = -7; u < 7; u += 0.5) for (let v = VF - 7; v < VF + 12; v += 0.5) { const c = WP(u + 0.25, v + 0.25), rs = roadSurf(c[0], c[1]); if (rs && rs.e <= 0) continue;
+        const q = [[u, v], [u + 0.5, v], [u + 0.5, v + 0.5], [u, v + 0.5]].map(([a, b]) => { const p = WP(a, b); return [p[0], swF + 0.005, p[1]]; });
+        B.quad(q[0], q[1], q[2], q[3], UP, ((u * 2 + v * 2) | 0) % 2 ? hex('#b9b5ac') : hex('#b2aea5'), F_TEX); }
+      NOGRASS.push({ t: 'r', T: at(0, 0, 0), u0: -7, u1: 7, v0: VF - 7, v1: VF + 12 }); }
     const WOOD = hex('#5a3b26'), WOOD2 = hex('#4a3020'), TILE = hex('#c0603e'), WALL = hex('#e7ded0'), WALL2 = hex('#d8cfc0'), PINK = hex('#e2a596');
     const v0 = VF + 0.1, vB = VF + 4.2, v1 = VF + 11;           // frente aberta, parede da loja, fundo
     // piso da varanda (cerâmica) e calçada rebaixada
