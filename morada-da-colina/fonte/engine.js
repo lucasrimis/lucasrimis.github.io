@@ -6658,10 +6658,17 @@ function worldRecvCars(ts, str) {
   if (!Array.isArray(v)) return;
   const lag = Math.max(0, Math.min(2, (nowMs() - ts) / 1000));
   traffic.forEach((c, i) => { const q = v[i]; if (!q) return; const A = RNET[q[0]], Bn = RNET[q[1]]; if (!A || !Bn) return;
-    const sp = q[2] + q[3] * lag;
-    if (c.a === A && c.b === Bn && Math.abs(sp - c.s) < 5) { c.corr = sp - c.s; c.v = q[3]; c.rc = q[4]; return; }   // mesma rua: corrige devagar
-    const e = A.e.find(e => e.n === Bn); if (!e) return;
-    c.a = A; c.b = Bn; c.L = e.L; c.h = e.h; c.t = e.t; c.s = Math.min(sp, e.L - 0.01); c.v = q[3]; c.rc = q[4]; c.corr = 0; c.ad = null;
+    const sp = q[2] + q[3] * lag, e = A.e.find(e => e.n === Bn); if (!e) return;
+    // quanto este carro está à frente (-) ou atrás (+) do carro de quem cuida do mundo, mesmo que um dos dois já tenha virado a esquina
+    let diff = null;
+    if (c.a === A && c.b === Bn) diff = sp - c.s;
+    else if (c.a === Bn) diff = sp - (e.L + c.s);        // eu já passei do cruzamento, ele ainda não
+    else if (c.b === A) diff = (c.L - c.s) + sp;         // ele já passou do cruzamento, eu ainda não
+    if (diff !== null && Math.abs(diff) < 12) {           // perto: ajusta suave, sem nunca andar para trás
+      if (diff >= 0) { c.corr = diff; c.hold = 0; } else { c.hold = -diff; c.corr = 0; }
+      c.v = q[3]; if (c.a === A && c.b === Bn) c.rc = q[4]; return;
+    }
+    c.a = A; c.b = Bn; c.L = e.L; c.h = e.h; c.t = e.t; c.s = Math.min(sp, e.L - 0.01); c.v = q[3]; c.rc = q[4]; c.corr = 0; c.hold = 0; c.ad = null;
     let g = 0; while (c.s >= c.L && g++ < 4) { const over = c.s - c.L; carNext(c); c.s = over; }
   });
 }
@@ -7519,10 +7526,11 @@ window.__net = (function () {
     N.wTimer = setInterval(() => {
       if (!N.online) return; k++;
       const stale = !N.wh || sNow() - (N.wh.t || 0) > STALE;
-      if (N.isHost) {
+      if (N.isHost && document.hidden) { /* aba escondida: o navegador pausa a animação e os carros param; deixo de cuidar do mundo para outro assumir */ }
+      else if (N.isHost) {
         W.child('d').set({ s: sNow(), v: window.__world.encDogs() }).catch(() => {});
         if (k % 4 === 0) { W.child('c').set({ s: sNow(), v: window.__world.encCars() }).catch(() => {}); W.child('h').set({ u: N.uid, t: sNow() }).catch(() => {}); }
-      } else if (stale) {   // ninguém cuidando do mundo (ou o dono sumiu / está com a aba em segundo plano): assumo
+      } else if (stale && !document.hidden) {   // ninguém cuidando do mundo (ou o dono sumiu / está com a aba em segundo plano): assumo
         W.child('h').transaction(cur => (!cur || cur.u === N.uid || sNow() - (cur.t || 0) > STALE) ? { u: N.uid, t: sNow() } : undefined).catch(() => {});
       }
     }, 250);
@@ -7804,7 +7812,7 @@ function step(dt) {
         block = true; break; } }
     if (block) { c.blkT = (c.blkT || 0) + dt; if (c.blkT > 1.5 && performance.now() > (c.honkT || 0)) { c.honkT = performance.now() + 3500 + Math.random() * 1500; sndHorn(c.x, c.z); floatTxt(c.x, floorAt(c.x, c.z) + 2.1, c.z, 'BI-BI! 📯', 1.4, 'horn'); } }   // alguém parado na frente: buzina
     else c.blkT = 0;
-    if (c.corr) { const k = Math.min(1, dt * 3), m = c.corr * k; c.s += m; c.corr -= m; if (Math.abs(c.corr) < 0.01) c.corr = 0; }
+    if (c.corr) { const k = Math.min(1, dt * 3), m = c.corr * k; c.s += m; c.corr -= m; if (Math.abs(c.corr) < 0.01) c.corr = 0; let g2 = 0; while (c.s >= c.L && g2++ < 4) { const over = c.s - c.L; carNext(c); c.s = over; } }
     const vmax = c.t === 'secondary' ? c.vmax0 : Math.min(c.vmax0, 10);
     // não entra no carro da frente: mantém distância de quem está na mesma faixa (ou atravessando logo à frente)
     let gapV = vmax, queue = false; const fx = Math.cos(c.a_), fz = Math.sin(c.a_);
@@ -7825,7 +7833,8 @@ function step(dt) {
     const tv = block ? 0 : Math.min(vmax, gapV);
     c.v += (tv - c.v) * Math.min(1, dt * (tv < c.v ? 4 : 1));
     if (c.v > gapV) c.v = gapV;   // freia de verdade atrás de outro carro (sem encostar)
-    c.s += c.v * dt;
+    let ds = c.v * dt; if (c.hold > 0) { const tk = Math.min(c.hold, ds * 0.65); ds -= tk; c.hold -= tk; }   // adiantado: anda mais devagar até o outro alcançar
+    c.s += ds;
     let guard = 0; while (c.s >= c.L && guard++ < 8) { const over = c.s - c.L; carNext(c); c.s = over; }
   }
 }
