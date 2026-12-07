@@ -4537,15 +4537,43 @@ const RNET = (() => {
   for (const n of live) n.e = n.e.filter(e => live.has(e.n));
   const arr = [...live]; arr.forEach((n, i) => n.i = i); return arr;
 })();
-function carNext(c) {   // escolhe a próxima rua no cruzamento (sem voltar pela mesma)
+function carChoose(c, rc) {   // qual rua o carro vai pegar no próximo cruzamento (a mesma conta em todos os aparelhos)
   const n = c.b, opts = n.e.filter(e => e.n !== c.a);
   const ain = Math.atan2(c.b.z - c.a.z, c.b.x - c.a.x);
   const w = opts.map(e => { let tr = Math.atan2(e.n.z - n.z, e.n.x - n.x) - ain; while (tr > Math.PI) tr -= 2 * Math.PI; while (tr < -Math.PI) tr += 2 * Math.PI; return Math.abs(tr) < 0.35 ? 3 : Math.abs(tr) < 2.4 ? 1 : 0.05; });
-  c.rc = (c.rc | 0) + 1;
-  let sum = w.reduce((p, q) => p + q, 0), k = srand(c.id * 131 + 7, c.rc) * sum, e = opts[0];
+  let sum = w.reduce((p, q) => p + q, 0), k = srand(c.id * 131 + 7, rc) * sum, e = opts[0];
   for (let i = 0; i < opts.length; i++) { k -= w[i]; if (k <= 0) { e = opts[i]; break; } }
-  if (!e) e = n.e[0];
+  return e || n.e[0];
+}
+function carNext(c) {   // escolhe a próxima rua no cruzamento (sem voltar pela mesma)
+  c.rc = (c.rc | 0) + 1; const n = c.b, e = carChoose(c, c.rc);
   c.a = n; c.b = e.n; c.L = e.L; c.h = e.h; c.t = e.t; c.s = 0;
+}
+// vez no cruzamento: quem chega primeiro passa; só entram juntos carros que não se cruzam (mesma entrada, ou retos em sentidos opostos);
+// e ninguém entra no cruzamento se a rua de saída estiver parada logo depois dele (não fecha o cruzamento)
+const XBOX = 7, XAPP = 15;
+function xCompat(a, b) { return (a.xf === b.xf) || (a.xf === b.xt && a.xt === b.xf && a.xs && b.xs); }
+function trafficJunctions(dt) {
+  const Q = new Map();
+  for (const c of traffic) {
+    if (c.off) { if (c.xn) { c.xn = null; c.xg = false; } continue; }
+    if (c.xn && c.xg && !(c.b === c.xn || (c.a === c.xn && c.s < XBOX))) { c.xn = null; c.xg = false; }   // saiu do cruzamento
+    if (c.xn && !c.xg && c.b !== c.xn) { c.xn = null; }
+    const n = c.b, left = c.L - c.s;
+    if (!c.xn && n.e.length >= 3 && left < XAPP) {   // chegando num cruzamento: entra na fila
+      const e = carChoose(c, (c.rc | 0) + 1); let tr = Math.atan2(e.n.z - n.z, e.n.x - n.x) - Math.atan2(n.z - c.a.z, n.x - c.a.x); while (tr > Math.PI) tr -= 2 * Math.PI; while (tr < -Math.PI) tr += 2 * Math.PI;
+      c.xn = n; c.xg = false; c.xf = c.a; c.xt = e.n; c.xs = Math.abs(tr) < 0.45; c.xT = performance.now() + left * 10; c.xe = e; }
+    if (c.xn) { let q = Q.get(c.xn); if (!q) Q.set(c.xn, q = []); q.push(c); }
+  }
+  for (const [n, q] of Q) {
+    const hold = q.filter(c => c.xg); q.sort((a, b) => a.xT - b.xT);
+    for (const c of q) { if (c.xg) continue;
+      if (c.b === n && c.L - c.s < XBOX + 1) { c.xg = true; hold.push(c); continue; }   // já está dentro (chegou de repente): termina de passar
+      if (!hold.every(h => xCompat(c, h))) break;   // fila: espera a vez (sem passar na frente de quem chegou antes)
+      const jam = traffic.some(o => o !== c && !o.off && o.a === n && o.b === c.xt && o.s < 8 && o.v < 1.5);   // saída entupida: não entra
+      if (jam) break;
+      c.xg = true; hold.push(c); }
+  }
 }
 {
   const r = rngFor(3, 1, 4);
@@ -5637,7 +5665,7 @@ function ratsFrame(B, t, h) {
     bichoMesh(B, 'rato', R.x, floorAt(R.x, R.z) + R.dy, R.z, R.a, { walk: R.walk });
   }
 }
-window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000); window.__bxNoise = bxNoise;
+window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000); window.__bxNoise = bxNoise; window.__traffic = traffic;
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
 function emoteOf(p) {
@@ -8269,7 +8297,7 @@ function step(dt) {
   if (player.land > 0) player.land -= dt;
   { const bj = document.getElementById('btnJump'); if (bj) bj.style.display = player.car || player.sit ? 'none' : ''; const bb = document.getElementById('btnBell'); if (bb) bb.style.display = player.car ? '' : 'none'; }
   // traffic
-  trafficActive();
+  trafficActive(); trafficJunctions(dt);
   for (const c of traffic) {
     placeCar(c);
     if (c.off) continue;   // guardado (fora de circulação nesta hora)
@@ -8291,13 +8319,16 @@ function step(dt) {
       const along = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx); if (along <= 0.3) continue;
       const same = Math.cos(o.a_ - c.a_) > 0.3;
       if (same) { if (lat < 1.95 + 2.3 * Math.abs(Math.sin(o.a_ - c.a_)) && along < 14) { const g = Math.max(0, (along - 6.2) * 1.3); if (g < gapV) { gapV = g; queue = true; } } continue; }
+      if (c.xg && o.xn === c.xn && !o.xg) continue;   // tenho a vez: quem está esperando a vez está parado antes do cruzamento
       // cruzamento: prevê os próximos 2 s; quem chega depois (o outro está mais à sua frente) espera
       const ov = Math.max(o.v, 0.5), cv_ = Math.max(c.v, 2), ofx = Math.cos(o.a_), ofz = Math.sin(o.a_);
       let md = 1e9; for (let tt = 0; tt <= 2; tt += 0.25) { const ex = dx + (ofx * ov - fx * cv_) * tt, ez = dz + (ofz * ov - fz * cv_) * tt; md = Math.min(md, Math.hypot(ex, ez)); }
       if (md < 3.6 || (lat < 2 && along < 6.5)) { const back = -dx * ofx - dz * ofz;   // eu visto do outro
         if (along > back + 0.5 || (Math.abs(along - back) <= 0.5 && c.id < o.id)) gapV = Math.min(gapV, Math.max(0, (along - 4.5) * 1.2)); } }
+    if (c.xn && !c.xg && c.b === c.xn) gapV = Math.min(gapV, Math.max(0, (c.L - c.s - XBOX - 0.5) * 1.2));   // esperando a vez: para antes do cruzamento
+    if (c.xg) { /* tem a vez: os que esperam a vez não contam como obstáculo de cruzamento */ }
     c.waitCar = gapV < 0.3 ? (c.waitCar || 0) + dt : 0;
-    if (c.waitCar > 8 && !queue) { c.ghost = 2.5; c.waitCar = 0; }   // trava rara em cruzamento (nunca numa fila): libera e segue
+    if (c.waitCar > 40 && !queue && !c.xn) { c.ghost = 2.5; c.waitCar = 0; }   // último recurso, quase nunca: libera e segue
     if (c.ghost > 0) c.ghost -= dt;
     const tv = block ? 0 : Math.min(vmax, gapV);
     c.v += (tv - c.v) * Math.min(1, dt * (tv < c.v ? 4 : 1));
@@ -9858,7 +9889,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207121019";
+  const BUILD = "v20261207121411";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
