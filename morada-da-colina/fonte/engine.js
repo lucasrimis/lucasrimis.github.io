@@ -436,7 +436,7 @@ function platAt(x, z) {
 function floorAt(x, z) { const s = surfAt(x, z), p = PLATS.length ? platAt(x, z) : -Infinity; return p > s ? p : s; }
 function surfAt(x, z) {
   const r = roadSurf(x, z);
-  if (r && r.e <= 0) return r.h + (r.foot ? 0.03 : r.ec <= 0 ? 0.18 : 0.06);
+  if (r && r.e <= 0) return r.h + (r.foot ? 0.03 : r.ec <= 0 ? 0.18 : SW_Y);
   return groundAt(x, z);
 }
 // tilted frame that follows the ground along the heading (cars)
@@ -562,6 +562,56 @@ function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
     }
   }
 }
+// ---- calçada elevada: 15 cm acima do asfalto, com meio-fio. Cada pedaço só é desenhado onde a superfície é calçada
+// (a mesma conta que o jogo usa para a altura do chão), então nos cruzamentos a calçada para onde começa o asfalto da outra rua.
+const SW_Y = 0.33, AS_Y = 0.18;
+function walkW(x, z) { const s = roadSurf(x, z); if (!s || s.foot) return -1; return Math.min(-s.e, s.ec); }   // > 0 na calçada; < 0 no asfalto ou fora da rua
+function isWalk(x, z) { return walkW(x, z) > 0; }
+function isCarr(x, z) { const s = roadSurf(x, z); return !!(s && s.e <= 0 && s.ec <= 0); }
+function sidewalkBand(B, pts, o0, o1, col, fl) {
+  const Y = (x, z) => roadY(x, z) + SW_Y, V3 = p => [p[0], Y(p[0], p[1]), p[1]];
+  const face = (pa, pb, ox, oz, toAs) => {   // parede vertical numa borda (meio-fio para o asfalto ou saia para o terreno)
+    const ya = Y(pa[0], pa[1]), yb = Y(pb[0], pb[1]);
+    B.quad([pa[0], ya, pa[1]], [pb[0], yb, pb[1]], [pb[0], toAs ? roadY(pb[0], pb[1]) + AS_Y - 0.01 : yb - 0.7, pb[1]], [pa[0], toAs ? roadY(pa[0], pa[1]) + AS_Y - 0.01 : ya - 0.7, pa[1]], [ox, 0, oz], C.curb, F_PLAIN); };
+  const edgeFace = (pa, pb, c) => {   // decide o que fica do outro lado da borda
+    const mx = (pa[0] + pb[0]) / 2, mz = (pa[1] + pb[1]) / 2, ex = pb[0] - pa[0], ez = pb[1] - pa[1], el = Math.hypot(ex, ez); if (el < 0.02) return;
+    let nx = ez / el, nz = -ex / el; if ((c[0] - mx) * nx + (c[1] - mz) * nz > 0) { nx = -nx; nz = -nz; }
+    const bx = mx + nx * 0.15, bz = mz + nz * 0.15; if (isWalk(bx, bz)) return;
+    face(pa, pb, nx, nz, isCarr(bx, bz)); };
+  const cell = (M, t0, t1, a0, a1, fine) => {   // M(t, o) -> [x, z]
+    const q = [M(t0, a0), M(t1, a0), M(t1, a1), M(t0, a1)], c = M((t0 + t1) / 2, (a0 + a1) / 2);
+    const w = q.map(p => walkW(p[0], p[1]));
+    if (!fine) {
+      if (w.every(v => v > 0) && walkW(c[0], c[1]) > 0) { B.quad(V3(q[0]), V3(q[1]), V3(q[2]), V3(q[3]), UP, col, fl); for (let k = 0; k < 4; k++) edgeFace(q[k], q[(k + 1) % 4], c); return; }
+      if (w.every(v => v < -1.5)) return;
+      const nt = Math.max(1, Math.round((t1 - t0) / 0.6)), na = Math.max(1, Math.round(Math.abs(a1 - a0) / 0.5));
+      for (let i = 0; i < nt; i++) for (let j = 0; j < na; j++) cell(M, t0 + (t1 - t0) * i / nt, t0 + (t1 - t0) * (i + 1) / nt, a0 + (a1 - a0) * j / na, a0 + (a1 - a0) * (j + 1) / na, true);
+      return;
+    }
+    // célula fina: recorta o quadrado pela linha onde a calçada acaba (interpolando), para a borda ficar reta e não em degraus
+    if (w.every(v => v <= 0)) return;
+    const poly = [], cut = [];
+    for (let k = 0; k < 4; k++) { const A = q[k], Bq = q[(k + 1) % 4], wa = w[k], wb = w[(k + 1) % 4];
+      if (wa > 0) poly.push({ p: A, orig: k });
+      if ((wa > 0) !== (wb > 0)) { const f = wa / (wa - wb), X = [A[0] + (Bq[0] - A[0]) * f, A[1] + (Bq[1] - A[1]) * f]; poly.push({ p: X, cut: true }); cut.push(X); } }
+    if (poly.length < 3) return;
+    const cc = [poly.reduce((s_, v) => s_ + v.p[0], 0) / poly.length, poly.reduce((s_, v) => s_ + v.p[1], 0) / poly.length];
+    for (let k = 1; k + 1 < poly.length; k++) B.tri(V3(poly[0].p), V3(poly[k].p), V3(poly[k + 1].p), UP, col, fl);
+    for (let k = 0; k < poly.length; k++) { const A = poly[k], Bq = poly[(k + 1) % poly.length];
+      if (A.cut && Bq.cut) { const mx = (A.p[0] + Bq.p[0]) / 2, mz = (A.p[1] + Bq.p[1]) / 2, ex = Bq.p[0] - A.p[0], ez = Bq.p[1] - A.p[1], el = Math.hypot(ex, ez); if (el < 0.02) continue;
+        let nx = ez / el, nz = -ex / el; if ((cc[0] - mx) * nx + (cc[1] - mz) * nz > 0) { nx = -nx; nz = -nz; } face(A.p, Bq.p, nx, nz, isCarr(mx + nx * 0.2, mz + nz * 0.2)); }
+      else edgeFace(A.p, Bq.p, cc); }
+  };
+  for (const sd of [-1, 1]) for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.01) continue;
+    const ux = dx / l, uz = dz / l, nx = -uz * sd, nz = ux * sd, n = Math.max(1, Math.ceil(l / 2.5));
+    const M = (t, o) => [a[0] + ux * t + nx * o, a[1] + uz * t + nz * o];
+    for (let k = 0; k < n; k++) cell(M, l * k / n, l * (k + 1) / n, o0, o1, false);
+  }
+  for (const e of [pts[0], pts[pts.length - 1]]) {   // pontas: anel em volta do fim da rua (só onde for calçada)
+    const seg = 16; for (let k = 0; k < seg; k++) { const M = (t, o) => [e[0] + Math.cos(t) * o, e[1] + Math.sin(t) * o]; cell(M, k / seg * Math.PI * 2, (k + 1) / seg * Math.PI * 2, o0, o1, false); }
+  }
+}
 function dashed(B, pts, off, y, w, dash, gap, col) {
   if (gap === 0) { dash = 2.5; }
   let carry = 0;
@@ -640,7 +690,7 @@ for (const r of W.roads) {
     const pc = pc0.pts, cx = pc0.cx, cz = pc0.cz;
     const B = chunkB(cx, cz);
     if (r.t === 'footway') { strip(B, pc, r.h, 0.03, C.path, F_TEX, 1, null, 0.5); continue; }
-    if (r.sw > 0) { strip(B, pc, r.h + r.sw, 0.03, C.walk, F_TEX, 1, null, 0.9); strip(B, pc, r.h + 0.25, 0.1, C.curb, F_PLAIN); }
+    if (r.sw > 0) { sidewalkBand(B, pc, r.h, r.h + 0.2, C.curb, F_PLAIN); sidewalkBand(B, pc, r.h + 0.2, r.h + r.sw, C.walk, F_TEX); }
     const pv = pc0.pv;
     strip(B, pc, r.h, pv ? 0.165 : 0.18, pv ? hex('#8f8c84') : r.dirt ? C.dirt : (r.t === 'secondary' ? C.asphalt : r.real ? hex('#5a5b62') : C.asphalt2), pv ? F_PAVE : F_TEX, 1, null, r.sw > 0 ? 0 : 0.9, pc0.ends);
   }
@@ -800,18 +850,16 @@ const BUEIROS = [], RLINKS = [];
       const gx = p.x + nx * (r.h - 0.3), gz = p.z + nz * (r.h - 0.3);
       if (onOther(r, gx, gz)) continue;
       const type = srand(Math.floor(gx), Math.floor(gz)) < 0.55 ? 'grelha' : 'boca', B = chunkB(gx, gz), y = roadY(gx, gz);
-      const T = { o: [gx, y, gz], ax: [p.ux, 0, p.uz], ay: [0, 1, 0], az: [nx, 0, nz] };   // u ao longo da rua, v para a calçada
+      const T = { o: type === 'boca' ? [gx - nx * 0.0, y, gz - nz * 0.0] : [gx, y, gz], ax: [p.ux, 0, p.uz], ay: [0, 1, 0], az: [nx, 0, nz] };   // u ao longo da rua, v para a calçada
       if (type === 'grelha') {
         const yy = 0.186; B.quad(P(T, -0.5, yy, -0.24), P(T, 0.5, yy, -0.24), P(T, 0.5, yy, 0.24), P(T, -0.5, yy, 0.24), UP, HOLE, F_PLAIN);
         for (let i = 0; i <= 6; i++) { const v = -0.24 + i * 0.08; B.quad(P(T, -0.5, yy + 0.004, v - 0.018), P(T, 0.5, yy + 0.004, v - 0.018), P(T, 0.5, yy + 0.004, v + 0.018), P(T, -0.5, yy + 0.004, v + 0.018), UP, IRON, F_PLAIN); }
         for (const u of [-0.5, -0.02, 0.46]) B.quad(P(T, u, yy + 0.006, -0.26), P(T, u + 0.05, yy + 0.006, -0.26), P(T, u + 0.05, yy + 0.006, 0.26), P(T, u, yy + 0.006, 0.26), UP, IRON, F_PLAIN);
       } else {   // boca de lobo: fenda escura na beira e tampa branca de concreto na calçada
-        const v0 = 0.3, yS = 0.07;
-        B.quad(P(T, -0.65, 0.19, 0.05), P(T, 0.65, 0.19, 0.05), P(T, 0.65, 0.19, v0), P(T, -0.65, 0.19, v0), UP, HOLE, F_PLAIN);
-        box(B, T, -0.65, 0.65, yS, 0.24, v0, v0 + 0.85, LID, LID);
-        box(B, T, -0.6, 0.6, 0.24, 0.27, v0 + 0.32, v0 + 0.42, LID2, LID2);
-        B.quad(P(T, -0.62, 0.0, v0 - 0.005), P(T, 0.62, 0.0, v0 - 0.005), P(T, 0.62, 0.17, v0 - 0.005), P(T, -0.62, 0.17, v0 - 0.005), [-nx, 0, -nz], HOLE, F_PLAIN);
-        maskRect(T, -0.65, 0.65, v0, v0 + 0.85);
+        const v0 = 0.3, yS = SW_Y;   // a fenda fica no meio-fio (entre o asfalto e a calçada) e a tampa em cima da calçada
+        B.quad(P(T, -0.65, AS_Y + 0.005, v0 - 0.01), P(T, 0.65, AS_Y + 0.005, v0 - 0.01), P(T, 0.65, SW_Y - 0.01, v0 - 0.01), P(T, -0.65, SW_Y - 0.01, v0 - 0.01), [-nx, 0, -nz], HOLE, F_PLAIN);
+        box(B, T, -0.68, 0.68, yS - 0.02, yS + 0.1, v0 + 0.02, v0 + 0.9, LID, LID);
+        box(B, T, -0.62, 0.62, yS + 0.1, yS + 0.13, v0 + 0.36, v0 + 0.46, LID2, LID2);
       }
       const b = { x: gx, z: gz, s, side, ux: p.ux, uz: p.uz, nx, nz, type, r };
       list.push(b); BUEIROS.push(b);
