@@ -6661,7 +6661,7 @@ const PHOTOS = [
   { pos: SOB9_FOTOS && SOB9_FOTOS[3], src: FOTO_LAYCA_FUNDOS, caption: '' },   // quintal dos fundos do sobrado da Layca
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 1.5, v = 3.3; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116, caption: '' },   // calçada da casa 116, um pouco à direita do portão (olhando da rua)
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'padoca'); if (!L) return null; const u = 6, v = 3; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PADOCA, caption: '' },   // calçada da Padóca, do lado direito (olhando da rua), em frente às mesinhas perto da esquina
-  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 0.6, v = 22.5; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '' },   // quintal da casa 116, atrás do sobrado
+  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 20.65; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '', dy: 0.5 },   // varanda de baixo da casa 116, entre a janela da cozinha e a porta de correr da sala
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 12, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA, caption: '' },   // quintal da frente da casa 389 (casa da Pantufa), logo depois do portão de madeira, longe do cantinho onde ela dorme
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 8.2, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA2, caption: '' },   // segunda foto no quintal da frente da casa 389, no meio, entre a porta e o portão
   // AEDB: na frente das colunas do pórtico (o 9º ano de 2010 foi tirado bem ali)
@@ -9946,7 +9946,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207125314";
+  const BUILD = "v20261207125741";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
