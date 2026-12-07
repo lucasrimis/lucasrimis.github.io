@@ -2672,9 +2672,9 @@ for (const h of W.houses) {
     // Cores de antes: paredes branco encardido, telhado de barro. u cresce para a esquerda de quem olha da rua (sul), v para o fundo.
     const WALL = hex('#e0ded6'), WALL2 = hex('#d2d0c8'), DARK = hex('#3a2c25'), BASE = hex('#bdb9ae'), SLAB = hex('#c9c7bf'), SLAB2 = hex('#b3b1a9'), COL = hex('#ecebe5'), COL2 = hex('#dcdbd4');
     const GL = hex('#3d4f63'), ALU = hex('#c9ccd0'), GRADE = hex('#7fa0b6'), STREAK = hex('#b8b6ad');
-    const DU = -7.0, M = { u0: 1.4 + DU, u1: 8.5 + DU, uv: 10.4 + DU, v0: 16.0, v1: 27.1 }, S = { u0: 1.4 + DU, u1: 7.13 + DU, uv: 7.13 + DU, v0: 11.0, v1: 16.0 };   // encostada no muro lateral; o bloco menor é inteiro embaixo (varanda só em cima)   // paredes (u0..u1) e varanda (u1..uv)
-    const HC = at(5.9, 19, 0), ext = [[M.u0, S.v0], [M.uv, S.v0], [M.uv, M.v1], [M.u0, M.v1]].map(([u, v]) => g0(u, v));
-    const gMin = Math.min(...ext), gMax = Math.max(...ext), FL = 0.45, T = at(0, 0, gMax + 0.05);   // térreo elevado 80 cm
+    const DU = -6.3, DV = -2.0, M = { u0: 1.4 + DU, u1: 8.5 + DU, uv: 10.4 + DU, v0: 16.0, v1: 27.1 }, S = { u0: 1.4 + DU, u1: 7.13 + DU, uv: 7.13 + DU, v0: 11.0, v1: 16.0 };   // encostada no muro lateral; o bloco menor é inteiro embaixo (varanda só em cima)   // paredes (u0..u1) e varanda (u1..uv)
+    const HC = at(5.9, 19, 0), ext = [[M.u0, S.v0], [M.uv, S.v0], [M.uv, M.v1], [M.u0, M.v1]].map(([u, v]) => g0(u, v + DV));
+    const gMin = Math.min(...ext), gMax = Math.max(...ext), FL = 0.45, T = at(0, DV, gMax + 0.05);   // um pouco mais para a frente do terreno   // térreo elevado 80 cm
     const U1 = FL + 2.9, U2 = FL + 3.05, TOP = FL + 5.8;                                           // laje entre os andares e beiral
     const wallBox = (Q) => { box(B, T, Q.u0, Q.u1, FL, U1, Q.v0, Q.v1, WALL2, WALL2); box(B, T, Q.u0, Q.u1, U1, TOP, Q.v0, Q.v1, WALL, WALL); };
     const SU1 = 5.56 + DU;   // parede de cima do bloco menor (a varanda de cima fica entre ela e a beira)
@@ -2727,16 +2727,13 @@ for (const h of W.houses) {
       hipRoof(B, Ts, S.uv - S.u0, S.v1 - S.v0 + 0.4, TOP - 0.1, 1.45, 0.5, hex('#ad5c39')); }
     // antena parabólica no telhado
     { const p = P(T, 3.2 + DU, TOP + 1.2, 24.5); const Td = frame(p[0], p[1], p[2], Math.atan2(uz, ux) + 2.4); box(B, Td, -0.03, 0.03, -0.4, 0.2, -0.03, 0.03, hex('#777'), hex('#777')); box(B, Td, -0.06, 0.06, 0.05, 0.75, -0.36, 0.36, hex('#d7d7d2'), hex('#bdbdb7')); }
-    maskRect(at(0, 0, 0), M.u0, M.uv, M.v0, M.v1); maskRect(at(0, 0, 0), S.u0, S.uv, S.v0, S.v1);
-    { const pa = WP(14.2, MV), pb = WP(14.2, 29), l = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), Tw = frame(pa[0], 0, pa[1], Math.atan2(pb[1] - pa[1], pb[0] - pa[0]));
-      for (let k = 0; k < 6; k++) { const a = l * k / 6, b2 = l * (k + 1) / 6, q = WP(14.2, MV + (a + b2) / 2), y = groundAt(q[0], q[1]); box(B, Tw, a, b2, y - 0.6, y + 2.0, -0.1, 0.1, PL2, PL2); }
-      mx.beginPath(); mx.lineWidth = 0.4; mx.moveTo(pa[0], pa[1]); mx.lineTo(pb[0], pb[1]); mx.stroke(); }   // divisa com o terreno vazio ao lado (a casa não tem aquele quintal enorme)
+    maskRect(at(0, DV, 0), M.u0, M.uv, M.v0, M.v1); maskRect(at(0, DV, 0), S.u0, S.uv, S.v0, S.v1);
     // os 4 cachorros do quintal: pitbull, bull terrier e dois yorkshires (um de roupinha com brinquedo)
-    { const yard = { x: lm.x, z: lm.z, u: lm.u, v: lm.v, u0: -5.2, u1: 13.6, v0: 5.6, v1: 28.2, nu0: 3.3, nu1: 11.8, nv: 8.0 };
-      for (const [kind, du, dv] of [['pitbull', 10, 10], ['bull', 11, 15], ['yorkie', 6, 9], ['yorkieRoupa', 9, 20]]) {
+    { const yard = { x: lm.x, z: lm.z, u: lm.u, v: lm.v, u0: -5.2, u1: 23.2, v0: 5.6, v1: 28.2, nu0: 3.3, nu1: 11.8, nv: 8.0 };
+      for (const [kind, du, dv] of [['pitbull', 14, 10], ['bull', 18, 14], ['yorkie', 6, 9], ['yorkieRoupa', 13, 18]]) {
         const p = WP(du, dv); DOGS.push({ kind, x: p[0], z: p[1], a: Math.random() * 6.28, yard, tx: p[0], tz: p[1], wait: Math.random() * 3, ph: Math.random() * 6, wag: 0, spd: 0 }); } }
     // árvores: mangueiras grandes ao sul, coqueiro atrás do muro, arbusto que passa por cima do muro
-    for (const [tu, tv, s] of [[17.5, 9.5, 2.1]]) { const p = WP(tu, tv); tree(chunkB(p[0], p[1]), p[0], p[1], 0, s, true); }   // só a mangueira perto do muro da frente
+    for (const [tu, tv, s] of [[17.5, 9.5, 2.1], [19.2, 18.2, 1.6]]) { const p = WP(tu, tv); tree(chunkB(p[0], p[1]), p[0], p[1], 0, s, true); }   // os dois pés de manga: o grande perto do muro da frente e um menor entre ele e o coqueiro
     { const p = WP(21.6, 26.2); tree(chunkB(p[0], p[1]), p[0], p[1], 3, 1.45, true); }   // coqueiro no canto do fundo, perto da fita
     for (const [bu, bv, h] of [[14.4, 7.3, 2.9], [17.4, 7.0, 2.6], [-3.0, 6.6, 2.2]]) box(B, at(bu, bv), -1.1, 1.1, 0, h, -0.9, 0.9, hex('#4f8a3a'), hex('#41772f'), F_TEX);
   }
@@ -9949,7 +9946,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207124539";
+  const BUILD = "v20261207125314";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
