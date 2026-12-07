@@ -761,6 +761,7 @@ const creekD = (x, z, C) => { let d = 1e9; for (let k = 0; k < C.length - 1; k++
 const TS = 5; // terrain lattice spacing (m)
 const LW = Math.ceil((EX1 - EX0) / TS) + 1, LH = Math.ceil((EZ1 - EZ0) / TS) + 1;
 const LAT = new Float32Array(LW * LH), LOT = 26;   // profundidade dos lotes nivelados com a calçada (m)
+const HOUSE_FP = [];
 // ---- arruma as casas do mapa antes de construir: nenhuma entra na calçada/rua e nenhuma atravessa outra ----
 {
   const fr = h => { const c = Math.cos(h[4]), s = Math.sin(h[4]); return { ax: [c, s], az: [-s, c] }; };
@@ -779,20 +780,24 @@ const LAT = new Float32Array(LW * LH), LOT = 26;   // profundidade dos lotes niv
     }
   }
   // 2) casas que se atravessam: a maior fica; a menor encolhe até não encostar (ou sai, se precisar encolher demais)
-  const poly = (h, k) => { const F = fr(h), W2 = h[2] * k / 2, D2 = h[3] * k / 2; return [[-W2, -D2], [W2, -D2], [W2, D2], [-W2, D2]].map(([u, v]) => [h[0] + F.ax[0] * u + F.az[0] * v, h[1] + F.ax[1] * u + F.az[1] * v]); };
+  const poly = (h, k, m) => { m = m === undefined ? 0.6 : m; const F = fr(h), W2 = h[2] * k / 2 + m, D2 = h[3] * k / 2 + m; return [[-W2, -D2], [W2, -D2], [W2, D2], [-W2, D2]].map(([u, v]) => [h[0] + F.ax[0] * u + F.az[0] * v, h[1] + F.ax[1] * u + F.az[1] * v]); };
   const sat = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % 4], nx = z2 - z1, nz = x1 - x2;
       let a0 = 1e18, a1 = -1e18, b0 = 1e18, b1 = -1e18; for (const [x, z] of A) { const d = nx * x + nz * z; a0 = Math.min(a0, d); a1 = Math.max(a1, d); } for (const [x, z] of B) { const d = nx * x + nz * z; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
       if (a1 <= b0 || b1 <= a0) return false; } return true; };
   const order = W.houses.filter(h => !h.skip).sort((a, b) => b[2] * b[3] - a[2] * a[3]), kept = [];
   for (const h of order) {
     const near = kept.filter(o => Math.abs(o.h[0] - h[0]) < 30 && Math.abs(o.h[1] - h[1]) < 30);
-    let k = 1; while (k >= 0.55 && near.some(o => sat(poly(h, k), o.p))) k -= 0.05;
-    if (k < 0.55) { h.skip = true; continue; }
+    let k = 1, m = 0.6; while (k >= 0.62 && near.some(o => sat(poly(h, k, m), o.p))) k -= 0.04;   // de preferência com espaço entre as casas (beirais não se tocam)
+    if (k < 0.62) { m = 0.1; k = 1; while (k >= 0.5 && near.some(o => sat(poly(h, k, m), o.q))) k -= 0.04; }   // aperto: só não pode atravessar
+    if (k < 0.5) { h.skip = true; continue; }
     if (k < 1) { h[2] *= k; h[3] *= k; }
-    kept.push({ h, p: poly(h, 1.0) });
+    kept.push({ h, p: poly(h, 1.0), q: poly(h, 1.0, 0.1) });
   }
   W.houses = W.houses.filter(h => !h.skip);
+  for (const h of W.houses) HOUSE_FP.push({ h, p: poly(h, 1, 0.25), pr: poly(h, 1, 1.0) });
 }
+// ponto dentro de outra casa (com folga): para muros e grades não atravessarem a casa do vizinho
+function inOtherHouse(x, z, self, roof) { for (const o of HOUSE_FP) { if (o.h === self || Math.abs(o.h[0] - x) > 20 || Math.abs(o.h[1] - z) > 20) continue; const P = roof ? o.pr : o.p; let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % 4], c = (x2 - x1) * (z - z1) - (z2 - z1) * (x - x1); if (c > 0) pos++; else neg++; } if (pos === 4 || neg === 4) return true; } return false; }
 // Parque Colina: o chão de dentro da cerca fica plano, no nível da calçada em volta (a cerca fica encostada e no nível)
 const PARK_FILL = (() => {
   if (!PQ) return null;
@@ -1458,7 +1463,10 @@ function houseV2(h) {
   const rotT = Tq => ({ o: Tq.o, ax: Tq.az, ay: Tq.ay, az: [-Tq.ax[0], 0, -Tq.ax[2]] });
   let topY = H;
   if (prof <= 1) {
-    const gable = prof === 1 ? ch(0.55) : ch(0.25), o = 0.65 + r() * 0.25, [Tr, ww, dd] = w >= d ? [T, w, d] : [rotT(T), d, w], rh = dd * (gable ? 0.3 : 0.27);
+    const gable = prof === 1 ? ch(0.55) : ch(0.25), [Tr, ww, dd] = w >= d ? [T, w, d] : [rotT(T), d, w], rh = dd * (gable ? 0.3 : 0.27);
+    let o = 0.65 + r() * 0.25;   // beiral: encurta se encostaria na casa do vizinho
+    const eaveHits = oo => { for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) { const q = P(T, su * (W2 + oo), 0, sv * (D2 + oo)); if (inOtherHouse(q[0], q[2], h, true)) return true; } return false; };
+    while (o > 0.12 && eaveHits(o)) o -= 0.08;
     if (gable) gableRoof(B, Tr, ww, dd, H, rh, o, rcol, wallC, F_TELHA); else hipRoof(B, Tr, ww, dd, H, rh, o, rcol, F_TELHA);
     topY = H + rh;
     const tc = ch(0.6) ? CV2.white : pick(CV2.wood), W2o = ww / 2 + o, D2o = dd / 2 + o, yE = gable ? H - o * rh / (dd / 2) : H - 0.15;
@@ -1639,7 +1647,13 @@ function houseV2(h) {
     return { y0, hm };
   };
   if (!condo && !noMuro) {
-    const L = gap0 > mu0 ? muro(mu0, gap0) : null, R = gap1 < mu1 ? muro(gap1, mu1) : null;
+    // muro em pedaços: o que cairia dentro da casa do vizinho não é feito
+    const okAt = u => { const p = P(T0, u, 0, mv); return !inOtherHouse(p[0], p[2], h); };
+    const muroClip = (a, b) => { const n = Math.max(1, Math.ceil((b - a) / 0.8)); let last = null, r0 = null;
+      for (let i = 0; i <= n; i++) { const u0 = a + (b - a) * i / n, ok = i < n && okAt(u0 + (b - a) / n / 2);
+        if (ok && r0 === null) r0 = u0; if (!ok && r0 !== null) { if (u0 - r0 > 0.3) last = muro(r0, u0); r0 = null; } }
+      return last; };
+    const L = gap0 > mu0 ? muroClip(mu0, gap0) : null, R = gap1 < mu1 ? muroClip(gap1, mu1) : null;
     // chão no vão do portão: em descida o portão desce até o ponto mais baixo (sem ficar flutuando) e o topo fica no nível do lado mais alto
     let gLo = 1e9, gHi = -1e9;
     for (const u of [gap0, (gap0 + gap1) / 2, gap1]) for (const v of [mv - 0.3, mv, mv + 0.35]) { const p = P(T0, u, 0, v), g = groundAt(p[0], p[2]), sf = surfAt(p[0], p[2]); gLo = Math.min(gLo, g, sf); if (v >= mv) gHi = Math.max(gHi, Math.max(g, sf)); }
@@ -1666,7 +1680,8 @@ function houseV2(h) {
       slab(D, Fm, ub + 0.6, ub + 0.75, ga + 1.35, ga + 1.55, mvF, mvF + 0.04, hex('#2b2b2d'));
       if (ch(0.6)) slab(D, Fm, ub + 0.85, ub + 1.15, ga + 1.6, ga + 1.75, mvF, mvF + 0.02, ch(0.5) ? hex('#2d5c8a') : hex('#c9b26a')); }
     // muros laterais (divisa com o vizinho), do muro da frente até a casa
-    for (const su of [-W2 - 0.4, W2 + 0.4]) { const pa2 = P(T0, su, 0, mv), g2r = groundAt(pa2[0], pa2[2]), g2 = h.S !== undefined ? h.S : g2r; box(B, T0, su - 0.1, su + 0.1, Math.min(g2, g2r) - 0.6, g2 + 1.9, D2, mv, capC, ms === 4 || ms === 1 ? wallC : mcol, ms === 4 || ms === 1 ? wallF : mfl); }
+    for (const su of [-W2 - 0.4, W2 + 0.4]) { if ([0.2, 0.5, 0.8].some(f => { const q = P(T0, su, 0, D2 + (mv - D2) * f); return inOtherHouse(q[0], q[2], h); })) continue;   // divisa que atravessaria o vizinho: não faz
+      const pa2 = P(T0, su, 0, mv), g2r = groundAt(pa2[0], pa2[2]), g2 = h.S !== undefined ? h.S : g2r; box(B, T0, su - 0.1, su + 0.1, Math.min(g2, g2r) - 0.6, g2 + 1.9, D2, mv, capC, ms === 4 || ms === 1 ? wallC : mcol, ms === 4 || ms === 1 ? wallF : mfl); }
     // lixeira de grade num poste, na calçada
     if (hf & 16) {
       const lu = (gap1 < W2 - 0.6 ? W2 - 0.8 : -W2 + 0.8), p = P(T0, lu, 0, mv + 0.6), gy = surfAt(p[0], p[2]), TL = frame(p[0], gy, p[2], A);
@@ -9998,7 +10013,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207131307";
+  const BUILD = "v20261207132242";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
