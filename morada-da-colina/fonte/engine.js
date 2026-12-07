@@ -377,18 +377,19 @@ function houseLot(h, T0, W2, D2, vFront) {
   const E = 9, EB = 6, VF = D2 + 14, L = (u, v) => { const p = P(T0, u, 0, v); return [p[0], p[2]]; };   // terreno cresce até encontrar o vizinho ou a calçada
   let Pl = [L(-W2 - E, -D2 - EB), L(W2 + E, -D2 - EB), L(W2 + E, VF), L(-W2 - E, VF)], frontHit = false;
   const walk = (x, z) => { const rs = roadSurf(x, z); return !!(rs && rs.e <= 0 && !rs.foot); };
-  // calçada em cada direção: frente (+v), fundo (-v), laterais (±u). Dois pontos de toque dão a linha (pode ser diagonal).
-  const dirs = [[0, 1, W2, D2, VF - D2], [0, -1, W2, D2, EB + 0.5], [1, 0, D2, W2, E + 0.5], [-1, 0, D2, W2, E + 0.5]];
-  for (const [du, dv, half, base, reach] of dirs) {
-    const hits = []; for (const off of [-half * 0.9, half * 0.9]) { for (let t = 0; t < reach; t += 0.1) { const u = du ? du * (base + t) : off, v = dv ? dv * (base + t) : off, p = L(u, v); if (walk(p[0], p[1])) { hits.push(p); break; } } }
-    if (!hits.length) continue;
-    if (dv === 1) frontHit = true;
-    const ox = L(0, 0); let nx, nz, c;
-    if (hits.length === 2 && Math.hypot(hits[1][0] - hits[0][0], hits[1][1] - hits[0][1]) > 0.5) { nx = hits[1][1] - hits[0][1]; nz = hits[0][0] - hits[1][0]; const l = Math.hypot(nx, nz); nx /= l; nz /= l; c = hits[0][0] * nx + hits[0][1] * nz; }
-    else { const dd = L(du, dv); nx = dd[0] - ox[0]; nz = dd[1] - ox[1]; c = hits[0][0] * nx + hits[0][1] * nz; }
-    if (ox[0] * nx + ox[1] * nz > c) { nx = -nx; nz = -nz; c = -c; }
-    Pl = clipHalf(Pl, nx, nz, c - 0.06);
-  }
+  // calçada: o terreno termina na linha de fora da calçada de cada trecho de rua por perto (reta por trecho; curva vira polígono)
+  const cx0 = h[0], cz0 = h[1], seen = new Set(), corners = [L(-W2, -D2), L(W2, -D2), L(W2, D2), L(-W2, D2)], fz = L(0, 1), fo = L(0, 0), fvx = fz[0] - fo[0], fvz = fz[1] - fo[1];
+  for (let gx = Math.floor((cx0 - 32) / RG); gx <= Math.floor((cx0 + 32) / RG); gx++) for (let gz = Math.floor((cz0 - 32) / RG); gz <= Math.floor((cz0 + 32) / RG); gz++)
+    for (const sgm of roadGrid.get(gx + ',' + gz) || []) { if (seen.has(sgm)) continue; seen.add(sgm); const [a, b, reach, , foot] = sgm; if (foot) continue;
+      let dx = b[0] - a[0], dz = b[1] - a[1]; const len = Math.hypot(dx, dz); if (len < 0.05) continue; dx /= len; dz /= len;
+      let nx = -dz, nz = dx; const sd = corners.map(p => (p[0] - a[0]) * nx + (p[1] - a[1]) * nz);
+      if (sd.every(v => v < 0)) { nx = -nx; nz = -nz; for (let k = 0; k < 4; k++) sd[k] = -sd[k]; } else if (!sd.every(v => v > 0)) continue;
+      if (Math.min(...sd) < reach + 0.15) continue;   // a casa já encosta (ou passa) da calçada: não corta
+      const tc = (cx0 - a[0]) * dx + (cz0 - a[1]) * dz; if (tc < -14 || tc > len + 14) continue;   // trecho longe (ao lado) da casa
+      if (Math.min(...sd) > reach + 22) continue;
+      // fica do lado da casa: (p-a)·n >= reach  ->  (-n)·p <= -(reach + a·n)
+      Pl = clipHalf(Pl, -nx, -nz, -(reach + 0.02 + a[0] * nx + a[1] * nz));
+      if (-nx * fvx - nz * fvz > 0.6) frontHit = true; }
   if (!frontHit) { const a = L(0, vFront), o = L(0, 0); let nx = a[0] - o[0], nz = a[1] - o[1]; const l = Math.hypot(nx, nz); nx /= l; nz /= l; Pl = clipHalf(Pl, nx, nz, a[0] * nx + a[1] * nz); }
   const me = HOUSE_FP.find(o => o.h === h), cx = h[0], cz = h[1];
   if (me) for (const o of HOUSE_FP) { if (o.h === h || Math.abs(o.h[0] - cx) > 30 || Math.abs(o.h[1] - cz) > 30) continue; const sl = sepLine(me.r0, o.r0); if (sl.g > 2 * E + 4) continue; Pl = clipHalf(Pl, sl.nx, sl.nz, sl.c); }
@@ -1213,7 +1214,7 @@ function houseV2(h) {
       const w0 = reach(x0, z0), w1 = reach(x1, z1); if (w0 === null || w1 === null || w0 < 0.15 || w1 < 0.15) continue;
       B.quad(pt(x0, z0, 0.1), pt(x1, z1, 0.1), pt(x1, z1, w1), pt(x0, z0, w0), [0, 1, 0], C.walk, F_TEX); } };
   let FE = -1; if (LOT && LOT.length >= 3) { let bv = -1e9; for (let i = 0; i < LOT.length; i++) { const a = loc(LOT[i]), b = loc(LOT[(i + 1) % LOT.length]); if (Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) || Math.hypot(b[0] - a[0], b[1] - a[1]) < 2) continue; const vm = (a[1] + b[1]) / 2; if (vm > bv && vm > D2 + 0.3) { bv = vm; FE = i; } } }
-  let TF = T0, AF = A, fU0 = -W2 - 0.4, fU1 = W2 + 0.4, fMv = D2 + setb;
+  let TF = T0, AF = A, fU0 = -W2 - 0.4, fU1 = W2 + 0.4, fMv = D2 + setb, fV0 = 0, fV1 = 0;
   if (FE >= 0) { let a = LOT[FE], b = LOT[(FE + 1) % LOT.length]; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); const mx = (a[0] + b[0]) / 2 - cx, mz = (a[1] + b[1]) / 2 - cz;
     if (-Math.sin(ang) * mx + Math.cos(ang) * mz < 0) { [a, b] = [b, a]; ang += Math.PI; }
     const ex = Math.cos(ang), ez = Math.sin(ang), tc = (cx - a[0]) * ex + (cz - a[1]) * ez, ox = a[0] + ex * tc, oz = a[1] + ez * tc;
@@ -1223,14 +1224,14 @@ function houseV2(h) {
     for (const [iv, ip] of [[ia, (ia - 1 + n) % n === ib ? (ia + 1) % n : (ia - 1 + n) % n], [ib, (ib + 1) % n === ia ? (ib - 1 + n) % n : (ib + 1) % n]]) {
       const V = LOT[iv], Q = LOT[ip]; let dx = V[0] - Q[0], dz = V[1] - Q[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       for (let t = -2.5; t < 4; t += 0.04) { const x = V[0] + dx * t, z = V[1] + dz * t; if (walkAt(x, z)) { LOT[iv] = [x - dx * 0.03, z - dz * 0.03]; break; } } }
-    const pu = p => (p[0] - ox) * ex + (p[1] - oz) * ez; fU0 = pu(LOT[ia]); fU1 = pu(LOT[ib]); }
+    const pu = p => (p[0] - ox) * ex + (p[1] - oz) * ez, pv = p => -(p[0] - ox) * ez + (p[1] - oz) * ex; fU0 = pu(LOT[ia]); fU1 = pu(LOT[ib]); fV0 = pv(LOT[ia]); fV1 = pv(LOT[ib]); }
   const curbOff = u => { for (let t = -2.5; t < 4; t += 0.04) { const p = P(TF, u, 0, t); if (walkAt(p[0], p[2])) return t - 0.13; } return 0; };
   const regWF = (Tf, u0, v0, u1, v1) => { const a = P(Tf, u0, 0, v0), b = P(Tf, u1, 0, v1); DIVISA.push({ h, a: [a[0], a[2]], b: [b[0], b[2]] }); };
   { const T0 = TF, A = AF;
   const mh = prof === 2 ? 2.15 : 1.9, gradil = (hf & 2) !== 0;
   const uG = (() => { const p = P(TF, 0, 0, 0), q = P(T0_, garage ? gu : du, 0, D2); return (q[0] - p[0]) * TF.ax[0] + (q[2] - p[2]) * TF.ax[2]; })();
   const dwU = Math.max(fU0 + 2.1, Math.min(fU1 - 2.1, uG)), gap0 = dwU - 1.7, gap1 = dwU + 1.7, mu0 = fU0, mu1 = fU1;
-  const OFF = u => FE >= 0 ? curbOff(u) : fMv, mv = OFF(dwU);   // o muro acompanha a calçada pedaço a pedaço
+  const OFF = u => FE >= 0 ? fV0 + (fV1 - fV0) * (u - fU0) / ((fU1 - fU0) || 1) - 0.08 : fMv, mv = OFF(dwU);   // o muro acompanha a calçada pedaço a pedaço
   const ms = gradil ? 4 : pick(prof === 0 ? [0, 0, 2, 6] : prof === 1 ? [2, 3, 0, 1, 3] : prof === 2 ? [0, 1, 0, 2] : [5, 5, 0]);
   const MS = {
     0: () => [ch(0.6) ? wallC : pick(HX(['#f2f0ea', '#d9d6cf', '#e8dcc0'])), wallF],
@@ -1338,7 +1339,7 @@ function houseV2(h) {
       const offE = sm => { let pv = null; for (let t = -4; t < 1.2; t += 0.04) { const p = P(Te, sm, 0, sgo * t); if (!walkAt(p[0], p[2])) pv = t; else if (pv !== null) return sgo * (pv - 0.09); } return null; };   // encosta na calçada (para dentro ou para fora; rua curva)
       // pontos ao longo da borda, cada um encostado na calçada quando ela está perto; o muro liga os pontos (segue a curva da calçada)
       const OE = []; for (let k = 0; k <= n; k++) OE.push(offE(len * k / n)); const street = OE.filter(v => v !== null).length > (n + 1) * 0.5;   // borda de rua (não a divisa que só encosta na calçada na ponta)
-      const Q = []; for (let k = 0; k <= n; k++) { const sk = len * k / n, p = P(Te, sk, 0, street && OE[k] !== null ? OE[k] : 0); Q.push([p[0], p[2]]); }
+      const Q = []; for (let k = 0; k <= n; k++) { const sk = len * k / n, p = P(Te, sk, 0, street ? -sgo * 0.08 : 0); Q.push([p[0], p[2]]); }   // muro reto na borda do terreno (a borda já é a reta da calçada)
       const seg = (qa, qb) => { const sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); if (sl < 0.05) return; const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an), ga = groundAt(qa[0], qa[1]), gb = groundAt(qb[0], qb[1]), top = Math.max(ga, gb) + 1.95;
         box(B, Ts, -0.1, sl + 0.1, Math.min(ga, gb) - 0.6, top, -0.1, 0.1, dcap, dcol, dfl); slab(B, Ts, -0.12, sl + 0.12, top, top + 0.05, -0.13, 0.13, dcap);
         maskRect(Ts, 0, sl, -0.15, 0.15); DIVISA.push({ h, a: qa, b: qb }); mine.push([qa[0], qa[1], qb[0], qb[1], i]); if (street) padWalk(qa, qb, -Math.sin(ang) * sgo, Math.cos(ang) * sgo); };
