@@ -822,6 +822,10 @@ for (const lm of (W.landmarks || [])) if (lm.type === 'sobrado9') {   // sobrado
   const [ux, uz] = lm.u, [vx, vz] = lm.v, SH = -3, WP = (u, v) => [lm.x + ux * (u + SH) + vx * v, lm.z + uz * (u + SH) + vz * v], sideU = v => (5.5 - lm.sn[1] * v) / lm.sn[0] - SH;
   LM_LOTS.push([WP(sideU(0), 0), WP(24.7, 0), WP(24.7, 24.7), WP(sideU(24.7), 24.7)]);
 }
+for (const lm of (W.landmarks || [])) if (lm.type === 'casa127') {   // casa 116: lote u -6..24, do muro da frente (com a entrada recuada) até o muro do fundo (v 29)
+  const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * u + vx * v, lm.z + uz * u + vz * v];
+  LM_LOTS.push([WP(-6.1, 0), WP(24.1, 0), WP(24.1, 29.1), WP(-6.1, 29.1)]);
+}
 function inLmLot(x, z, m) { for (const Q of LM_LOTS) { let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = Q[i], [x2, z2] = Q[(i + 1) % 4], l = Math.hypot(x2 - x1, z2 - z1) || 1, c = ((x2 - x1) * (z - z1) - (z2 - z1) * (x - x1)) / l; if (c > -(m || 0)) pos++; if (c < (m || 0)) neg++; } if (pos === 4 || neg === 4) return true; } return false; }
 // muros já construídos (divisas e frentes), para que vizinhos compartilhem a mesma parede em vez de fazer duas
 const DIVISA = [], DGRID = new Map(), DG = 8;
@@ -10151,7 +10155,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207170543";
+  const BUILD = "v20261207172510";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
