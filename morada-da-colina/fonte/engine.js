@@ -3224,15 +3224,20 @@ for (const lm of (W.landmarks || [])) {
     });
   }
   const FU0 = 6.9, FU1 = 51, FV0 = 6.9, FV1 = FE;
-  fence(FU0, FV0, FU1, FV0, 2.4, POST, [[38.4, 42.8]], [{ leaf: false, noTop: true, path: false }]);   // Anália Franco: entrada principal (arco PARQUE COLINA)
-  fence(FU0, FV0, FU0, FV1, 2.4, POST, [[FV1 - FV0 - 4.4, FV1 - FV0 - 1.0]], [{ side: -1, ext: 3.4 }]);   // Rua Quatro-A: entrada do campo pela esquina
-  fence(FU0, FV1, FU1, FV1, 2.4, POST);                          // Agenor Lopes Siqueira side
-  fence(FU1, FV0, FU1, FV1, 2.4, POST);                          // church side
-  fence(FU0, 26.6, FU1, 26.6, 3.0, RED, [[32.2, 35.8]], [{ side: 1, ext: 3.2 }]);   // divisa campo | parquinho: passagem larga com portão aberto
-  fence(30.7, FV0, 30.7, 26.6, 2.2, RED, [[7.4, 10.4]], [{ side: 1, ext: 2.4 }]);   // vôlei | parquinho
+  window.__pqF = { WP, FU0, FU1, FV0, FV1 }; window.__walkW = walkW;
+  // cerca de fora na beira da calçada (o lado da igreja não tem rua): cantos medidos até onde a calçada começa
+  const cSW = [FU0 - 1.55, FV0 - 1.75], cNW = [FU0 - 0.82, FV1 + 1.78], cNE = [FU1, FV1 + 2.12], cSE = [FU1, FV0 - 1.7];
+  const uW = v => cSW[0] + (cNW[0] - cSW[0]) * (v - cSW[1]) / (cNW[1] - cSW[1]), vS_ = u => cSW[1] + (cSE[1] - cSW[1]) * (u - cSW[0]) / (cSE[0] - cSW[0]);
+  const LS = Math.hypot(cSE[0] - cSW[0], cSE[1] - cSW[1]), LW = Math.hypot(cNW[0] - cSW[0], cNW[1] - cSW[1]);
+  fence(cSW[0], cSW[1], cSE[0], cSE[1], 2.4, POST, [[45.3 - cSW[0], 49.7 - cSW[0]]], [{ leaf: false, noTop: true, path: false }]);   // Anália Franco: entrada principal (arco PARQUE COLINA)
+  fence(cSW[0], cSW[1], cNW[0], cNW[1], 2.4, POST, [[LW - 4.4 - 1.78, LW - 1.0 - 1.78]], [{ side: -1, ext: 3.4 }]);   // Rua Quatro-A: entrada do campo pela esquina
+  fence(cNW[0], cNW[1], cNE[0], cNE[1], 2.4, POST);                          // Agenor Lopes Siqueira side
+  fence(cSE[0], cSE[1], cNE[0], cNE[1], 2.4, POST);                          // church side
+  fence(uW(26.6), 26.6, FU1, 26.6, 3.0, RED, [[32.2 + FU0 - uW(26.6), 35.8 + FU0 - uW(26.6)]], [{ side: 1, ext: 3.2 }]);   // divisa campo | parquinho: passagem larga com portão aberto
+  fence(30.7, vS_(30.7), 30.7, 26.6, 2.2, RED, [[7.4 + FV0 - vS_(30.7), 10.4 + FV0 - vS_(30.7)]], [{ side: 1, ext: 2.4 }]);   // vôlei | parquinho
   // ---- entrance arch "PARQUE COLINA" ----
   {
-    const uc = 47.5, vS = FV0;
+    const uc = 47.5, vS = vS_(47.5);
     for (const du of [-2.1, 2.1]) { // lattice towers
       const Tw = at(uc + du, vS, 0, 0);
       for (const [a, b] of [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]]) box(B, Tw, a - 0.04, a + 0.04, 0, 4.2, b - 0.04, b + 0.04, POST, POST);
