@@ -107,7 +107,7 @@ function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0); c
 let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra: o sol nasce e se põe atrás dele
 let PORTELA_PARK = null, GUARITA_TV = null;   // GUARITA_TV: janela e porta da guarita (luz da TV à noite)     // onde a bicicleta do Portela fica parada
 let AEDB_GATES = [];          // portões de correr laterais da AEDB
-let GATE116 = null;          // portão de correr da casa 116
+let GATE116 = null, H116_FL = null;   // H116_FL: altura do piso da varanda de baixo da casa 116          // portão de correr da casa 116
 let PLATS = [];              // patamares onde dá para subir pulando (degraus do terreno baldio)
 let GATE9 = null;            // portão grande do sobrado da esquina: duas folhas que abrem para fora
 let SOB9_TAPE = null, SOB9_TAPE_A = null, SOB9_FOTOS = null;        // fita dentro do terreno do sobrado, junto ao muro da esquerda
@@ -2235,7 +2235,8 @@ for (const h of W.houses) {
     const DU = -6.3, DV = -2.0, M = { u0: 1.4 + DU, u1: 8.5 + DU, uv: 10.4 + DU, v0: 16.0, v1: 27.1 }, S = { u0: 1.4 + DU, u1: 7.13 + DU, uv: 7.13 + DU, v0: 11.0, v1: 16.0 };   // encostada no muro lateral; o bloco menor é inteiro embaixo (varanda só em cima)   // paredes (u0..u1) e varanda (u1..uv)
     const HC = at(5.9, 19, 0), ext = [[M.u0, S.v0], [M.uv, S.v0], [M.uv, M.v1], [M.u0, M.v1]].map(([u, v]) => g0(u, v + DV));
     const gMin = Math.min(...ext), gMax = Math.max(...ext), FL = 0.45, T = at(0, DV, gMax + 0.05);   // um pouco mais para a frente do terreno   // térreo elevado 80 cm
-    const U1 = FL + 2.9, U2 = FL + 3.05, TOP = FL + 5.8;                                           // laje entre os andares e beiral
+    const U1 = FL + 2.9, U2 = FL + 3.05, TOP = FL + 5.8;
+    H116_FL = T.o[1] + FL;                                           // laje entre os andares e beiral
     const wallBox = (Q) => { box(B, T, Q.u0, Q.u1, FL, U1, Q.v0, Q.v1, WALL2, WALL2); box(B, T, Q.u0, Q.u1, U1, TOP, Q.v0, Q.v1, WALL, WALL); };
     const SU1 = 5.56 + DU;   // parede de cima do bloco menor (a varanda de cima fica entre ela e a beira)
     for (const Q of [M, S]) {
@@ -6221,7 +6222,7 @@ const PHOTOS = [
   { pos: SOB9_FOTOS && SOB9_FOTOS[3], src: FOTO_LAYCA_FUNDOS, caption: '' },   // quintal dos fundos do sobrado da Layca
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 1.5, v = 3.3; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116, caption: '' },   // calçada da casa 116, um pouco à direita do portão (olhando da rua)
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'padoca'); if (!L) return null; const u = 6, v = 3; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PADOCA, caption: '' },   // calçada da Padóca, do lado direito (olhando da rua), em frente às mesinhas perto da esquina
-  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 20.65; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '', dy: 0.5 },   // varanda de baixo da casa 116, entre a janela da cozinha e a porta de correr da sala
+  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 20.65; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '', ay: H116_FL !== null ? H116_FL + 1.3 : undefined },   // varanda de baixo da casa 116, entre a janela da cozinha e a porta de correr da sala
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 12, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA, caption: '' },   // quintal da frente da casa 389 (casa da Pantufa), logo depois do portão de madeira, longe do cantinho onde ela dorme
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 8.2, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA2, caption: '' },   // segunda foto no quintal da frente da casa 389, no meio, entre a porta e o portão
   // AEDB: na frente das colunas do pórtico (o 9º ano de 2010 foi tirado bem ali)
@@ -6238,7 +6239,7 @@ const PHOTOS = [
 { const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
     'praca.jpg': 'na pracinha redonda do alto do bairro, junto da gangorra', 'sobrado-layca.jpg': 'no terreno do sobrado da Layca, perto das fitas', 'carro.jpg': 'na calçada da frente da casa da Layca',
     'pao-de-queijo.jpg': 'no jardim da frente do sobrado da Layca (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa 116, à direita do portão',
-    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'atrás da casa 116, no quintal', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
+    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'na varanda de baixo da casa 116, entre a janela da cozinha e a porta da sala', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
     'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão',
     'aedb-time.jpg': 'na AEDB, em frente às colunas do prédio principal', 'aedb-9ano-2010.jpg': 'na AEDB, bem no meio do pórtico de colunas', 'aedb-turma.jpg': 'na AEDB, ao lado do pórtico de colunas',
     'serrinha-barraca-azul.jpg': 'na Serrinha, na roda das barracas, do lado oposto à piscina', 'serrinha-barraca-dupla.jpg': 'na Serrinha, entre as barracas, do lado da casa', 'serrinha-fogueira.jpg': 'na Serrinha, entre as barracas, do lado da piscina', 'serrinha-marshmallow.jpg': 'na Serrinha, entre as barracas, do lado da entrada', 'serrinha-mesa-amarela.jpg': 'na Serrinha, em cima da mesa amarela, na varanda da casa', 'serrinha-churrasqueira.jpg': 'na Serrinha, na churrasqueira atrás da casa', 'serrinha-roda-fogueira.jpg': 'na Serrinha, por fora da roda das barracas, do lado da entrada' };
@@ -6263,7 +6264,7 @@ function photoFrame(B, t) {
   for (const o of PHOTOS) {
     const [x, z] = o.pos; if (Math.abs(x - player.x) > 200 || Math.abs(z - player.z) > 200) continue;
     if (!o.loading) photoLoad(o); if (o.back && !o.loadingB) photoLoadBack(o);
-    const g = surfAt(x, z), y = g + (o.dy || 1.3) + Math.sin(t * 2 + 1) * (o.dy ? 0.03 : 0.1), a = t * 0.9;   // dy: altura (ex.: em cima de uma mesa)
+    const g = surfAt(x, z), y = (o.ay !== undefined ? o.ay : g + (o.dy || 1.3)) + Math.sin(t * 2 + 1) * (o.dy ? 0.03 : 0.1), a = t * 0.9;   // ay: altura absoluta (ex.: em cima do piso de uma varanda)   // dy: altura (ex.: em cima de uma mesa)
     const T = { o: [x, y, z], ax: [Math.cos(a), 0, Math.sin(a)], ay: [0, 1, 0], az: [-Math.sin(a), 0, Math.cos(a)] };
     const WD = hex('#8a5a32'), WD2 = hex('#6e4524'), GLD = hex('#d8b24a'), W_ = o.land ? 0.46 : 0.36, H_ = o.land ? 0.35 : 0.46;   // moldura deitada ou em pé conforme a foto
     box(B, T, -W_ - 0.06, W_ + 0.06, -H_ - 0.06, H_ + 0.06, -0.03, 0.03, WD, WD2);   // moldura de madeira
