@@ -3472,12 +3472,14 @@ for (const lm of (W.landmarks || [])) {
       if (!opt.noTop) beam(B, [pa[0], ya + h + 0.1, pa[2]], [pb[0], yb + h + 0.1, pb[2]], 0.06, postCol);
       if (opt.path !== false) {   // trilha gasta no chão, de um lado ao outro
         const nu = -dv, nv = du, w = (g1 - g0) * 0.36, ext = opt.ext || 2.6, mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        for (let k = -4; k < 4; k++) { const c0 = [mid[0] + nu * ext * k / 4, mid[1] + nv * ext * k / 4], c1 = [mid[0] + nu * ext * (k + 1) / 4, mid[1] + nv * ext * (k + 1) / 4], ww = w * (1 - Math.abs(k + 0.5) / 5.5);
+        const ins = opt.inside ? (Math.sign(nu * (29 - mid[0]) + nv * (32 - mid[1])) || 1) : 0;   // só do lado de dentro (não pinta a calçada)
+        for (let k = ins < 0 ? -4 : ins > 0 ? 0 : -4; k < (ins < 0 ? 0 : 4); k++) { const c0 = [mid[0] + nu * ext * k / 4, mid[1] + nv * ext * k / 4], c1 = [mid[0] + nu * ext * (k + 1) / 4, mid[1] + nv * ext * (k + 1) / 4], ww = w * (1 - Math.abs(k + 0.5) / 5.5);
           const q = [[c0[0] - du * ww, c0[1] - dv * ww], [c0[0] + du * ww, c0[1] + dv * ww], [c1[0] + du * ww, c1[1] + dv * ww], [c1[0] - du * ww, c1[1] - dv * ww]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[2]) + 0.075, p[2]]; });
           B.quad(q[0], q[1], q[2], q[3], UP, k % 2 ? EARTH : EARTH2, F_TEX); }
       }
       if (opt.leaf !== false) {   // folha do portão aberta para dentro, encostada na cerca
-        const side = opt.side || 1, gw = Math.min(1.6, (g1 - g0) * 0.9), hinge = pa, hy = ya, open = opt.openAng || 1.75;
+        let side = opt.side || 1; const gw = Math.min(1.6, (g1 - g0) * 0.9), hinge = pa, hy = ya, open = opt.openAng || 1.75;
+        if (opt.inside) { const tipOf = sd => [a[0] + (Math.cos(open) * du - Math.sin(open) * (-dv) * sd) * gw, a[1] + (Math.cos(open) * dv - Math.sin(open) * du * sd) * gw], d = sd => { const t = tipOf(sd); return Math.hypot(t[0] - 29, t[1] - 32); }; side = d(1) < d(-1) ? 1 : -1; }   // abre para dentro do parque
         const lu = Math.cos(open) * du - Math.sin(open) * (-dv) * side, lv = Math.cos(open) * dv - Math.sin(open) * du * side;
         const tip = WP(a[0] + lu * gw, a[1] + lv * gw), ty = gA(a[0] + lu * gw, a[1] + lv * gw);
         for (const y of [0.12, h - 0.2]) beam(B, [hinge[0], hy + y, hinge[2]], [tip[0], ty + y, tip[2]], 0.04, postCol);
@@ -3498,7 +3500,7 @@ for (const lm of (W.landmarks || [])) {
   const uW = v => cSW[0] + (cNW[0] - cSW[0]) * (v - cSW[1]) / (cNW[1] - cSW[1]), vS_ = u => cSW[1] + (cSE[1] - cSW[1]) * (u - cSW[0]) / (cSE[0] - cSW[0]);
   const LS = Math.hypot(cSE[0] - cSW[0], cSE[1] - cSW[1]), LW = Math.hypot(cNW[0] - cSW[0], cNW[1] - cSW[1]);
   fence(cSW[0], cSW[1], cSE[0], cSE[1], 2.4, POST, [[45.3 - cSW[0], 49.7 - cSW[0]]], [{ leaf: false, noTop: true, path: false }]);   // Anália Franco: entrada principal (arco PARQUE COLINA)
-  fence(cSW[0], cSW[1], cNW[0], cNW[1], 2.4, POST, [[LW - 4.4 - 1.83, LW - 1.0 - 1.83]], [{ side: -1, ext: 3.4 }]);   // Rua Quatro-A: entrada do campo pela esquina
+  fence(cSW[0], cSW[1], cNW[0], cNW[1], 2.4, POST, [[LW - 4.4 - 1.83, LW - 1.0 - 1.83]], [{ inside: true, ext: 3.4, openAng: 1.45 }]);   // Rua Quatro-A: entrada do campo pela esquina (portão abre para dentro)
   fence(cNW[0], cNW[1], cNE[0], cNE[1], 2.4, POST);                          // Agenor Lopes Siqueira side
   fence(cSE[0], cSE[1], cNE[0], cNE[1], 2.4, POST);                          // church side
   fence(uW(26.6), 26.6, FU1, 26.6, 3.0, RED, [[32.2 + FU0 - uW(26.6), 35.8 + FU0 - uW(26.6)]], [{ side: 1, ext: 3.2 }]);   // divisa campo | parquinho: passagem larga com portão aberto
