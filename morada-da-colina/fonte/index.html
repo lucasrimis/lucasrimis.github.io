@@ -794,7 +794,7 @@ const HOUSE_FP = [];
     kept.push({ h, p: poly(h, 1.0), q: poly(h, 1.0, 0.1) });
   }
   W.houses = W.houses.filter(h => !h.skip);
-  for (const h of W.houses) HOUSE_FP.push({ h, p: poly(h, 1, 0.25), pr: poly(h, 1, 1.0) });
+  for (const h of W.houses) HOUSE_FP.push({ h, p: poly(h, 1, 0.25), pr: poly(h, 1, 1.0), r0: poly(h, 1, 0) });
 }
 // ponto dentro de outra casa (com folga): para muros e grades não atravessarem a casa do vizinho
 // muros já construídos (divisas e frentes), para que vizinhos compartilhem a mesma parede em vez de fazer duas
@@ -802,6 +802,36 @@ const DIVISA = [];
 function nearWall(x, z, self, tol) { for (const w of DIVISA) { if (w.h === self) continue; const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], L2 = dx * dx + dz * dz || 1; let t = ((x - w.a[0]) * dx + (z - w.a[1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = w.a[0] + dx * t - x, ez = w.a[1] + dz * t - z; if (ex * ex + ez * ez < tol * tol) return true; } return false; }
 function crossWall(ax, az, bx, bz, self) { const o = (p0, p1, q0, q1, r0, r1) => (q0 - p0) * (r1 - p1) - (q1 - p1) * (r0 - p0); for (const w of DIVISA) { if (w.h === self || Math.abs(w.a[0] - ax) > 30 || Math.abs(w.a[1] - az) > 30) continue;
   if (o(ax, az, bx, bz, w.a[0], w.a[1]) * o(ax, az, bx, bz, w.b[0], w.b[1]) < 0 && o(w.a[0], w.a[1], w.b[0], w.b[1], ax, az) * o(w.a[0], w.a[1], w.b[0], w.b[1], bx, bz) < 0) return true; } return false; }
+// ---- terreno (lote) de cada casa: começa num retângulo em volta da casa e é cortado
+//  * pela calçada (frente, e laterais/fundo de esquina) — o muro fica alinhado com a calçada, mesmo na diagonal;
+//  * pela linha do meio entre esta casa e cada vizinha (a mesma linha para as duas: a divisa é uma parede só).
+function clipHalf(Pl, nx, nz, c) { const out = []; for (let i = 0; i < Pl.length; i++) { const a = Pl[i], b = Pl[(i + 1) % Pl.length], da = a[0] * nx + a[1] * nz - c, db = b[0] * nx + b[1] * nz - c;
+  if (da <= 0) out.push(a); if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; }
+function sepLine(A, B) {   // eixo com a maior folga entre dois retângulos; linha no meio da folga (simétrico: A,B ou B,A dão a mesma linha)
+  let best = null; for (const Pp of [A, B]) for (let i = 0; i < 4; i++) { const p = Pp[i], q = Pp[(i + 1) % 4]; let nx = q[1] - p[1], nz = p[0] - q[0]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+    const pa = A.map(v => v[0] * nx + v[1] * nz), pb = B.map(v => v[0] * nx + v[1] * nz), aMax = Math.max(...pa), aMin = Math.min(...pa), bMax = Math.max(...pb), bMin = Math.min(...pb);
+    let g, c, sx = nx, sz = nz; if (bMin - aMax >= aMin - bMax) { g = bMin - aMax; c = (bMin + aMax) / 2; } else { g = aMin - bMax; c = -(aMin + bMax) / 2; sx = -nx; sz = -nz; }
+    if (!best || g > best.g + 1e-6) best = { g, nx: sx, nz: sz, c }; }
+  return best; }   // A fica do lado n·p <= c
+function houseLot(h, T0, W2, D2, vFront) {
+  const E = 3.2, L = (u, v) => { const p = P(T0, u, 0, v); return [p[0], p[2]]; };
+  let Pl = [L(-W2 - E, -D2 - E), L(W2 + E, -D2 - E), L(W2 + E, vFront), L(-W2 - E, vFront)];
+  const walk = (x, z) => { const rs = roadSurf(x, z); return !!(rs && rs.e <= 0 && !rs.foot); };
+  // calçada em cada direção: frente (+v), fundo (-v), laterais (±u). Dois pontos de toque dão a linha (pode ser diagonal).
+  const dirs = [[0, 1, W2, D2, vFront - D2 + 2.5], [0, -1, W2, D2, E + 0.5], [1, 0, D2, W2, E + 0.5], [-1, 0, D2, W2, E + 0.5]];
+  for (const [du, dv, half, base, reach] of dirs) {
+    const hits = []; for (const off of [-half * 0.9, half * 0.9]) { for (let t = 0; t < reach; t += 0.1) { const u = du ? du * (base + t) : off, v = dv ? dv * (base + t) : off, p = L(u, v); if (walk(p[0], p[1])) { hits.push(p); break; } } }
+    if (!hits.length) continue;
+    const ox = L(0, 0); let nx, nz, c;
+    if (hits.length === 2 && Math.hypot(hits[1][0] - hits[0][0], hits[1][1] - hits[0][1]) > 0.5) { nx = hits[1][1] - hits[0][1]; nz = hits[0][0] - hits[1][0]; const l = Math.hypot(nx, nz); nx /= l; nz /= l; c = hits[0][0] * nx + hits[0][1] * nz; }
+    else { const dd = L(du, dv); nx = dd[0] - ox[0]; nz = dd[1] - ox[1]; c = hits[0][0] * nx + hits[0][1] * nz; }
+    if (ox[0] * nx + ox[1] * nz > c) { nx = -nx; nz = -nz; c = -c; }
+    Pl = clipHalf(Pl, nx, nz, c - 0.06);
+  }
+  const me = HOUSE_FP.find(o => o.h === h), cx = h[0], cz = h[1];
+  if (me) for (const o of HOUSE_FP) { if (o.h === h || Math.abs(o.h[0] - cx) > 30 || Math.abs(o.h[1] - cz) > 30) continue; const sl = sepLine(me.r0, o.r0); if (sl.g > 2 * E + 3) continue; Pl = clipHalf(Pl, sl.nx, sl.nz, sl.c); }
+  return Pl;
+}
 function inOtherHouse(x, z, self, roof) { for (const o of HOUSE_FP) { if (o.h === self || Math.abs(o.h[0] - x) > 20 || Math.abs(o.h[1] - z) > 20) continue; const P = roof ? o.pr : o.p; let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % 4], c = (x2 - x1) * (z - z1) - (z2 - z1) * (x - x1); if (c > 0) pos++; else neg++; } if (pos === 4 || neg === 4) return true; } return false; }
 // Parque Colina: o chão de dentro da cerca fica plano, no nível da calçada em volta (a cerca fica encostada e no nível)
 const PARK_FILL = (() => {
@@ -1429,7 +1459,7 @@ function houseV2(h) {
   const B = chunkB(cx, cz), D = chunkD(cx, cz);
   const Ta = frame(cx, 0, cz, ang), [hmin, hmax0] = cornersH(Ta, w, d), hmax = h.S !== undefined ? h.S : hmax0;
   const sg0 = (Math.cos(face) * Ta.az[0] + Math.sin(face) * Ta.az[2]) > 0 ? 1 : -1, A = sg0 > 0 ? ang : ang + Math.PI;
-  const T0 = frame(cx, 0, cz, A), T = frame(cx, hmax + 0.05, cz, A), W2 = w / 2, D2 = d / 2;   // frente sempre em +v
+  const T0 = frame(cx, 0, cz, A), T = frame(cx, hmax + 0.05, cz, A), W2 = w / 2, D2 = d / 2, T0_ = T0;   // frente sempre em +v
   // recuo de verdade: mede da frente da casa até onde começa a calçada (o dado do mapa às vezes passa da calçada e o muro ia parar na rua)
   let setb = setb0;
   { let eff = 1e9; for (const uu of [-W2 * 0.85, 0, W2 * 0.85]) for (let t = -0.2; t < setb0 + 2; t += 0.1) { const p = P(T0, uu, 0, D2 + t), rs = roadSurf(p[0], p[2]); if (rs && rs.e <= 0 && !rs.foot) { eff = Math.min(eff, t); break; } }
@@ -1607,14 +1637,21 @@ function houseV2(h) {
     }
     if (k > 1 && ch(0.35)) { const u = (r() - 0.5) * (hl * 2 - 2), y = fl2 && ch(0.5) ? 4.9 : 2.2; slab(D, F, u - 0.42, u + 0.42, y, y + 0.32, 0, 0.24, hex('#eeeeea'), hex('#e2e2dd')); qv(D, F, u - 0.36, u + 0.1, y + 0.06, y + 0.26, 0.245, hex('#9a9c9e')); }
   }
-  // ---- muro da frente, portão e acessórios
-  const mv = D2 + setb, mh = prof === 2 ? 2.15 : 1.9, gradil = (hf & 2) !== 0;
-  const dwU = garage ? gu : du, gap0 = dwU - 1.7, gap1 = dwU + 1.7;
-  // divisa de cada lado: no meio do caminho até a casa vizinha (os dois vizinhos chegam à mesma linha e só um faz o muro)
-  const divU = sgn => { let best = 1e9; for (const v of [-D2 * 0.8, 0, D2 * 0.8, D2 + setb * 0.5]) for (let t = 0; t <= 4; t += 0.1) { const q = P(T0, sgn * (W2 + t), 0, v); if (inOtherHouse(q[0], q[2], h)) { best = Math.min(best, t + 0.25); break; } }
-    if (best > 3.5) return sgn * (W2 + 0.4); if (best < 0.5) return null; return sgn * (W2 + Math.min(1.4, best / 2)); };
-  const dvL = divU(-1), dvR = divU(1), mu0 = dvL === null ? -W2 : dvL, mu1 = dvR === null ? W2 : dvR;
-  const regW = (u0, v0, u1, v1) => { const a = P(T0, u0, 0, v0), b = P(T0, u1, 0, v1); DIVISA.push({ h, a: [a[0], a[2]], b: [b[0], b[2]] }); };
+  // ---- terreno com muro em volta: frente alinhada com a calçada (portão nela), divisas compartilhadas com os vizinhos
+  const LOT = condo ? null : houseLot(h, T0, W2, D2, D2 + Math.max(setb, 0.6));
+  const loc = p => { const dx = p[0] - T0.o[0], dz = p[1] - T0.o[2]; return [dx * T0.ax[0] + dz * T0.ax[2], dx * T0.az[0] + dz * T0.az[2]]; };
+  (window.__lots = window.__lots || []).push({ c: [cx, cz], L: LOT });
+  let FE = -1; if (LOT && LOT.length >= 3) { let bv = -1e9; for (let i = 0; i < LOT.length; i++) { const a = loc(LOT[i]), b = loc(LOT[(i + 1) % LOT.length]); if (Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) || Math.hypot(b[0] - a[0], b[1] - a[1]) < 2) continue; const vm = (a[1] + b[1]) / 2; if (vm > bv && vm > D2 + 0.3) { bv = vm; FE = i; } } }
+  let TF = T0, AF = A, fU0 = -W2 - 0.4, fU1 = W2 + 0.4, fMv = D2 + setb;
+  if (FE >= 0) { let a = LOT[FE], b = LOT[(FE + 1) % LOT.length]; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); const mx = (a[0] + b[0]) / 2 - cx, mz = (a[1] + b[1]) / 2 - cz;
+    if (-Math.sin(ang) * mx + Math.cos(ang) * mz < 0) { [a, b] = [b, a]; ang += Math.PI; }
+    const ex = Math.cos(ang), ez = Math.sin(ang), tc = (cx - a[0]) * ex + (cz - a[1]) * ez, ox = a[0] + ex * tc, oz = a[1] + ez * tc;
+    TF = frame(ox, 0, oz, ang); AF = ang; fU0 = -tc; fU1 = (b[0] - a[0]) * ex + (b[1] - a[1]) * ez - tc; fMv = 0; }
+  const regWF = (Tf, u0, v0, u1, v1) => { const a = P(Tf, u0, 0, v0), b = P(Tf, u1, 0, v1); DIVISA.push({ h, a: [a[0], a[2]], b: [b[0], b[2]] }); };
+  { const T0 = TF, A = AF, mv = fMv;
+  const mh = prof === 2 ? 2.15 : 1.9, gradil = (hf & 2) !== 0;
+  const uG = (() => { const p = P(TF, 0, 0, 0), q = P(T0_, garage ? gu : du, 0, D2); return (q[0] - p[0]) * TF.ax[0] + (q[2] - p[2]) * TF.ax[2]; })();
+  const dwU = Math.max(fU0 + 2.1, Math.min(fU1 - 2.1, uG)), gap0 = dwU - 1.7, gap1 = dwU + 1.7, mu0 = fU0, mu1 = fU1;
   const ms = gradil ? 4 : pick(prof === 0 ? [0, 0, 2, 6] : prof === 1 ? [2, 3, 0, 1, 3] : prof === 2 ? [0, 1, 0, 2] : [5, 5, 0]);
   const MS = {
     0: () => [ch(0.6) ? wallC : pick(HX(['#f2f0ea', '#d9d6cf', '#e8dcc0'])), wallF],
@@ -1666,7 +1703,7 @@ function houseV2(h) {
       if (outA) { const k = ok.lastIndexOf(-1); for (let i = 0; i <= k; i++) ok[i] = 0; } else { const k = ok.indexOf(-1); if (k >= 0) for (let i = k; i < n; i++) ok[i] = 0; }
       let last = null, r0 = null;
       for (let i = 0; i <= n; i++) { const u0 = a + (b - a) * i / n, g = i < n && ok[i] === 1;
-        if (g && r0 === null) r0 = u0; if (!g && r0 !== null) { if (u0 - r0 > 0.3) { last = muro(r0, u0); regW(r0, mv, u0, mv); } r0 = null; } }
+        if (g && r0 === null) r0 = u0; if (!g && r0 !== null) { if (u0 - r0 > 0.3) { last = muro(r0, u0); regWF(T0, r0, mv, u0, mv); } r0 = null; } }
       return last; };
     const L = gap0 > mu0 ? muroClip(mu0, gap0, true) : null, R = gap1 < mu1 ? muroClip(gap1, mu1, false) : null;
     // chão no vão do portão: em descida o portão desce até o ponto mais baixo (sem ficar flutuando) e o topo fica no nível do lado mais alto
@@ -1694,16 +1731,6 @@ function houseV2(h) {
       slab(D, Fm, ub, ub + 0.5, ga + 1.0, ga + 1.55, mvF, mvF + 0.16, hex('#d9d8d0')); qv(D, Fm, ub + 0.1, ub + 0.4, ga + 1.2, ga + 1.42, mvF + 0.165, hex('#3b4a55'));
       slab(D, Fm, ub + 0.6, ub + 0.75, ga + 1.35, ga + 1.55, mvF, mvF + 0.04, hex('#2b2b2d'));
       if (ch(0.6)) slab(D, Fm, ub + 0.85, ub + 1.15, ga + 1.6, ga + 1.75, mvF, mvF + 0.02, ch(0.5) ? hex('#2d5c8a') : hex('#c9b26a')); }
-    // muros laterais (divisa com o vizinho), do muro da frente até a casa
-    for (const [su, dv] of [[mu0, dvL], [mu1, dvR]]) { if (dv === null) continue;   // casas coladas: a parede da casa já é a divisa
-      const n = Math.max(1, Math.ceil((mv - D2) / 0.6)); let r0 = null;
-      const put = (va, vb) => { const pm = P(T0, su, 0, (va + vb) / 2), g2r = groundAt(pm[0], pm[2]), g2 = h.S !== undefined ? h.S : g2r;
-        box(B, T0, su - 0.1, su + 0.1, Math.min(g2, g2r) - 0.6, g2 + 1.9, va, vb, capC, ms === 4 || ms === 1 ? wallC : mcol, ms === 4 || ms === 1 ? wallF : mfl); regW(su, va, su, vb); };
-      let cut = false;
-      for (let i = 0; i <= n; i++) { const va = D2 + (mv - D2) * i / n, vb = D2 + (mv - D2) * (i + 1) / n, vm = (va + vb) / 2, q = P(T0, su, 0, vm), qa = P(T0, su, 0, va), qb = P(T0, su, 0, vb + 0.15);
-        if (i < n && !cut && crossWall(qa[0], qa[2], qb[0], qb[2], h)) cut = true;
-        const ok = i < n && !cut && !inOtherHouse(q[0], q[2], h) && !nearWall(q[0], q[2], h, 0.45);
-        if (ok && r0 === null) r0 = va; if (!ok && r0 !== null) { if (va - r0 > 0.25) put(r0, va); r0 = null; } } }
     // lixeira de grade num poste, na calçada
     if (hf & 16) {
       const lu = (gap1 < W2 - 0.6 ? W2 - 0.8 : -W2 + 0.8), p = P(T0, lu, 0, mv + 0.6), gy = surfAt(p[0], p[2]), TL = frame(p[0], gy, p[2], A);
@@ -1712,6 +1739,21 @@ function houseV2(h) {
       box(B, TL, -0.3, 0.3, 1.1, 1.13, -0.2, 0.2, hex('#4a4038'), hex('#4a4038'));
       maskCircle(p[0], p[2], 0.15); PROPS.push({ k: 'lixeira', x: p[0], z: p[2], a: A });
     }
+  }
+  }
+  // muros do resto do terreno (laterais e fundo, ou a frente quando a casa é colada na calçada): pedaços de 0,6 m
+  if (LOT && LOT.length >= 3) {
+    const dcol = ch(0.5) ? CV2.reboco : jit(hex('#d8d4ca'), r, 0.03), dfl = dcol === CV2.reboco ? F_REBOCO : F_PLAIN, dcap = hex('#b9b5ab');
+    for (let i = 0; i < LOT.length; i++) { if (i === FE) continue;
+      const a = LOT[i], b = LOT[(i + 1) % LOT.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.3) continue;
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), Te = frame(a[0], 0, a[1], ang), n = Math.max(1, Math.ceil(len / 0.6));
+      let r0 = null;
+      const put = (s0, s1) => { const pa = P(Te, s0, 0, 0), pb = P(Te, s1, 0, 0), ga = groundAt(pa[0], pa[2]), gb = groundAt(pb[0], pb[2]), top = Math.max(ga, gb) + 1.95;
+        box(B, Te, s0 - 0.1, s1 + 0.1, Math.min(ga, gb) - 0.6, top, -0.1, 0.1, dcap, dcol, dfl); slab(B, Te, s0 - 0.12, s1 + 0.12, top, top + 0.05, -0.13, 0.13, dcap);
+        maskRect(Te, s0, s1, -0.15, 0.15); regWF(Te, s0, 0, s1, 0); };
+      for (let k = 0; k <= n; k++) { const s0 = len * k / n, s1 = len * (k + 1) / n, m = P(Te, (s0 + s1) / 2, 0, 0), qa = P(Te, s0, 0, 0), qb = P(Te, s1, 0, 0), rs = k < n ? roadSurf(m[0], m[2]) : null;
+        const lm = loc([m[0], m[2]]), ok = k < n && !(Math.abs(lm[0]) < W2 + 0.15 && Math.abs(lm[1]) < D2 + 0.15) && !(rs && rs.e <= -0.05 && !rs.foot) && !inOtherHouse(m[0], m[2], h) && !nearWall(m[0], m[2], h, 0.3) && !crossWall(qa[0], qa[2], qb[0], qb[2], h);
+        if (ok && r0 === null) r0 = s0; if (!ok && r0 !== null) { if (s0 - r0 > 0.25) put(r0, s0); r0 = null; } } }
   }
   maskRect(T, -W2, W2, -D2, D2);
   if (pool) {
@@ -10035,7 +10077,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207132953";
+  const BUILD = "v20261207133755";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
