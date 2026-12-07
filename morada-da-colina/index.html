@@ -706,6 +706,7 @@ function polyEdgeDist(x, z, pts) { let b = 1e9; for (let i = 0; i < pts.length; 
 function centroid(pts) { let x = 0, z = 0; for (const p of pts) { x += p[0]; z += p[1]; } return [x / pts.length, z / pts.length]; }
 
 // road segments grid (for flattening the road beds)
+const SW_Y = 0.33, AS_Y = 0.18;   // altura da calçada e do asfalto acima da linha da rua
 const RG = 30, roadGrid = new Map();
 for (const r of W.roads) {
   const reach = r.h + r.sw;
@@ -755,13 +756,24 @@ const creekD = (x, z, C) => { let d = 1e9; for (let k = 0; k < C.length - 1; k++
 const TS = 5; // terrain lattice spacing (m)
 const LW = Math.ceil((EX1 - EX0) / TS) + 1, LH = Math.ceil((EZ1 - EZ0) / TS) + 1;
 const LAT = new Float32Array(LW * LH), LOT = 26;   // profundidade dos lotes nivelados com a calçada (m)
+// Parque Colina: o chão de dentro da cerca fica plano, no nível da calçada em volta (a cerca fica encostada e no nível)
+const PARK_FILL = (() => {
+  if (!PQ) return null;
+  const FE = PQ.W - 6.8, c = Math.cos(PQ.ang), s = Math.sin(PQ.ang), WPq = (u, v) => [PQ.x + u * c - v * s, PQ.z + u * s + v * c];
+  const poly = [[6.9 - 1.68, 6.9 - 1.86], [51, 6.9 - 1.81], [51, FE + 2.17], [6.9 - 0.95, FE + 1.83]];   // SW, SE, NE, NW (u, v)
+  const sp = WPq(30, poly[0][1] - 0.8), Y = roadY(sp[0], sp[1]) + SW_Y - 0.02;
+  const loc = (x, z) => { const dx = x - PQ.x, dz = z - PQ.z; return [dx * c + dz * s, -dx * s + dz * c]; };
+  const inside = (x, z, m) => { const [u, v] = loc(x, z); m = m || 0; const uw = poly[0][0] + (poly[3][0] - poly[0][0]) * (v - poly[0][1]) / (poly[3][1] - poly[0][1]), vs = poly[0][1] + (poly[1][1] - poly[0][1]) * (u - poly[0][0]) / (poly[1][0] - poly[0][0]), vn = poly[3][1] + (poly[2][1] - poly[3][1]) * (u - poly[3][0]) / (poly[2][0] - poly[3][0]);
+    return u > uw - m && u < 51 + m && v > vs - m && v < vn + m; };
+  return { poly, Y, inside, WPq, at: (x, z) => inside(x, z) ? Y : null };
+})();
 for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
   const x = EX0 + i * TS, z = EZ0 + j * TS;
   let h = demRaw(x, z);
   // flatten road beds
   const rs = roadSurf(x, z);
   if (rs && !rs.foot && rs.e < LOT + 10) {   // lotes ao longo das ruas ficam na altura da calçada (casas e muros alinhados com ela)
-    const lot = rs.h, under = rs.h - 0.22;
+    const lot = rs.h + SW_Y - 0.02, under = rs.h - 0.22;   // lote no nível da calçada
     h = rs.e < 0.8 ? under : rs.e < LOT ? lot : lot + (h - lot) * sstep(LOT, LOT + 10, rs.e);
   } else if (rs && rs.e < TS + 8) {
     const target = rs.h - (rs.foot ? 0.12 : 0.22), inner = TS + 0.8;
@@ -779,6 +791,7 @@ for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
   }
   if (CREEK2) { const d = creekD(x, z, CREEK2); if (d < 4.5) h -= 1.1 * sstep(4.5, 1.2, d); }   // valinha da continuação do riacho
   if (rs && rs.e < (rs.foot ? TS + 0.8 : 0.8)) h = Math.min(h, rs.h - (rs.foot ? 0.12 : 0.22));
+  if (PARK_FILL && PARK_FILL.inside(x, z, -0.5)) h = PARK_FILL.Y;
   LAT[j * LW + i] = h;
 }
 // cada casa fica na altura da calçada da sua rua; o terreno em volta é rebaixado para não atravessar paredes
@@ -786,7 +799,7 @@ for (const h of W.houses) {
   const [cx, cz, w, d, ang, , , , , , , , , face] = h, setb = h[16] || 0, real = ((h[15] || 0) & 4) !== 0;
   const T0 = frame(cx, 0, cz, ang), sg = (Math.cos(face) * T0.az[0] + Math.sin(face) * T0.az[2]) > 0 ? 1 : -1;
   let S = null;
-  for (let k = 0; k < 14 && S === null; k++) { const p = P(T0, 0, 0, sg * (d / 2 + (real ? setb : 2.4) + 0.5 + k)); const rs = roadSurf(p[0], p[2]); if (rs && !rs.foot && rs.e <= 0.5) S = rs.h; }
+  for (let k = 0; k < 14 && S === null; k++) { const p = P(T0, 0, 0, sg * (d / 2 + (real ? setb : 2.4) + 0.5 + k)); const rs = roadSurf(p[0], p[2]); if (rs && !rs.foot && rs.e <= 0.5) S = rs.h + SW_Y - 0.02; }
   if (S === null) continue;
   h.S = S;
   const M = 7.2, u0 = -w / 2 - M, u1 = w / 2 + M, v0 = -d / 2 - M, v1 = d / 2 + M, mvv = sg * (d / 2 + (real ? setb : 2.4));
@@ -801,6 +814,7 @@ for (const h of W.houses) {
 }
 function groundAt(x, z) {
   if (inSerrinha(x, z)) return serGround(x, z);
+  if (PARK_FILL && PARK_FILL.inside(x, z)) return PARK_FILL.Y;
   const fx = (x - EX0) / TS, fz = (z - EZ0) / TS;
   if (fx < 0 || fz < 0 || fx >= LW - 1 || fz >= LH - 1) return demFar(x, z);
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
@@ -1004,7 +1018,6 @@ function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
 }
 // ---- calçada elevada: 15 cm acima do asfalto, com meio-fio. Cada pedaço só é desenhado onde a superfície é calçada
 // (a mesma conta que o jogo usa para a altura do chão), então nos cruzamentos a calçada para onde começa o asfalto da outra rua.
-const SW_Y = 0.33, AS_Y = 0.18;
 function walkW(x, z) { const s = roadSurf(x, z); if (!s || s.foot) return -1; return Math.min(-s.e, s.ec); }   // > 0 na calçada; < 0 no asfalto ou fora da rua
 function isWalk(x, z) { return walkW(x, z) > 0; }
 function isCarr(x, z) { const s = roadSurf(x, z); return !!(s && s.e <= 0 && s.ec <= 0); }
@@ -3664,13 +3677,17 @@ for (const lm of (W.landmarks || [])) {
     });
   }
   const FU0 = 6.9, FU1 = 51, FV0 = 6.9, FV1 = FE;
-  window.__pqF = { WP, FU0, FU1, FV0, FV1 }; window.__walkW = walkW;
+  window.__pqF = { WP, FU0, FU1, FV0, FV1, gA }; window.__walkW = walkW;
   // cerca de fora na beira da calçada (o lado da igreja não tem rua): cantos medidos até onde a calçada começa
-  const cSW = [FU0 - 1.55, FV0 - 1.75], cNW = [FU0 - 0.82, FV1 + 1.78], cNE = [FU1, FV1 + 2.12], cSE = [FU1, FV0 - 1.7];
+  const [cSW, cSE, cNE, cNW] = PARK_FILL.poly;
+  {   // gramado cobrindo todo o chão de dentro da cerca (no nível da calçada)
+    const n = 14, BL = (a, b) => { const p0 = [cSW[0] + (cSE[0] - cSW[0]) * a, cSW[1] + (cSE[1] - cSW[1]) * a], p1 = [cNW[0] + (cNE[0] - cNW[0]) * a, cNW[1] + (cNE[1] - cNW[1]) * a]; const u = p0[0] + (p1[0] - p0[0]) * b, v = p0[1] + (p1[1] - p0[1]) * b, p = WP(u, v); return [p[0], PARK_FILL.Y + 0.035, p[2]]; };
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) B.quad(BL(i / n, j / n), BL((i + 1) / n, j / n), BL((i + 1) / n, (j + 1) / n), BL(i / n, (j + 1) / n), UP, (i + j) % 2 ? hex('#6a9c45') : hex('#64963f'), F_TEX);
+  }
   const uW = v => cSW[0] + (cNW[0] - cSW[0]) * (v - cSW[1]) / (cNW[1] - cSW[1]), vS_ = u => cSW[1] + (cSE[1] - cSW[1]) * (u - cSW[0]) / (cSE[0] - cSW[0]);
   const LS = Math.hypot(cSE[0] - cSW[0], cSE[1] - cSW[1]), LW = Math.hypot(cNW[0] - cSW[0], cNW[1] - cSW[1]);
   fence(cSW[0], cSW[1], cSE[0], cSE[1], 2.4, POST, [[45.3 - cSW[0], 49.7 - cSW[0]]], [{ leaf: false, noTop: true, path: false }]);   // Anália Franco: entrada principal (arco PARQUE COLINA)
-  fence(cSW[0], cSW[1], cNW[0], cNW[1], 2.4, POST, [[LW - 4.4 - 1.78, LW - 1.0 - 1.78]], [{ side: -1, ext: 3.4 }]);   // Rua Quatro-A: entrada do campo pela esquina
+  fence(cSW[0], cSW[1], cNW[0], cNW[1], 2.4, POST, [[LW - 4.4 - 1.83, LW - 1.0 - 1.83]], [{ side: -1, ext: 3.4 }]);   // Rua Quatro-A: entrada do campo pela esquina
   fence(cNW[0], cNW[1], cNE[0], cNE[1], 2.4, POST);                          // Agenor Lopes Siqueira side
   fence(cSE[0], cSE[1], cNE[0], cNE[1], 2.4, POST);                          // church side
   fence(uW(26.6), 26.6, FU1, 26.6, 3.0, RED, [[32.2 + FU0 - uW(26.6), 35.8 + FU0 - uW(26.6)]], [{ side: 1, ext: 3.2 }]);   // divisa campo | parquinho: passagem larga com portão aberto
@@ -9803,7 +9820,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207110002";
+  const BUILD = "v20261207110724";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
