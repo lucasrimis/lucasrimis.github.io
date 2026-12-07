@@ -1382,12 +1382,17 @@ const CV2 = {
 };
 function houseV2(h) {
   const [cx, cz, w, d, ang, floors, , , pool, px, pz, pw, pd, face, seed] = h;
-  const hf = h[15] || 0, setb = h[16] || 3, condo = (hf & 32) !== 0;
+  const hf = h[15] || 0, setb0 = h[16] || 3, condo = (hf & 32) !== 0;
   const r = rngFor(cx, cz, seed * 3 + 11), pick = a => a[Math.floor(r() * a.length) % a.length], ch = p => r() < p;
   const B = chunkB(cx, cz), D = chunkD(cx, cz);
   const Ta = frame(cx, 0, cz, ang), [hmin, hmax0] = cornersH(Ta, w, d), hmax = h.S !== undefined ? h.S : hmax0;
   const sg0 = (Math.cos(face) * Ta.az[0] + Math.sin(face) * Ta.az[2]) > 0 ? 1 : -1, A = sg0 > 0 ? ang : ang + Math.PI;
   const T0 = frame(cx, 0, cz, A), T = frame(cx, hmax + 0.05, cz, A), W2 = w / 2, D2 = d / 2;   // frente sempre em +v
+  // recuo de verdade: mede da frente da casa até onde começa a calçada (o dado do mapa às vezes passa da calçada e o muro ia parar na rua)
+  let setb = setb0;
+  { let eff = 1e9; for (const uu of [-W2 * 0.85, 0, W2 * 0.85]) for (let t = -0.2; t < setb0 + 2; t += 0.1) { const p = P(T0, uu, 0, D2 + t), rs = roadSurf(p[0], p[2]); if (rs && rs.e <= 0 && !rs.foot) { eff = Math.min(eff, t); break; } }
+    if (eff < setb0 + 0.15) { setb = Math.max(0.5, eff - 0.2); (window.__clamp = window.__clamp || []).push([cx, cz, +setb0.toFixed(1), +setb.toFixed(1)]); } }
+  const noMuro = setb < 0.9;   // casa colada na calçada: sem muro na frente
   const fl2 = floors >= 2, H = floors * 3.0;
   // ---- perfil (com um pouco de "cara de rua": casas vizinhas tendem ao mesmo tipo)
   const zr = srand(Math.floor(cx / 70) + 400, Math.floor(cz / 70) + 800), q = r();
@@ -1601,7 +1606,7 @@ function houseV2(h) {
     maskRect(T0, u0, u1, mv - 0.15, mv + 0.15);
     return { y0, hm };
   };
-  if (!condo) {
+  if (!condo && !noMuro) {
     const L = gap0 > mu0 ? muro(mu0, gap0) : null, R = gap1 < mu1 ? muro(gap1, mu1) : null;
     // chão no vão do portão: em descida o portão desce até o ponto mais baixo (sem ficar flutuando) e o topo fica no nível do lado mais alto
     let gLo = 1e9, gHi = -1e9;
@@ -9961,7 +9966,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207130536";
+  const BUILD = "v20261207130915";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
