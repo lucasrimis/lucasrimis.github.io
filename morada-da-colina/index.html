@@ -4150,7 +4150,14 @@ for (const lm of (W.landmarks || [])) {
   // bloco de dois andares na frente (faixa de vidro em cima, entrada com colunas), torre redonda (caixa d'água) ao lado,
   // nave comprida com a parede da rua lateral em curva, beiral de metal curvo, óculo redondo e janelões; casinha de telha perto da avenida.
   {
-    const LU0 = 52, LU1 = 79.5, LV0 = 5.6, LV1 = 58.2, RC = 5;
+    // muro reto, encostado na calçada: mede onde a calçada começa em cada lado com rua (frente, rua lateral, avenida)
+    const walkUV = (u, v) => { const p = WP(u, v), r = roadSurf(p[0], p[2]); return !!(r && r.e <= 0 && !r.foot); };
+    const edgeAt = (pts, du, dv, def) => { let best = null; for (const [u, v] of pts) for (let t = 0; t < 10; t += 0.05) if (walkUV(u + du * t, v + dv * t)) { const e = du ? u + du * t : v + dv * t; best = best === null ? e : (du + dv > 0 ? Math.min(best, e) : Math.max(best, e)); break; }
+      return best === null || Math.abs(best - def) > 3 ? def : best - (du + dv) * 0.13; };
+    const LU0 = 52, RC = 5, LV1 = edgeAt([[56, 52], [66, 52], [75, 52]], 0, 1, 58.2), LU1 = edgeAt([[73, 12], [73, 32], [73, 50]], 1, 0, 79.5), LV0 = edgeAt([[56, 11], [66, 11], [75, 11]], 0, -1, 5.6);
+    // altura do muro: uma superfície lisa entre os 4 cantos do lote (o topo fica reto, sem ondular com o terreno)
+    const yC = [[LU0, LV0], [LU1, LV0], [LU1, LV1], [LU0, LV1]].map(([u, v]) => gA(u, v)), ySm = (u, v) => { const a = (u - LU0) / (LU1 - LU0), b = (v - LV0) / (LV1 - LV0); return (yC[0] * (1 - a) + yC[1] * a) * (1 - b) + (yC[3] * (1 - a) + yC[2] * a) * b; };
+    const atS = (u, v, ang) => at(u, v, ang, ySm(u, v) - gA(u, v));
     const corner = [[56, 14], [78, 14], [78, 56], [56, 56]].map(([u, v]) => gA(u, v));
     const base = Math.max(...corner) + 0.12, low = Math.min(...corner) - 0.6;
     const Tc = { o: [WP(0, 0)[0], base, WP(0, 0)[2]], ax: T0.ax, ay: T0.ay, az: T0.az };
@@ -4175,7 +4182,7 @@ for (const lm of (W.landmarks || [])) {
       for (let k = 0; k < n; k++) {
         const s0 = k / n, s1 = (k + 1) / n, ua = a0 + (a1 - a0) * s0, va = b0 + (b1 - b0) * s0, ub = a0 + (a1 - a0) * s1, vb = b0 + (b1 - b0) * s1, um = (ua + ub) / 2, vm = (va + vb) / 2;
         if (inGate(um, vm)) continue;
-        const Ts = at(um, vm, Math.atan2(vb - va, ub - ua)), l = len / n / 2 + 0.01;
+        const Ts = atS(um, vm, Math.atan2(vb - va, ub - ua)), l = len / n / 2 + 0.01;
         box(B, Ts, -l, l, -0.9, 1.15, -0.11, 0.11, BEI, BEI2); box(B, Ts, -l - 0.005, l + 0.005, 1.15, 1.2, -0.13, 0.13, TRIM, TRIM);   // muro e capa
         BARS.push([Ts, l]); maskRect(Ts, -l, l, -0.15, 0.15);
       }
@@ -4186,7 +4193,7 @@ for (const lm of (W.landmarks || [])) {
     }
     for (const [Ts, l] of BARS.filter((_, i) => i % 4 === 0)) box(B, Ts, -l - 0.04, -l + 0.04, 1.2, 2.5, -0.04, 0.04, BLK, BLK);
     for (const g of gates) {   // pilares bege e portão preto de barras com arabescos; o da frente tem o medalhão "ST"
-      const front = g.c[1] === LV1, ang = front ? 0 : Math.PI / 2, Tg = at(g.c[0], g.c[1], ang), h = g.w / 2;
+      const front = g.c[1] === LV1, ang = front ? 0 : Math.PI / 2, Tg = atS(g.c[0], g.c[1], ang), h = g.w / 2;
       for (const s of [-1, 1]) { box(B, Tg, s * h - 0.25, s * h + 0.25, -0.35, 2.55, -0.25, 0.25, BEI, BEI2); box(B, Tg, s * h - 0.29, s * h + 0.29, 2.55, 2.65, -0.29, 0.29, TRIM, TRIM); maskRect(Tg, s * h - 0.25, s * h + 0.25, -0.25, 0.25); }
       box(B, Tg, -h + 0.25, h - 0.25, 0.05, 0.12, -0.03, 0.03, BLK, BLK); box(B, Tg, -h + 0.25, h - 0.25, 1.95, 2.02, -0.03, 0.03, BLK, BLK); box(B, Tg, -h + 0.25, h - 0.25, 1.0, 1.05, -0.03, 0.03, BLK, BLK);
       for (let x = -h + 0.35; x < h - 0.25; x += 0.13) box(B, Tg, x - 0.012, x + 0.012, 0.05, 2.0, -0.012, 0.012, BLK, BLK);
@@ -10194,7 +10201,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207173048";
+  const BUILD = "v20261207173750";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
