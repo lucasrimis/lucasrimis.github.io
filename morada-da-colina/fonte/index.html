@@ -797,6 +797,13 @@ const HOUSE_FP = [];
   for (const h of W.houses) HOUSE_FP.push({ h, p: poly(h, 1, 0.25), pr: poly(h, 1, 1.0), r0: poly(h, 1, 0) });
 }
 // ponto dentro de outra casa (com folga): para muros e grades não atravessarem a casa do vizinho
+// terrenos das casas feitas à mão: as casas geradas não podem pôr muro dentro deles (a divisa fica do lado de fora)
+const LM_LOTS = [];
+for (const lm of (W.landmarks || [])) if (lm.type === 'sobrado9') {   // sobrado da Layca
+  const [ux, uz] = lm.u, [vx, vz] = lm.v, SH = -3, WP = (u, v) => [lm.x + ux * (u + SH) + vx * v, lm.z + uz * (u + SH) + vz * v], sideU = v => (5.5 - lm.sn[1] * v) / lm.sn[0] - SH;
+  LM_LOTS.push([WP(sideU(0), 0), WP(24.7, 0), WP(24.7, 24.7), WP(sideU(24.7), 24.7)]);
+}
+function inLmLot(x, z, m) { for (const Q of LM_LOTS) { let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = Q[i], [x2, z2] = Q[(i + 1) % 4], l = Math.hypot(x2 - x1, z2 - z1) || 1, c = ((x2 - x1) * (z - z1) - (z2 - z1) * (x - x1)) / l; if (c > -(m || 0)) pos++; if (c < (m || 0)) neg++; } if (pos === 4 || neg === 4) return true; } return false; }
 // muros já construídos (divisas e frentes), para que vizinhos compartilhem a mesma parede em vez de fazer duas
 const DIVISA = [];
 function nearWall(x, z, self, tol, ux, uz) { for (const w of DIVISA) { if (w.h === self) continue; if (ux !== undefined) { const wx = w.b[0] - w.a[0], wz = w.b[1] - w.a[1], wl = Math.hypot(wx, wz) || 1; if (Math.abs((wx * ux + wz * uz) / wl) < 0.9) continue; } const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], L2 = dx * dx + dz * dz || 1; let t = ((x - w.a[0]) * dx + (z - w.a[1]) * dz) / L2; if (ux !== undefined && (t < 0.01 || t > 0.99)) continue; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = w.a[0] + dx * t - x, ez = w.a[1] + dz * t - z; if (ex * ex + ez * ez < tol * tol) return true; } return false; }
@@ -832,6 +839,7 @@ function houseLot(h, T0, W2, D2, vFront) {
       if (-nx * fvx - nz * fvz > 0.6) frontHit = true; }
   if (!frontHit) { const a = L(0, vFront), o = L(0, 0); let nx = a[0] - o[0], nz = a[1] - o[1]; const l = Math.hypot(nx, nz); nx /= l; nz /= l; Pl = clipHalf(Pl, nx, nz, a[0] * nx + a[1] * nz); }
   const me = HOUSE_FP.find(o => o.h === h), cx = h[0], cz = h[1];
+  if (me) for (const Q of LM_LOTS) { const c = Q.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]); if (Math.hypot(c[0] - cx, c[1] - cz) > 45) continue; const sl = sepLine(me.r0, Q); if (sl.g < -0.5) continue; Pl = clipHalf(Pl, sl.nx, sl.nz, sl.g > 0 ? sl.c + sl.g / 2 : sl.c); }   // o terreno vai até o muro da casa feita à mão (o muro é o dela)
   if (me) for (const o of HOUSE_FP) { if (o.h === h || Math.abs(o.h[0] - cx) > 30 || Math.abs(o.h[1] - cz) > 30) continue; const sl = sepLine(me.r0, o.r0); if (sl.g > 2 * E + 4) continue; Pl = clipHalf(Pl, sl.nx, sl.nz, sl.c); }
   return Pl;
 }
@@ -1715,7 +1723,7 @@ function houseV2(h) {
   };
   if (!condo && !noMuro) {
     // muro em pedaços: o que cairia dentro da casa do vizinho não é feito
-    const okAt = u => { const p = P(T0, u, 0, OFF(u)); return !inOtherHouse(p[0], p[2], h) && !nearWall(p[0], p[2], h, 0.3, T0.ax[0], T0.ax[2]); };
+    const okAt = u => { const p = P(T0, u, 0, OFF(u)); return !inLmLot(p[0], p[2], 0.3) && !inOtherHouse(p[0], p[2], h) && !nearWall(p[0], p[2], h, 0.3, T0.ax[0], T0.ax[2]); };
     // pedaços de 0,5 m; o que cruza o muro do vizinho corta dali para fora (o resto já é terreno dele); o que coincide com um muro existente não se repete
     const muroClip = (a, b, outA) => { const n = Math.max(1, Math.ceil((b - a) / 0.5)), ok = [];
       for (let i = 0; i < n; i++) { const u0 = a + (b - a) * i / n, u1 = a + (b - a) * (i + 1) / n, vo = OFF((u0 + u1) / 2), p = P(T0, u0 - (outA ? 0.15 : 0), 0, vo), q = P(T0, u1 + (outA ? 0 : 0.15), 0, vo);
@@ -1787,7 +1795,7 @@ function houseV2(h) {
       const flush = () => { if (run) seg(run[0], run[1]); run = null; };
       for (let k = 0; k < n; k++) { const qa = Q[k], qb = Q[k + 1], m = [(qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2], rs = roadSurf(m[0], m[1]), lm = loc(m);
         const dx = qb[0] - qa[0], dz = qb[1] - qa[1], dl = Math.hypot(dx, dz) || 1;
-        const ok = !(Math.abs(lm[0]) < W2 + 0.15 && Math.abs(lm[1]) < D2 + 0.15) && !(rs && rs.e <= -0.05 && !rs.foot) && !inOtherHouse(m[0], m[1], h) && !nearWall(m[0], m[1], h, 0.3, dx / dl, dz / dl) && !nearMine(m[0], m[1], i) && !crossWall(qa[0], qa[1], qb[0], qb[1], h);
+        const ok = !inLmLot(m[0], m[1], 0.3) && !(Math.abs(lm[0]) < W2 + 0.15 && Math.abs(lm[1]) < D2 + 0.15) && !(rs && rs.e <= -0.05 && !rs.foot) && !inOtherHouse(m[0], m[1], h) && !nearWall(m[0], m[1], h, 0.3, dx / dl, dz / dl) && !nearMine(m[0], m[1], i) && !crossWall(qa[0], qa[1], qb[0], qb[1], h);
         if (!ok) { flush(); continue; }
         if (run) { const ex = run[1][0] - run[0][0], ez = run[1][1] - run[0][1], el = Math.hypot(ex, ez) || 1; if (Math.abs((ex * dz - ez * dx) / (el * dl)) < 0.02 && Math.hypot(qa[0] - run[1][0], qa[1] - run[1][1]) < 0.01) { run[1] = qb; continue; } flush(); }
         run = [qa, qb]; }
@@ -4865,7 +4873,7 @@ function toggleCar() {
 }
 // touch controls
 const joy = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, look = { id: null, x: 0, y: 0 };
-const pinch = {}; window.__touch = { joy, look, pinch }; window.__houses = W.houses; window.__gates2 = GATES2; window.__divisa = DIVISA;
+const pinch = {}; window.__touch = { joy, look, pinch }; window.__houses = W.houses; window.__gates2 = GATES2; window.__divisa = DIVISA; window.__lmlots = LM_LOTS;
 const jEl = document.getElementById('joy'), jKnob = document.getElementById('knob');
 cv.addEventListener('touchstart', e => {
   hideHelpSoon();
@@ -10115,7 +10123,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261207161044";
+  const BUILD = "v20261207162549";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
