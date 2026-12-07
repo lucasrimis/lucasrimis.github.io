@@ -1,5 +1,6 @@
 'use strict';
-(function () {
+(async function () {
+const LOADY = (p, s) => window.mdcLoad ? window.mdcLoad(p, s) : Promise.resolve();
 const W = window.WORLD;
 // AEDB (Associação Educacional Dom Bosco), como em 2011–2012 (Street View 09/2011–01/2012 + satélite): terreno entre a R. Cel. José Fernando Bruno
 // (oeste), a Estrada Resende–Riachuelo (norte) e a R. Um (leste). u: ao longo da estrada (para leste), b: para dentro do terreno (sul), a partir da grade da calçada.
@@ -438,6 +439,7 @@ const PARK_FILL = (() => {
     return u > uw - m && u < 51 + m && v > vs - m && v < vn + m; };
   return { poly, Y, inside, WPq, at: (x, z) => inside(x, z) ? Y : null };
 })();
+await LOADY(10, 'Terraplenando o morro');   // tela de carregamento: atualiza e deixa a tela respirar
 for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
   const x = EX0 + i * TS, z = EZ0 + j * TS;
   let h = demRaw(x, z);
@@ -533,6 +535,7 @@ function latH(i, j, x, z) { return (i >= 0 && j >= 0 && i < LW && j < LH) ? LAT[
     return [c, F_TEX];
   }
   const NX = xs.length;
+await LOADY(22, 'Terraplenando o morro');   // tela de carregamento: atualiza e deixa a tela respirar
   for (let b = 0; b < zs.length - 1; b++) for (let a = 0; a < NX - 1; a++) {
     const x0 = xs[a], x1 = xs[a + 1], z0 = zs[b], z1 = zs[b + 1];
     const pa = [x0, HV[b * NX + a], z0], pb = [x1, HV[b * NX + a + 1], z0], pc = [x1, HV[(b + 1) * NX + a + 1], z1], pd = [x0, HV[(b + 1) * NX + a], z1];
@@ -809,6 +812,7 @@ const JOINT_BANDS = [];
         JOINT_BANDS.push({ p: [J[0] + nD[0] * sg * hD, J[1] + nD[1] * sg * hD], d: dD, o, h: r.h, hD, cross: true }); } }
   }
 }
+await LOADY(34, 'Asfaltando as ruas');   // tela de carregamento: atualiza e deixa a tela respirar
 for (const r of W.roads) {
   const pts = r.pts;
   for (const pc0 of PIECES.get(r)) {
@@ -1394,6 +1398,7 @@ function houseV2(h) {
     maskRect(PT, -pd / 2, pd / 2, -pw / 2, pw / 2);
   }
 }
+await LOADY(59, 'Levantando as paredes');   // tela de carregamento: atualiza e deixa a tela respirar
 for (const h of W.houses) {
   if (CASAS2) { houseV2(h); continue; }
   const [cx, cz, w, d, ang, floors, wc, rc, pool, px, pz, pw, pd, face, seed] = h;
@@ -1528,6 +1533,7 @@ for (const h of W.houses) {
 // ---------------- utility poles with wires (Rua Albert Sabin) ----------------
 {
   const PL = W.poles || [], wire = hex('#1b1b1b');
+await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deixa a tela respirar
   const tops = PL.map(([x, z, pa]) => { const y = surfAt(x, z); const B = chunkB(x, z);
     // rua mais próxima: o braço da luminária aponta para ela
     let best = null, bd = 1e9;
@@ -2543,6 +2549,7 @@ function tree(B, x, z, kind, s, castMask) {
   }
   if (castMask) maskCircle(x, z, 0.35 * s);
 }
+await LOADY(75, 'Plantando as árvores');   // tela de carregamento: atualiza e deixa a tela respirar
 for (const t of W.trees) tree(chunkB(t[0], t[1]), t[0], t[1], t[2], t[3], true);
 // praça do alto do bairro (ilha da rotatória): no lugar da árvore, um banco de madeira de dois lados com encosto no meio
 let BENCH = null;
@@ -3001,6 +3008,7 @@ for (const a of W.areas) if (a.t === 'island') {
 let SITIO_DATA = null, FIRE = null;   // FIRE: posição da fogueira (mundo)
 const SITIO_COL = [], SITIO_CIRC = [];   // colisão precisa da Serrinha (retângulos em coordenadas locais): o mapa de colisão geral tem células de 0,5 m e as paredes da casa têm 18 cm
 const MASK_RECT_G = maskRect;   // (dentro do bloco da Serrinha, maskRect vira a colisão precisa)
+await LOADY(77, 'Subindo os muros e portões');   // tela de carregamento: atualiza e deixa a tela respirar
 if (SITIO) {
   const maskRect = (TT, u0, u1, v0, v1) => { const ps = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([a, b]) => P(TT, a, 0, b)), xs = ps.map(p => p[0] - SITIO_C[0]), zs = ps.map(p => p[2] - SITIO_C[1]);   // tudo vira retângulo (alinhado) na colisão própria
     SITIO_COL.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]); };
@@ -4061,6 +4069,7 @@ function buildProp(B, k, x, z, a, o) {
 const MASK = new Uint8Array(MW * MH);
 {
   const id = mx.getImageData(0, 0, MW, MH).data;
+await LOADY(80, 'Subindo os muros e portões');   // tela de carregamento: atualiza e deixa a tela respirar
   for (let i = 0; i < MW * MH; i++) MASK[i] = id[i * 4 + 3] > 100 ? 1 : 0;
 }
 function gateBlocks(x, z) {
@@ -4161,6 +4170,7 @@ function upload(B, dyn) {
 }
 const meshes = [];
 let totalV = 0;
+await LOADY(84, 'Acendendo os postes');   // tela de carregamento: atualiza e deixa a tela respirar
 for (const c of chunks.values()) {
   const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
@@ -9744,7 +9754,7 @@ function frame_() {
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps'; }
   requestAnimationFrame(frame_);
 }
-document.getElementById('load').style.display = 'none';
+if (window.mdcLoadDone) window.mdcLoadDone(); else document.getElementById('load').style.display = 'none';
 updateHUD(); drawMini();
 requestAnimationFrame(frame_);
 window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x, z) => floorAt(x, z), player, cam, totalV, NPCS, DOGS, PROPS, gate: () => GATE116, beagle: () => BEAGLE, gate489: () => GATE489, gate9: () => GATE9, bench: () => BENCH, skymsg: () => SKYMSG, vhs: () => ({ pos: vhsPos(), near: VHS.near, vis: VHS.vis, sx: VHS.tapes[0].sx, sy: VHS.tapes[0].sy, open: VHS.open, tapes: VHS.tapes, cur: VHS.cur && VHS.cur.video }), PROPDEF, freeAt, groundAt, demRaw, SEGS, setPixel: p => { pixel = p; resize(); }, traffic, stats: () => ({ totalV, chunks: meshes.length, houses: W.houses.length, trees: W.trees.length, traffic: traffic.length, shadowOK }) };

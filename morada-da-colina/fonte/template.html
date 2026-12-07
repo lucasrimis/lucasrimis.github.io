@@ -112,7 +112,26 @@
   .bubble.mad b{color:#c0221b}
   .bubble.note{background:#fff4c8;font-style:italic}
   .lbl.big{font-size:16px;color:#ffd84a;padding:4px 10px}
-  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Silkscreen',monospace;font-size:18px;background:#1a1f2e;color:#ffd84a;z-index:10}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Silkscreen',monospace;font-size:18px;background:#1a1f2e;color:#ffd84a;z-index:10;overflow:hidden;transition:opacity .35s}
+  #load.fim{opacity:0;pointer-events:none}
+  #ldS{position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;background:#1a1f2e;transform-origin:0 0}
+  #ldS div,#ldS svg{position:absolute}
+  #ldS .sb{left:0;right:0}
+  #ldS h1{position:absolute;left:0;right:0;top:56px;margin:0;text-align:center;font-size:68px;font-weight:700;letter-spacing:4px;color:#ffd84a;text-shadow:5px 5px 0 #b4492f,10px 10px 0 #12151f}
+  #ldS .sub{position:absolute;left:0;right:0;top:146px;margin:0;text-align:center;font-size:18px;letter-spacing:3px;color:#f3e9c6}
+  #ldS .rev{left:0;transform-origin:0 0;transform:scaleX(0)}
+  #ldS .mq{left:0;will-change:transform}
+  #ldStage{position:absolute;left:120px;top:652px;font-size:22px;color:#ffd84a}
+  #ldPct{position:absolute;right:120px;top:652px;font-size:22px;color:#f3e9c6}
+  #ldTip{position:absolute;left:120px;top:690px;width:1040px;margin:0;font-size:14px;line-height:20px;color:#b9c0d4}
+  @keyframes ldA{0%,49%{opacity:1}50%,100%{opacity:0}} @keyframes ldB{0%,49%{opacity:0}50%,100%{opacity:1}}
+  @keyframes ldBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}} @keyframes ldStar{0%,100%{opacity:.25}50%{opacity:1}}
+  @keyframes ldBlink{0%,60%{opacity:1}61%,100%{opacity:0}} @keyframes ldDig{0%,100%{transform:rotate(0)}40%{transform:rotate(-18deg)}70%{transform:rotate(8deg)}}
+  @keyframes ldBkt{0%,100%{transform:rotate(0)}40%{transform:rotate(25deg)}70%{transform:rotate(-20deg)}} @keyframes ldPuff{0%{transform:translate(0,0);opacity:.9}100%{transform:translate(-14px,-40px);opacity:0}}
+  #ldS .trA{animation:ldA .2s steps(1) infinite} #ldS .trB{animation:ldB .2s steps(1) infinite} #ldS .bob{animation:ldBob .3s steps(2) infinite}
+  #ldS .star{animation:ldStar 2.4s steps(3) infinite} #ldS .cur{animation:ldBlink 1s steps(1) infinite}
+  #ldS .arm{transform-box:view-box;transform-origin:50px 30px;animation:ldDig 2.2s steps(8) infinite} #ldS .bkt{transform-box:view-box;transform-origin:96px 52px;animation:ldBkt 2.2s steps(8) infinite}
+  #ldS .puff{animation:ldPuff 1.2s steps(6) infinite}
   #online{position:fixed;left:12px;top:132px;font-size:18px;color:#7fe07f;padding:3px 4px 3px 10px;align-items:center;gap:10px;z-index:5}
   #btnLeave{font-family:'Silkscreen',monospace;font-size:11px;color:#fff;background:#a8322b;border:2px solid #0d1018;padding:5px 9px;cursor:pointer}
   #btnLeave:active{transform:scale(.94)}
@@ -432,7 +451,87 @@
   </div>
   <div id="lobbyMsg"></div>
 </div></div>
-<div id="load">GERANDO O BAIRRO…</div>
+<div id="load"><div id="ldS" aria-hidden="true">
+  <div class="sb" style="top:250px;height:90px;background:#2a2547"></div><div class="sb" style="top:340px;height:60px;background:#4a2f55"></div>
+  <div class="sb" style="top:400px;height:40px;background:#8a4a4e"></div><div class="sb" style="top:440px;height:30px;background:#d27a4a"></div>
+  <div id="ldStars"></div>
+  <div style="left:1150px;top:170px;width:56px;height:56px;background:#f3e9c6;box-shadow:8px 0 0 #1a1f2e inset"></div>
+  <h1>MORADA DA COLINA</h1><p class="sub">o bairro, bloco por bloco</p>
+  <div class="sb" style="top:420px;height:110px;background:#2f5a2c"></div><div style="left:-40px;top:400px;width:520px;height:60px;background:#2f5a2c"></div>
+  <div style="left:760px;top:384px;width:600px;height:80px;background:#2f5a2c"></div><div style="left:880px;top:362px;width:420px;height:40px;background:#2f5a2c"></div>
+  <div id="ldHouses"></div>
+  <div style="left:150px;top:300px;width:8px;height:170px;background:#6b5a3e"></div><div style="left:118px;top:292px;width:72px;height:14px;background:#3f8a3a"></div>
+  <div style="left:104px;top:304px;width:28px;height:12px;background:#3f8a3a"></div><div style="left:176px;top:304px;width:28px;height:12px;background:#3f8a3a"></div>
+  <div style="left:1180px;top:300px;width:6px;height:170px;background:#4a4f5c"></div><div style="left:1166px;top:300px;width:34px;height:6px;background:#4a4f5c"></div>
+  <div id="ldLamp" style="left:1166px;top:306px;width:14px;height:8px;background:#2a3048"></div>
+  <div class="sb" style="top:516px;height:22px;background:#d8cdb0;box-shadow:0 4px 0 #f1ece0"></div><div class="rev" style="top:516px;width:1280px;height:22px;background:#efe3c2"></div>
+  <div class="sb" style="top:542px;height:100px;background:#6e5236"></div><div class="rev" style="top:542px;width:1280px;height:100px;background:#3d4250;background-image:repeating-linear-gradient(90deg,transparent 0 20px,#e9e2c8 20px 60px,transparent 60px 100px);background-size:100% 4px;background-repeat:no-repeat;background-position:0 48px"></div>
+  <div class="mq" id="ldExc" style="top:530px;width:180px;height:100px"><div class="bob" style="left:0;top:0;width:180px;height:100px"><svg width="180" height="100" viewBox="0 0 120 66" shape-rendering="crispEdges">
+    <g class="arm"><rect x="46" y="26" width="34" height="6" fill="#f2b632"/><rect x="46" y="32" width="34" height="2" fill="#c98a1a"/><rect x="78" y="22" width="20" height="5" fill="#f2b632"/><rect x="92" y="26" width="5" height="26" fill="#f2b632"/>
+    <g class="bkt"><rect x="90" y="50" width="14" height="6" fill="#6f7680"/><rect x="102" y="52" width="3" height="6" fill="#6f7680"/><rect x="92" y="56" width="2" height="2" fill="#4a4f5c"/><rect x="97" y="56" width="2" height="2" fill="#4a4f5c"/></g></g>
+    <rect x="14" y="30" width="40" height="14" fill="#f2b632"/><rect x="14" y="42" width="40" height="3" fill="#c98a1a"/><rect x="30" y="16" width="18" height="16" fill="#f2b632"/><rect x="33" y="19" width="12" height="9" fill="#9ad0e6"/><rect x="33" y="19" width="3" height="9" fill="#c9e8f2"/>
+    <rect x="18" y="24" width="3" height="8" fill="#4a4f5c"/><g class="puff"><rect x="17" y="18" width="5" height="5" fill="#9aa0aa"/></g>
+    <rect x="10" y="46" width="48" height="14" fill="#2b2b2b"/><rect x="12" y="48" width="44" height="10" fill="#3a3a3a"/>
+    <g class="trA"><rect x="14" y="50" width="6" height="6" fill="#6a6a6a"/><rect x="26" y="50" width="6" height="6" fill="#6a6a6a"/><rect x="38" y="50" width="6" height="6" fill="#6a6a6a"/><rect x="50" y="50" width="5" height="6" fill="#6a6a6a"/></g>
+    <g class="trB"><rect x="20" y="50" width="6" height="6" fill="#6a6a6a"/><rect x="32" y="50" width="6" height="6" fill="#6a6a6a"/><rect x="44" y="50" width="6" height="6" fill="#6a6a6a"/></g></svg></div></div>
+  <div class="mq" id="ldDoz" style="top:556px;width:156px;height:78px"><div class="bob" style="left:0;top:0;width:156px;height:78px"><svg width="156" height="78" viewBox="0 0 104 52" shape-rendering="crispEdges">
+    <rect x="78" y="22" width="14" height="10" fill="#8a5a2c"/><rect x="84" y="16" width="10" height="8" fill="#a3713c"/><rect x="92" y="26" width="8" height="10" fill="#8a5a2c"/>
+    <rect x="10" y="14" width="44" height="18" fill="#f2b632"/><rect x="10" y="30" width="44" height="3" fill="#c98a1a"/><rect x="14" y="2" width="20" height="14" fill="#f2b632"/><rect x="17" y="5" width="14" height="8" fill="#9ad0e6"/><rect x="17" y="5" width="3" height="8" fill="#c9e8f2"/>
+    <rect x="42" y="4" width="4" height="10" fill="#4a4f5c"/><g class="puff"><rect x="41" y="0" width="5" height="5" fill="#9aa0aa"/></g>
+    <rect x="54" y="20" width="18" height="4" fill="#c98a1a"/><rect x="70" y="10" width="8" height="30" fill="#8a8f99"/><rect x="76" y="12" width="3" height="28" fill="#b3b8c0"/>
+    <rect x="6" y="34" width="54" height="14" fill="#2b2b2b"/><rect x="8" y="36" width="50" height="10" fill="#3a3a3a"/>
+    <g class="trA"><rect x="10" y="38" width="6" height="6" fill="#6a6a6a"/><rect x="22" y="38" width="6" height="6" fill="#6a6a6a"/><rect x="34" y="38" width="6" height="6" fill="#6a6a6a"/><rect x="46" y="38" width="6" height="6" fill="#6a6a6a"/></g>
+    <g class="trB"><rect x="16" y="38" width="6" height="6" fill="#6a6a6a"/><rect x="28" y="38" width="6" height="6" fill="#6a6a6a"/><rect x="40" y="38" width="6" height="6" fill="#6a6a6a"/><rect x="52" y="38" width="5" height="6" fill="#6a6a6a"/></g></svg></div></div>
+  <div class="sb" style="top:642px;height:78px;background:#1a1f2e"></div>
+  <span id="ldStage">Terraplenando o morro…<span class="cur">_</span></span><span id="ldPct">0%</span>
+  <p id="ldTip"></p>
+</div></div>
+<script>
+// tela de carregamento: as máquinas andam (pelo compositor, mesmo com o motor ocupado) até a próxima etapa; as casas mudam a cada etapa
+(function () {
+  const S = document.getElementById('ldS'), $ = id => document.getElementById(id);
+  const fit = () => { const k = Math.min(innerWidth / 1280, innerHeight / 720); S.style.transform = 'scale(' + k + ') translate(-50%,-50%)'; S.style.left = '50%'; S.style.top = '50%'; S.style.transformOrigin = '0 0'; S.style.transform = 'translate(-' + (640 * k) + 'px,-' + (360 * k) + 'px) scale(' + k + ')'; };
+  fit(); addEventListener('resize', fit);
+  let st = ''; for (let i = 0; i < 14; i++) st += '<div class="star" style="width:4px;height:4px;background:#f3e9c6;left:' + ((i * 197) % 1240 + 20) + 'px;top:' + ((i * 83) % 200 + 20) + 'px;animation-delay:' + (i % 5) * 0.4 + 's"></div>';
+  $('ldStars').innerHTML = st;
+  const H = [[210, 92, 88, '#e9d9b8', '#b4492f', 1], [318, 108, 104, '#d8e2ea', '#8c4a3a', 2], [446, 84, 80, '#f0c98a', '#a33f2e', 1], [552, 120, 112, '#cfe0c9', '#7a3b33', 2], [694, 96, 92, '#e7c4c9', '#b4492f', 1], [812, 104, 96, '#d9d2f0', '#8c4a3a', 2], [938, 88, 84, '#f3e9c6', '#a33f2e', 1], [1046, 100, 92, '#c9d8e8', '#7a3b33', 2]];
+  const B = 470, d = (s) => '<div style="' + s + '"></div>';
+  $('ldHouses').innerHTML = H.map(([x, w, ht, col, roof, fl], i) => { const top = B - ht; let win = ''; for (let r = 0; r < fl; r++) for (let c = 0; c < 2; c++) win += '<div class="w" data-k="' + ((i + r + c) % 4) + '" style="width:16px;height:16px;left:' + (14 + c * (w - 44)) + 'px;top:' + (14 + r * 40) + 'px;background:#2a3048;box-shadow:0 0 0 3px #f1ece0"></div>';
+    return '<div id="ldH' + i + '" style="left:' + x + 'px;top:0;width:' + w + 'px;height:' + B + 'px">' +
+      '<div class="hs k0">' + d('left:0;top:' + (B - 16) + 'px;width:4px;height:16px;background:#c9a46a') + d('left:' + (w - 4) + 'px;top:' + (B - 16) + 'px;width:4px;height:16px;background:#c9a46a') + d('left:0;top:' + (B - 12) + 'px;width:' + w + 'px;height:3px;background:#e2552f') + '</div>' +
+      '<div class="hs k1" style="opacity:0">' + d('left:4px;top:' + (top + ht * 0.45) + 'px;width:' + (w - 8) + 'px;height:' + (ht * 0.55) + 'px;background:#b8643f;box-shadow:inset 0 -6px 0 #9a5233') + d('left:-6px;top:' + (top - 10) + 'px;width:4px;height:' + (ht + 10) + 'px;background:#8a6a3a') + d('left:' + (w + 2) + 'px;top:' + (top - 10) + 'px;width:4px;height:' + (ht + 10) + 'px;background:#8a6a3a') + d('left:-10px;top:' + (top + ht * 0.35) + 'px;width:' + (w + 20) + 'px;height:5px;background:#a3713c') + d('left:-10px;top:' + (top + ht * 0.7) + 'px;width:' + (w + 20) + 'px;height:5px;background:#a3713c') + '</div>' +
+      '<div class="hs k2" style="opacity:0">' + d('left:-8px;top:' + (top - 12) + 'px;width:' + (w + 16) + 'px;height:12px;background:' + roof) + d('left:8px;top:' + (top - 24) + 'px;width:' + (w - 16) + 'px;height:12px;background:' + roof) + d('left:24px;top:' + (top - 34) + 'px;width:' + (w - 48) + 'px;height:10px;background:' + roof) +
+        '<div style="left:0;top:' + top + 'px;width:' + w + 'px;height:' + ht + 'px;background:' + col + '">' + win + d('left:' + (w / 2 - 10) + 'px;bottom:0;width:20px;height:30px;background:#5a3a26') + '</div>' +
+        '<div class="hs k3" style="opacity:0;left:-6px;top:' + (B - 20) + 'px;width:' + (w + 12) + 'px;height:20px;background:#cfc6b0;box-shadow:0 -4px 0 #eadfc8"></div></div></div>'; }).join('');
+  const tips = ['Dica: faça carinho num cachorro e ele vai te seguir por um tempo.', 'Dica: toque a campainha da bicicleta perto de alguém e veja a reação.', 'Dica: de noite, o farol de um carro deixa o saruê paralisado.', 'Dica: chegue perto do portão da casa 116 e cuidado com os yorkshires.', 'Dica: as maritacas brigam por lugar no fio do poste.'];
+  $('ldTip').textContent = tips[Math.floor(Math.random() * tips.length)];
+  const X = p => 140 + 1400 * p / 100, rev = S.querySelectorAll('.rev');
+  let cur = 0, t0 = performance.now();
+  // tempo estimado de cada trecho, pela última vez que o jogo abriu neste aparelho
+  let tot = 4500; try { tot = +localStorage.getItem('mdc_loadms') || 4500; } catch (e) {}
+  const place = (p, dur) => {   // máquinas e asfalto vão até p em dur ms (animação do compositor: continua mesmo com o motor ocupado)
+    const f = X(p), tr = 'transform ' + dur + 'ms linear';
+    for (const [el, off] of [[$('ldDoz'), 150], [$('ldExc'), 360]]) { el.style.transition = tr; el.style.transform = 'translateX(' + (f - off) + 'px)'; }
+    const sx = Math.max(0, f - 360) / 1280; for (const r of rev) { r.style.transition = tr; r.style.transform = 'scaleX(' + Math.min(1, sx) + ')'; }
+  };
+  const houses = p => { const f = X(p); H.forEach(([x, w], i) => { const past = f - (x + w), el = $('ldH' + i); if (!el) return; const q = (c, on) => { const e = el.querySelector('.' + c); if (e) e.style.opacity = on ? 1 : 0; };
+    q('k0', past <= 0); q('k1', past > 0 && past < 260); q('k2', past >= 260); q('k3', past > 320); });
+    $('ldLamp').style.background = p >= 90 ? '#ffd84a' : '#2a3048'; S.querySelectorAll('#ldHouses .w').forEach(w => { w.style.background = p >= 88 && w.dataset.k !== '3' ? '#ffd84a' : '#2a3048'; }); };
+  const NEXT = [10, 22, 34, 59, 72, 75, 77, 80, 84, 100];
+  window.mdcLoad = (p, s) => {
+    cur = p; houses(p);
+    $('ldStage').firstChild.nodeValue = s + '…'; $('ldPct').textContent = p + '%';
+    const nx = NEXT.find(v => v > p) || 100; place(p, 0); requestAnimationFrame(() => place(nx, Math.max(200, tot * (nx - p) / 100)));
+    return new Promise(r => { if (document.hidden) { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); } else requestAnimationFrame(() => setTimeout(r, 0)); });
+  };
+  window.mdcLoadDone = () => {
+    try { localStorage.setItem('mdc_loadms', String(Math.round(performance.now() - t0))); } catch (e) {}
+    cur = 100; houses(100); place(100, 250); $('ldStage').firstChild.nodeValue = 'Pronto! Bem-vindo ao bairro'; $('ldPct').textContent = '100%';
+    setTimeout(() => { const L = $('load'); L.classList.add('fim'); setTimeout(() => { L.style.display = 'none'; }, 400); }, 450);
+  };
+  place(0, 0); houses(0); requestAnimationFrame(() => place(10, tot * 0.1));
+})();
+</script>
 <script>window.FIREBASE_CONFIG=__FIREBASE__;</script>
 <script>window.WORLD=__WORLD__;</script>
 <script>
