@@ -3807,15 +3807,19 @@ function rolima(B, T) {   // T: ax = comprimento da prancha (traseira -> bico), 
     const wd = [(wallB[0] - wallA[0]) / wL, (wallB[1] - wallA[1]) / wL]; // direção ao longo do muro lateral direito
     const wn = [-wd[1], wd[0]]; // normal apontando para fora do muro (lado da rua)
     for (const [s, tilt] of [[1.3, 0.30], [2.3, 0.25]]) {
-      const px = wallA[0] + wd[0] * s + wn[0] * 0.12;
-      const pz = wallA[1] + wd[1] * s + wn[1] * 0.12;
+      // linha do muro bem nesse ponto (o muro pode ter pequenos degraus): o trecho mais perto
+      let qx = wallA[0] + wd[0] * s, qz = wallA[1] + wd[1] * s, bdd = 1e9, cx_ = qx, cz_ = qz;
+      for (const w of DIVISA) { const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], L2 = dx * dx + dz * dz || 1; let t = ((qx - w.a[0]) * dx + (qz - w.a[1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const x = w.a[0] + dx * t, z = w.a[1] + dz * t, dd = Math.hypot(x - qx, z - qz); if (dd < bdd) { bdd = dd; cx_ = x; cz_ = z; } }
+      if (bdd < 1.5) { qx = cx_; qz = cz_; }
+      // prancha quase em pé, inclinada para trás (-wn): o topo (com o eixo da frente) encosta na face do muro sem entrar nele
+      const reachTop = Math.sin(tilt) * 0.94 + Math.cos(tilt) * 0.08, off = 0.14 + reachTop + 0.02;
+      const px = qx + wn[0] * off, pz = qz + wn[1] * off;
       const g = Math.max(groundAt(px, pz), swLevel(px, pz));   // em pé na calçada
-      // prancha quase em pé, inclinada para trás (-wn) encostando na face externa do muro lateral
       const up = [-wn[0] * Math.sin(tilt), Math.cos(tilt), -wn[1] * Math.sin(tilt)];
       const out = [wn[0] * Math.cos(tilt), Math.sin(tilt), wn[1] * Math.cos(tilt)];
-      const T = { o: [px + wn[0] * 0.22, g + 0.02, pz + wn[1] * 0.22], ax: up, ay: out, az: [wd[0], 0, wd[1]] };
+      const T = { o: [px, g + 0.02, pz], ax: up, ay: out, az: [wd[0], 0, wd[1]] };
       rolima(chunkB(px, pz), T);
-      maskCircle(px + wn[0] * 0.15, pz + wn[1] * 0.15, 0.25);
+      maskCircle(px - wn[0] * 0.1, pz - wn[1] * 0.1, 0.25);
     }
     {
       const midS = 1.8;
@@ -10324,7 +10328,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261208003726";
+  const BUILD = "v20261208005539";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
