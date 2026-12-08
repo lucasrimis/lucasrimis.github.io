@@ -3254,8 +3254,8 @@ function rolima(B, T) {   // T: ax = comprimento da prancha (traseira -> bico), 
     // dois carrinhos em pé, encostados do lado de fora do muro lateral direito da casa da esquina (voltado para a rua)
     let wallA = [-13.63, 98.13], wallB = [-13.96, 94.14];
     { // encosta no muro que existe de verdade ali (os muros dos terrenos são gerados): o trecho mais perto, voltado para a rua
-      let best = null, bd = 1e9; for (const w of DIVISA) { const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (L < 3.2) continue; const mx = (w.a[0] + w.b[0]) / 2, mz = (w.a[1] + w.b[1]) / 2, d = Math.hypot(mx + 13.8, mz - 96.1); if (d < bd) { bd = d; best = w; } }
-      if (best && bd < 12) { const mx = (best.a[0] + best.b[0]) / 2, mz = (best.a[1] + best.b[1]) / 2, L = Math.hypot(best.b[0] - best.a[0], best.b[1] - best.a[1]), ex = (best.b[0] - best.a[0]) / L, ez = (best.b[1] - best.a[1]) / L;
+      let best = null, bd = 1e9; for (const w of DIVISA) { const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (L < 3.2) continue; const mx = (w.a[0] + w.b[0]) / 2, mz = (w.a[1] + w.b[1]) / 2, d = Math.hypot(mx + 7.5, mz - 97); if (d < bd) { bd = d; best = w; } }   // muro lateral da casa da esquina, do lado da rua que desce
+      if (best && bd < 6) { const mx = (best.a[0] + best.b[0]) / 2, mz = (best.a[1] + best.b[1]) / 2, L = Math.hypot(best.b[0] - best.a[0], best.b[1] - best.a[1]), ex = (best.b[0] - best.a[0]) / L, ez = (best.b[1] - best.a[1]) / L;
         let A2 = [mx - ex * 1.8, mz - ez * 1.8], B2 = [mx + ex * 1.8, mz + ez * 1.8]; const nx = -(B2[1] - A2[1]), nz = B2[0] - A2[0], rs1 = roadSurf(mx + nx * 0.3, mz + nz * 0.3), rs2 = roadSurf(mx - nx * 0.3, mz - nz * 0.3);
         if ((rs2 ? rs2.e : 99) < (rs1 ? rs1.e : 99)) [A2, B2] = [B2, A2];   // a normal (para fora) aponta para a rua
         wallA = A2; wallB = B2; } }
@@ -3265,7 +3265,7 @@ function rolima(B, T) {   // T: ax = comprimento da prancha (traseira -> bico), 
     for (const [s, tilt] of [[1.3, 0.30], [2.3, 0.25]]) {
       const px = wallA[0] + wd[0] * s + wn[0] * 0.12;
       const pz = wallA[1] + wd[1] * s + wn[1] * 0.12;
-      const g = groundAt(px, pz);
+      const g = Math.max(groundAt(px, pz), swLevel(px, pz));   // em pé na calçada
       // prancha quase em pé, inclinada para trás (-wn) encostando na face externa do muro lateral
       const up = [-wn[0] * Math.sin(tilt), Math.cos(tilt), -wn[1] * Math.sin(tilt)];
       const out = [wn[0] * Math.cos(tilt), Math.sin(tilt), wn[1] * Math.cos(tilt)];
