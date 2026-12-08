@@ -420,7 +420,7 @@ function houseLot(h, T0, W2, D2, vFront) {
       let nx = -dz, nz = dx; const sd = corners.map(p => (p[0] - a[0]) * nx + (p[1] - a[1]) * nz);
       if (sd.every(v => v < 0)) { nx = -nx; nz = -nz; for (let k = 0; k < 4; k++) sd[k] = -sd[k]; } else if (!sd.every(v => v > 0)) continue;
       if (Math.min(...sd) < reach + 0.15) continue;   // a casa já encosta (ou passa) da calçada: não corta
-      const tc = (cx0 - a[0]) * dx + (cz0 - a[1]) * dz; if (tc < -14 || tc > len + 14) continue;   // trecho longe (ao lado) da casa
+      const tc = (cx0 - a[0]) * dx + (cz0 - a[1]) * dz; if (tc < -5 || tc > len + 5) continue;   // trecho longe (ao lado) da casa
       if (Math.min(...sd) > reach + 22) continue;
       // fica do lado da casa: (p-a)·n >= reach  ->  (-n)·p <= -(reach + a·n)
       Pl = clipHalf(Pl, -nx, -nz, -(reach + 0.02 + a[0] * nx + a[1] * nz));
@@ -1380,7 +1380,8 @@ function houseV2(h) {
       const offE = sm => { let pv = null; for (let t = -4; t < 1.2; t += 0.04) { const p = P(Te, sm, 0, sgo * t); if (!walkAt(p[0], p[2])) pv = t; else if (pv !== null) return sgo * (pv - 0.09); } return null; };   // encosta na calçada (para dentro ou para fora; rua curva)
       // pontos ao longo da borda, cada um encostado na calçada quando ela está perto; o muro liga os pontos (segue a curva da calçada)
       let sh = 0; for (const f of [0.25, 0.5, 0.75]) { const p = P(Te, len * f, 0, sgo * 0.5); if (walkAt(p[0], p[2])) sh++; } const street = sh >= 2;   // borda de rua (não a divisa que só encosta na calçada na ponta)
-      const Q = []; for (let k = 0; k <= n; k++) { const sk = len * k / n, p = P(Te, sk, 0, street ? -sgo * 0.08 : 0); Q.push([p[0], p[2]]); }   // muro reto na borda do terreno (a borda já é a reta da calçada)
+      const Q = []; for (let k = 0; k <= n; k++) { const sk = len * k / n; let o = street ? -sgo * 0.08 : 0; if (street) { const oe = offE(sk); if (oe !== null && oe * sgo < -0.08) o = oe; }   // calçada entrando no terreno (curva): o muro recua só ali
+        const p = P(Te, sk, 0, o); Q.push([p[0], p[2]]); }   // muro reto na borda do terreno (a borda já é a reta da calçada)
       const seg = (qa, qb) => { const sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); if (sl < 0.05) return; const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an), ga = groundAt(qa[0], qa[1]), gb = groundAt(qb[0], qb[1]), top = Math.max(ga, gb) + 1.95;
         box(B, Ts, -0.1, sl + 0.1, Math.min(ga, gb) - 0.6, top, -0.1, 0.1, dcap, dcol, dfl); slab(B, Ts, -0.12, sl + 0.12, top, top + 0.05, -0.13, 0.13, dcap);
         maskRect(Ts, 0, sl, -0.15, 0.15); addWall({ h, a: qa, b: qb }); mine.push([qa[0], qa[1], qb[0], qb[1], i]); if (street) padWalk(qa, qb, -Math.sin(ang) * sgo, Math.cos(ang) * sgo); };
@@ -3251,13 +3252,19 @@ function rolima(B, T) {   // T: ax = comprimento da prancha (traseira -> bico), 
     const [A, Bp] = st.pts, L = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]), d = [(Bp[0] - A[0]) / L, (Bp[1] - A[1]) / L], n = [-d[1], d[0]];
     const at = (u, v) => [A[0] + d[0] * u + n[0] * v, A[1] + d[1] * u + n[1] * v];
     // dois carrinhos em pé, encostados do lado de fora do muro lateral direito da casa da esquina (voltado para a rua)
-    const wallA = [-13.63, 98.13], wallB = [-13.96, 94.14];
+    let wallA = [-13.63, 98.13], wallB = [-13.96, 94.14];
+    { // encosta no muro que existe de verdade ali (os muros dos terrenos são gerados): o trecho mais perto, voltado para a rua
+      let best = null, bd = 1e9; for (const w of DIVISA) { const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (L < 3.2) continue; const mx = (w.a[0] + w.b[0]) / 2, mz = (w.a[1] + w.b[1]) / 2, d = Math.hypot(mx + 13.8, mz - 96.1); if (d < bd) { bd = d; best = w; } }
+      if (best && bd < 12) { const mx = (best.a[0] + best.b[0]) / 2, mz = (best.a[1] + best.b[1]) / 2, L = Math.hypot(best.b[0] - best.a[0], best.b[1] - best.a[1]), ex = (best.b[0] - best.a[0]) / L, ez = (best.b[1] - best.a[1]) / L;
+        let A2 = [mx - ex * 1.8, mz - ez * 1.8], B2 = [mx + ex * 1.8, mz + ez * 1.8]; const nx = -(B2[1] - A2[1]), nz = B2[0] - A2[0], rs1 = roadSurf(mx + nx * 0.3, mz + nz * 0.3), rs2 = roadSurf(mx - nx * 0.3, mz - nz * 0.3);
+        if ((rs2 ? rs2.e : 99) < (rs1 ? rs1.e : 99)) [A2, B2] = [B2, A2];   // a normal (para fora) aponta para a rua
+        wallA = A2; wallB = B2; } }
     const wL = Math.hypot(wallB[0] - wallA[0], wallB[1] - wallA[1]);
     const wd = [(wallB[0] - wallA[0]) / wL, (wallB[1] - wallA[1]) / wL]; // direção ao longo do muro lateral direito
-    const wn = [-wd[1], wd[0]]; // normal apontando para fora do muro lateral direito (lado da rua)
+    const wn = [-wd[1], wd[0]]; // normal apontando para fora do muro (lado da rua)
     for (const [s, tilt] of [[1.3, 0.30], [2.3, 0.25]]) {
-      const px = wallA[0] + wd[0] * s + wn[0] * 0.16;
-      const pz = wallA[1] + wd[1] * s + wn[1] * 0.16;
+      const px = wallA[0] + wd[0] * s + wn[0] * 0.12;
+      const pz = wallA[1] + wd[1] * s + wn[1] * 0.12;
       const g = groundAt(px, pz);
       // prancha quase em pé, inclinada para trás (-wn) encostando na face externa do muro lateral
       const up = [-wn[0] * Math.sin(tilt), Math.cos(tilt), -wn[1] * Math.sin(tilt)];
