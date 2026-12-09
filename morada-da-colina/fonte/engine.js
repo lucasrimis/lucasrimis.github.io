@@ -2613,10 +2613,7 @@ for (const a of W.areas) if (a.t === 'island') {
       for (const [a0, a1, b0, b1] of [[-w / 2 - 0.15, w / 2 + 0.15, -d / 2 - 0.15, -d / 2], [-w / 2 - 0.15, w / 2 + 0.15, d / 2, d / 2 + 0.15], [-w / 2 - 0.15, -w / 2, -d / 2, d / 2], [w / 2, w / 2 + 0.15, -d / 2, d / 2]]) box(B, Ts, a0, a1, -0.2, 0.38, b0, b1, WHT, WHT2);
       return Ts; };
     { const Ts = sandRect(-7.5, 7, 6.5, 4.2, 0.25), legs = [hex('#e3b62a'), hex('#d2402f'), hex('#2f8a3e'), hex('#2f5fa8')];
-      for (const [s, ci] of [[-1, 0], [1, 1]]) { beam(B, P(Ts, s * 2.4, 0.1, -1.0), P(Ts, s * 2.4, 2.3, 0), 0.06, legs[ci]); beam(B, P(Ts, s * 2.4, 0.1, 1.0), P(Ts, s * 2.4, 2.3, 0), 0.06, legs[ci + 2]); }
-      beam(B, P(Ts, -2.45, 2.3, 0), P(Ts, 2.45, 2.3, 0), 0.07, BLU);
-      for (const u of [-1.0, 1.0]) { for (const dv of [-0.22, 0.22]) beam(B, P(Ts, u, 2.28, dv), P(Ts, u, 0.6, dv), 0.012, hex('#6d7176')); box(B, Ts, u - 0.25, u + 0.25, 0.55, 0.6, -0.28, 0.28, hex('#30343a'), hex('#30343a')); }
-      for (const s of [-1, 1]) for (const z of [-1, 1]) maskRect(Ts, s * 2.4 - 0.15, s * 2.4 + 0.15, z * 1.0 - 0.15, z * 1.0 + 0.15); }
+      pgSwing(B, Ts, 2.4, 2.3, [-1.0, 1.0], legs[0], BLU, hex('#1e1f22')); }
     // caixa de areia redonda (anel duplo, terra entre os anéis) com gangorra e escorregador
     { const cu = 7.5, cv = 6.5, R1 = 2.9, R2 = 3.5, n = 22, C0 = gw(cu, cv), _ng = NOGRASS.push({ t: 'c', x: gw(cu, cv)[0], z: gw(cu, cv)[2], r: R2 + 0.35 }), Tc = { o: [C0[0], C0[1], C0[2]], ax: T.ax, ay: [0, 1, 0], az: T.az };
       for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, P_ = (r, a, y) => { const q = P(Tc, Math.cos(a) * r, 0, Math.sin(a) * r); return [q[0], groundAt(q[0], q[2]) + y, q[2]]; };   // acompanha o chão (a ilha fica numa encosta)
@@ -2626,15 +2623,9 @@ for (const a of W.areas) if (a.t === 'island') {
           box(B, Tb, -l, l, -0.35, h, -0.08, 0.08, WHT, WHT2); } }
       // gangorra: base azul e prancha vermelha inclinada com pegadores
       { const gS = gw(cu - 1.2, cv); Tc.o[1] = gS[1]; }
-      box(B, Tc, -1.4, -1.0, 0, 0.45, -0.25, 0.25, BLU, BLU); beam(B, P(Tc, -2.4, 0.2, 0), P(Tc, 0.0, 0.75, 0), 0.09, hex('#d2402f'));
-      for (const u of [-2.0, -0.35]) beam(B, P(Tc, u, 0.3 + (u + 2.4) * 0.23, 0), P(Tc, u, 0.62 + (u + 2.4) * 0.23, 0), 0.03, hex('#e3b62a'));
-      // escorregador: escadinha azul e rampa amarela
-      for (const v of [-0.3, 0.3]) beam(B, P(Tc, 1.4, 0.05, 0.9 + v), P(Tc, 1.2, 1.6, 0.9 + v), 0.05, BLU);
-      for (let k = 1; k < 5; k++) beam(B, P(Tc, 1.4 - k * 0.04, k * 0.32, 0.6), P(Tc, 1.4 - k * 0.04, k * 0.32, 1.2), 0.03, BLU);
-      box(B, Tc, 1.0, 1.45, 1.55, 1.62, 0.55, 1.25, hex('#e3b62a'), hex('#c9a020'));
-      { const a0_ = P(Tc, 1.0, 1.6, 0.6), a1_ = P(Tc, 1.0, 1.6, 1.2), b0_ = P(Tc, -0.6, 0.15, 0.6), b1_ = P(Tc, -0.6, 0.15, 1.2); B.quad(a0_, b0_, b1_, a1_, faceN(a0_, b0_, b1_, true), hex('#f0c52e'), F_PLAIN);
-        for (const v of [0.6, 1.2]) beam(B, P(Tc, 1.0, 1.75, v), P(Tc, -0.6, 0.3, v), 0.03, hex('#e3b62a')); }
-      maskRect(Tc, 1.0, 1.5, 0.5, 1.3); maskRect(Tc, -1.45, -0.95, -0.3, 0.3); }
+      pgSeesaw(B, yawChild(Tc, -1.2, 0, 0, 0), 2.7, 0.19, [BLU, hex('#c8452f'), hex('#a8382a'), hex('#e3b62a')]);
+      // escorregador: escada e plataforma azuis, rampa amarela (a escada fica do lado de fora da caixa de areia)
+      { const Fs = yawChild(Tc, 1.6, 0, 0.95, Math.PI); Fs.o[1] = groundAt(Fs.o[0], Fs.o[2]); pgSlide(B, Fs, 1.45, 1.45, [BLU, hex('#9aa0a6'), hex('#f0c52e'), hex('#e3b62a')]); } }
     // floreira comprida de concreto branco (com terra) e base quadrada de concreto
     { const g = gw(-3.5, -9.5), Tf = frame(g[0], g[1], g[2], 0.35 + 0.15); NOGRASS.push({ t: 'r', T: Tf, u0: -2.6, u1: 2.6, v0: -0.6, v1: 0.6 }); box(B, Tf, -2.4, 2.4, -0.1, 0.42, -0.4, 0.4, WHT, WHT2); box(B, Tf, -2.25, 2.25, 0.3, 0.44, -0.26, 0.26, DIRT, DIRT); maskRect(Tf, -2.4, 2.4, -0.4, 0.4); }
     { const g = gw(7.5, -7.5), Tq = frame(g[0], g[1], g[2], 0.35 - 0.2); NOGRASS.push({ t: 'r', T: Tq, u0: -1.4, u1: 1.4, v0: -1.2, v1: 1.2 }); box(B, Tq, -1.2, 1.2, -0.1, 0.16, -1.0, 1.0, WHT, WHT2); box(B, Tq, -0.45, 0.25, 0.16, 0.42, -0.3, 0.3, WHT2, WHT2); box(B, Tq, 0.35, 0.7, 0.16, 0.3, -0.2, 0.2, hex('#4a4d52'), hex('#4a4d52')); }
@@ -2812,9 +2803,7 @@ for (const a of W.areas) if (a.t === 'island') {
     ground(28, 46, 2, 12, 0.08, hex('#cdb99a'));
     box(Bk, T, 30, 33, y, y + 2.4, 4, 7, WD, WD); box(Bk, T, 29.8, 33.2, y + 2.4, y + 3.2, 3.8, 7.2, R, R);        // casinha do escorregador
     { const A = W2(33, 5.5), Z = W2(36.4, 5.5); beam(Bk, [A[0], y + 2.2, A[1]], [Z[0], y + 0.25, Z[1]], 0.35, BL); }   // escorregador azul
-    for (const u of [39, 43]) box(Bk, T, u - 0.08, u + 0.08, y, y + 2.4, 4, 4.16, Y, Y);
-    box(Bk, T, 38.9, 43.1, y + 2.35, y + 2.5, 3.95, 4.2, Y, Y);
-    for (const u of [40.2, 41.8]) { box(Bk, T, u - 0.02, u + 0.02, y + 0.6, y + 2.35, 4.05, 4.1, DARKG, DARKG); box(Bk, T, u - 0.3, u + 0.3, y + 0.5, y + 0.6, 3.9, 4.3, R, R); }
+    { const p = W2(41, 4.6), Fw = { o: [p[0], y, p[1]], ax: T.ax, ay: [0, 1, 0], az: T.az }; pgSwing(Bk, Fw, 2.0, 2.4, [-0.8, 0.8], Y, Y, R); }   // balanço amarelo com assentos vermelhos
     mask(29.8, 33.2, 3.8, 7.2); }
 
   // ---- prédio alto (5 andares) na esquina da R. Cel. José Fernando Bruno: azul-claro, pilastras brancas e janelas em fita (Street View 10/2011) ----
@@ -3322,6 +3311,73 @@ function beam(B, a, b, t, col, fl) { // box between two 3D points
   const ay = [az[1] * ax[2] - az[2] * ax[1], az[2] * ax[0] - az[0] * ax[2], az[0] * ax[1] - az[1] * ax[0]];
   box(B, { o: a, ax, ay, az }, 0, L, -t / 2, t / 2, -t / 2, t / 2, col, col, fl);
 }
+// ---- brinquedos de parquinho (feitos de tubo de ferro pintado, como os de praça de bairro) ----
+function tube(B, a, b, r, col) {   // tubo: dois perfis quadrados girados 45° (parece redondo de longe)
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1, ax = [dx / L, dy / L, dz / L];
+  const up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  let az = [ax[1] * up[2] - ax[2] * up[1], ax[2] * up[0] - ax[0] * up[2], ax[0] * up[1] - ax[1] * up[0]]; const l2 = Math.hypot(...az); az = az.map(v => v / l2);
+  const ay = [az[1] * ax[2] - az[2] * ax[1], az[2] * ax[0] - az[0] * ax[2], az[0] * ax[1] - az[1] * ax[0]], k = Math.SQRT1_2;
+  const t = r * 0.86;
+  box(B, { o: a, ax, ay, az }, 0, L, -t, t, -t, t, col, col);
+  box(B, { o: a, ax, ay: ay.map((v, i) => (v + az[i]) * k), az: az.map((v, i) => (v - ay[i]) * k) }, 0, L, -t, t, -t, t, col, col);
+}
+function pgFoot(B, F, u, v) { box(B, F, u - 0.16, u + 0.16, -0.25, 0.05, v - 0.16, v + 0.16, hex('#a9a59c'), hex('#8f8b83')); }   // sapata de concreto aparecendo no chão
+function pgChain(B, a, b, col) {   // corrente: elos alternados (um de frente, um de lado)
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.round(L / 0.09));
+  for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, p = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0, a[2] + (b[2] - a[2]) * t0], q = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, a[2] + (b[2] - a[2]) * t1];
+    beam(B, p, q, i % 2 ? 0.026 : 0.014, col); }
+}
+// balanço: cavalete em A nas pontas, travessa de cima, ganchos, correntes e assento de borracha (curvado)
+function pgSwing(B, F, half, H, seats, legCol, barCol, seatCol) {
+  const chain = hex('#8f969c'), hook = hex('#5d6268');
+  for (const s of [-1, 1]) { const u = s * half;
+    for (const v of [-1.05, 1.05]) { tube(B, P(F, u, -0.05, v), P(F, u, H, 0), 0.055, legCol); pgFoot(B, F, u, v); }
+    tube(B, P(F, u, H * 0.32, -0.72), P(F, u, H * 0.32, 0.72), 0.035, legCol);   // travessa das pernas
+    box(B, F, u - 0.09, u + 0.09, H - 0.12, H + 0.1, -0.12, 0.12, legCol, legCol); }   // encaixe no topo
+  tube(B, P(F, -half - 0.12, H, 0), P(F, half + 0.12, H, 0), 0.065, barCol);
+  for (const s of [-1, 1]) box(B, F, s * (half + 0.12) - 0.01, s * (half + 0.12) + 0.01, H - 0.07, H + 0.07, -0.07, 0.07, hook, hook);   // tampa do tubo
+  for (const u of seats) {
+    for (const dv of [-0.24, 0.24]) { box(B, F, u - 0.03, u + 0.03, H - 0.12, H - 0.04, dv - 0.03, dv + 0.03, hook, hook);   // gancho
+      pgChain(B, P(F, u, H - 0.1, dv), P(F, u, 0.62, dv), chain); }
+    const sy = 0.55;   // assento de borracha preta curvado (mais baixo no meio)
+    box(B, F, u - 0.13, u + 0.13, sy - 0.05, sy, -0.26, 0.26, seatCol, seatCol);
+    for (const s of [-1, 1]) { const Tq = yawChild(F, u, 0, s * 0.2, 0); box(B, Tq, -0.13, 0.13, sy - 0.02, sy + 0.045, -0.06, 0.08, seatCol, seatCol); }
+    for (const dv of [-0.26, 0.26]) box(B, F, u - 0.035, u + 0.035, sy, 0.66, dv - 0.02, dv + 0.02, hook, hook);   // presilhas da corrente
+  }
+  maskRect(F, -half - 0.25, half + 0.25, -1.25, 1.25);
+}
+// escorregador: escada de tubo com degraus, plataforma com guarda-corpo em U, rampa de chapa com bordas, saída reta e pés de apoio
+function pgSlide(B, F, Hp, L, cols) {   // F: u = da escada para a saída, origem no pé da escada
+  const [rail, step, chute, edge] = cols, w = 0.25, x0 = 0.55, x1 = 1.15;
+  for (const v of [-w - 0.08, w + 0.08]) { tube(B, P(F, 0, -0.05, v), P(F, x0, Hp + 0.85, v), 0.04, rail); pgFoot(B, F, 0, v); }   // corrimãos da escada
+  for (let k = 1; k * 0.28 < Hp; k++) { const t = k * 0.28 / (Hp + 0.85), u = x0 * t, y = k * 0.28; box(B, F, u - 0.06, u + 0.06, y - 0.025, y + 0.02, -w - 0.06, w + 0.06, step, step); }   // degraus (chapa)
+  for (const [u, v] of [[x0, -w - 0.08], [x0, w + 0.08], [x1, -w - 0.08], [x1, w + 0.08]]) { tube(B, P(F, u, -0.05, v), P(F, u, Hp + 0.85, v), 0.045, rail); pgFoot(B, F, u, v); }
+  box(B, F, x0 - 0.05, x1 + 0.05, Hp - 0.05, Hp, -w - 0.1, w + 0.1, step, step);   // piso da plataforma
+  for (const v of [-w - 0.08, w + 0.08]) { tube(B, P(F, x0, Hp + 0.85, v), P(F, x1, Hp + 0.85, v), 0.035, rail); tube(B, P(F, x0, Hp + 0.45, v), P(F, x1, Hp + 0.45, v), 0.03, rail); }
+  tube(B, P(F, x0, Hp + 0.85, -w - 0.08), P(F, x0, Hp + 0.85, w + 0.08), 0.03, rail);   // barra de trás (de onde se senta)
+  // rampa: chapa com a borda levantada dos dois lados, curvinha no fim e saída quase reta
+  const xs = x1, xe = x1 + L, yEnd = 0.32, pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8, sm = t * t * (3 - 2 * t); pts.push([xs + (xe - xs) * t, Hp - (Hp - yEnd) * (t < 0.85 ? Math.min(1, t / 0.85 * 1.05) : 1) * (0.15 + 0.85 * sm) / 1]); }
+  for (let k = 0; k < 8; k++) { const [ua, ya] = pts[k], [ub, yb] = pts[k + 1], Ts = { o: P(F, ua, ya, 0), ax: N(F, ub - ua, yb - ya, 0), ay: null, az: F.az }; const l = Math.hypot(ub - ua, yb - ya); Ts.ax = [ (P(F, ub, yb, 0)[0] - Ts.o[0]) / l, (P(F, ub, yb, 0)[1] - Ts.o[1]) / l, (P(F, ub, yb, 0)[2] - Ts.o[2]) / l ];
+    Ts.ay = [Ts.az[1] * Ts.ax[2] - Ts.az[2] * Ts.ax[1], Ts.az[2] * Ts.ax[0] - Ts.az[0] * Ts.ax[2], Ts.az[0] * Ts.ax[1] - Ts.az[1] * Ts.ax[0]];
+    box(B, Ts, 0, l + 0.01, -0.03, 0.0, -w, w, chute, chute); for (const s of [-1, 1]) box(B, Ts, 0, l + 0.01, -0.03, 0.17, s * w - 0.03 * (s < 0 ? 1 : 0) - (s > 0 ? 0 : 0), s * w + 0.03 * (s > 0 ? 1 : 0), edge, edge); }
+  box(B, F, xe, xe + 0.42, yEnd - 0.03, yEnd, -w, w, chute, chute); for (const s of [-1, 1]) box(B, F, xe, xe + 0.42, yEnd - 0.03, yEnd + 0.1, s * w - 0.03, s * w + 0.03, edge, edge);   // saída
+  for (const u of [x1 + L * 0.55, xe + 0.3]) { const y = u > xe ? yEnd : pts[Math.min(8, Math.round((u - xs) / L * 8))][1]; for (const v of [-w + 0.05, w - 0.05]) { tube(B, P(F, u, -0.05, v), P(F, u, y - 0.03, v), 0.035, rail); pgFoot(B, F, u, v); } }
+  maskRect(F, -0.15, x1 + 0.1, -w - 0.2, w + 0.2); maskRect(F, x1 + L * 0.5, xe + 0.45, -w - 0.05, w + 0.05);
+}
+// gangorra: cavalete de tubo com eixo, prancha de madeira com pegadores em T e pneu velho meio enterrado embaixo de cada ponta
+function pgSeesaw(B, F, len, tilt, cols) {   // F: u = comprimento da prancha
+  const [stand, plank, plank2, grip] = cols, hy = 0.55, half = len / 2, tire = hex('#2a2a2c'), tire2 = hex('#3a3a3d');
+  for (const v of [-0.22, 0.22]) { tube(B, P(F, -0.35, -0.05, v), P(F, 0, hy, v), 0.045, stand); tube(B, P(F, 0.35, -0.05, v), P(F, 0, hy, v), 0.045, stand); pgFoot(B, F, -0.35, v); pgFoot(B, F, 0.35, v); }
+  tube(B, P(F, 0, hy, -0.3), P(F, 0, hy, 0.3), 0.04, hex('#6b6f74'));   // eixo
+  const c = Math.cos(tilt), sn = Math.sin(tilt), Tp = { o: P(F, 0, hy + 0.06, 0), ax: [F.ax[0] * c, sn, F.ax[2] * c], ay: [-F.ax[0] * sn, c, -F.ax[2] * sn], az: F.az };
+  box(B, Tp, -half, half, 0, 0.06, -0.16, 0.16, plank, plank2);
+  box(B, Tp, -0.18, 0.18, -0.08, 0.0, -0.18, 0.18, stand, stand);   // mancal sob a prancha
+  for (const s of [-1, 1]) { const u = s * (half - 0.45); tube(B, P(Tp, u, 0.06, 0), P(Tp, u, 0.36, 0), 0.03, grip); tube(B, P(Tp, u, 0.36, -0.17), P(Tp, u, 0.36, 0.17), 0.028, grip);   // pegador em T
+    box(B, Tp, s * half - s * 0.3 - 0.15, s * half - s * 0.3 + 0.15, 0.06, 0.09, -0.15, 0.15, plank2, plank2); }   // assento
+  for (const s of [-1, 1]) { const e = P(F, s * (half - 0.15) * c, 0, 0), Tt = { o: [e[0], F.o[1], e[2]], ax: F.ax, ay: [0, 1, 0], az: F.az };   // pneu meio enterrado
+    for (let k = 0; k < 8; k++) { const a0 = k / 8 * Math.PI, a1 = (k + 1) / 8 * Math.PI; beam(B, P(Tt, Math.cos(a0) * 0.28, Math.sin(a0) * 0.2 - 0.06, 0), P(Tt, Math.cos(a1) * 0.28, Math.sin(a1) * 0.2 - 0.06, 0), 0.14, k % 2 ? tire : tire2); } }
+  maskRect(F, -half, half, -0.35, 0.35);
+}
 function yawChild(T, pu, py, pv, a) { const c = Math.cos(a), s = Math.sin(a); return { o: P(T, pu, py, pv), ax: N(T, c, 0, s), ay: T.ay, az: N(T, -s, 0, c) }; }
 const GLYPH = {
   S: ['111', '100', '111', '001', '111'], E: ['111', '100', '111', '100', '111'], G: ['111', '100', '101', '101', '111'],
@@ -3588,21 +3644,10 @@ for (const lm of (W.landmarks || [])) {
     { const p = P(K, 0, 0, 0); PROPS.push({ k: 'mesa', x: p[0], z: p[2], a: angOf(K) }); for (const [su, sv] of [[1.0, 0], [-1.0, 0], [0, 1.0], [0, -1.0]]) { const q = P(K, su, 0, sv); PROPS.push({ k: 'banco', x: q[0], z: q[2], a: angOf(K) }); } }
     // swings (balanço)
     const S = at(35.5, 13.5, 0, 0), sc = hex('#d9493a');
-    for (const vv of [-2.2, 2.2]) { beam(B, P(S, -1.1, 0, vv), P(S, 0, 2.6, vv), 0.1, POST); beam(B, P(S, 1.1, 0, vv), P(S, 0, 2.6, vv), 0.1, POST); }
-    beam(B, P(S, 0, 2.6, -2.3), P(S, 0, 2.6, 2.3), 0.12, POST);
-    for (const vv of [-1.0, 1.0]) { for (const dv of [-0.25, 0.25]) beam(B, P(S, 0, 2.55, vv + dv), P(S, 0.05, 0.55, vv + dv), 0.025, WIRE); box(B, yawChild(S, 0.05, 0, vv, 0), -0.22, 0.22, 0.48, 0.56, -0.3, 0.3, sc, sc); }
-    maskRect(S, -1.2, 1.2, -2.4, 2.4);
+    pgSwing(B, yawChild(S, 0, 0, 0, Math.PI / 2), 2.2, 2.6, [-1.0, 1.0], POST, POST, hex('#1e1f22'));
     // slide (escorregador): red ladder, platform, blue chute
     const Sl = at(33.4, 22.2, -Math.PI / 2, 0), blue = hex('#2f7fd6');
-    for (const [a, b] of [[-0.5, -0.45], [0.5, -0.45], [0.5, 0.45], [-0.5, 0.45]]) box(B, Sl, a - 0.05, a + 0.05, 0, 2.6, b - 0.05, b + 0.05, RED, RED);
-    box(B, Sl, -0.55, 0.55, 1.6, 1.7, -0.5, 0.5, hex('#e2b13c'), hex('#e2b13c'));
-    for (let y = 0.3; y < 1.6; y += 0.32) box(B, Sl, -0.85, -0.55, y, y + 0.05, -0.4, 0.4, RED, RED);
-    beam(B, P(Sl, -0.9, 0, -0.42), P(Sl, -0.55, 1.6, -0.42), 0.07, RED); beam(B, P(Sl, -0.9, 0, 0.42), P(Sl, -0.55, 1.6, 0.42), 0.07, RED);
-    const s0 = P(Sl, 0.55, 1.6, 0), s1 = P(Sl, 3.1, 0.25, 0);
-    for (const dv of [-0.36, -0.12, 0.12, 0.36]) beam(B, P(Sl, 0.55, 1.6, dv), P(Sl, 3.1, 0.25, dv), 0.2, blue);
-    beam(B, P(Sl, 0.55, 1.85, -0.45), P(Sl, 3.1, 0.5, -0.45), 0.06, blue); beam(B, P(Sl, 0.55, 1.85, 0.45), P(Sl, 3.1, 0.5, 0.45), 0.06, blue);
-    box(B, Sl, -0.55, 0.55, 2.55, 2.65, -0.5, 0.5, blue, blue);
-    maskRect(Sl, -0.9, 3.1, -0.5, 0.5);
+    pgSlide(B, yawChild(Sl, -1.0, 0, 0, 0), 1.6, 1.9, [RED, hex('#e2b13c'), blue, hex('#2468b8')]);
     // exercise bars (barras): three heights
     const Bx = at(28.6, 19.0, Math.PI / 2, 0), steel = hex('#9aa0a6');
     [[0, 1.4], [1.3, 1.9], [2.6, 2.4]].forEach(([du, h]) => { box(B, Bx, du - 0.06, du + 0.06, 0, h, -0.9, -0.78, POST, POST); box(B, Bx, du - 0.06, du + 0.06, 0, h, 0.78, 0.9, POST, POST); beam(B, P(Bx, du, h - 0.05, -0.85), P(Bx, du, h - 0.05, 0.85), 0.05, steel); });
@@ -3611,7 +3656,7 @@ for (const lm of (W.landmarks || [])) {
     for (const vv of [-0.3, 0.3]) { for (const uu of [-0.9, 0.9]) box(B, Pb, uu - 0.05, uu + 0.05, 0, 1.15, vv - 0.05, vv + 0.05, POST, POST); beam(B, P(Pb, -1.1, 1.15, vv), P(Pb, 1.1, 1.15, vv), 0.06, steel); }
     // seesaw
     const Gg = at(36, 18.3, 0, 0);
-    box(B, Gg, -0.15, 0.15, 0, 0.5, -0.15, 0.15, POST, POST); beam(B, P(Gg, -1.6, 0.25, 0), P(Gg, 1.6, 0.75, 0), 0.2, hex('#e2b13c'));
+    pgSeesaw(B, Gg, 3.2, 0.17, [POST, hex('#e2b13c'), hex('#c99a2c'), hex('#9aa0a6')]);
     // red benches
     for (const [u, v, a] of [[33, 8.2, 0], [49.3, 15, Math.PI / 2], [10.2, 17, Math.PI / 2], [27.3, 17, Math.PI / 2], [38, 25.2, 0]]) {
       const Bn = at(u, v, a, 0); box(B, Bn, -0.9, 0.9, 0.42, 0.5, -0.22, 0.22, RED, RED); box(B, Bn, -0.8, -0.7, 0, 0.42, -0.15, 0.15, hex('#6b6b6b'), hex('#6b6b6b')); box(B, Bn, 0.7, 0.8, 0, 0.42, -0.15, 0.15, hex('#6b6b6b'), hex('#6b6b6b'));
