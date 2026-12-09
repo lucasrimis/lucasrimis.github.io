@@ -3880,13 +3880,13 @@ function pgSwing(B, F, half, H, seats, legCol, barCol, seatCol) {
     box(B, F, u - 0.09, u + 0.09, H - 0.12, H + 0.1, -0.12, 0.12, legCol, legCol); }   // encaixe no topo
   tube(B, P(F, -half - 0.12, H, 0), P(F, half + 0.12, H, 0), 0.065, barCol);
   for (const s of [-1, 1]) box(B, F, s * (half + 0.12) - 0.01, s * (half + 0.12) + 0.01, H - 0.07, H + 0.07, -0.07, 0.07, hook, hook);   // tampa do tubo
-  for (const u of seats) {
-    for (const dv of [-0.24, 0.24]) { box(B, F, u - 0.03, u + 0.03, H - 0.12, H - 0.04, dv - 0.03, dv + 0.03, hook, hook);   // gancho
-      pgChain(B, P(F, u, H - 0.1, dv), P(F, u, 0.62, dv), chain); }
+  for (const u of seats) {   // as duas correntes ficam lado a lado ao longo da barra; o assento é comprido nessa direção e balança para a frente e para trás
+    for (const du of [-0.24, 0.24]) { box(B, F, u + du - 0.03, u + du + 0.03, H - 0.12, H - 0.04, -0.03, 0.03, hook, hook);   // gancho
+      pgChain(B, P(F, u + du, H - 0.1, 0), P(F, u + du, 0.62, 0), chain); }
     const sy = 0.55;   // assento de borracha preta curvado (mais baixo no meio)
-    box(B, F, u - 0.13, u + 0.13, sy - 0.05, sy, -0.26, 0.26, seatCol, seatCol);
-    for (const s of [-1, 1]) { const Tq = yawChild(F, u, 0, s * 0.2, 0); box(B, Tq, -0.13, 0.13, sy - 0.02, sy + 0.045, -0.06, 0.08, seatCol, seatCol); }
-    for (const dv of [-0.26, 0.26]) box(B, F, u - 0.035, u + 0.035, sy, 0.66, dv - 0.02, dv + 0.02, hook, hook);   // presilhas da corrente
+    box(B, F, u - 0.13, u + 0.13, sy - 0.05, sy, -0.12, 0.12, seatCol, seatCol);
+    for (const s of [-1, 1]) box(B, F, u + s * 0.13 - (s > 0 ? 0 : 0.14), u + s * 0.13 + (s > 0 ? 0.14 : 0), sy - 0.02, sy + 0.035, -0.12, 0.12, seatCol, seatCol);
+    for (const du of [-0.26, 0.26]) box(B, F, u + du - 0.02, u + du + 0.02, sy, 0.66, -0.035, 0.035, hook, hook);   // presilhas da corrente
   }
   maskRect(F, -half - 0.25, half + 0.25, -1.25, 1.25);
 }
@@ -10373,7 +10373,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261209180619";
+  const BUILD = "v20261209181628";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
