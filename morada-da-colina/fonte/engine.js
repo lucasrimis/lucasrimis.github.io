@@ -4206,7 +4206,7 @@ void main(){
   if(s.x>0.0&&s.x<1.0&&s.y>0.0&&s.y<1.0&&s.z<1.0){vec2 o=vec2(0.55,0.3)/2048.0;sh=0.5*(shBil(s.xy+o,s.z)+shBil(s.xy-o,s.z));}}   // sombra filtrada: a borda desliza suave em vez de pular de pixel em pixel
  float dif=max(dot(N,uL),0.0)*sh;
  vec3 amb,col;vec3 V=normalize(uEye-vW);
- if(uGfx>0.5){   // gráfico novo (teste): luz do céu azulada na sombra, rebatida quente do chão, 4 faixas de luz e brilho de contorno no fim da tarde
+ if(uGfx>0.5){   // gráfico novo: luz do céu azulada na sombra, rebatida quente do chão, 4 faixas de luz e brilho de contorno no fim da tarde
   dif=floor(dif*4.0+0.55)/4.0;
   amb=mix(vec3(0.46,0.40,0.34),vec3(0.52,0.62,0.82),N.y*0.5+0.5);
   amb=mix(amb,amb*vec3(0.8,0.93,1.25),(1.0-sh)*max(dot(N,uL)*1.5,0.4));
@@ -4283,7 +4283,7 @@ function bindShadow(m) { gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo); gl.vertexAttribP
 
 // shadow map
 const SMS = 2048;
-const GFX_NOVO = /[?&]grafico=novo/.test(location.search);   // teste do gráfico novo (só com ?grafico=novo no endereço)
+const GFX_NOVO = !/[?&]grafico=antigo/.test(location.search);   // gráfico novo (sombra azulada, sol quente, luz rebatida); ?grafico=antigo mostra o de antes
 const smTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, smTex);
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SMS, SMS, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
