@@ -657,6 +657,9 @@ function socGoalMask(G, dir) {   // não atravessa as laterais nem o fundo
 
 // ---------------- roads (draped on the terrain) ----------------
 const SEGS = [];
+let RDCOV = null;   // cobertura do asfalto (mesma grade da calçada), para remendar buracos nos cruzamentos
+const rdMark = (a, b, c) => { if (!RDCOV) return; const save = SWCOV_T.t; SWCOV_T.t = RDCOV; swMarkTri([a[0], a[2]], [b[0], b[2]], [c[0], c[2]]); SWCOV_T.t = save; };
+const SWCOV_T = { t: null };
 function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
   lat = Math.max(lat || 1, Math.ceil(2 * half / 2.5)); hf = hf || roadY;   // largura dividida em pedaços de ~2,5 m (acompanha a altura nos cruzamentos)
   const cutT = (L, a, ux, uz, nx, nz, o) => { const sx = a[0] + nx * o, sz = a[1] + nz * o, den = ux * L.d[1] - uz * L.d[0]; if (Math.abs(den) < 0.15) return null; return ((L.p[0] - sx) * L.d[1] - (L.p[1] - sz) * L.d[0]) / den; };   // onde a borda lateral cruza a linha de corte
@@ -672,7 +675,7 @@ function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
         const V = (t, o) => { if (k === 0 && t === t0 && c0) { const tc = cutT(c0, a, ux, uz, nx, nz, o); if (tc !== null) t = Math.max(-half, Math.min(l * 0.9, tc)); }
           if (k === n - 1 && t === t1 && c1) { const tc = cutT(c1, a, ux, uz, nx, nz, o); if (tc !== null) t = Math.min(l + half, Math.max(l * 0.1, tc)); }
           const x = a[0] + ux * t + nx * o, z = a[1] + uz * t + nz * o; return [x, hf(x, z) + off, z]; };
-        B.quad(V(t0, o1), V(t1, o1), V(t1, o0), V(t0, o0), UP, col, fl);
+        { const A = V(t0, o1), Bq = V(t1, o1), Cq = V(t1, o0), D = V(t0, o0); B.quad(A, Bq, Cq, D, UP, col, fl); rdMark(A, Bq, Cq); rdMark(A, Cq, D); }
       }
       if (skirt) for (const sgn of [-1, 1]) {
         const o = sgn * half, x0 = a[0] + ux * t0 + nx * o, z0 = a[1] + uz * t0 + nz * o, x1 = a[0] + ux * t1 + nx * o, z1 = a[1] + uz * t1 + nz * o;
@@ -689,7 +692,7 @@ function strip(B, pts, half, off, col, fl, lat, hf, skirt, ends) {
       const p0x = x + Math.cos(a0) * half, p0z = z + Math.sin(a0) * half, p1x = x + Math.cos(a1) * half, p1z = z + Math.sin(a1) * half;
       const q0 = [p0x, hf(p0x, p0z) + off, p0z], q1 = [p1x, hf(p1x, p1z) + off, p1z];
       const RP = (a, r) => { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; return [px, hf(px, pz) + off, pz]; };   // ponta arredondada em anéis (acompanha a altura)
-      B.tri(c, RP(a0, half / rings), RP(a1, half / rings), UP, col, fl);
+      B.tri(c, RP(a0, half / rings), RP(a1, half / rings), UP, col, fl); rdMark(c, RP(a0, half), RP(a1, half));
       for (let q = 1; q < rings; q++) { const r0 = half * q / rings, r1 = half * (q + 1) / rings; B.quad(RP(a0, r0), RP(a0, r1), RP(a1, r1), RP(a1, r0), UP, col, fl); }
       if (skirt) B.quad(q0, q1, [q1[0], q1[1] - skirt, q1[2]], [q0[0], q0[1] - skirt, q0[2]], [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)], C.curb, F_PLAIN);
     }
@@ -702,13 +705,15 @@ function walkW(x, z) { const s = roadSurf(x, z); if (!s || s.foot) return -1; re
 function isWalk(x, z) { return walkW(x, z) > 0; }
 function isCarr(x, z) { const s = roadSurf(x, z); return !!(s && s.e <= 0 && s.ec <= 0); }
 // mapa de cobertura da calçada (grade de 0,5 m): onde já tem piso desenhado. Depois das ruas, o que for calçada e não tiver piso é remendado
-const SWG = 0.5, SWX0 = EX0 - 10, SWZ0 = EZ0 - 10, SWNX = Math.ceil((EX1 - EX0 + 20) / SWG), SWNZ = Math.ceil((EZ1 - EZ0 + 20) / SWG), SWCOV = new Uint8Array(SWNX * SWNZ);
+const SWG = 0.5, SWX0 = EX0 - 10, SWZ0 = EZ0 - 10, SWNX = Math.ceil((EX1 - EX0 + 20) / SWG), SWNZ = Math.ceil((EZ1 - EZ0 + 20) / SWG), SWCOV = new Uint8Array(SWNX * SWNZ), SWNOTCH = new Uint8Array(SWNX * SWNZ);
+RDCOV = new Uint8Array(SWNX * SWNZ);
+const notchAt = (x, z) => { const i = Math.floor((x - SWX0) / SWG), j = Math.floor((z - SWZ0) / SWG); return i >= 0 && j >= 0 && i < SWNX && j < SWNZ && SWNOTCH[i * SWNZ + j] === 1; };
 function swMarkTri(a, b, c) {
   const x0 = Math.floor((Math.min(a[0], b[0], c[0]) - SWX0) / SWG), x1 = Math.floor((Math.max(a[0], b[0], c[0]) - SWX0) / SWG), z0 = Math.floor((Math.min(a[1], b[1], c[1]) - SWZ0) / SWG), z1 = Math.floor((Math.max(a[1], b[1], c[1]) - SWZ0) / SWG);
   const ar = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(ar) < 1e-9) return;
   for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { if (i < 0 || j < 0 || i >= SWNX || j >= SWNZ) continue; const px = SWX0 + (i + 0.5) * SWG, pz = SWZ0 + (j + 0.5) * SWG;
     const w0 = (b[0] - px) * (c[1] - pz) - (b[1] - pz) * (c[0] - px), w1 = (c[0] - px) * (a[1] - pz) - (c[1] - pz) * (a[0] - px), w2 = (a[0] - px) * (b[1] - pz) - (a[1] - pz) * (b[0] - px);
-    if ((w0 >= -1e-6 && w1 >= -1e-6 && w2 >= -1e-6) || (w0 <= 1e-6 && w1 <= 1e-6 && w2 <= 1e-6)) SWCOV[i * SWNZ + j] = 1; } }
+    if ((w0 >= -1e-6 && w1 >= -1e-6 && w2 >= -1e-6) || (w0 <= 1e-6 && w1 <= 1e-6 && w2 <= 1e-6)) (SWCOV_T.t || SWCOV)[i * SWNZ + j] = 1; } }
 function sidewalkBand(B, pts, o0, o1, col, fl, patches) {
   const Y = (x, z) => roadY(x, z) + SW_Y, V3 = p => [p[0], Y(p[0], p[1]), p[1]];
   const face = (pa, pb, ox, oz, toAs) => {   // parede vertical numa borda (meio-fio para o asfalto ou saia para o terreno)
@@ -858,9 +863,18 @@ for (const r of W.roads) {
     const i0 = Math.floor((gx * RG - SWX0) / SWG), j0 = Math.floor((gz * RG - SWZ0) / SWG), n = Math.round(RG / SWG);
     for (let i = i0; i < i0 + n; i++) for (let j = j0; j < j0 + n; j++) { if (i < 0 || j < 0 || i >= SWNX || j >= SWNZ) continue; if (SWCOV[i * SWNZ + j]) { const x = SWX0 + (i + 0.5) * SWG, z = SWZ0 + (j + 0.5) * SWG, g = groundAt(x, z); if (g > roadY(x, z) + SW_Y - 0.004) { const rs = roadSurf(x, z); if (rs && !rs.foot && rs.e < -0.06 && rs.ec > 0.06) { (window.__swPoke = window.__swPoke || []).push([x, z]);   // terreno passando por cima da calçada: piso por cima do terreno ali
         const B = chunkB(x, z), h = SWG / 2, y = g + 0.012; B.quad([x - h, y, z - h], [x + h, y, z - h], [x + h, y, z + h], [x - h, y, z + h], UP, rs.ec < 0.2 ? C.curb : C.walk, rs.ec < 0.2 ? F_PLAIN : F_TEX); } } continue; }
-      const x = SWX0 + (i + 0.5) * SWG, z = SWZ0 + (j + 0.5) * SWG, rs = roadSurf(x, z); if (!rs || rs.foot || !(rs.e < -0.06) || !(rs.ec > 0.06)) continue;
+      const x = SWX0 + (i + 0.5) * SWG, z = SWZ0 + (j + 0.5) * SWG, rs = roadSurf(x, z); if (!rs || rs.foot) continue;
+      if (rs.e <= 0 && rs.ec <= 0.06) { if (!RDCOV[i * SWNZ + j]) { const k = Math.floor(x / 40) * 1000 + Math.floor(z / 40); let L = byChunk.get(k); if (!L) byChunk.set(k, L = { x, z, walk: [], curb: [], notch: [] }); (L.asph = L.asph || []).push([x, z]); (window.__rdHoles = window.__rdHoles || []).push([x, z]); } continue; }   // buraco no asfalto (emenda de cruzamento)
+      if (rs.e >= -0.06 && rs.e < 1.3) {   // "dente" entre duas calçadas (esquina em ângulo fechado): tem calçada dos dois lados, então é calçada também
+        const hit = k => { const a = k * Math.PI / 4; for (let d = 0.45; d < 1.5; d += 0.3) { const r2 = roadSurf(x + Math.cos(a) * d, z + Math.sin(a) * d); if (r2 && !r2.foot && r2.e < -0.06) return true; } return false; };
+        const H = [0, 1, 2, 3, 4, 5, 6, 7].map(hit); if ([0, 1, 2, 3].some(k => H[k] && H[k + 4])) { SWNOTCH[i * SWNZ + j] = 1; SWHOLE.push([x, z]); const k = Math.floor(x / 40) * 1000 + Math.floor(z / 40); let L = byChunk.get(k); if (!L) byChunk.set(k, L = { x, z, walk: [], curb: [], notch: [] }); (L.notch = L.notch || []).push([x, z]); }
+        continue; }
+      if (!(rs.e < -0.06) || !(rs.ec > 0.06)) continue;
+      if (groundAt(x, z) > roadY(x, z) + SW_Y - 0.004) { const k = Math.floor(x / 40) * 1000 + Math.floor(z / 40); let L = byChunk.get(k); if (!L) byChunk.set(k, L = { x, z, walk: [], curb: [], notch: [] }); (L.notch = L.notch || []).push([x, z]); SWHOLE.push([x, z]); continue; }   // terreno mais alto que a calçada ali: piso por cima do terreno
       SWHOLE.push([x, z]); const k = Math.floor(x / 40) * 1000 + Math.floor(z / 40); let L = byChunk.get(k); if (!L) byChunk.set(k, L = { x, z, walk: [], curb: [] }); (rs.ec < 0.2 ? L.curb : L.walk).push([x - SWG / 2, z - SWG / 2]); } }
-  for (const L of byChunk.values()) { const B = chunkB(L.x, L.z); if (L.curb.length) sidewalkBand(B, null, 0, 0, C.curb, F_PLAIN, L.curb); if (L.walk.length) sidewalkBand(B, null, 0, 0, C.walk, F_TEX, L.walk); }
+  for (const L of byChunk.values()) { const B = chunkB(L.x, L.z); for (const [x, z] of (L.asph || [])) { const h = SWG / 2 + 0.02, Y = (px, pz) => roadY(px, pz) + 0.175; B.quad([x - h, Y(x - h, z - h), z - h], [x + h, Y(x + h, z - h), z - h], [x + h, Y(x + h, z + h), z + h], [x - h, Y(x - h, z + h), z + h], UP, C.asphalt2, F_TEX); }
+    for (const [x, z] of (L.notch || [])) { const h = SWG / 2 + 0.02, Y = (px, pz) => Math.max(roadY(px, pz) + SW_Y, groundAt(px, pz) + 0.012); B.quad([x - h, Y(x - h, z - h), z - h], [x + h, Y(x + h, z - h), z - h], [x + h, Y(x + h, z + h), z + h], [x - h, Y(x - h, z + h), z + h], UP, C.walk, F_TEX); }
+    if (L.curb.length) sidewalkBand(B, null, 0, 0, C.curb, F_PLAIN, L.curb); if (L.walk.length) sidewalkBand(B, null, 0, 0, C.walk, F_TEX, L.walk); }
 }
 // faixa de concreto na emenda asfalto × paralelepípedo (como a guia que fica entre os dois pisos)
 for (const j of JOINT_BANDS) {
@@ -1264,12 +1278,19 @@ function houseV2(h) {
   const LOT = condo ? null : houseLot(h, T0, W2, D2, D2 + Math.max(setb, 0.6));
   const loc = p => { const dx = p[0] - T0.o[0], dz = p[1] - T0.o[2]; return [dx * T0.ax[0] + dz * T0.ax[2], dx * T0.az[0] + dz * T0.az[2]]; };
   (window.__lots = window.__lots || []).push({ c: [cx, cz], L: LOT });
-  const walkAt = (x, z) => { const rs = roadSurf(x, z); return !!(rs && rs.e <= 0 && !rs.foot); };
+  const walkAt = (x, z) => { if (notchAt(x, z)) return true; const rs = roadSurf(x, z); return !!(rs && rs.e <= 0 && !rs.foot); };
   const offWalk = (p, nx, nz) => {   // muro nunca em cima da calçada: se o ponto (ou a face do muro) cai na calçada, procura o lugar mais perto fora dela, de preferência para dentro do terreno
     const free = (x, z) => !walkAt(x, z) && !walkAt(x + nx * 0.13, z + nz * 0.13) && !walkAt(x - nx * 0.13, z - nz * 0.13);
     if (free(p[0], p[1])) return p;
     for (let t = 0.05; t < 6; t += 0.05) { for (const sg of [1, -1]) { const x = p[0] - nx * t * sg, z = p[1] - nz * t * sg; if (free(x, z)) return [x, z]; } }
     return p; };
+  // muro de frente para a rua: o ponto vai exatamente para a linha onde a calçada acaba (mais 14 cm para dentro do terreno),
+  // seguindo o formato da calçada (reta, curva, esquina arredondada). null = não tem calçada perto
+  const curbSnap = (p, nx, nz) => { let x = p[0], z = p[1];
+    for (let it = 0; it < 3; it++) { const rs = roadSurf(x, z); if (!rs || rs.foot || rs.e > 3) return null; let dx = x - rs.px, dz = z - rs.pz; const d = Math.hypot(dx, dz); if (d < 0.05) return null; dx /= d; dz /= d;
+      if (nx !== undefined && Math.abs(dx * nx + dz * nz) < 0.5) return null;   // a calçada está de lado (é uma divisa encostando na rua): não puxa
+      const mv = 0.14 - rs.e; if (Math.abs(mv) < 0.01) break; x += dx * mv; z += dz * mv; }
+    return notchAt(x, z) || notchAt(x + (nx || 0) * 0.13, z + (nz || 0) * 0.13) ? offWalk([x, z], nx || 0, nz || 0) : [x, z]; };
   // calçada "colada" no muro: do pé do muro até o meio-fio, para não sobrar fresta de terra/grama entre os dois (esquinas, curvas)
   const padWalk = (qa, qb, nx, nz) => { const L = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]), n = Math.max(1, Math.ceil(L / 0.6));
     const reach = (x, z) => { const rs = roadSurf(x, z); if (!rs || rs.foot || rs.ec > 3.5 || rs.ec < 0) return null; const dd = Math.hypot(rs.px - x, rs.pz - z) || 1, cosn = Math.abs(((rs.px - x) * nx + (rs.pz - z) * nz) / dd); return cosn < 0.5 ? null : rs.ec / cosn - 0.22; };   // distância até o asfalto (uma consulta só)
@@ -1296,7 +1317,9 @@ function houseV2(h) {
   const mh = prof === 2 ? 2.15 : 1.9, gradil = (hf & 2) !== 0;
   const uG = (() => { const p = P(TF, 0, 0, 0), q = P(T0_, garage ? gu : du, 0, D2); return (q[0] - p[0]) * TF.ax[0] + (q[2] - p[2]) * TF.ax[2]; })();
   const dwU = Math.max(fU0 + 2.1, Math.min(fU1 - 2.1, uG)), gap0 = dwU - 1.7, gap1 = dwU + 1.7, mu0 = fU0, mu1 = fU1;
-  const OFF = u => FE >= 0 ? fV0 + (fV1 - fV0) * (u - fU0) / ((fU1 - fU0) || 1) - 0.08 : fMv, mv = OFF(dwU);   // o muro acompanha a calçada pedaço a pedaço
+  const OFF = u => FE >= 0 ? fV0 + (fV1 - fV0) * (u - fU0) / ((fU1 - fU0) || 1) - 0.08 : fMv;
+  // portão na mesma linha onde o muro encosta na calçada (média das duas pontas do vão)
+  const mv = (() => { if (FE < 0) return fMv; let sv = 0, nn = 0; for (const u of [dwU - 1.7, dwU, dwU + 1.7]) { const p = P(TF, u, 0, OFF(u)), c = curbSnap([p[0], p[2]], TF.az[0], TF.az[2]); if (c) { sv += (c[0] - TF.o[0]) * TF.az[0] + (c[1] - TF.o[2]) * TF.az[2]; nn++; } } return nn ? Math.min(sv / nn, OFF(dwU) + 3) : OFF(dwU); })();
   const ms = gradil ? 4 : pick(prof === 0 ? [0, 0, 2, 6] : prof === 1 ? [2, 3, 0, 1, 3] : prof === 2 ? [0, 1, 0, 2] : [5, 5, 0]);
   const MS = {
     0: () => [ch(0.6) ? wallC : pick(HX(['#f2f0ea', '#d9d6cf', '#e8dcc0'])), wallF],
@@ -1347,7 +1370,7 @@ function houseV2(h) {
         ok.push(crossWall(p[0], p[2], q[0], q[2], h) ? -1 : okAt((u0 + u1) / 2) ? 1 : 0); }
       if (outA) { const k = ok.lastIndexOf(-1); for (let i = 0; i <= k; i++) ok[i] = 0; } else { const k = ok.indexOf(-1); if (k >= 0) for (let i = k; i < n; i++) ok[i] = 0; }
       // o muro liga pontos encostados na calçada (segue a curva dela); trechos alinhados viram um pedaço só
-      let last = null, run = null; const Qp = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n, p = P(T0, u, 0, OFF(u)); Qp.push(offWalk([p[0], p[2]], T0.az[0], T0.az[2])); }
+      let last = null, run = null; const Qp = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n, p = P(T0, u, 0, OFF(u)); const cs = curbSnap([p[0], p[2]], T0.az[0], T0.az[2]); Qp.push(cs || offWalk([p[0], p[2]], T0.az[0], T0.az[2])); }
       const flush = () => { if (!run) return; const [qa, qb] = run, sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); run = null; if (sl < 0.2 || walkAt((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)) return;
         const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an); last = muro(0, sl, 0, Ts, an); addWall({ h, a: qa, b: qb }); padWalk(qa, qb, -Math.sin(an), Math.cos(an)); };
       for (let i = 0; i < n; i++) { const qa = Qp[i], qb = Qp[i + 1]; if (ok[i] !== 1) { flush(); continue; }
@@ -1403,9 +1426,15 @@ function houseV2(h) {
       const mx0 = (a[0] + b[0]) / 2 - cx, mz0 = (a[1] + b[1]) / 2 - cz, sgo = (-Math.sin(ang) * mx0 + Math.cos(ang) * mz0) > 0 ? 1 : -1;
       const offE = sm => { let pv = null; for (let t = -4; t < 1.2; t += 0.04) { const p = P(Te, sm, 0, sgo * t); if (!walkAt(p[0], p[2])) pv = t; else if (pv !== null) return sgo * (pv - 0.09); } return null; };   // encosta na calçada (para dentro ou para fora; rua curva)
       // pontos ao longo da borda, cada um encostado na calçada quando ela está perto; o muro liga os pontos (segue a curva da calçada)
-      let sh = 0; for (const f of [0.25, 0.5, 0.75]) { const p = P(Te, len * f, 0, sgo * 0.5); if (walkAt(p[0], p[2])) sh++; } const street = sh >= 2;   // borda de rua (não a divisa que só encosta na calçada na ponta)
-      const Q = []; for (let k = 0; k <= n; k++) { const sk = len * k / n; let o = street ? -sgo * 0.08 : 0; if (street) { const oe = offE(sk); if (oe !== null && oe * sgo < -0.08) o = oe; }   // calçada entrando no terreno (curva): o muro recua só ali
-        const p = P(Te, sk, 0, o); Q.push(offWalk([p[0], p[2]], -Math.sin(ang) * sgo, Math.cos(ang) * sgo)); }   // muro reto na borda do terreno (a borda já é a reta da calçada)
+      const onx = -Math.sin(ang) * sgo, onz = Math.cos(ang) * sgo;   // normal para fora do terreno
+      let sh = 0; for (const f of [0.2, 0.5, 0.8]) { const p = P(Te, len * f, 0, 0); if (curbSnap([p[0], p[2]], onx, onz)) sh++; } const street = sh >= 2;   // borda de rua (a calçada está do lado de fora dela)
+      const Q = []; for (let k = 0; k <= n; k++) { const p = P(Te, len * k / n, 0, 0), q = [p[0], p[2]];
+        if (street) { const cs = curbSnap(q, onx, onz); Q.push(cs || offWalk(q, onx, onz)); continue; }
+        // divisa: se a ponta entra na calçada, termina exatamente onde a calçada começa
+        const rs = roadSurf(q[0], q[1]); if (k > 0 && rs && !rs.foot && rs.e < 0.14) { let lo = len * (k - 1) / n, hi = len * k / n; const pl = P(Te, lo, 0, 0), rl = roadSurf(pl[0], pl[2]);
+          if (!rl || rl.foot || rl.e >= 0.14) { for (let it = 0; it < 10; it++) { const m = (lo + hi) / 2, pm = P(Te, m, 0, 0), rm = roadSurf(pm[0], pm[2]); if (rm && !rm.foot && rm.e < 0.14) hi = m; else lo = m; } const pe = P(Te, lo, 0, 0); Q.push([pe[0], pe[2]]); continue; } }
+        if (k === 0 && rs && !rs.foot && rs.e < 0.14) { let lo = 0, hi = len / n; for (let it = 0; it < 10; it++) { const m = (lo + hi) / 2, pm = P(Te, m, 0, 0), rm = roadSurf(pm[0], pm[2]); if (rm && !rm.foot && rm.e < 0.14) lo = m; else hi = m; } const pe = P(Te, hi, 0, 0); Q.push([pe[0], pe[2]]); continue; }
+        Q.push(offWalk(q, onx, onz)); }
       const seg = (qa, qb) => { const sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); if (sl < 0.05 || walkAt((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)) return; const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an), ga = groundAt(qa[0], qa[1]), gb = groundAt(qb[0], qb[1]), top = Math.max(ga, gb) + 1.95;
         box(B, Ts, -0.1, sl + 0.1, Math.min(ga, gb) - 0.6, top, -0.1, 0.1, dcap, dcol, dfl); slab(B, Ts, -0.12, sl + 0.12, top, top + 0.05, -0.13, 0.13, dcap);
         maskRect(Ts, 0, sl, -0.15, 0.15); addWall({ h, a: qa, b: qb }); mine.push([qa[0], qa[1], qb[0], qb[1], i]); if (street) padWalk(qa, qb, -Math.sin(ang) * sgo, Math.cos(ang) * sgo); };
