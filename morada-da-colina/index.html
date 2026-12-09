@@ -348,7 +348,7 @@
 <div id="albumOv"><div id="albumBox"><div class="ah"><span class="at">📔 ÁLBUM DE MEMÓRIAS</span><button class="tbtn" id="albumClose">✕</button></div><div class="as" id="albumSub"></div><div id="albumTabs"><button class="tbtn on" data-t="fotos" id="albumTF"></button><button class="tbtn" data-t="fitas" id="albumTV"></button></div><div id="albumGrid"></div></div></div>
 <div id="gearPanel" class="panel"><div class="hd"><span>⚙ CONFIGURAÇÕES</span><button class="tbtn" id="gearClose">✕</button></div>
   <div class="gl">ALTERAR GRÁFICO</div>
-  <div class="gopts"><button class="tbtn" data-px="4">PIXELADO</button><button class="tbtn" data-px="3">NORMAL</button><button class="tbtn" data-px="2">NÍTIDO</button><button class="tbtn" data-px="1.5">MÁXIMO</button></div>
+  <div class="gopts"><button class="tbtn" data-px="4">PIXELADO</button><button class="tbtn" data-px="3">NORMAL</button><button class="tbtn" data-px="2">NÍTIDO</button><button class="tbtn" data-px="1.5">MÁXIMO</button><button class="tbtn" data-px="1" style="grid-column:span 2">HD</button></div>
   <div class="gn">Mais nítido deixa o jogo mais pesado em celulares simples.</div>
   <div class="gl">MODO LEVE (CELULAR FRACO)</div>
   <div class="gopts"><button class="tbtn" data-lite="0">DESLIGADO</button><button class="tbtn" data-lite="1">LIGADO</button></div>
@@ -7819,7 +7819,8 @@ function buildNPC(B, n, t) {
 }
 // ---------------- resize ----------------
 function resize() {
-  const px = LITE ? Math.max(pixel, 3) : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
+  // HD (pixel = 1): um pixel do jogo por ponto físico da tela (celular e monitor de alta densidade), até 2,5x
+  const px = LITE ? Math.max(pixel, 3) : pixel === 1 ? 1 / Math.min(devicePixelRatio || 1, 2.5) : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
   cv.width = Math.max(160, Math.floor(innerWidth / px));
   cv.height = Math.max(120, Math.floor(innerHeight / px));
 }
@@ -10389,7 +10390,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261209192710";
+  const BUILD = "v20261209193421";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

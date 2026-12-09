@@ -7275,7 +7275,8 @@ function buildNPC(B, n, t) {
 }
 // ---------------- resize ----------------
 function resize() {
-  const px = LITE ? Math.max(pixel, 3) : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
+  // HD (pixel = 1): um pixel do jogo por ponto físico da tela (celular e monitor de alta densidade), até 2,5x
+  const px = LITE ? Math.max(pixel, 3) : pixel === 1 ? 1 / Math.min(devicePixelRatio || 1, 2.5) : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
   cv.width = Math.max(160, Math.floor(innerWidth / px));
   cv.height = Math.max(120, Math.floor(innerHeight / px));
 }
