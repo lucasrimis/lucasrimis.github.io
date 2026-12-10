@@ -33,6 +33,17 @@ function placaAdd(S, u, b, f, cats, yb) { const W = 4.6, a = S.ang + (f > 0 ? 0 
   W.houses = W.houses.filter(h => !inLot(...loc(h[0], h[1])));
   W.trees = (W.trees || []).filter(t => !inLot(...loc(t[0], t[1]))); }
 const [BX0, BZ0, BX1, BZ1] = W.bounds;
+// ruas que terminam na beira do mapa continuam reto por mais 150 m: dá a ilusão de que a rua segue (sem a calçada fechando a ponta).
+// A parede invisível do limite continua no mesmo lugar.
+{ const near = (p, q) => Math.abs(p[0] - q[0]) < 0.6 && Math.abs(p[1] - q[1]) < 0.6, all = [];
+  for (const r of W.roads) for (const p of r.pts) all.push([p, r]);
+  for (const r of W.roads) { if (r.t === 'footway' || r.pts.length < 2) continue;
+    for (const end of [0, 1]) { const P_ = r.pts, e = end ? P_[P_.length - 1] : P_[0], o = end ? P_[P_.length - 2] : P_[1];
+      if (all.some(([q, rr]) => (rr !== r || (q !== e)) && near(q, e))) continue;   // ponta ligada a outra rua (ou à própria)
+      if (!(e[0] < BX0 + 30 || e[0] > BX1 - 30 || e[1] < BZ0 + 30 || e[1] > BZ1 - 30)) continue;   // só na beira do mapa
+      const dx = e[0] - o[0], dz = e[1] - o[1], l = Math.hypot(dx, dz) || 1, ext = [];
+      for (let k = 1; k <= 6; k++) ext.push([e[0] + dx / l * 25 * k, e[1] + dz / l * 25 * k]);
+      if (end) P_.push(...ext); else P_.unshift(...ext.reverse()); } } }
 const EM = 80; // extra margin of the playable extent
 const EX0 = BX0 - EM, EZ0 = BZ0 - EM, EX1 = BX1 + EM + 70, EZ1 = BZ1 + EM;   // +70 m a leste: o terreno da AEDB vai até a R. Um
 
@@ -1742,8 +1753,9 @@ if (CASAS2) {
 }
 // morro furando o asfalto (cruzamentos onde as ruas se juntam em curva): o terreno desce por baixo da pista
 { let nLow = 0; fgCells((i, j) => { if ((i & 1) || (j & 1)) return; const k0 = i * FG_NZ + j, k1 = k0 + FG_NZ; if (FG_F[k0]) return;
-    if (FG_C[k0] + FG_C[k1] + FG_C[k0 + 1] + FG_C[k1 + 1] > 0.3 * FQ * 4 || Math.max(FG_E[k0], FG_E[k1], FG_E[k0 + 1], FG_E[k1 + 1]) > 0) return;
-    const x = SWX0 + (i + 0.5) * SWG, z = SWZ0 + (j + 0.5) * SWG, ry = roadY(x, z); if (groundAt(x, z) <= ry + 0.1) return;
+    if (Math.max(FG_E[k0], FG_E[k1], FG_E[k0 + 1], FG_E[k1 + 1]) > 0) return;
+    const walk = FG_C[k0] + FG_C[k1] + FG_C[k0 + 1] + FG_C[k1 + 1] > 0.3 * FQ * 4;   // calçada: o morro não pode aparecer em cima do piso dela
+    const x = SWX0 + (i + 0.5) * SWG, z = SWZ0 + (j + 0.5) * SWG, ry = roadY(x, z) + (walk ? SW_Y - 0.12 : 0); if (groundAt(x, z) <= ry + (walk ? 0.08 : 0.1)) return;
     const li = Math.floor((x - EX0) / TS), lj = Math.floor((z - EZ0) / TS);
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const ii = li + a, jj = lj + b; if (ii < 0 || jj < 0 || ii >= LW || jj >= LH) continue; const k = jj * LW + ii; if (LAT[k] > ry - 0.2) { LAT[k] = ry - 0.2; nLow++; } } });
   window.__roadLow = nLow; }
