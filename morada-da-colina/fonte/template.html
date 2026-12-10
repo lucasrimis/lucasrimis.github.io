@@ -521,7 +521,7 @@
   window.mdcLoad = (p, s) => {
     cur = p; houses(p);
     $('ldStage').firstChild.nodeValue = s + '…'; $('ldPct').textContent = p + '%';
-    const nx = NEXT.find(v => v > p) || 100; place(p, 0); requestAnimationFrame(() => place(nx, Math.max(200, tot * (nx - p) / 100)));
+    const nx = NEXT.find(v => v > p) || 100; place(nx, Math.max(300, tot * (nx - p) / 100));   // segue de onde está até a próxima etapa (sem pular nem voltar)
     return new Promise(r => { if (document.hidden) { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); } else requestAnimationFrame(() => setTimeout(r, 0)); });
   };
   window.mdcLoadDone = () => {
@@ -559,6 +559,8 @@ __ENGINE__
   // Na tela inicial recarrega sozinho; jogando, mostra um aviso para não interromper.
   let banner = null, pending = false, latest = "";
   const busy = () => { const l = document.getElementById("lobby"); return !l || l.style.display === "none"; };
+  const loading = () => { const L = document.getElementById("load"); return !!L && L.style.display !== "none" && !L.classList.contains("fim"); };
+  const T0 = performance.now();
   const guarded = v => { try { return !!v && sessionStorage.mdcUpd === v && Date.now() - (+sessionStorage.mdcUpdT || 0) < 3 * 60 * 1000; } catch (e) { return false; } };
   function applyUpdate(v) {
     if (guarded(v)) { showBanner(); return; }
@@ -581,6 +583,8 @@ __ENGINE__
     fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === BUILD) return;
       pending = true; latest = j.v;
+      // tela de abertura: só recarrega se ela acabou de começar (senão as máquinas voltavam para o começo no meio do carregamento); depois espera o jogo abrir
+      if (loading()) { if (performance.now() - T0 < 2500) applyUpdate(j.v); return; }
       if (!busy()) applyUpdate(j.v); else showBanner();
     }).catch(() => {});
   }
@@ -589,9 +593,9 @@ __ENGINE__
     t.style.cssText = "position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:9999;padding:8px 14px;background:rgba(18,21,31,.95);color:#ffd84a;border:2px solid #2f7f4a;font:11px Silkscreen,monospace;letter-spacing:1px;transition:opacity .5s";
     document.body.appendChild(t); setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.remove(), 600); }, 6000); } } catch (e) {}
   if (hosted) {
-    setTimeout(check, 2500); setInterval(check, 10 * 60 * 1000);
+    check(); setInterval(check, 10 * 60 * 1000);   // confere logo ao abrir: versão nova recarrega antes da animação de abertura andar
     document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
-    setInterval(() => { if (pending && !busy() && !guarded(latest)) applyUpdate(latest); }, 3000);
+    setInterval(() => { if (pending && !busy() && !loading() && !guarded(latest)) applyUpdate(latest); }, 3000);
   }
   const standalone = (window.matchMedia && matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches) || navigator.standalone;
   if (standalone || !hosted) return;

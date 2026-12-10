@@ -7,11 +7,12 @@ INIT = ("localStorage.setItem('mdc_tour','1');localStorage.setItem('mdc_lite_ask
 HIDE = ("document.getElementById('help')&&document.getElementById('help').classList.add('hide');"
         "document.querySelectorAll('#hud,#mini,#online,#btnGear,#btnAlbum,#fps,#btnEmo,#dica,#tbar,#btnJump,#emoBar,#labels,#lobby').forEach(e=>e&&(e.style.visibility='hidden'))")
 
-async def abrir(p, w=600, h=420, erros=None):
+async def abrir(p, w=600, h=420, erros=None, init=None):
     b = await p.chromium.launch(executable_path=CHROME, args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
     pg = await b.new_page(viewport={'width': w, 'height': h})
     if erros is not None: pg.on('pageerror', lambda e: erros.append(str(e)))
     await pg.add_init_script(INIT)
+    if init: await pg.add_init_script(init)
     for _ in range(3):
         try:
             await pg.goto(URL); await pg.wait_for_function('!!window.__game', timeout=120000, polling=200)
