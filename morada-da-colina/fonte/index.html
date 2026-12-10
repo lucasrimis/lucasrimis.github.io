@@ -6255,8 +6255,8 @@ const VX = 1.95 / 31;                                   // tamanho do cubinho an
 const VXCACHE = new Map();
 // estilingue na mão (guerra de mamona): forquilha de goiabeira com elástico vermelho, no lugar da arma
 const slingVx = () => vxPart('slingshot', b => { const WD = hex('#8a5a2b'), WD2 = hex('#6b4320'), RB = hex('#b0302a');
-  b(-1, 0, -7, -6, -2, 3, WD2); b(-3, 2, -7, -6, -4, -3, WD); b(-3, -3, -7, -6, -7, -5, WD); b(2, 2, -7, -6, -7, -5, WD);
-  b(-3, -2, -5, -4, -7, -7, RB); b(1, 2, -5, -4, -7, -7, RB); b(-1, 0, -4, -3, -7, -7, hex('#3a2a1c')); });
+  b(-1, 0, -7, -6, -2, 1, WD2); b(-2, 1, -7, -6, 2, 2, WD); b(-2, -2, -7, -6, 3, 5, WD); b(1, 1, -7, -6, 3, 5, WD);   // cabo na mão, forquilha para cima
+  b(-2, -2, -5, -4, 5, 5, RB); b(1, 1, -5, -4, 5, 5, RB); b(-1, 0, -3, -3, 5, 5, hex('#3a2a1c')); });                 // elástico puxado para trás
 function vxPart(key, fill) {   // constrói a parte e junta cubinhos iguais em blocos maiores (poucas caixas por parte)
   let r = VXCACHE.get(key); if (r) return r;
   const V = new Map(), put = (x, y, z, c) => V.set(x + ',' + y + ',' + z, c);
@@ -9242,7 +9242,7 @@ window.__net = (function () {
   const M = { local: null, seq: 0, shots: [], hits: [], picks: [], proj: [], bots: [], seenS: {}, seenH: {}, hp: 5, ammo: 15, dead: false, killer: '', place: 0,
     lastShot: 0, zoneT: 0, items: null, itemsSeed: null, cache: null, round: -1, feed: {}, deadSeen: {}, labels: new Map(), hurtT: 0 };
   window.__mam = M;
-  const MAXHP = 5, MAXAMMO = 40, R0 = 200, SPD = 30, GRAV = 9.8, MAMONA_CD = 650;
+  const MAXHP = 5, MAXAMMO = 40, R0 = 200, SPD = 34, GRAV = 0, MAMONA_CD = 650;   // tiro reto (sem cair), alcance ~55 m
   const ZST = [[45, 30, 140], [30, 30, 90], [30, 25, 55], [25, 20, 28], [20, 20, 10], [20, 30, 0]];   // [espera, fecha, raio final] de cada etapa (s, s, m)
   const ZDMG = [6, 5, 4, 3, 2, 1.5];   // a cada quantos segundos fora da zona perde 1 de vida, por etapa
   const BOTN = ['Juninho', 'Dudu', 'Biel', 'Tiaguinho', 'Pedrinho', 'Caio', 'Rafa', 'Lipe', 'Guto', 'Vini'];
@@ -9317,7 +9317,7 @@ window.__net = (function () {
     if (M.ammo <= 0) { if (now - (M.noAmmoT || 0) > 1500) { M.noAmmoT = now; toast('Sem mamona! Pegue num pé de mamona 🌱', 1800); } return; }
     M.lastShot = now; M.ammo--;
     let dx = H.tgt[0] - H.eye[0], dy = H.tgt[1] - H.eye[1], dz = H.tgt[2] - H.eye[2]; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
-    let t = 1; while (t < 45) { const x = H.eye[0] + dx * t, y = H.eye[1] + dy * t, z = H.eye[2] + dz * t; if (y < groundAt(x, z) || (blocked(x, z) && y < groundAt(x, z) + 2.4)) break; t += 0.5; }
+    let t = 1; while (t < 45) { const x = H.eye[0] + dx * t, y = H.eye[1] + dy * t, z = H.eye[2] + dz * t; if (y < groundAt(x, z) || (blocked(x, z) && y < groundAt(x, z) + 2.4)) break; t += 0.5; } if (t >= 45) t = 60;
     const tp = [H.eye[0] + dx * t, H.eye[1] + dy * t, H.eye[2] + dz * t], o = muzzleM(), v = launch(o, tp);
     M.fire(o, v, myId(), true);
   };
@@ -9340,7 +9340,7 @@ window.__net = (function () {
     for (let k = 0; k < 3; k++) {
       const h = dt / 3; p.vy -= GRAV * h; p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h; p.t += h;
       const g = groundAt(p.x, p.z);
-      if (p.y < g + 0.03 || (blocked(p.x, p.z) && p.y < g + 2.4) || p.t > 3.5) { p.dead = true; p.splat = performance.now(); return; }
+      if (p.y < g + 0.03 || (blocked(p.x, p.z) && p.y < g + 2.4) || p.t > 1.6) { p.dead = true; p.splat = performance.now(); return; }
       if (!p.mine) continue;
       for (const T of targets()) {
         if (T.id === p.who) continue;
@@ -9457,7 +9457,7 @@ window.__net = (function () {
     if (m.round !== M.round) { if (M.local || (m.parts && m.parts[N.uid])) M.start(m); else { M.round = m.round; M.genItems(m); M.dead = true; M.bots = []; for (let i = 0; i < (m.nb | 0); i++) M.bots.push(botNew(m, i, m.cx, m.cz)); } }
     M.wasOn = true; if (performance.now() - (M.uiT || 0) > 200) { M.uiT = performance.now(); M.hudUI(); }
     const el = M.el(), Z = M.zone(m, Math.max(0, el)), now = performance.now();
-    if (M.active()) { player.gun = H.eye ? Math.max(-1.2, Math.min(1.0, Math.atan2(H.tgt[1] - H.eye[1], Math.hypot(H.tgt[0] - H.eye[0], H.tgt[2] - H.eye[2])))) : 0; player.sl = true; } else player.sl = false;
+    if (M.active()) { player.gun = H.eye ? Math.max(-0.35, Math.min(1.0, Math.atan2(H.tgt[1] - H.eye[1], Math.hypot(H.tgt[0] - H.eye[0], H.tgt[2] - H.eye[2])))) : 0; player.sl = true; } else player.sl = false;
     // itens
     if (M.items) { const got = M.pickedAll(); M.items.forEach((it, i) => { it.got = got.has(i); });
       if (M.active()) M.items.forEach((it, i) => { if (it.got || Math.hypot(it.x - player.x, it.z - player.z) > 1.5) return;
@@ -11538,7 +11538,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210212026";
+  const BUILD = "v20261210233835";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
