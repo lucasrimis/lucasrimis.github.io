@@ -5436,9 +5436,10 @@ void main(){
   if(hu.x>0.0&&hu.x<1.0&&hu.y>0.0&&hu.y<1.0){vec4 hc=texture2D(uHM,hu);float gh=(hc.r*65280.0+hc.g*255.0)/400.0-20.0;float a=vW.y-gh;
    if(abs(N.y)<0.6)col*=mix(0.56,1.0,smoothstep(0.0,1.3,a));
    else if(N.y>0.6&&a<0.25)col*=mix(1.0,0.9,hc.b);}   // chão junto de parede (b = perto de muro/casa)
+  {float so=1.0-max(dot(N,uL),0.0)*sh;col=mix(col,col*vec3(1.06,1.02,0.86),so*0.7);float l2=dot(col,vec3(0.299,0.587,0.114));if(col.b>l2)col=mix(col,mix(vec3(l2)*vec3(1.03,1.0,0.94),col,0.5),so*0.8);}   // sombra menos azul (só tira o excesso de azul)
   float lm=dot(col,vec3(0.299,0.587,0.114));
   col=mix(col,col*vec3(1.06,1.0,0.9),smoothstep(0.45,0.95,lm)*0.7);
-  col=mix(col,col*vec3(0.86,0.95,1.12),(1.0-smoothstep(0.08,0.42,lm))*0.8);
+  col=mix(col,col*vec3(0.97,0.97,1.02),(1.0-smoothstep(0.08,0.42,lm))*0.5);
   col=max(mix(vec3(lm),col,1.08),0.0);}
  float dist=length(vW-uEye);
  float fog=smoothstep(uFogR.x,uFogR.y,dist);
@@ -5499,7 +5500,7 @@ const POST = (() => { if (!ESTILO_REF) return null; const DT = gl.getExtension('
    float lz(float d){float z=d*2.0-1.0;return 2.0*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
    void main(){vec3 c=texture2D(uC,vU).rgb;float d0=texture2D(uD,vU).r;if(d0>0.99999){gl_FragColor=vec4(c,1.0);return;}
     float z0=lz(d0),zl=lz(texture2D(uD,vU-vec2(uPx.x,0.0)).r),zr=lz(texture2D(uD,vU+vec2(uPx.x,0.0)).r),zd=lz(texture2D(uD,vU-vec2(0.0,uPx.y)).r),zu=lz(texture2D(uD,vU+vec2(0.0,uPx.y)).r);
-    float e=max(abs(zl+zr-2.0*z0),abs(zu+zd-2.0*z0))/z0;float k=smoothstep(0.012,0.04,e)*(1.0-smoothstep(120.0,320.0,z0));
+    float e=max(abs(zl+zr-2.0*z0),abs(zu+zd-2.0*z0))/z0;float q=z0*z0*0.00004;float k=smoothstep(0.016+q,0.05+q*2.0,e)*(1.0-smoothstep(45.0,110.0,z0));
     gl_FragColor=vec4(mix(c,c*0.42,k*0.85),1.0);}`;
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
@@ -11142,7 +11143,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210154041";
+  const BUILD = "v20261210155426";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
