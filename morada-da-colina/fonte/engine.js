@@ -327,6 +327,11 @@ const LAKE_LEVEL = LAKE ? Math.min(...LAKE.pts.map(p => demRaw(p[0], p[1]))) - 0
 const PITCH = W.areas.find(a => a.t === 'pitch'), PITCH_GOALS = [];
 const PITCH_H = PITCH ? PITCH.pts.reduce((s, p) => s + demRaw(p[0], p[1]), 0) / PITCH.pts.length : 0;
 const CREEK = W.creek || null, CREEK2 = W.creek2 || null;
+// terreno de árvores ao lado da casa 116 (satélite + Lucas): não tem casa; o riozinho atravessa a R. Albert Sabin por manilha e segue pelo mato até os fundos, rumo ao lago
+const MATO116 = [[[-130.7, -149.7], [-124.1, -133.5], [-144.1, -124], [-151.7, -140]], [[-124.1, -133.5], [-117.2, -119.6], [-135.5, -110.9], [-142.2, -125]],
+  [[-135.5, -110.9], [-134.5, -103.2], [-141, -87.7], [-151, -98.9]], [[-142.2, -125], [-135.5, -110.9], [-151, -98.9], [-157.2, -115]]];
+const MATO116_OUT = [[-130.3, -126], [-135.3, -133.4]];   // as duas casas que o mapa punha aqui
+const CREEK3 = [[-130.1, -142.4], [-130.9, -140.2], [-131.4, -138.2], [-133.6, -134.5], [-134.9, -130.1], [-137.3, -126.4], [-138.6, -121.8], [-141.2, -117.9], [-142.3, -113.4], [-144.6, -109.5], [-145.3, -105], [-146.6, -100.6]];
 const creekD = (x, z, C) => { let d = 1e9; for (let k = 0; k < C.length - 1; k++) d = Math.min(d, segDistT(x, z, C[k][0], C[k][1], C[k + 1][0], C[k + 1][1])[0]); return d; };
 
 const TS = 5; // terrain lattice spacing (m)
@@ -373,7 +378,7 @@ const HOUSE_FP = [];
     kept.push({ h, p: poly(h, 1.0), q: poly(h, 1.0, 0.1) });
   }
   { const hp = new Float32Array(W.houses.length * 5); W.houses.forEach((h, i) => { hp[i * 5] = h[0]; hp[i * 5 + 1] = h[1]; hp[i * 5 + 2] = h[2]; hp[i * 5 + 3] = h[3]; hp[i * 5 + 4] = h.skip ? 1 : 0; }); window.MDC_HP = hp; }
-  W.houses = W.houses.filter(h => !h.skip);
+  W.houses = W.houses.filter(h => !h.skip && !MATO116_OUT.some(o => Math.hypot(h[0] - o[0], h[1] - o[1]) < 3));
   for (const h of W.houses) HOUSE_FP.push({ h, p: poly(h, 1, 0.25), pr: poly(h, 1, 1.0), r0: poly(h, 1, 0) });
 }
 // ponto dentro de outra casa (com folga): para muros e grades não atravessarem a casa do vizinho
@@ -392,6 +397,17 @@ for (const lm of (W.landmarks || [])) if (lm.type === 'casa127') {   // casa 116
   const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * u + vx * v, lm.z + uz * u + vz * v];
   LM_LOTS.push([WP(-6.1, 0), WP(24.1, 0), WP(24.1, 29.1), WP(-6.1, 29.1)]);
 }
+for (const Q of MATO116) LM_LOTS.push(Q.map(p => p.slice()));   // os vizinhos não avançam o terreno deles para dentro do mato
+{ const inM = (x, z) => MATO116.some(Q => { let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = Q[i], [x2, z2] = Q[(i + 1) % 4], c = (x2 - x1) * (z - z1) - (z2 - z1) * (x - x1); if (c > 0) pos++; if (c < 0) neg++; } return pos === 4 || neg === 4; });
+  W.trees = (W.trees || []).filter(t => !inM(t[0], t[1]));
+  const r = rngFor(-137, -120, 116); let n = 0;
+  for (let it = 0; it < 900 && n < 38; it++) { const x = -158 + r() * 42, z = -150 + r() * 63; if (!inM(x, z) || creekD(x, z, CREEK3) < 2.2) continue;
+    // não encosta em outra árvore nem no muro de quem está do lado
+    if (W.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 3.1)) continue;
+    let edge = 1e9; for (const Q of MATO116) for (let i = 0; i < 4; i++) { const a = Q[i], b = Q[(i + 1) % 4]; if (MATO116.some(Q2 => Q2 !== Q && Q2.some(p => Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.2) && Q2.some(p => Math.hypot(p[0] - b[0], p[1] - b[1]) < 0.2))) continue; edge = Math.min(edge, segDistT(x, z, a[0], a[1], b[0], b[1])[0]); }
+    if (edge < 1.6) continue;
+    W.trees.push([+x.toFixed(1), +z.toFixed(1), r() < 0.12 ? 3 : r() < 0.55 ? 1 : 2, +(0.95 + r() * 0.45).toFixed(2)]); n++; }
+  (W.culverts = W.culverts || []).push({ x: -129.8, z: -143.5, a: -1.35 }, { x: -146.9, z: -99.2, a: 1.98 }); }
 function inLmLot(x, z, m) { for (const Q of LM_LOTS) { let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = Q[i], [x2, z2] = Q[(i + 1) % 4], l = Math.hypot(x2 - x1, z2 - z1) || 1, c = ((x2 - x1) * (z - z1) - (z2 - z1) * (x - x1)) / l; if (c > -(m || 0)) pos++; if (c < (m || 0)) neg++; } if (pos === 4 || neg === 4) return true; } return false; }
 // muros já construídos (divisas e frentes), para que vizinhos compartilhem a mesma parede em vez de fazer duas
 const DIVISA = [], DGRID = new Map(), DG = 8;
@@ -496,6 +512,7 @@ for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
     if (d < 6) h -= 1.5 * sstep(6, 1.5, d);
   }
   if (CREEK2) { const d = creekD(x, z, CREEK2); if (d < 4.5) h -= 1.1 * sstep(4.5, 1.2, d); }   // valinha da continuação do riacho
+  { const d = creekD(x, z, CREEK3); if (d < 4.5) h -= 1.0 * sstep(4.5, 1.2, d); }
   if (rs && rs.e < (rs.foot ? TS + 0.8 : 0.8)) h = Math.min(h, rs.h - (rs.foot ? 0.12 : 0.22));
   if (PARK_FILL && PARK_FILL.inside(x, z, -0.5)) h = PARK_FILL.Y;
   LAT[j * LW + i] = h;
@@ -558,6 +575,7 @@ async function buildTerrainMesh() {
       if (LAKE && (inPoly(x, z, LAKE.pts) || polyEdgeDist(x, z, LAKE.pts) < 3)) return [SAND, F_TEX];
       if (CREEK) { let d = 1e9; for (let k = 0; k < CREEK.length - 1; k++) d = Math.min(d, segDistT(x, z, CREEK[k][0], CREEK[k][1], CREEK[k + 1][0], CREEK[k + 1][1])[0]); if (d < 3.2) return [MUD, F_TEX]; }
       if (CREEK2 && creekD(x, z, CREEK2) < 1.3) return [MUD, F_TEX];
+      if (creekD(x, z, CREEK3) < 1.3) return [MUD, F_TEX];
       if (PITCH && inPoly(x, z, PITCH.pts)) return [C.pitch, F_TEX];
       for (const a of strips) if (inPoly(x, z, a.pts)) return [hex('#4f8f3e'), F_TEX];
       for (const a of wood) if (inPoly(x, z, a.pts)) return [jit(C.wood, () => h2(x, z), 0.05), F_TEX];
@@ -1048,6 +1066,13 @@ if (CREEK2) {
     }
   }
 }
+{ const cp = CREEK3;   // riozinho no terreno de árvores ao lado da casa 116
+  const [cx, cz] = centroid(cp), B = chunkB(cx, cz), r = rngFor(cx, cz, 13);
+  strip(B, cp, 0.85, 0.45, hex('#3a7fb0'), F_WATER, 2, groundAt);
+  for (let k = 0; k < cp.length - 1; k++) { const a = cp[k], b = cp[k + 1];
+    for (let j = 0; j < 2; j++) { if (r() < 0.4) continue; const t = r(), side = r() < 0.5 ? -1 : 1, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, o = 1.2 + r() * 0.8;
+      const x = a[0] + dx * t - dz / l * side * o, z = a[1] + dz * t + dx / l * side * o, sz = 0.2 + r() * 0.3, g = jit(hex('#8a8a82'), r, 0.12);
+      box(B, frame(x, groundAt(x, z) - 0.1, z, r() * 3), -sz, sz, 0, sz * 0.9, -sz * 0.8, sz * 0.8, g, g); } } }
 // tubos de cimento (manilhas) com cabeceira de concreto
 for (const c of (W.culverts || [])) {
   const B = chunkB(c.x, c.z), g = groundAt(c.x, c.z), yc = g + 0.55, T = frame(c.x, 0, c.z, c.a);
