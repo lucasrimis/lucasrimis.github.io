@@ -1810,16 +1810,36 @@ if (CASAS2) {
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const ii = li + a, jj = lj + b; if (ii < 0 || jj < 0 || ii >= LW || jj >= LH) continue; const k = jj * LW + ii; if (LAT[k] > ry - 0.2) { LAT[k] = ry - 0.2; nLow++; } } });
   window.__roadLow = nLow; }
 await buildTerrainMesh();
+function insetPoly(Q, d, ccw) {   // polígono recuado d metros para dentro (canto em esquadro, sem passar de 3d)
+  const n = Q.length, out = [], sg = ccw ? 1 : -1;
+  for (let i = 0; i < n; i++) { const p = Q[(i + n - 1) % n], c = Q[i], q = Q[(i + 1) % n];
+    const l1 = Math.hypot(c[0] - p[0], c[1] - p[1]) || 1, l2 = Math.hypot(q[0] - c[0], q[1] - c[1]) || 1;
+    const n1 = [-(c[1] - p[1]) / l1 * sg, (c[0] - p[0]) / l1 * sg], n2 = [-(q[1] - c[1]) / l2 * sg, (q[0] - c[0]) / l2 * sg];
+    let mx = n1[0] + n2[0], mz = n1[1] + n2[1]; const ml = Math.hypot(mx, mz); if (ml < 1e-4) { mx = n2[0]; mz = n2[1]; } else { mx /= ml; mz /= ml; }
+    const k = Math.min(3, 1 / Math.max(0.2, mx * n2[0] + mz * n2[1])); out.push([c[0] + mx * d * k, c[1] + mz * d * k]); }
+  return out;
+}
+function clipBox(P, x0, z0, x1, z1) {   // recorta um polígono qualquer por um retângulo (Sutherland–Hodgman)
+  let R = P; for (const [ax, v, keep] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) { const I = R; R = []; if (!I.length) break;
+    for (let i = 0; i < I.length; i++) { const a = I[i], b = I[(i + 1) % I.length], ia = (a[ax] - v) * keep >= 0, ib = (b[ax] - v) * keep >= 0;
+      if (ia) R.push(a); if (ia !== ib) { const t = (v - a[ax]) / (b[ax] - a[ax]); R.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } }
+  return R;
+}
 if (CASAS2) {   // chão de cada lote e as paredes de arrimo nas bordas onde o vizinho/morro/calçada está mais alto ou mais baixo
   const GR = [hex('#6fa64a'), hex('#63a044'), hex('#79ad50')], ARR = hex('#b3aea3'), ARR2 = hex('#a6a196');
   const outLv = (x, z) => fieldE(x, z) <= 0 ? roadY(x, z) + SW_Y : groundAt(x, z);
   for (const pl of PLOTS) { const Q = pl.poly, S = pl.S, c = GR[Math.floor(srand(Math.floor(pl.mnx), Math.floor(pl.mnz)) * 3) % 3];
     let ar = 0; for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; ar += a[0] * b[1] - b[0] * a[1]; } const ccw = ar > 0;
     const B = chunkB((pl.mnx + pl.mxx) / 2, (pl.mnz + pl.mxz) / 2);
-    if (pl.blk) for (const [i0, i1, i2] of triangulate(Q)) B.tri([Q[i0][0], S, Q[i0][1]], [Q[i1][0], S, Q[i1][1]], [Q[i2][0], S, Q[i2][1]], UP, c, F_TEX);
+    // chão um pouco para dentro da divisa: o muro fica numa grade de 25 cm e o chão não pode sair pela frente dele (risco de grama no muro)
+    const QI = insetPoly(Q, 0.25, ccw);
+    if (pl.blk) for (const [i0, i1, i2] of triangulate(QI)) B.tri([QI[i0][0], S, QI[i0][1]], [QI[i1][0], S, QI[i1][1]], [QI[i2][0], S, QI[i2][1]], UP, c, F_TEX);
     else { const g = 0.5; for (let x = Math.floor(pl.mnx / g) * g; x < pl.mxx; x += g) for (let z = Math.floor(pl.mnz / g) * g; z < pl.mxz; z += g) {   // terreno antigo: chão só fora da rua/calçada
       const cx_ = x + g / 2, cz_ = z + g / 2; let ins = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > cz_) !== (Q[j][1] > cz_) && cx_ < (Q[j][0] - Q[i][0]) * (cz_ - Q[i][1]) / (Q[j][1] - Q[i][1]) + Q[i][0]) ins = !ins;
-      if (!ins || fieldE(cx_, cz_) < 0.15) continue; B.quad([x, S, z], [x + g, S, z], [x + g, S, z + g], [x, S, z + g], UP, c, F_TEX); } }
+      if (!ins || fieldE(cx_, cz_) < 0.15) continue;
+      const sq = [[x, z], [x + g, z], [x + g, z + g], [x, z + g]];
+      if (sq.every(([px, pz]) => inPoly(px, pz, QI))) { B.quad([x, S, z], [x + g, S, z], [x + g, S, z + g], [x, S, z + g], UP, c, F_TEX); continue; }
+      const P_ = clipBox(QI, x, z, x + g, z + g); if (P_.length >= 3) for (const [i0, i1, i2] of triangulate(P_)) B.tri([P_[i0][0], S, P_[i0][1]], [P_[i1][0], S, P_[i1][1]], [P_[i2][0], S, P_[i2][1]], UP, c, F_TEX); } }
     for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
       let nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; if (!ccw) { nx = -nx; nz = -nz; }   // normal para fora do lote
       { const mx = (a[0] + b[0]) / 2 + nx * 0.05, mz = (a[1] + b[1]) / 2 + nz * 0.05; if (plotAt(mx, mz) === pl) { nx = -nx; nz = -nz; } }
