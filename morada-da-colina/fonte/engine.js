@@ -4967,12 +4967,13 @@ for (const c of chunksD.values()) {   // detalhes das casas: só perto (DET_R) e
 }
 // estilo refinado: mapa de alturas do chão (a cada 1 m) para escurecer o pé das paredes; azul = perto de muro/parede
 let HM_TEX = null, HM_O = [0, 0, 0, 0];
-if (ESTILO_REF) { const st = 2, x0 = EX0, z0 = EZ0, w = Math.ceil((EX1 - EX0) / st), hgt = Math.ceil((EZ1 - EZ0) / st), px = new Uint8Array(w * hgt * 4);
+const REF_ON = () => ESTILO_REF && pixel === 1 && !LITE;   // estilo refinado só no gráfico HD (nos outros, com pixel grande, os contornos ficam grossos e estranhos)
+function buildHM() { const st = 2, x0 = EX0, z0 = EZ0, w = Math.ceil((EX1 - EX0) / st), hgt = Math.ceil((EZ1 - EZ0) / st), px = new Uint8Array(w * hgt * 4);
   const wallG = new Uint8Array(w * hgt); for (const d of DIVISA) { const L = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]); for (let t = 0; t <= L; t += 0.5) { const x = d.a[0] + (d.b[0] - d.a[0]) * t / (L || 1), z = d.a[1] + (d.b[1] - d.a[1]) * t / (L || 1), i = Math.floor((x - x0) / st), j = Math.floor((z - z0) / st); if (i >= 0 && j >= 0 && i < w && j < hgt) wallG[j * w + i] = 1; } }
   for (const h of W.houses) { const c = Math.cos(h[4]), s_ = Math.sin(h[4]); for (let u = -h[2] / 2; u <= h[2] / 2; u += 0.5) for (const v of [-h[3] / 2, h[3] / 2]) for (const [uu, vv] of [[u, v], [v * h[2] / h[3], u * h[3] / h[2]]]) { const x = h[0] + c * uu - s_ * vv, z = h[1] + s_ * uu + c * vv, i = Math.floor((x - x0) / st), j = Math.floor((z - z0) / st); if (i >= 0 && j >= 0 && i < w && j < hgt) wallG[j * w + i] = 1; } }
   for (let j = 0; j < hgt; j++) for (let i = 0; i < w; i++) { const gh = groundAt(x0 + (i + 0.5) * st, z0 + (j + 0.5) * st), v = Math.max(0, Math.min(65535, Math.round((gh + 20) * 400))), o = (j * w + i) * 4;
     px[o] = v >> 8; px[o + 1] = v & 255; let near = 0; for (let dj = -1; dj <= 1 && !near; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < w && b < hgt && wallG[b * w + a]) { near = 1; break; } } px[o + 2] = near ? 255 : 0; px[o + 3] = 255; }
-  HM_TEX = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, hgt, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.activeTexture(gl.TEXTURE2); HM_TEX = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, hgt, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   HM_O = [x0, z0, 1 / (w * st), 1 / (hgt * st)]; }
 // estilo refinado: contorno escuro nas bordas dos objetos (passa a imagem pronta por um filtro que olha a profundidade de cada pixel)
@@ -10545,7 +10546,7 @@ function frame_() {
   }
 
   // main pass
-  const PORT = window.__portrait, POSTON = POST && !PORT; if (POSTON) { POST.ensure(); gl.bindFramebuffer(gl.FRAMEBUFFER, POST.fb); }
+  const PORT = window.__portrait, REF = REF_ON(); if (REF && !HM_TEX) buildHM(); const POSTON = REF && POST && !PORT; if (POSTON) { POST.ensure(); gl.bindFramebuffer(gl.FRAMEBUFFER, POST.fb); }
   gl.viewport(0, 0, cv.width, cv.height);   // só para gerar as prévias dos personagens (fundo magenta, sem cenário)
   if (PORT) gl.clearColor(1, 0, 1, 1); else gl.clearColor(SKY.fog[0], SKY.fog[1], SKY.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
@@ -10555,7 +10556,7 @@ function frame_() {
   gl.uniform1f(U.uGfx, GFX_NOVO ? 1 : 0); gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, grassR()); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
   gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night); gl.uniform1f(U.uWin, winFrac(SKY.h != null ? SKY.h : 12));
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
-  gl.uniform1f(U.uRef, HM_TEX ? 1 : 0); if (HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
+  gl.uniform1f(U.uRef, REF && HM_TEX ? 1 : 0); if (REF && HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
   gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC);
   const SER = inSerrinha(player.x, player.z);   // na Serrinha não se desenha o chão grande nem as montanhas do bairro

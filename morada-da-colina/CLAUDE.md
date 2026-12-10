@@ -32,7 +32,7 @@ Se mudar a altura do terreno perto de ruas, troque o sufixo `rhgN` em `build.py`
 
 ## Mapa do engine.js (procure pelos nomes)
 - Terreno: `demRaw` (relevo + planos da AEDB/praça/parque), laço do `LAT` (malha de 2,5 m, `TS`; faixa de lote na altura da calçada; `BBX` evita testes caros longe do lago/riachos), `groundAt`, `buildTerrainMesh` (feita depois dos terrenos nivelados; cor por vértice misturando grama, terra de barranco, grama gasta na beira da rua e lama; duas versões por pedaço de 100 m em `TERRAIN_CH`: fina perto, a cada 2 nós longe, troca em `LOD_R`), `CT_H` (quadra da AEDB plana).
-- Visual: estilo refinado é o padrão (`ESTILO_REF`; `?estilo=classico` volta ao antigo): contornos no pós-processo `POST` (somem entre 45 e 110 m), canto escuro no pé das paredes via `HM_TEX`, sombra sem tom azul. Lua: `moonPhase` (fase real; `window.__moonPh` força), `MOON_ALB`, `drawMoon`.
+- Visual: estilo refinado só no gráfico HD (`REF_ON()` = `ESTILO_REF` && pixel 1 && !LITE; `?estilo=classico` desliga; `buildHM` roda na 1ª vez que entra no HD): contornos no pós-processo `POST` (somem entre 45 e 110 m), canto escuro no pé das paredes via `HM_TEX`, sombra sem tom azul. Lua: `moonPhase` (fase real; `window.__moonPh` força), `MOON_ALB`, `drawMoon`.
 - Ruas: `roadSurf`, `roadGrid`, `roadY`/`roadH` (alturas, cache RHG).
 - Calçada única: `// ---- calçada única e quadras` — mapa de distância `FG_E`/`FG_C` (grade 0,5 m, mínimo suave entre ruas), `fieldE`, `fieldEC`, `fieldSnap` (leva ponto para 14 cm da calçada), `fgCells`, `BLOCKS`/`blockAt` (quadras).
 - Lotes: `houseLot` (recorta a quadra; `deSpike`), `lotPrep`, `LM_LOTS` (áreas feitas à mão; `.mato = true` = vizinho faz muro), `PLOTS`/`plotAt` (platôs).
