@@ -681,7 +681,7 @@ function flatPolyD(B, pts, off, col, fl) {
 function platAt(x, z) {
   let best = -Infinity;
   for (const p of PLATS) { const dx = x - p.ox, dz = z - p.oz; if (dx * dx + dz * dz > p.r2) continue;
-    const ex = x - p.bx, ez = z - p.bz, u = ex * p.ax[0] + ez * p.ax[2], v = ex * p.az[0] + ez * p.az[2]; if (u >= p.u0 && u < p.u1 && v >= p.v0 && v < p.v1 && !(p.cut && u < p.cut(v))) { const y = p.dy !== undefined ? groundAt(x, z) + p.dy : p.y; if (y > best) best = y; } }
+    const ex = x - p.bx, ez = z - p.bz, u = ex * p.ax[0] + ez * p.ax[2], v = ex * p.az[0] + ez * p.az[2]; if (u >= p.u0 && u < p.u1 && v >= p.v0 && v < p.v1 && !(p.cut && u < p.cut(v)) && !(p.ok && !p.ok(u, v))) { const y = p.dy !== undefined ? groundAt(x, z) + p.dy : p.y; if (y > best) best = y; } }
   return best;
 }
 function floorAt(x, z) { const s = surfAt(x, z), p = PLATS.length ? platAt(x, z) : -Infinity; return p > s ? p : s; }
@@ -3094,7 +3094,9 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
         let yF = -1e9; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const a = i / 6, b = j / 6, u = (Q[0][0] + (Q[1][0] - Q[0][0]) * a) * (1 - b) + (Q[3][0] + (Q[2][0] - Q[3][0]) * a) * b, v = MV - 0.25 + (BV + 0.35 - MV) * b, p = WP(u, v); yF = Math.max(yF, groundAt(p[0], p[1]), surfAt(p[0], p[1])); }
         yF += 0.04; const q = PW.map(p => [p[0], yF, p[1]]); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX);
         for (let k = 0; k < 4; k++) { const a = PW[k], b = PW[(k + 1) % 4]; const A3 = [a[0], yF, a[1]], B3 = [b[0], yF, b[1]], C3 = [b[0], yF - 0.8, b[1]]; B.quad(A3, B3, C3, [a[0], yF - 0.8, a[1]], faceN(A3, B3, C3), hex('#9d9a91'), F_PLAIN); }
-        NOGRASS.push({ t: 'r', T: at(0, 0, 0), u0: fN - 0.3, u1: fS + 0.3, v0: MV - 0.5, v1: BV + 0.6 }); }
+        NOGRASS.push({ t: 'r', T: at(0, 0, 0), u0: fN - 0.3, u1: fS + 0.3, v0: MV - 0.5, v1: BV + 0.6 });
+        { const o = WP(0, 0), c = WP((fN + fS) / 2, (MV + BV) / 2), v0 = MV - 0.25, v1 = BV + 0.1, uL = v => fN + (gA - 0.25 - fN) * (v - v0) / (v1 - v0), uR = v => fS + (gB + 0.4 - fS) * (v - v0) / (v1 - v0);
+          PLATS.push({ ox: c[0], oz: c[1], r2: 60, ax: AX, az: AZ, bx: o[0], bz: o[1], u0: fN, u1: fS, v0, v1, y: yF, ok: (u, v) => u >= uL(v) && u <= uR(v) }); } }   // pisa no piso (não afunda onde o morro embaixo é mais baixo)
       // entrada da garagem em concreto com grama no meio
       for (const [a, b] of [[gA + 0.2, gA + 1.2], [gB - 1.2, gB - 0.2]]) { const q = [[a, 2.6], [b, 2.6], [b, MV - 0.1], [a, MV - 0.1]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.09, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#b5b2a8'), F_TEX); }
     }
