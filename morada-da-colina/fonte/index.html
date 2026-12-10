@@ -3192,14 +3192,60 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
     // carros parados (Street View): branco na frente, prata e cinza sob a cobertura, caminhãozinho branco e uma moto
     const car = (u, v, a, c) => { const p = WP(u, v), K = frame(p[0], fy(u, v), p[1], Math.atan2(AX[2], AX[0]) + a); carMesh(B, K, hex(c)); maskRect(T0, u - 2.2, u + 2.2, v - 1.1, v + 1.1); };
     car(22, 9.2, 0.15, '#f1f1ee'); car(28, 18.2, 0, '#b8bcc2'); car(22, 13.8, 0, '#8a8f96'); car(36.3, 14.2, 1.5, '#c63a32');
-    { const p = WP(20.5, 22.3), K = frame(p[0], fy(20.5, 22.3), p[1], Math.atan2(AX[2], AX[0]) + 0.05);   // caminhãozinho branco de carroceria
-      box(B, K, 1.0, 2.6, 0.35, 2.2, -1.0, 1.0, hex('#f1f1ee'), hex('#e2e2df')); wallFeat(B, K, 1.05, 2.55, 1.35, 2.0, -1.01, -1, hex('#33465c')); wallFeat(B, K, 2.61, 2.62, 1.3, 2.0, -0.9, 1, hex('#33465c'));
-      box(B, K, -3.2, 1.0, 0.75, 0.95, -1.05, 1.05, hex('#6d5a46'), hex('#5c4b3a')); for (const sv of [-1, 1]) box(B, K, -3.2, 1.0, 0.95, 1.35, sv * 1.0 - 0.04, sv * 1.0 + 0.04, hex('#8a7a66'), hex('#8a7a66'));
-      for (const [wu, wv] of [[1.9, -1], [1.9, 1], [-2.2, -1], [-2.2, 1]]) box(B, K, wu - 0.4, wu + 0.4, 0, 0.75, wv - 0.15, wv + 0.15, hex('#16171a'), hex('#16171a'));
-      maskRect(T0, 17.2, 23.2, 21.1, 23.5); }
-    { const p = WP(15.2, 21.2), K = frame(p[0], fy(15.2, 21.2), p[1], Math.atan2(AX[2], AX[0]) + 1.2);   // moto
-      for (const wu of [-0.65, 0.65]) beam(B, P(K, wu, 0.32, 0), P(K, wu, 0.33, 0.001), 0.62, hex('#16171a'));
-      beam(B, P(K, -0.6, 0.5, 0), P(K, 0.6, 0.75, 0), 0.12, hex('#b02a2a')); box(B, K, -0.5, 0.2, 0.75, 0.85, -0.12, 0.12, hex('#16171a'), hex('#16171a')); beam(B, P(K, 0.55, 0.75, 0), P(K, 0.7, 1.05, 0), 0.05, hex('#9aa0a6')); }
+    { const p = WP(20.5, 22.3), K = frame(p[0], fy(20.5, 22.3), p[1], Math.atan2(AX[2], AX[0]) + 0.05);   // caminhãozinho 3/4 branco com carroceria de madeira (frente em +u)
+      const Q_ = (u, y, v) => P(K, u, y, v), nK = (a, b, c) => N(K, a, b, c);
+      const WHT = hex('#f1f1ee'), WHT2 = hex('#dcdcd8'), GLS = hex('#2d3f55'), TIRE = hex('#18191c'), RIM = hex('#b9bcc0'), CHS = hex('#26282c'), WOOD = hex('#9a7448'), WOOD2 = hex('#7d5c36'), POST = hex('#3c5f8a');
+      // roda: prisma de 12 lados com eixo ao longo de v, aro cinza e cubo
+      const wheel = (cu, cv, r, w) => { const n = 12, v0 = cv - w / 2, v1 = cv + w / 2, pt = (k, rr, v) => { const a = k / n * Math.PI * 2; return Q_(cu + Math.cos(a) * rr, r + Math.sin(a) * rr, v); };
+        for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * Math.PI * 2; B.quad(pt(k, r, v0), pt(k + 1, r, v0), pt(k + 1, r, v1), pt(k, r, v1), nK(Math.cos(a), Math.sin(a), 0), TIRE, F_PLAIN); }
+        for (const [v, sg] of [[v0, -1], [v1, 1]]) { const c = Q_(cu, r, v + sg * 0.005); for (let k = 0; k < n; k++) { B.tri(Q_(cu, r, v), pt(k, r, v), pt(k + 1, r, v), nK(0, 0, sg), TIRE, F_PLAIN); B.tri(c, pt(k, r * 0.62, v + sg * 0.005), pt(k + 1, r * 0.62, v + sg * 0.005), nK(0, 0, sg), RIM, F_PLAIN); }
+          box(B, K, cu - 0.08, cu + 0.08, r - 0.08, r + 0.08, v + sg * 0.005, v + sg * 0.04, hex('#8a8d91'), hex('#8a8d91')); } };
+      wheel(2.05, -0.92, 0.42, 0.26); wheel(2.05, 0.92, 0.42, 0.26);                                     // dianteiras
+      for (const sv of [-1, 1]) { wheel(-2.0, sv * 0.78, 0.42, 0.24); wheel(-2.0, sv * 1.03, 0.42, 0.24); } // traseiras duplas
+      box(B, K, -3.35, 2.8, 0.55, 0.72, -0.42, 0.42, CHS, CHS);                                               // chassi
+      for (const cu of [2.05, -2.0]) box(B, K, cu - 0.06, cu + 0.06, 0.36, 0.48, -0.9, 0.9, CHS, CHS);        // eixos
+      // paralamas
+      for (const sv of [-1, 1]) { box(B, K, 1.55, 2.55, 0.86, 0.92, sv * 0.78, sv * 1.08, CHS, CHS); }
+      // cabine: parte de baixo (portas e frente), parte de cima com para-brisa inclinado
+      box(B, K, 0.95, 2.85, 0.72, 1.55, -1.06, 1.06, WHT, WHT2);
+      { const ub = 2.72, ut = 2.42, uB = 1.0, y0 = 1.55, y1 = 2.45, w = 1.04;
+        const s0 = [Q_(uB, y0, -w), Q_(ub, y0, -w), Q_(ut, y1, -w), Q_(uB, y1, -w)], s1 = [Q_(uB, y0, w), Q_(ub, y0, w), Q_(ut, y1, w), Q_(uB, y1, w)];
+        B.quad(s0[0], s0[1], s0[2], s0[3], nK(0, 0, -1), WHT, F_PLAIN); B.quad(s1[1], s1[0], s1[3], s1[2], nK(0, 0, 1), WHT, F_PLAIN);
+        B.quad(s0[3], s0[2], s1[2], s1[3], nK(0, 1, 0), WHT2, F_PLAIN);                                       // teto
+        B.quad(s0[0], s0[3], s1[3], s1[0], nK(-1, 0, 0), WHT2, F_PLAIN);                                      // fundo da cabine
+        const sl = Math.hypot(ub - ut, y1 - y0), nx = (y1 - y0) / sl, ny = (ub - ut) / sl;
+        B.quad(s0[1], s1[1], s1[2], s0[2], nK(nx, ny, 0), WHT, F_PLAIN);                                      // frente inclinada
+        const gl = (f0, f1, e0, e1) => { const L = (f, e) => Q_(ub + (ut - ub) * f + nx * 0.012, y0 + (y1 - y0) * f + ny * 0.012, e); B.quad(L(f0, -e1), L(f0, e1), L(f1, e1), L(f1, -e1), nK(nx, ny, 0), GLS, F_PLAIN); };
+        gl(0.08, 0.92, 0, 0.92);                                                                              // para-brisa
+        for (const sg of [-1, 1]) { const vv = sg * (w + 0.012), q = (u, y) => Q_(u, y, vv);                  // vidros das portas
+          B.quad(q(1.65, 1.62), q(2.6, 1.62), q(2.38, 2.36), q(1.65, 2.36), nK(0, 0, sg), GLS, F_PLAIN);
+          B.quad(q(1.1, 1.62), q(1.5, 1.62), q(1.5, 2.36), q(1.1, 2.36), nK(0, 0, sg), GLS, F_PLAIN);
+          const vd = sg * (1.06 + 0.008), qd = (u, y) => Q_(u, y, vd);                                         // vinco da porta e maçaneta
+          B.quad(qd(1.58, 0.8), qd(1.62, 0.8), qd(1.62, 1.55), qd(1.58, 1.55), nK(0, 0, sg), WHT2, F_PLAIN);
+          box(B, K, 1.7, 1.86, 1.36, 1.41, sg * 1.06, sg * 1.09, hex('#8a8d91'), hex('#8a8d91'));
+          beam(B, Q_(2.55, 2.05, sg * 1.06), Q_(2.62, 2.05, sg * 1.32), 0.03, CHS); box(B, K, 2.55, 2.66, 1.8, 2.2, sg * 1.3, sg * 1.38, CHS, CHS);   // retrovisor
+          box(B, K, 1.35, 1.65, 0.62, 0.68, sg * 1.06, sg * 1.18, CHS, CHS); }                                // degrau
+      }
+      // frente: grade, faróis, setas, para-choque, placa
+      { const f = 2.851, q = (y, v) => Q_(f, y, v), nF = nK(1, 0, 0);
+        B.quad(q(0.88, -0.55), q(0.88, 0.55), q(1.3, 0.55), q(1.3, -0.55), nF, hex('#2b2d31'), F_PLAIN);
+        for (let y = 0.92; y < 1.28; y += 0.08) B.quad(Q_(f + 0.003, y, -0.53), Q_(f + 0.003, y, 0.53), Q_(f + 0.003, y + 0.025, 0.53), Q_(f + 0.003, y + 0.025, -0.53), nF, hex('#7b7f85'), F_PLAIN);
+        for (const sv of [-1, 1]) { B.quad(q(0.95, sv * 0.68), q(0.95, sv * 0.95), q(1.22, sv * 0.95), q(1.22, sv * 0.68), nF, [255, 248, 220], F_GLOW); B.quad(q(0.82, sv * 0.75), q(0.82, sv * 0.95), q(0.9, sv * 0.95), q(0.9, sv * 0.75), nF, hex('#f0a020'), F_PLAIN); } }
+      box(B, K, 2.85, 3.0, 0.5, 0.78, -1.08, 1.08, hex('#8a8d91'), hex('#7a7d81'));
+      box(B, K, 3.0, 3.01, 0.56, 0.7, -0.25, 0.25, hex('#e8e8e2'), hex('#e8e8e2'));
+      // tanque de diesel e caixa de bateria
+      box(B, K, 0.05, 0.85, 0.5, 0.86, -1.0, -0.7, hex('#c9ccd0'), hex('#b4b7bb')); box(B, K, 0.15, 0.7, 0.5, 0.82, 0.7, 1.0, CHS, CHS);
+      // carroceria de madeira: assoalho, guardas laterais em tábuas com fresta, cabeceira alta, tampa traseira, fueiros pintados
+      const cu0 = -3.4, cu1 = 0.82, cw = 1.15;
+      box(B, K, cu0, cu1, 0.9, 1.02, -cw, cw, WOOD2, WOOD2);
+      for (const sv of [-1, 1]) { for (const [y0, y1] of [[1.02, 1.27], [1.32, 1.57], [1.62, 1.85]]) box(B, K, cu0, cu1, y0, y1, sv * cw - 0.03, sv * cw + 0.03, WOOD, WOOD2, F_TABUA);
+        for (let u = cu0 + 0.05; u < cu1; u += 1.05) box(B, K, u, u + 0.08, 0.9, 1.9, sv * cw - 0.05, sv * cw + 0.05, POST, POST); }
+      for (const [y0, y1] of [[1.02, 1.27], [1.32, 1.57], [1.62, 1.85]]) box(B, K, cu0 - 0.03, cu0 + 0.03, y0, y1, -cw, cw, WOOD, WOOD2, F_TABUA);   // tampa traseira
+      box(B, K, cu1 - 0.06, cu1, 1.02, 2.15, -cw, cw, WOOD, WOOD2, F_TABUA);                                                                        // cabeceira (protege a cabine)
+      // traseira: lanternas, para-choque e para-barros
+      for (const sv of [-1, 1]) { box(B, K, cu0 - 0.06, cu0 - 0.03, 0.66, 0.84, sv * 0.85, sv * 1.05, hex('#c4261f'), hex('#c4261f')); box(B, K, -2.62, -2.6, 0.2, 0.66, sv * 0.7, sv * 1.15, TIRE, TIRE); }
+      box(B, K, cu0 - 0.08, cu0, 0.48, 0.6, -1.0, 1.0, CHS, CHS);
+      maskRect(T0, 17.0, 23.6, 21.0, 23.6); }
     // ======== detalhes do posto (bandeira própria e inventada: "POSTO COLINA", vinho e creme) ========
     const VIN = hex('#8e1f2b'), VIN2 = hex('#741823'), CRE = hex('#f3ead7'), AMB = [255, 176, 60], LED = [255, 70, 50], DKS = hex('#1c1e22'), YEL = hex('#f0c419');
     const D_ = chunkD(...WP(26, 22));
@@ -10941,7 +10987,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210093405";
+  const BUILD = "v20261210100253";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
