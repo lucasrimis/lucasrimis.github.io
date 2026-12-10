@@ -39,6 +39,7 @@ Se mudar a altura do terreno perto de ruas, troque o sufixo `rhgN` em `build.py`
 - Casas: `houseV2` (guarda estilo de muro e portão em `HOUSE_WALLS`; `GPL` = posição do portão).
 - Muros: `// ---------------- muros de todos os terrenos, feitos juntos` (grade de 25 cm com os lotes, bordas viram linhas) e `wallRibbon`/`wallSteps` (muro contínuo em degraus). `DIVISA`/`addWall` guardam os segmentos.
 - Posto: `if (lm.type === 'posto')` — totem, bombas, caminhão 3/4, conveniência. `XLIGHTS` = luzes extras que acendem o chão à noite.
+- Guerra de mamona (battle royale de estilingue): objeto `M` dentro de `window.__net` (`// ===== GUERRA DE MAMONA`). Sala com código usa as mesmas salas do esconde-esconde (`meta.game = 'mamona'`); treino sozinho = `M.local`. Tudo da partida vai no registro do próprio jogador (ms tiros, mh acertos, mp itens, mhp/md vida/eliminado; `bt` = bots, só o dono). Bots andam pelas ruas com A* (`navBuild`/`navPath`). Zona: `ZST`, `M.zone`. Teste rápido: `__mam.startLocal(5)` e `__mam._sim(segundos)`.
 - Depuração exposta em `window`: `__houses`, `__lots`, `__divisa`, `__gates2`, `__lmlots`, `__fieldEC`, `__groundAt`, `__roadY`, `__roadSurf`, `__game` (`floorAt`, `player`), `__camOv` (câmera fixa para fotos), `__gameH`/`__timeShift` (hora).
 
 ## Conferir (sempre depois de mexer em ruas, calçadas, lotes ou muros)

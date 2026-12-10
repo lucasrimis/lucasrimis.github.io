@@ -252,6 +252,11 @@
   #roomMsg{font-size:17px;color:#bfe3a0;margin-top:6px;min-height:18px}
   #room .row{display:flex;gap:6px;margin-top:6px}
   #room.min #roomBody{display:none}
+  #mHurt{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at center,rgba(200,30,20,0) 45%,rgba(200,30,20,.75) 100%)}
+  #mOut{position:fixed;left:50%;top:118px;transform:translateX(-50%);display:none;z-index:5;pointer-events:none;font-family:'Silkscreen',monospace;font-size:13px;color:#fff;background:rgba(40,110,190,.85);border:2px solid #0d1018;padding:5px 10px;animation:vhsBlink 1s steps(1) infinite}
+  #mQuit{position:fixed;right:12px;top:10px;z-index:6;font-size:10px;padding:6px 8px}
+  #result #resBtns{display:flex;gap:6px;margin-top:10px} #result #resBtns .tbtn{flex:1}
+  #btnMam{background:#8a5a2b}
   #result{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;z-index:7;text-align:center;min-width:min(340px,86vw);padding:14px 18px}
   #result .r1{font-family:'Silkscreen',monospace;font-size:18px;color:#ffd84a;margin-bottom:8px}
   #resBody{font-size:20px;color:#e8ecf4;text-align:left}
@@ -396,14 +401,17 @@
   <div id="roomBody">
   <div class="code"><span id="roomCode">------</span><button class="tbtn" id="roomCopy">COPIAR</button></div>
   <div id="roomList"></div>
-  <div id="roomCfg"><label>ESCONDER <select id="cfgHide"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option><option value="90">90 s</option></select></label>
-  <label>PROCURAR <select id="cfgSeek"><option value="180">3 min</option><option value="300" selected>5 min</option><option value="480">8 min</option></select></label></div>
+  <div id="roomCfg"><label>JOGO <select id="cfgGame"><option value="hunt">Esconde-esconde</option><option value="mamona">Guerra de mamona</option></select></label>
+  <label id="cfgBotsL">BOTS <select id="cfgBots"><option value="0">nenhum</option><option value="2">2</option><option value="3" selected>3</option><option value="5">5</option><option value="8">8</option></select></label>
+  <label id="cfgHideL">ESCONDER <select id="cfgHide"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option><option value="90">90 s</option></select></label>
+  <label id="cfgSeekL">PROCURAR <select id="cfgSeek"><option value="180">3 min</option><option value="300" selected>5 min</option><option value="480">8 min</option></select></label></div>
   <div id="roomMsg"></div>
   <div class="row"><button class="tbtn big hunt" id="roomStart">COMEÇAR</button></div>
   <div class="row"><button class="tbtn big alt" id="roomLeave">SAIR DA SALA</button></div>
   </div>
 </div>
-<div id="result" class="panel"><div class="r1" id="resTitle"></div><div id="resBody"></div><div class="r3">Voltando para a sala…</div></div>
+<div id="result" class="panel"><div class="r1" id="resTitle"></div><div id="resBody"></div><div class="r3">Voltando para a sala…</div><div class="row" id="resBtns" style="display:none"><button class="tbtn big hunt" id="resAgain">JOGAR DE NOVO</button><button class="tbtn big alt" id="resQuit">SAIR</button></div></div>
+<div id="mHurt"></div><div id="mOut">FORA DA ZONA! VOLTE PARA DENTRO DO CÍRCULO</div><button class="tbtn" id="mQuit" style="display:none">SAIR DA PARTIDA</button>
 <div id="toast"></div>
 <div id="achv"><div class="ic" id="achvIc">📼</div><div><div class="h">🏆 CONQUISTA</div><div class="t"></div><div class="n"></div></div></div>
 <div id="skyNote">✦ Mensagem do criador, olhe para o céu. ✦<span>⬆</span></div>
@@ -434,7 +442,7 @@
   <div id="shirtWrap"><label>COR DA CAMISA</label><div id="lobbySwatches"></div></div>
   <div id="lobbyMain">
   <div class="row"><button class="tbtn big" id="btnOnline">PASSEAR ONLINE</button><button class="tbtn big alt" id="btnSolo">JOGAR SOZINHO</button></div>
-  <div class="row"><button class="tbtn big hunt" id="btnHunt">🎭 ESCONDE-ESCONDE</button></div>
+  <div class="row"><button class="tbtn big hunt" id="btnHunt">🎭 ESCONDE-ESCONDE</button><button class="tbtn big hunt mam" id="btnMam">🌰 GUERRA DE MAMONA</button></div>
   <div class="row" id="installRow" style="display:none"><button class="tbtn big" id="installBtn" style="background:#2f6fb0">📲 INSTALAR O JOGO</button></div>
   <div id="lobbyCloud" style="display:none"><div class="lst"></div>
     <div class="row lbtns"><button class="tbtn big gbtn" data-cl="google">ENTRAR COM GOOGLE</button><button class="tbtn big alt" data-cl="use" style="flex:0 0 38%">TENHO UM CÓDIGO</button></div>
@@ -443,7 +451,8 @@
   <div class="hint" id="iosHint" style="display:none">📲 Para instalar no iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</div>
   </div>
   <div id="huntPick" style="display:none">
-  <div class="hint">Quem se esconde vira um objeto do cenário. O pegador é sorteado no começo de cada rodada.</div>
+  <div class="hint" id="pickHint">Quem se esconde vira um objeto do cenário. O pegador é sorteado no começo de cada rodada.</div>
+  <div class="row" id="trainRow" style="display:none"><button class="tbtn big" id="btnTrain">TREINAR SOZINHO CONTRA BOTS</button></div>
   <div class="row"><button class="tbtn big hunt" id="btnCreate">CRIAR SALA</button></div>
   <label>OU ENTRE COM O CÓDIGO</label>
   <div class="row" style="margin-top:4px"><input id="roomIn" maxlength="6" placeholder="ABCDEF" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="tbtn big" id="btnJoin" style="flex:0 0 96px">ENTRAR</button></div>
