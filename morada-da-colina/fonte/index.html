@@ -883,7 +883,7 @@ const LW = Math.ceil((EX1 - EX0) / TS) + 1, LH = Math.ceil((EZ1 - EZ0) / TS) + 1
 // terrenos nivelados (platôs): cada lote é um chão plano na altura da casa; groundAt devolve essa altura dentro dele
 const PLOTS = [], PLG = new Map(), PLG_S = 10;
 function plotAt(x, z) { const L = PLG.get(Math.floor(x / PLG_S) * 100003 + Math.floor(z / PLG_S)); if (!L) return null;
-  for (const p of L) { if (x < p.mnx || x > p.mxx || z < p.mnz || z > p.mxz) continue; let ins = false; const Q = p.poly; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > z) !== (Q[j][1] > z) && x < (Q[j][0] - Q[i][0]) * (z - Q[i][1]) / (Q[j][1] - Q[i][1]) + Q[i][0]) ins = !ins; if (ins) return p; }
+  for (const p of L) { if (x < p.mnx || x > p.mxx || z < p.mnz || z > p.mxz) continue; let ins = false; const Q = p.poly; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > z) !== (Q[j][1] > z) && x < (Q[j][0] - Q[i][0]) * (z - Q[i][1]) / (Q[j][1] - Q[i][1]) + Q[i][0]) ins = !ins; if (ins && (p.blk || fieldE(x, z) >= 0)) return p; }   // (terreno antigo que avança na rua: a rua continua sendo rua)
   return null; }
 const LAT = new Float32Array(LW * LH), LOT = 26;   // profundidade dos lotes nivelados com a calçada (m)
 const HOUSE_FP = [];
@@ -1473,7 +1473,7 @@ const FG_NX = SWNX + 1, FG_NZ = SWNZ + 1, FG_TX = (FG_NX >> 5) + 1, FG_TZ = (FG_
       FG_C[k] = FG_C[k] === 32767 ? c : Math.max(-32000, Math.round(smin(FG_C[k], c))); if (FG_E[k] <= 0) FG_T[(i >> 5) * FG_TZ + (j >> 5)] = 1; } } }
 const FGE = k => FG_F[k] ? 999 : FG_E[k] / FQ, FGC = k => FG_C[k] / FQ;
 const fieldEC = (x, z) => { const fi = (x - SWX0) / SWG, fj = (z - SWZ0) / SWG, i = Math.floor(fi), j = Math.floor(fj); if (i < 0 || j < 0 || i >= FG_NX - 1 || j >= FG_NZ - 1) return null; const u = fi - i, v = fj - j, k0 = i * FG_NZ + j, k1 = k0 + FG_NZ, bl = A_ => (A_[k0] * (1 - u) * (1 - v) + A_[k1] * u * (1 - v) + A_[k1 + 1] * u * v + A_[k0 + 1] * (1 - u) * v) / FQ; return FG_F[k0] && FG_F[k1] ? null : [bl(FG_E), bl(FG_C)]; };
-window.__fieldEC = fieldEC; window.__groundAt = groundAt; window.__demRaw = (x, z) => demRaw(x, z);
+window.__fieldEC = fieldEC; window.__roadY = (x, z) => roadY(x, z); window.__groundAt = groundAt; window.__demRaw = (x, z) => demRaw(x, z);
 const fieldE = (x, z) => { const f = fieldEC(x, z); return f ? f[0] : 99; };
 // leva o ponto para a linha que fica 14 cm para dentro do terreno a partir da borda da calçada (mapa de distância, igual ao desenho da calçada)
 const fieldSnap = (x, z, nx, nz) => { for (let it = 0; it < 5; it++) { const e = fieldE(x, z); if (e > 3) return null; let gx = fieldE(x + 0.2, z) - fieldE(x - 0.2, z), gz = fieldE(x, z + 0.2) - fieldE(x, z - 0.2); const gl = Math.hypot(gx, gz); if (gl < 0.12 || gl > 2) return null; gx /= gl; gz /= gl;
@@ -2097,7 +2097,25 @@ function houseV2(h) {
     maskRect(Tm, u0, u1, vm - 0.15, vm + 0.15);
     return { y0, hm };
   };
+  // portão no meio do trecho reto mais comprido da frente do terreno, alinhado com esse trecho (nunca na curva nem na quina)
+  const GPL = (!condo && !noMuro && LOT && LOT.length >= 3) ? (() => {
+    const n = LOT.length, isSt = k => { const a = LOT[k], b = LOT[(k + 1) % n], f = fieldE((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return Math.abs(f) < 0.3 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.05; };
+    let k0 = -1; for (let k = 0; k < n; k++) if (!isSt(k)) { k0 = k; break; } if (k0 < 0) k0 = 0;
+    const runs = []; let cur = null;
+    for (let q = 1; q <= n; q++) { const k = (k0 + q) % n; if (!isSt(k)) { cur = null; continue; } const a = LOT[k], b = LOT[(k + 1) % n], d = Math.atan2(b[1] - a[1], b[0] - a[0]), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (cur) { let dd = d - cur.d; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); if (Math.abs(dd) < 0.14) { cur.pts.push(b); cur.len += L; continue; } }
+      cur = { d, pts: [a, b], len: L }; runs.push(cur); }
+    const best = runs.filter(r_ => r_.len >= 4.6).sort((p, q) => q.len - p.len)[0]; if (!best) return null;
+    // meio do trecho (pelo comprimento) e direção pela corda
+    let acc = 0, mid = null; for (let k = 0; k < best.pts.length - 1 && !mid; k++) { const a = best.pts[k], b = best.pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (acc + L >= best.len / 2) { const t = (best.len / 2 - acc) / L; mid = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; } acc += L; }
+    const p0 = best.pts[0], p1 = best.pts[best.pts.length - 1]; let ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+    const c = fieldSnap(mid[0], mid[1]) || mid; let T = frame(c[0], 0, c[1], ang);
+    if (fieldE(c[0] + T.az[0] * 0.6, c[1] + T.az[2] * 0.6) > fieldE(c[0] - T.az[0] * 0.6, c[1] - T.az[2] * 0.6)) { ang += Math.PI; T = frame(c[0], 0, c[1], ang); }
+    return { T, A: ang }; })() : null;
+  const G_ = { T0, A, dwU, gap0, gap1, mv, mu0, mu1 };
   if (!condo && !noMuro) {
+    const T0 = GPL ? GPL.T : G_.T0, A = GPL ? GPL.A : G_.A, dwU = GPL ? 0 : G_.dwU, gap0 = dwU - 1.7, gap1 = dwU + 1.7, mv = GPL ? 0 : G_.mv, mu0 = GPL ? -1e9 : G_.mu0, mu1 = GPL ? 1e9 : G_.mu1;
+    const pillar = (u, y0, y1, vm) => box(B, T0, u - 0.2, u + 0.2, y0, y1 + 0.12, vm - 0.2, vm + 0.2, capC, pilC, ms === 1 ? F_PLAIN : mfl);
     // muro em pedaços: o que cairia dentro da casa do vizinho não é feito
     const okAt = u => { const p = P(T0, u, 0, OFF(u)); return !inLmLot(p[0], p[2], 0.3) && !inOtherHouse(p[0], p[2], h) && !nearWall(p[0], p[2], h, 0.3, T0.ax[0], T0.ax[2]); };
     // pedaços de 0,5 m; o que cruza o muro do vizinho corta dali para fora (o resto já é terreno dele); o que coincide com um muro existente não se repete
@@ -2165,7 +2183,7 @@ function houseV2(h) {
       if (ch(0.6)) slab(D, Fm, ub + 0.85, ub + 1.15, ga + 1.6, ga + 1.75, mvF, mvF + 0.02, ch(0.5) ? hex('#2d5c8a') : hex('#c9b26a')); }
     // lixeira de grade num poste, na calçada
     if (hf & 16) {
-      const lu = (gap1 < W2 - 0.6 ? W2 - 0.8 : -W2 + 0.8), p = P(T0, lu, 0, mv + 0.6), gy = surfAt(p[0], p[2]), TL = frame(p[0], gy, p[2], A);
+      const lu = GPL ? gap1 + 1.4 : (gap1 < W2 - 0.6 ? W2 - 0.8 : -W2 + 0.8), p = P(T0, lu, 0, mv + 0.6), gy = surfAt(p[0], p[2]), TL = frame(p[0], gy, p[2], A);
       box(B, TL, -0.03, 0.03, 0, 1.1, -0.03, 0.03, hex('#55595f'), hex('#55595f'));
       box(B, TL, -0.3, 0.3, 1.1, 1.42, -0.2, 0.2, hex('#4a4038'), hex('#4a4038'), F_GRADEQ, true);
       box(B, TL, -0.3, 0.3, 1.1, 1.13, -0.2, 0.2, hex('#4a4038'), hex('#4a4038'));
@@ -2246,7 +2264,7 @@ function lotPrep(h) {
 if (CASAS2) {
   for (const h of W.houses) { if (h.S === undefined) continue; const L = lotPrep(h); if (!L || L.length < 3) continue;
     let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9; for (const p of L) { mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mnz = Math.min(mnz, p[1]); mxz = Math.max(mxz, p[1]); }
-    const pl = { poly: L, S: h.S, h, mnx, mxx, mnz, mxz }; PLOTS.push(pl);
+    const pl = { poly: L, S: h.S, h, mnx, mxx, mnz, mxz, blk: !!L.blk }; PLOTS.push(pl);
     for (let gx = Math.floor(mnx / PLG_S); gx <= Math.floor(mxx / PLG_S); gx++) for (let gz = Math.floor(mnz / PLG_S); gz <= Math.floor(mxz / PLG_S); gz++) { const k = gx * 100003 + gz; (PLG.get(k) || PLG.set(k, []).get(k)).push(pl); } }
   // corte: o morro (malha de 5 m) desce até abaixo do platô em toda célula que encosta no lote, para não furar o chão do terreno
   for (const pl of PLOTS) { const cut = (x, z) => { const i = Math.floor((x - EX0) / TS), j = Math.floor((z - EZ0) / TS); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= LW || jj >= LH) continue; const k = jj * LW + ii; if (LAT[k] > pl.S - 0.08) LAT[k] = pl.S - 0.08; } };
@@ -2254,6 +2272,13 @@ if (CASAS2) {
     for (let x = Math.floor(pl.mnx) + 0.5; x < pl.mxx; x += 1.5) for (let z = Math.floor(pl.mnz) + 0.5; z < pl.mxz; z += 1.5) { let ins = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > z) !== (Q[j][1] > z) && x < (Q[j][0] - Q[i][0]) * (z - Q[i][1]) / (Q[j][1] - Q[i][1]) + Q[i][0]) ins = !ins; if (ins) cut(x, z); } }
   window.__plots = PLOTS.length;
 }
+// morro furando o asfalto (cruzamentos onde as ruas se juntam em curva): o terreno desce por baixo da pista
+{ let nLow = 0; fgCells((i, j) => { if ((i & 1) || (j & 1)) return; const k0 = i * FG_NZ + j, k1 = k0 + FG_NZ; if (FG_F[k0]) return;
+    if (FG_C[k0] + FG_C[k1] + FG_C[k0 + 1] + FG_C[k1 + 1] > 0.3 * FQ * 4 || Math.max(FG_E[k0], FG_E[k1], FG_E[k0 + 1], FG_E[k1 + 1]) > 0) return;
+    const x = SWX0 + (i + 0.5) * SWG, z = SWZ0 + (j + 0.5) * SWG, ry = roadY(x, z); if (groundAt(x, z) <= ry + 0.1) return;
+    const li = Math.floor((x - EX0) / TS), lj = Math.floor((z - EZ0) / TS);
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const ii = li + a, jj = lj + b; if (ii < 0 || jj < 0 || ii >= LW || jj >= LH) continue; const k = jj * LW + ii; if (LAT[k] > ry - 0.2) { LAT[k] = ry - 0.2; nLow++; } } });
+  window.__roadLow = nLow; }
 await buildTerrainMesh();
 if (CASAS2) {   // chão de cada lote e as paredes de arrimo nas bordas onde o vizinho/morro/calçada está mais alto ou mais baixo
   const GR = [hex('#6fa64a'), hex('#63a044'), hex('#79ad50')], ARR = hex('#b3aea3'), ARR2 = hex('#a6a196');
@@ -2261,12 +2286,16 @@ if (CASAS2) {   // chão de cada lote e as paredes de arrimo nas bordas onde o v
   for (const pl of PLOTS) { const Q = pl.poly, S = pl.S, c = GR[Math.floor(srand(Math.floor(pl.mnx), Math.floor(pl.mnz)) * 3) % 3];
     let ar = 0; for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; ar += a[0] * b[1] - b[0] * a[1]; } const ccw = ar > 0;
     const B = chunkB((pl.mnx + pl.mxx) / 2, (pl.mnz + pl.mxz) / 2);
-    for (const [i0, i1, i2] of triangulate(Q)) B.tri([Q[i0][0], S, Q[i0][1]], [Q[i1][0], S, Q[i1][1]], [Q[i2][0], S, Q[i2][1]], UP, c, F_TEX);
+    if (pl.blk) for (const [i0, i1, i2] of triangulate(Q)) B.tri([Q[i0][0], S, Q[i0][1]], [Q[i1][0], S, Q[i1][1]], [Q[i2][0], S, Q[i2][1]], UP, c, F_TEX);
+    else { const g = 0.5; for (let x = Math.floor(pl.mnx / g) * g; x < pl.mxx; x += g) for (let z = Math.floor(pl.mnz / g) * g; z < pl.mxz; z += g) {   // terreno antigo: chão só fora da rua/calçada
+      const cx_ = x + g / 2, cz_ = z + g / 2; let ins = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > cz_) !== (Q[j][1] > cz_) && cx_ < (Q[j][0] - Q[i][0]) * (cz_ - Q[i][1]) / (Q[j][1] - Q[i][1]) + Q[i][0]) ins = !ins;
+      if (!ins || fieldE(cx_, cz_) < 0.15) continue; B.quad([x, S, z], [x + g, S, z], [x + g, S, z + g], [x, S, z + g], UP, c, F_TEX); } }
     for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
       let nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; if (!ccw) { nx = -nx; nz = -nz; }   // normal para fora do lote
       { const mx = (a[0] + b[0]) / 2 + nx * 0.05, mz = (a[1] + b[1]) / 2 + nz * 0.05; if (plotAt(mx, mz) === pl) { nx = -nx; nz = -nz; } }
       const n = Math.max(1, Math.ceil(L / 2));
       for (let k = 0; k < n; k++) { const x0 = a[0] + (b[0] - a[0]) * k / n, z0 = a[1] + (b[1] - a[1]) * k / n, x1 = a[0] + (b[0] - a[0]) * (k + 1) / n, z1 = a[1] + (b[1] - a[1]) * (k + 1) / n;
+        if (fieldE((x0 + x1) / 2, (z0 + z1) / 2) < 0.1) continue;   // borda que cai na rua: sem parede de arrimo
         const o0 = outLv(x0 + nx * 0.3, z0 + nz * 0.3), o1 = outLv(x1 + nx * 0.3, z1 + nz * 0.3);
         if (Math.abs(o0 - S) < 0.04 && Math.abs(o1 - S) < 0.04) continue;
         const lo0 = Math.min(S, o0) - 0.25, lo1 = Math.min(S, o1) - 0.25, hi0 = Math.max(S, o0) + 0.005, hi1 = Math.max(S, o1) + 0.005;
@@ -10811,7 +10840,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210085721";
+  const BUILD = "v20261210091156";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
