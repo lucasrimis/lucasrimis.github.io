@@ -5455,9 +5455,10 @@ void main(){
  if(uNight>0.01){vec3 lc=vec3(0.0);for(int k=0;k<8;k++){vec4 Lp=uLamp[k];float d=distance(vW,Lp.xyz);lc+=vec3(1.0,0.83,0.52)*Lp.w*(1.0-smoothstep(4.0,13.5,d));}
   col+=base*lc*uNight*(0.75+0.25*max(N.y,0.0));}
  if(uRef>0.5&&fl>0.1){   // estilo refinado: canto escurecido onde a parede encontra o chão + cores mais coesas (luz quente, sombra fria)
-  vec2 hu=(vW.xz-uHMO.xy)*uHMO.zw;
+  bool wl=abs(N.y)<0.6;vec2 hu=(vW.xz+(wl?normalize(N.xz)*1.1:vec2(0.0))-uHMO.xy)*uHMO.zw;   // parede: chão do lado para onde ela olha (não o do outro lado do muro)
   if(hu.x>0.0&&hu.x<1.0&&hu.y>0.0&&hu.y<1.0){vec4 hc=texture2D(uHM,hu);float gh=(hc.r*65280.0+hc.g*255.0)/400.0-20.0;float a=vW.y-gh;
-   if(abs(N.y)<0.6)col*=mix(0.56,1.0,smoothstep(0.0,1.3,a));
+   if(wl){vec2 h2=(vW.xz+normalize(N.xz)*2.2-uHMO.xy)*uHMO.zw;vec4 c2=texture2D(uHM,h2);a=max(a,vW.y-((c2.r*65280.0+c2.g*255.0)/400.0-20.0));   // o chão mais baixo dos dois pontos (célula de 2 m pode cair dentro do lote vizinho)
+    col*=mix(0.7,1.0,smoothstep(0.0,1.0,a));}
    else if(N.y>0.6&&a<0.25)col*=mix(1.0,0.9,hc.b);}   // chão junto de parede (b = perto de muro/casa)
   {float so=1.0-max(dot(N,uL),0.0)*sh;col=mix(col,col*vec3(1.06,1.02,0.86),so*0.7);float l2=dot(col,vec3(0.299,0.587,0.114));if(col.b>l2)col=mix(col,mix(vec3(l2)*vec3(1.03,1.0,0.94),col,0.5),so*0.8);}   // sombra menos azul (só tira o excesso de azul)
   float lm=dot(col,vec3(0.299,0.587,0.114));
@@ -11166,7 +11167,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210162808";
+  const BUILD = "v20261210163518";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
