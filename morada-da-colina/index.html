@@ -941,7 +941,11 @@ for (const lm of (W.landmarks || [])) if (lm.type === 'casa127') {   // casa 116
   const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * u + vx * v, lm.z + uz * u + vz * v];
   LM_LOTS.push([WP(-6.1, 0), WP(24.1, 0), WP(24.1, 29.1), WP(-6.1, 29.1)]);
 }
-for (const Q of MATO116) { const q = Q.map(p => p.slice()); q.mato = true; LM_LOTS.push(q); }   // os vizinhos não avançam o terreno deles para dentro do mato
+for (const Q of MATO116) { const q = Q.map(p => p.slice()); q.mato = true; LM_LOTS.push(q); }
+// posto de gasolina + sorveteria: o terreno do vizinho para na divisa (o muro é do vizinho; o pátio do posto é aberto)
+for (const lm of (W.landmarks || [])) if (lm.type === 'posto') { const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * u + vx * v, lm.z + uz * u + vz * v];
+  for (const q of [[WP(0, 0), WP(39, 0), WP(39, 32), WP(0.326 * 32, 32)],              // pátio, cobertura e lojinha (até o fim do pátio, u 39)
+                   [WP(0.326 * 32, 32), WP(34.6, 32), WP(34.6, 45.3), WP(0.326 * 45.3, 45.3)]]) { q.mato = true; LM_LOTS.push(q); } }   // sorveteria   // os vizinhos não avançam o terreno deles para dentro do mato
 { const inM = (x, z) => MATO116.some(Q => { let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = Q[i], [x2, z2] = Q[(i + 1) % 4], c = (x2 - x1) * (z - z1) - (z2 - z1) * (x - x1); if (c > 0) pos++; if (c < 0) neg++; } return pos === 4 || neg === 4; });
   W.trees = (W.trees || []).filter(t => !inM(t[0], t[1]));
   const r = rngFor(-137, -120, 116); let n = 0;
@@ -10840,7 +10844,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210091156";
+  const BUILD = "v20261210092309";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
