@@ -119,7 +119,7 @@ let WORLD_PUPPET = false;   // online e outro jogador é o "dono" do mundo: aqui
 function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0); const day = Math.floor(sec / DAY_SEC); return { day, h: (sec - day * DAY_SEC) / 60, sec, dayStart: day * DAY_SEC }; }
 let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra: o sol nasce e se põe atrás dele
 let PORTELA_PARK = null, GUARITA_TV = null;   // GUARITA_TV: janela e porta da guarita (luz da TV à noite)     // onde a bicicleta do Portela fica parada
-let AEDB_GATES = [];          // portões de correr laterais da AEDB
+let AEDB_GATES = [], AEDB_FB_END = 0;          // portões de correr laterais da AEDB
 let GATE116 = null, H116_FL = null;   // H116_FL: altura do piso da varanda de baixo da casa 116          // portão de correr da casa 116
 let PLATS = [];              // patamares onde dá para subir pulando (degraus do terreno baldio)
 let GATE9 = null;            // portão grande do sobrado da esquina: duas folhas que abrem para fora
@@ -1277,7 +1277,7 @@ window.__bueiros = BUEIROS; window.__rlinks = RLINKS;
 // Cada casa sai sempre igual (semente da casa), para todo mundo. Perfis: 0 casa antiga, 1 sobrado, 2 moderna, 3 autoconstrução.
 // Texturas (tijolo, pedra, losango, telha, lâminas, grade, pastilha, tábuas) são desenhadas no shader: quase não somam geometria.
 // O que é fino (molduras, grades, peitoris, antenas, relógio de luz) vai para chunkD, que só aparece perto do jogador.
-const ESTILO_REF = /[?&]estilo=refinado/.test(location.search) || (() => { try { return localStorage.getItem('mdc_estilo') === 'refinado'; } catch (e) { return false; } })();   // exemplo do estilo refinado (contorno, cantos escurecidos, cores coesas)
+const ESTILO_REF = !/[?&]estilo=classico/.test(location.search) && (() => { try { return localStorage.getItem('mdc_estilo') !== 'classico'; } catch (e) { return true; } })();   // estilo refinado (contornos, cantos escurecidos, cores mais coesas) é o padrão
 const CASAS2 = !/casas=antigas/.test(location.search), GATES2 = [], HOUSE_WALLS = [];   // ?casas=antigas mostra o gerador antigo
 const F_TIJOLO = 231, F_PEDRA = 232, F_LOSANGO = 233, F_TELHA = 234, F_LAMINA = 235, F_GRADE = 236, F_GRADEQ = 237, F_JANELA = 238, F_REBOCO = 239, F_PASTILHA = 240, F_TABUA = 241;
 function winFrac(h) {   // parte das janelas com luz acesa conforme a hora
@@ -3322,7 +3322,7 @@ for (const a of W.areas) if (a.t === 'island') {
   // chão: retângulo que acompanha o terreno (em pedaços de ~3 m)
   function ground(u0, u1, b0, b1, off, col, fl) {
     { const c = W2((u0 + u1) / 2, (b0 + b1) / 2); PLATS.push({ ox: c[0], oz: c[1], r2: ((u1 - u0) ** 2 + (b1 - b0) ** 2) / 4 + 1, ax: T0.ax, az: T0.az, bx: AEDB_O[0], bz: AEDB_O[1], u0, u1, v0: b0, v1: b1, dy: off }); }   // pisa em cima do piso (pés não afundam)
-    const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nb = Math.max(1, Math.ceil((b1 - b0) / 3));
+    const nu = Math.max(1, Math.ceil((u1 - u0) / 1.25)), nb = Math.max(1, Math.ceil((b1 - b0) / 1.25));
     for (let i = 0; i < nu; i++) for (let j = 0; j < nb; j++) {
       const a0 = u0 + (u1 - u0) * i / nu, a1 = u0 + (u1 - u0) * (i + 1) / nu, c0 = b0 + (b1 - b0) * j / nb, c1 = b0 + (b1 - b0) * (j + 1) / nb;
       const q = (u, b) => { const p = W2(u, b); return [p[0], groundAt(p[0], p[1]) + off, p[1]]; };
@@ -3362,15 +3362,16 @@ for (const a of W.areas) if (a.t === 'island') {
   // grade de barras verticais cinza-escuras sobre mureta (como a da frente da faculdade)
   function grade(u0, b0, u1, b1, h, gaps) {
     const L = Math.hypot(u1 - u0, b1 - b0), du = (u1 - u0) / L, db = (b1 - b0) / L, T = TT(0, 0);
+    const Y = t => G(u0 + du * t, b0 + db * t), gy = t => { const t0 = Math.min(Math.floor(t / 4) * 4, L), t1 = Math.min(L, t0 + 4); return t1 > t0 ? Y(t0) + (Y(t1) - Y(t0)) * (t - t0) / (t1 - t0) : Y(t0); };   // altura lisa: mesma reta das travessas
     for (let t = 0; t < L; t += 0.26) {
       if ((gaps || []).some(([g0, g1]) => t > g0 && t < g1)) continue;
-      const u = u0 + du * t, b = b0 + db * t, y = G(u, b), Bk = CB(u, b), post = Math.abs(t % 2.6) < 0.26;
+      const u = u0 + du * t, b = b0 + db * t, y = gy(t), Bk = CB(u, b), post = Math.abs(t % 2.6) < 0.26;
       if (post) box(Bk, T, u - 0.06, u + 0.06, y, y + h + 0.1, b - 0.06, b + 0.06, DARKG, DARKG);
       else box(Bk, T, u - 0.02, u + 0.02, y + 0.35, y + h, b - 0.02, b + 0.02, DARKG, DARKG);
     }
     for (let t = 0; t < L; t += 4) { const t1 = Math.min(L, t + 4); if ((gaps || []).some(([g0, g1]) => t1 > g0 && t < g1)) continue;
-      const ua = u0 + du * t, ba = b0 + db * t, ub = u0 + du * t1, bb = b0 + db * t1, ya = G(ua, ba), yb = G(ub, bb), Bk = CB(ua, ba), pa = W2(ua, ba), pb = W2(ub, bb);
-      beam(Bk, [pa[0], ya + 0.15, pa[1]], [pb[0], yb + 0.15, pb[1]], 0.15, CONC);                                 // mureta
+      const ua = u0 + du * t, ba = b0 + db * t, ub = u0 + du * t1, bb = b0 + db * t1, ya = gy(t), yb = gy(t1 - 1e-6), Bk = CB(ua, ba), pa = W2(ua, ba), pb = W2(ub, bb);
+      beam(Bk, [pa[0], ya + 0.06, pa[1]], [pb[0], yb + 0.06, pb[1]], 0.3, CONC);                                  // mureta (desce um pouco no chão: sem fresta embaixo)
       beam(Bk, [pa[0], ya + h - 0.15, pa[1]], [pb[0], yb + h - 0.15, pb[1]], 0.04, DARKG);                       // travessa de cima
       beam(Bk, [pa[0], ya + 0.45, pa[1]], [pb[0], yb + 0.45, pb[1]], 0.04, DARKG);
     }
@@ -3395,7 +3396,7 @@ for (const a of W.areas) if (a.t === 'island') {
   ground(64, 140, 30, 36.5, 0.12, ASPH); ground(134, 141, 36.5, 86, 0.12, ASPH);   // R. 10: na frente das alas e descendo até a R. Um
   ground(88, 116, 54, 92, 0.12, ASPH); ground(46, 76, 54, 100, 0.11, LAWN);       // pátio de estacionamento entre as alas | jardim interno
   ground(128, 134, 54, 92, 0.12, ASPH);
-  ground(58, 82, 5, 30, 0.14, PAVER, F_PAVE); ground(73.4, 82.2, 0, 5, 0.14, PAVER, F_PAVE);   // praça de bloquetes e a entrada dos carros                    // praça de bloquetes do portão até a rotatória
+  ground(58, 82, 5, 30, 0.14, PAVER, F_PAVE); ground(73.4, 82.2, -1.45, 5, 0.14, PAVER, F_PAVE);   // praça de bloquetes e a entrada dos carros                    // praça de bloquetes do portão até a rotatória
   ground(34, 128, 36.5, 42, 0.13, PAVER, F_PAVE);                // calçada larga em frente ao pórtico
   // rotatória com o canteiro redondo
   { const uc = 72, bc = 24, R = 4.2, Bk = CB(uc, bc), y = G(uc, bc);
@@ -3406,8 +3407,7 @@ for (const a of W.areas) if (a.t === 'island') {
     tree(Bk, ...W2(uc, bc), 3, 0.8, false); maskCircle(...W2(uc, bc), R); }
   // ---- entrada (Street View): de quem olha da estrada, da esquerda para a direita: portão de carros | pórtico de granito com a guarita e, à direita, as catracas
   //      a placa de vidro com o logo fica na frente da guarita, num canteiro; o bicicletário fica atrás da grade à direita ----
-  ground(62, 73.4, 0, 4.6, 0.13, hex('#c9c6bf'));                                                 // calçada até as catracas
-  { const y = G(64.6, 2.5); box(CB(64.6, 2.5), TT(0, 0), 64.4, 64.8, y + 0.135, y + 0.145, 0, 8.6, hex('#7f8fa3'), hex('#7f8fa3')); }   // piso tátil
+  ground(62, 73.4, -1.45, 4.6, 0.13, hex('#c9c6bf'));                                                 // calçada até as catracas
   { const Bk = CB(70.6, 2.2), T = TT(0, 0), y = G(70.6, 2.2);                                    // canteiro com a placa, em frente à guarita
     box(Bk, T, 68.4, 72.8, y - 0.2, y + 0.28, 0.6, 3.9, hex('#e6e4de'), hex('#e6e4de'));
     box(Bk, T, 68.6, 72.6, y + 0.28, y + 0.3, 0.8, 3.7, hex('#8a6d4c'), hex('#8a6d4c'));
@@ -3439,7 +3439,10 @@ for (const a of W.areas) if (a.t === 'island') {
       box(Bk, T, u - 0.03, u + 0.03, y + 0.05, y + 0.75, b - 0.85, b + 0.85, hex('#222'), hex('#222')); box(Bk, T, u - 0.04, u + 0.04, y + 0.5, y + 0.95, b - 0.5, b + 0.5, cc, cc); }
     mask(55.6, 61.4, 1.5, 3.7);
     for (const u of [73.4, 82.2]) box(Bk, T, u - 0.2, u + 0.2, y, y + 2.3, -0.2, 0.2, DARKG, DARKG); }   // pilares do portão de carros
-  grade(5.4, 0, 62, 0, 2.0); grade(82.2, 0, 186, 0, 2.0);
+  grade(5.4, 0, 62, 0, 2.0);
+  { const e0 = u => { const p = W2(u, 0), r = roadSurf(p[0], p[1]); return r ? r.e : 1.47; }, FB = u => Math.min(0, 1.47 - e0(u));   // mesma faixa de grama (1,5 m) entre a calçada e a grade
+    const pts = []; for (let u = 82.2; u < 186; u += 4) pts.push([u, FB(u)]); pts.push([186, FB(186)]); AEDB_FB_END = pts[pts.length - 1][1];
+    for (let i = 0; i < pts.length - 1; i++) grade(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 2.0); }
   grade(62, 0, 62, 4.6, 2.0); grade(73.4, 0.2, 73.4, 4.6, 2.0);
   grade(5.4, 0, 5.4, 13.3, 2.0);                                                                     // lado da R. Cel. José Fernando Bruno
   grade(5.6, 13.3, 26, 13.3, 1.8, [[14, 19]]);                                                     // grade do Colégio, com portão (Street View 10/2011)
@@ -3454,7 +3457,7 @@ for (const a of W.areas) if (a.t === 'island') {
         box(Bk, frame(pa[0], 0, pa[1], Math.atan2(dz, dx)), -0.2, 0.2, ya - 0.5, ya + 2.55, -0.2, 0.2, CAP, WALL2);
         mx.beginPath(); mx.lineWidth = 0.4; mx.strokeStyle = '#000'; mx.moveTo(pa[0], pa[1]); mx.lineTo(pb[0], pb[1]); mx.stroke(); } } };
     const east = []; for (let b = 114; b >= 30; b -= 6) east.push([aedbWallU(b), b]);
-    muroH([[5.4, 19.8], [5.4, 49.5], [25.5, 49.5], [25.5, 114], [aedbWallU(114), 114], ...east, [aedbWallU(30), 30], [186, 30], [186, 0]]); }
+    muroH([[5.4, 19.8], [5.4, 49.5], [25.5, 49.5], [25.5, 114], [aedbWallU(114), 114], ...east, [aedbWallU(30), 30], [186, 30], [186, AEDB_FB_END]]); }
   // portões de correr (mesmo estilo da grade): abrem para a esquerda de quem chega de fora
   AEDB_GATES.push({ a: W2(5.4, 19.6), b: W2(5.4, 13.6), y: G(5.4, 16.6), open: 0, segs: [] });                      // ligação com o bairro (R. Cel. José Fernando Bruno)
   AEDB_GATES.push({ a: W2(73.6, 0), b: W2(82.0, 0), y: G(77.8, 0), open: 0, segs: [] });                            // portão de carros, ao lado das catracas
