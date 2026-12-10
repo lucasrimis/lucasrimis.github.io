@@ -636,7 +636,8 @@ function faceN(a, b, c, up) {
 function frame(x, y, z, ang) { const c = Math.cos(ang), s = Math.sin(ang); return { o: [x, y, z], ax: [c, 0, s], ay: [0, 1, 0], az: [-s, 0, c] }; }
 // objetos do cenário que podem ser copiados no esconde-esconde (tipo, posição, ângulo, extras)
 const PROPS = [];
-const LATE_NOTES = [];   // mensagens criadas antes da lista de NPCs existir
+const LATE_NOTES = [];
+const XLIGHTS = [];   // luzes fixas extras que acendem o chão à noite (cobertura do posto...)   // mensagens criadas antes da lista de NPCs existir
 const DOGS = [];
 const DOG_NAMES = { pitbull: 'Marley', bull: 'Branca', yorkieRoupa: 'Bob', yorkie: 'Junior', beagle: 'Pantufa', labrador: 'Balu', pastor: 'Zatara', golden: 'Layca' };         // cachorros soltos em quintais (andam sozinhos)
 // relógio do jogo: 1 hora do jogo = 1 minuto real (o dia inteiro dura 24 minutos), igual para todos os jogadores
@@ -3190,7 +3191,7 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
       box(B, T, 39, 40.4, LB, 2.2, 5.5, 31, WH, WH2); maskRect(T0, 39, 40.4, 5.5, 31); }
     // carros parados (Street View): branco na frente, prata e cinza sob a cobertura, caminhãozinho branco e uma moto
     const car = (u, v, a, c) => { const p = WP(u, v), K = frame(p[0], fy(u, v), p[1], Math.atan2(AX[2], AX[0]) + a); carMesh(B, K, hex(c)); maskRect(T0, u - 2.2, u + 2.2, v - 1.1, v + 1.1); };
-    car(22, 9.2, 0.15, '#f1f1ee'); car(28, 18.2, 0, '#b8bcc2'); car(22, 13.8, 0, '#8a8f96'); car(34.5, 22.4, 0.05, '#c63a32');
+    car(22, 9.2, 0.15, '#f1f1ee'); car(28, 18.2, 0, '#b8bcc2'); car(22, 13.8, 0, '#8a8f96'); car(36.3, 14.2, 1.5, '#c63a32');
     { const p = WP(20.5, 22.3), K = frame(p[0], fy(20.5, 22.3), p[1], Math.atan2(AX[2], AX[0]) + 0.05);   // caminhãozinho branco de carroceria
       box(B, K, 1.0, 2.6, 0.35, 2.2, -1.0, 1.0, hex('#f1f1ee'), hex('#e2e2df')); wallFeat(B, K, 1.05, 2.55, 1.35, 2.0, -1.01, -1, hex('#33465c')); wallFeat(B, K, 2.61, 2.62, 1.3, 2.0, -0.9, 1, hex('#33465c'));
       box(B, K, -3.2, 1.0, 0.75, 0.95, -1.05, 1.05, hex('#6d5a46'), hex('#5c4b3a')); for (const sv of [-1, 1]) box(B, K, -3.2, 1.0, 0.95, 1.35, sv * 1.0 - 0.04, sv * 1.0 + 0.04, hex('#8a7a66'), hex('#8a7a66'));
@@ -3199,6 +3200,102 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
     { const p = WP(15.2, 21.2), K = frame(p[0], fy(15.2, 21.2), p[1], Math.atan2(AX[2], AX[0]) + 1.2);   // moto
       for (const wu of [-0.65, 0.65]) beam(B, P(K, wu, 0.32, 0), P(K, wu, 0.33, 0.001), 0.62, hex('#16171a'));
       beam(B, P(K, -0.6, 0.5, 0), P(K, 0.6, 0.75, 0), 0.12, hex('#b02a2a')); box(B, K, -0.5, 0.2, 0.75, 0.85, -0.12, 0.12, hex('#16171a'), hex('#16171a')); beam(B, P(K, 0.55, 0.75, 0), P(K, 0.7, 1.05, 0), 0.05, hex('#9aa0a6')); }
+    // ======== detalhes do posto (bandeira própria e inventada: "POSTO COLINA", vinho e creme) ========
+    const VIN = hex('#8e1f2b'), VIN2 = hex('#741823'), CRE = hex('#f3ead7'), AMB = [255, 176, 60], LED = [255, 70, 50], DKS = hex('#1c1e22'), YEL = hex('#f0c419');
+    const D_ = chunkD(...WP(26, 22));
+    // letreiro: texto em pixels (letras viram quadradinhos); o = canto de baixo à esquerda, (rx,rz) = direção da leitura
+    const txt = (Bt, o, rx, rz, nx, nz, text, w, h, col, fl, bold) => { const Wc = Math.max(16, text.length * 9 + 6), Hc = 18, c2 = document.createElement('canvas'); c2.width = Wc; c2.height = Hc;
+      const gx = c2.getContext('2d'); gx.textAlign = 'center'; gx.textBaseline = 'middle'; gx.font = (bold === false ? '' : 'bold ') + "15px 'VT323', monospace"; gx.fillStyle = '#fff'; gx.fillText(text, Wc / 2, 10);
+      const d = gx.getImageData(0, 0, Wc, Hc).data, px_ = w / Wc, py_ = h / Hc, nn = [nx, 0, nz], at_ = (x, y) => [o[0] + rx * x * px_, o[1] + h - y * py_, o[2] + rz * x * px_];
+      for (let y = 0; y < Hc; y++) { let x0 = -1; for (let x = 0; x <= Wc; x++) { const on = x < Wc && d[(y * Wc + x) * 4 + 3] > 110;
+        if (x0 >= 0 && !on) { const a = at_(x0, y), b = at_(x, y), c = at_(x, y + 1), e = at_(x0, y + 1); Bt.quad(a, b, c, e, nn, col, fl); x0 = -1; } if (on && x0 < 0) x0 = x; } } };
+    const W3 = (u, v, y) => { const p = WP(u, v); return [p[0], g + y, p[1]]; };   // ponto no sistema do posto (y relativo ao pátio)
+    const yP = (u, v) => fy(u, v) - g;                                              // altura do pátio naquele ponto
+    // --- cobertura: faixa vinho na platibanda, nome do posto e friso de luz por baixo
+    for (const [vf, sg] of [[cv0 - 0.06, -1], [cv1 + 0.06, 1]]) { wallFeat(B, T, cu0 - 0.05, cu1 + 0.05, CH + 0.42, CH + 0.82, vf, sg, VIN); wallFeat(B, T, cu0 - 0.05, cu1 + 0.05, CH + 0.36, CH + 0.42, vf + sg * 0.005, sg, CRE); }
+    for (const [uf, sg] of [[cu0 - 0.06, -1], [cu1 + 0.06, 1]]) { const o0 = W3(uf, cv0 - 0.05, CH + 0.42), o1 = W3(uf, cv1 + 0.05, CH + 0.42), o2 = W3(uf, cv1 + 0.05, CH + 0.82), o3 = W3(uf, cv0 - 0.05, CH + 0.82); B.quad(o0, o1, o2, o3, [AX[0] * sg, 0, AX[2] * sg], VIN, F_PLAIN); }
+    txt(B, W3(29.5, cv0 - 0.115, CH + 0.44), -AX[0], -AX[2], -AZ[0], -AZ[2], 'POSTO COLINA', 9, 0.36, [255, 246, 228], F_GLOW);   // lado da avenida (lido de fora)
+    txt(B, W3(20.5, cv1 + 0.115, CH + 0.44), AX[0], AX[2], AZ[0], AZ[2], 'POSTO COLINA', 9, 0.36, [255, 246, 228], F_GLOW);
+    for (const [vf, sg] of [[cv0 + 0.02, -1], [cv1 - 0.02, 1]]) { const a = W3(cu0 + 0.1, vf, CH - 0.02), b = W3(cu1 - 0.1, vf, CH - 0.02), c = W3(cu1 - 0.1, vf + 0.12 * -sg, CH - 0.02), d = W3(cu0 + 0.1, vf + 0.12 * -sg, CH - 0.02); B.quad(a, b, c, d, [0, -1, 0], [255, 250, 235], F_GLOW); }
+    for (const lu of [19, 31]) { const q = W3(lu, 16, CH - 0.4); XLIGHTS.push({ x: q[0], z: q[2], q }); }   // a cobertura acende o pátio à noite
+    for (let k = 0; k < 5; k++) { const u = cu0 + 2 + k * 4, a = W3(u - 0.45, 15.65, CH - 0.035), b = W3(u + 0.45, 15.65, CH - 0.035), c = W3(u + 0.45, 16.35, CH - 0.035), d = W3(u - 0.45, 16.35, CH - 0.035); B.quad(a, b, c, d, [0, -1, 0], [255, 252, 240], F_GLOW); }
+    // extintores vermelhos presos nos pilares (lado da avenida)
+    for (const pu of [17.5, 25, 32.5]) { const yb = yP(pu, 12.8); box(B, T, pu - 0.09, pu + 0.09, yb + 0.9, yb + 1.45, 12.62, 12.8, hex('#c8261e'), hex('#b01f18')); box(B, T, pu - 0.03, pu + 0.03, yb + 1.45, yb + 1.55, 12.66, 12.76, DKS, DKS); }
+    // --- bombas: mangueiras, bicos, visor aceso, etiqueta de cada combustível; na ilha: lixeira, papel, balde com rodo e o meio-fio listrado
+    const PROD = [[hex('#2f8f3a'), 'E'], [hex('#d8312a'), 'G'], [hex('#1d1d1f'), 'D'], [hex('#e0a21a'), 'A']];
+    for (const iu of [19.2, 25, 30.8]) { const yi = yP(iu, 16);
+      for (let x = iu - 1.6; x < iu + 1.55; x += 0.4) for (const [vf, sg] of [[15.29, -1], [16.71, 1]]) wallFeat(B, T, x, Math.min(iu + 1.6, x + 0.2), yi - 0.02, yi + 0.17, vf, sg, YEL);
+      for (const du of [-0.8, 0.8]) { const u = iu + du;
+        for (const [vf, sg] of [[15.64, -1], [16.36, 1]]) {
+          wallFeat(B, T, u - 0.2, u + 0.2, yi + 1.3, yi + 1.6, vf + sg * 0.012, sg, [120, 255, 150]); // visor (aceso)
+          for (const [k, dx] of [[0, -0.27], [1, 0.27]]) { const pr = PROD[(k + (du > 0 ? 2 : 0)) % 4], hu = u + dx;
+            wallFeat(B, T, hu - 0.08, hu + 0.08, yi + 1.0, yi + 1.12, vf + sg * 0.012, sg, pr[0]);                       // etiqueta do produto
+            box(B, T, hu - 0.05, hu + 0.05, yi + 0.62, yi + 0.98, vf + sg * 0.005, vf + sg * 0.12, DKS, DKS);              // bico no descanso
+            const top = W3(hu, vf + sg * 0.02, 1.95 + yi), loop = W3(hu + dx * 0.6, vf + sg * 0.45, 0.55 + yi), nz = W3(hu, vf + sg * 0.1, 0.9 + yi);
+            beam(B, top, loop, 0.035, hex('#232326')); beam(B, loop, nz, 0.035, hex('#232326')); } } }
+      const yt = yi + 0.18;
+      box(B, T, iu - 1.45, iu - 1.15, yt, yt + 0.62, 15.55, 15.85, hex('#6e7277'), hex('#5c6065')); box(B, T, iu - 1.47, iu - 1.13, yt + 0.62, yt + 0.66, 15.53, 15.87, DKS, DKS);   // lixeira
+      box(B, T, iu + 1.15, iu + 1.45, yt + 0.75, yt + 1.1, 16.5, 16.62, hex('#e9e7e1'), hex('#d4d2cc'));                                                              // papel toalha (no poste de proteção)
+      box(B, T, iu + 1.12, iu + 1.42, yt, yt + 0.28, 15.5, 15.8, hex('#2a63b8'), hex('#2a63b8')); beam(B, W3(iu + 1.27, 15.65, yt + 0.25), W3(iu + 1.05, 15.6, yt + 1.15), 0.025, hex('#d9c08a'));   // balde e rodo
+      // expositor de óleo de motor na ponta da ilha
+      box(B, T, iu - 1.55, iu - 1.5, yt, yt + 1.0, 16.2, 16.65, hex('#8f9297'), hex('#8f9297'));
+      for (const sh of [0.28, 0.62]) { box(B, T, iu - 1.52, iu - 1.22, yt + sh, yt + sh + 0.03, 16.2, 16.65, hex('#8f9297'), hex('#8f9297'));
+        for (let k = 0; k < 4; k++) { const v = 16.25 + k * 0.1; box(B, T, iu - 1.48, iu - 1.4, yt + sh + 0.03, yt + sh + 0.24, v, v + 0.07, [hex('#d8b02a'), hex('#2a4fa8'), hex('#c23a2a'), hex('#2f8a3a')][(k + (sh > 0.5 ? 1 : 0)) % 4], hex('#e5e1d6')); } }
+    }
+    // --- pátio: setas pintadas, grelhas de escoamento, manchas de óleo, bocais coloridos dos tanques subterrâneos
+    const arrow = (u, v, dir) => { const a = (dir > 0 ? 1 : -1); flat(u, v, 0.09, 0.9, 0.011, hex('#f2f0e8')); const t0 = W3(u - 0.38, v + a * 0.85, yP(u, v + a * 0.85) + 0.011), t1 = W3(u + 0.38, v + a * 0.85, yP(u, v + a * 0.85) + 0.011), t2 = W3(u, v + a * 1.45, yP(u, v + a * 1.45) + 0.011); B.tri(t0, t1, t2, UP, hex('#f2f0e8'), F_PLAIN); };
+    arrow(13.2, 12.5, 1); arrow(36.6, 18.5, -1);
+    for (let u = 9.5; u < 38.5; u += 0.8) { flat(u, 10.2, 0.33, 0.12, 0.01, hex('#3a3c3f')); flat(u, 22.6, 0.33, 0.12, 0.01, hex('#3a3c3f')); }   // canaleta com grelha (separa a área das bombas)
+    for (const [u, v, r_] of [[19.6, 14.2, 0.5], [25.4, 17.9, 0.42], [30.2, 14.0, 0.35], [24.6, 13.6, 0.3], [31.4, 18.3, 0.45], [36.2, 24.0, 0.38]]) { flat(u, v, r_, r_ * 0.7, 0.009, hex('#a7a194')); flat(u + 0.1, v + 0.05, r_ * 0.55, r_ * 0.4, 0.010, hex('#958f83')); }
+    { const caps = [[hex('#d8312a'), 0], [hex('#2f8f3a'), 1], [hex('#e0a21a'), 2], [hex('#1d1d1f'), 3]];
+      for (const [c, k] of caps) { const u = 10.6 + k * 1.1, v = 25.2; flat(u, v, 0.42, 0.42, 0.012, hex('#7d8085')); flat(u, v, 0.26, 0.26, 0.016, c); } }
+    // --- totem de preços na esquina (no canteiro): base de concreto, placa com o nome e os preços em LED
+    { const tu = 12.6, tv = 7.0, yb = yP(tu, tv) + 0.14, H = 6.4;
+      box(B, T, tu - 0.75, tu + 0.75, LB, yb + 0.5, tv - 0.3, tv + 0.3, hex('#bdb8ad'), hex('#aaa59a'));
+      box(B, T, tu - 0.6, tu + 0.6, yb + 0.5, yb + H, tv - 0.22, tv + 0.22, VIN, VIN2);
+      box(B, T, tu - 0.66, tu + 0.66, yb + H, yb + H + 0.12, tv - 0.26, tv + 0.26, CRE, CRE);
+      for (const [vf, sg] of [[tv - 0.225, -1], [tv + 0.225, 1]]) {
+        const rx = sg < 0 ? -AX[0] : AX[0], rz = sg < 0 ? -AX[2] : AX[2], uL = sg < 0 ? tu + 0.5 : tu - 0.5, vF = vf + sg * 0.056;
+        wallFeat(B, T, tu - 0.52, tu + 0.52, yb + H - 1.3, yb + H - 0.12, vf, sg, CRE);   // marca
+        txt(B, W3(uL, vF, yb + H - 0.72), rx, rz, AZ[0] * sg, AZ[2] * sg, 'POSTO', 1.0, 0.42, VIN, F_PLAIN);
+        txt(B, W3(uL, vF, yb + H - 1.2), rx, rz, AZ[0] * sg, AZ[2] * sg, 'COLINA', 1.0, 0.42, VIN, F_PLAIN);
+        wallFeat(B, T, tu - 0.52, tu + 0.52, yb + 1.0, yb + H - 1.45, vf, sg, DKS);         // painel de preços
+        const rows = [['GASOLINA', '6,29'], ['ADITIVADA', '6,49'], ['ETANOL', '4,19'], ['DIESEL S10', '6,09']];
+        rows.forEach(([n, p], k) => { const y = yb + H - 2.05 - k * 0.92; const rr = (x) => W3(uL + (sg < 0 ? -x : x), vF, y);
+          txt(B, rr(0.02), rx, rz, AZ[0] * sg, AZ[2] * sg, n, 0.96, 0.22, [235, 235, 230], F_GLOW, false);
+          txt(B, W3(uL + (sg < 0 ? -0.2 : 0.2), vF, y - 0.5), rx, rz, AZ[0] * sg, AZ[2] * sg, p, 0.6, 0.42, LED, F_GLOW); }); } }
+    // --- calibrador de pneus (ar e água) perto do muro do lado
+    { const cu = 37.7, cv = 8.5, yb = yP(cu, cv);
+      box(B, T, cu - 0.6, cu + 0.6, yb, yb + 0.1, cv - 0.5, cv + 0.5, hex('#bdb8ad'), hex('#aaa59a'));
+      box(B, T, cu - 0.14, cu + 0.14, yb + 0.1, yb + 1.35, cv - 0.11, cv + 0.11, hex('#d7262b'), hex('#c01f24')); box(B, T, cu - 0.17, cu + 0.17, yb + 1.35, yb + 1.45, cv - 0.14, cv + 0.14, DKS, DKS);
+      wallFeat(B, T, cu - 0.1, cu + 0.1, yb + 1.0, yb + 1.25, cv - 0.11, -1, [140, 255, 160]);
+      txt(B, W3(cu + 0.12, cv - 0.115, yb + 0.7), -AX[0], -AX[2], -AZ[0], -AZ[2], 'AR', 0.24, 0.2, CRE, F_PLAIN);
+      for (let k = 0; k < 10; k++) { const a0 = k / 10 * Math.PI * 2, a1 = (k + 1) / 10 * Math.PI * 2, r_ = 0.2; beam(B, W3(cu + Math.cos(a0) * r_, cv - 0.16, yb + 0.55 + Math.sin(a0) * r_), W3(cu + Math.cos(a1) * r_, cv - 0.16, yb + 0.55 + Math.sin(a1) * r_), 0.03, hex('#1d1d1f')); } }
+    // --- gaiola de botijões de gás (bem de posto de bairro) ao lado da lojinha
+    { const g0 = 15.4, g1 = 16.9, v0 = 26.4, v1 = 28.6, yb = yP(16, 27.5);
+      box(B, T, g0 - 0.05, g1 + 0.05, yb, yb + 0.08, v0 - 0.05, v1 + 0.05, hex('#bdb8ad'), hex('#aaa59a'));
+      for (const [a, b] of [[g0, v0], [g1, v0], [g0, v1], [g1, v1]]) box(B, T, a - 0.03, a + 0.03, yb, yb + 1.8, b - 0.03, b + 0.03, hex('#4a4d52'), hex('#4a4d52'));
+      box(B, T, g0 - 0.04, g1 + 0.04, yb + 1.8, yb + 1.84, v0 - 0.04, v1 + 0.04, hex('#4a4d52'), hex('#4a4d52'));
+      for (let a = g0 + 0.32; a < g1 - 0.1; a += 0.44) for (let b = v0 + 0.32; b < v1 - 0.1; b += 0.5) {
+        box(B, T, a - 0.16, a + 0.16, yb + 0.08, yb + 0.62, b - 0.16, b + 0.16, hex('#2d5fb3'), hex('#2a59a8')); box(B, T, a - 0.05, a + 0.05, yb + 0.62, yb + 0.72, b - 0.05, b + 0.05, hex('#9aa0a6'), hex('#9aa0a6')); }
+      // tela (grade) nos 4 lados
+      const sides = [[[g0, v0], [g1, v0], -AZ[0], -AZ[2]], [[g1, v0], [g1, v1], AX[0], AX[2]], [[g1, v1], [g0, v1], AZ[0], AZ[2]], [[g0, v1], [g0, v0], -AX[0], -AX[2]]];
+      for (const [[a0, b0], [a1, b1], nx, nz] of sides) D_.quad(W3(a0, b0, yb + 0.08), W3(a1, b1, yb + 0.08), W3(a1, b1, yb + 1.8), W3(a0, b0, yb + 1.8), [nx, 0, nz], hex('#4a4d52'), F_GRADEQ);
+      box(B, T, g0 + 0.2, g1 - 0.2, yb + 1.86, yb + 2.2, v0 - 0.06, v0 - 0.02, hex('#f0c419'), hex('#f0c419'));
+      txt(B, W3(g1 - 0.25, v0 - 0.07, yb + 1.9), -AX[0], -AX[2], -AZ[0], -AZ[2], 'GAS', 0.9, 0.28, hex('#1d1d1f'), F_PLAIN);
+      maskRect(T0, g0, g1, v0, v1); }
+    // --- lojinha de conveniência: marquise, letreiro aceso, freezer de sorvete e mesinhas com cadeiras de plástico
+    { const bv0 = 24, BH = 3.4;
+      box(B, T, 27.6, 37.9, BH - 0.55, BH - 0.45, bv0 - 1.3, bv0, VIN, VIN2);            // marquise
+      wallFeat(B, T, 27.6, 37.9, BH - 0.55, BH - 0.45, bv0 - 1.305, -1, CRE);
+      wallFeat(B, T, 27.8, 37.7, BH + 0.03, BH + 0.47, bv0 - 0.11, -1, VIN);
+      txt(B, W3(37.4, bv0 - 0.165, BH + 0.07), -AX[0], -AX[2], -AZ[0], -AZ[2], 'CONVENIENCIA 24H', 9.2, 0.36, [255, 246, 228], F_GLOW);
+      box(B, T, 28.3, 29.5, 0, 0.9, bv0 - 0.75, bv0 - 0.05, hex('#f2f2f0'), hex('#e1e1de')); wallFeat(B, T, 28.4, 29.4, 0.3, 0.8, bv0 - 0.755, -1, hex('#3e72c4'));   // freezer de sorvete
+      txt(B, W3(29.35, bv0 - 0.81, 0.45), -AX[0], -AX[2], -AZ[0], -AZ[2], 'SORVETE', 0.9, 0.2, CRE, F_PLAIN);
+      for (const [tu_, tv_] of [[31.2, 22.6], [33.0, 21.6]]) { const yb = yP(tu_, tv_), RED = hex('#c8302a'), RED2 = hex('#ad2621');   // mesa de plástico + 2 cadeiras
+        box(B, T, tu_ - 0.35, tu_ + 0.35, yb + 0.7, yb + 0.74, tv_ - 0.35, tv_ + 0.35, RED, RED2); for (const [a, b] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) box(B, T, tu_ + a - 0.02, tu_ + a + 0.02, yb, yb + 0.7, tv_ + b - 0.02, tv_ + b + 0.02, RED2, RED2);
+        for (const sd of [-1, 1]) { const cu_ = tu_ + sd * 0.62; box(B, T, cu_ - 0.2, cu_ + 0.2, yb + 0.42, yb + 0.46, tv_ - 0.2, tv_ + 0.2, RED, RED2); box(B, T, cu_ + sd * 0.17, cu_ + sd * 0.21, yb + 0.46, yb + 0.85, tv_ - 0.2, tv_ + 0.2, RED, RED2);
+          for (const [a, b] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) box(B, T, cu_ + a - 0.015, cu_ + a + 0.015, yb, yb + 0.42, tv_ + b - 0.015, tv_ + b + 0.015, RED2, RED2); } } }
     // sorveteria ao lado: sobrado ocre/laranja com placa vermelha
     { const su0 = ufront(46) + 0.6, su1 = su0 + 13, sv0 = 33.5, sv1 = 46, H1 = 3.3, H2 = 6.4, OC = hex('#e2a157'), OC2 = hex('#d1914a');
       const gs2 = [gp(su0, sv0), gp(su1, sv0), gp(su0, sv1), gp(su1, sv1)], g2 = Math.max(...gs2) + 0.15, T2 = at(0, 0, g2), LB2 = Math.min(...gs2) - g2 - 0.6;
@@ -5352,9 +5449,9 @@ function drawSky(B, eye, S) {   // sol, lua, estrelas e luz dos postes
 }
 function lampState(S, cx, cz) {   // os 8 postes de luz mais próximos acendem a rua em volta
   const out = new Float32Array(32); if (S.night < 0.01) return out;
-  const L = []; for (const p of PROPS) if (p.k === 'luminaria' || p.k === 'poste') L.push(p);
+  const L = []; for (const p of PROPS) if (p.k === 'luminaria' || p.k === 'poste') L.push(p); for (const p of XLIGHTS) L.push(p);
   L.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
-  for (let i = 0; i < Math.min(8, L.length); i++) { const p = L[i], T = frame(p.x, surfAt(p.x, p.z), p.z, p.a), q = p.k === 'poste' ? P(T, 2.7, 7.2, 0) : P(T, 1.75, 6.3, 0); out.set([q[0], q[1], q[2], 1.0], i * 4); }
+  for (let i = 0; i < Math.min(8, L.length); i++) { const p = L[i], T = p.q ? null : frame(p.x, surfAt(p.x, p.z), p.z, p.a), q = p.q ? p.q : p.k === 'poste' ? P(T, 2.7, 7.2, 0) : P(T, 1.75, 6.3, 0); out.set([q[0], q[1], q[2], 1.0], i * 4); }
   return out;
 }
 const player = { x: W.spawn[0], z: W.spawn[1], a: 0, va: 0, walk: 0, speed: 0, car: false, cv: 0, jy: 0, jv: 0, jt: 0, land: 0 };
@@ -10844,7 +10941,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210092309";
+  const BUILD = "v20261210093405";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
