@@ -1821,6 +1821,7 @@ window.__bueiros = BUEIROS; window.__rlinks = RLINKS;
 // Cada casa sai sempre igual (semente da casa), para todo mundo. Perfis: 0 casa antiga, 1 sobrado, 2 moderna, 3 autoconstrução.
 // Texturas (tijolo, pedra, losango, telha, lâminas, grade, pastilha, tábuas) são desenhadas no shader: quase não somam geometria.
 // O que é fino (molduras, grades, peitoris, antenas, relógio de luz) vai para chunkD, que só aparece perto do jogador.
+const ESTILO_REF = /[?&]estilo=refinado/.test(location.search) || (() => { try { return localStorage.getItem('mdc_estilo') === 'refinado'; } catch (e) { return false; } })();   // exemplo do estilo refinado (contorno, cantos escurecidos, cores coesas)
 const CASAS2 = !/casas=antigas/.test(location.search), GATES2 = [], HOUSE_WALLS = [];   // ?casas=antigas mostra o gerador antigo
 const F_TIJOLO = 231, F_PEDRA = 232, F_LOSANGO = 233, F_TELHA = 234, F_LAMINA = 235, F_GRADE = 236, F_GRADEQ = 237, F_JANELA = 238, F_REBOCO = 239, F_PASTILHA = 240, F_TABUA = 241;
 function winFrac(h) {   // parte das janelas com luz acesa conforme a hora
@@ -5378,6 +5379,7 @@ vN=aN;vC=aC;vW=p;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
 const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
+uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float unpack(vec4 c){return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}
 float shTap(vec2 uv,float z){return z-0.0012>unpack(texture2D(uSM,uv))?0.0:1.0;}
@@ -5429,6 +5431,15 @@ void main(){
  }
  if(uNight>0.01){vec3 lc=vec3(0.0);for(int k=0;k<8;k++){vec4 Lp=uLamp[k];float d=distance(vW,Lp.xyz);lc+=vec3(1.0,0.83,0.52)*Lp.w*(1.0-smoothstep(4.0,13.5,d));}
   col+=base*lc*uNight*(0.75+0.25*max(N.y,0.0));}
+ if(uRef>0.5&&fl>0.1){   // estilo refinado: canto escurecido onde a parede encontra o chão + cores mais coesas (luz quente, sombra fria)
+  vec2 hu=(vW.xz-uHMO.xy)*uHMO.zw;
+  if(hu.x>0.0&&hu.x<1.0&&hu.y>0.0&&hu.y<1.0){vec4 hc=texture2D(uHM,hu);float gh=(hc.r*65280.0+hc.g*255.0)/400.0-20.0;float a=vW.y-gh;
+   if(abs(N.y)<0.6)col*=mix(0.56,1.0,smoothstep(0.0,1.3,a));
+   else if(N.y>0.6&&a<0.25)col*=mix(1.0,0.9,hc.b);}   // chão junto de parede (b = perto de muro/casa)
+  float lm=dot(col,vec3(0.299,0.587,0.114));
+  col=mix(col,col*vec3(1.06,1.0,0.9),smoothstep(0.45,0.95,lm)*0.7);
+  col=mix(col,col*vec3(0.86,0.95,1.12),(1.0-smoothstep(0.08,0.42,lm))*0.8);
+  col=max(mix(vec3(lm),col,1.08),0.0);}
  float dist=length(vW-uEye);
  float fog=smoothstep(uFogR.x,uFogR.y,dist);
  if(emit>0.0){col=mix(col,ec,emit);fog*=1.0-0.6*emit;}
@@ -5445,7 +5456,7 @@ const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=frac
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
 const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
-const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
+const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
 function upload(B, dyn) {
@@ -5471,6 +5482,41 @@ for (const c of chunksD.values()) {   // detalhes das casas: só perto (DET_R) e
   for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
   meshes.push({ m: upload(c.B), cx: c.cx, cz: c.cz, bb, det: true }); totalV += c.B.n; c.B = null;
 }
+// estilo refinado: mapa de alturas do chão (a cada 1 m) para escurecer o pé das paredes; azul = perto de muro/parede
+let HM_TEX = null, HM_O = [0, 0, 0, 0];
+if (ESTILO_REF) { const st = 2, x0 = EX0, z0 = EZ0, w = Math.ceil((EX1 - EX0) / st), hgt = Math.ceil((EZ1 - EZ0) / st), px = new Uint8Array(w * hgt * 4);
+  const wallG = new Uint8Array(w * hgt); for (const d of DIVISA) { const L = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]); for (let t = 0; t <= L; t += 0.5) { const x = d.a[0] + (d.b[0] - d.a[0]) * t / (L || 1), z = d.a[1] + (d.b[1] - d.a[1]) * t / (L || 1), i = Math.floor((x - x0) / st), j = Math.floor((z - z0) / st); if (i >= 0 && j >= 0 && i < w && j < hgt) wallG[j * w + i] = 1; } }
+  for (const h of W.houses) { const c = Math.cos(h[4]), s_ = Math.sin(h[4]); for (let u = -h[2] / 2; u <= h[2] / 2; u += 0.5) for (const v of [-h[3] / 2, h[3] / 2]) for (const [uu, vv] of [[u, v], [v * h[2] / h[3], u * h[3] / h[2]]]) { const x = h[0] + c * uu - s_ * vv, z = h[1] + s_ * uu + c * vv, i = Math.floor((x - x0) / st), j = Math.floor((z - z0) / st); if (i >= 0 && j >= 0 && i < w && j < hgt) wallG[j * w + i] = 1; } }
+  for (let j = 0; j < hgt; j++) for (let i = 0; i < w; i++) { const gh = groundAt(x0 + (i + 0.5) * st, z0 + (j + 0.5) * st), v = Math.max(0, Math.min(65535, Math.round((gh + 20) * 400))), o = (j * w + i) * 4;
+    px[o] = v >> 8; px[o + 1] = v & 255; let near = 0; for (let dj = -1; dj <= 1 && !near; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < w && b < hgt && wallG[b * w + a]) { near = 1; break; } } px[o + 2] = near ? 255 : 0; px[o + 3] = 255; }
+  HM_TEX = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, hgt, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  HM_O = [x0, z0, 1 / (w * st), 1 / (hgt * st)]; }
+// estilo refinado: contorno escuro nas bordas dos objetos (passa a imagem pronta por um filtro que olha a profundidade de cada pixel)
+const POST = (() => { if (!ESTILO_REF) return null; const DT = gl.getExtension('WEBGL_depth_texture'); if (!DT) return null;
+  const vs = 'attribute vec2 aP;varying vec2 vU;void main(){vU=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}';
+  const fs = `precision highp float;varying vec2 vU;uniform sampler2D uC;uniform sampler2D uD;uniform vec2 uPx;uniform vec2 uNF;
+   float lz(float d){float z=d*2.0-1.0;return 2.0*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
+   void main(){vec3 c=texture2D(uC,vU).rgb;float d0=texture2D(uD,vU).r;if(d0>0.99999){gl_FragColor=vec4(c,1.0);return;}
+    float z0=lz(d0),zl=lz(texture2D(uD,vU-vec2(uPx.x,0.0)).r),zr=lz(texture2D(uD,vU+vec2(uPx.x,0.0)).r),zd=lz(texture2D(uD,vU-vec2(0.0,uPx.y)).r),zu=lz(texture2D(uD,vU+vec2(0.0,uPx.y)).r);
+    float e=max(abs(zl+zr-2.0*z0),abs(zu+zd-2.0*z0))/z0;float k=smoothstep(0.012,0.04,e)*(1.0-smoothstep(120.0,320.0,z0));
+    gl_FragColor=vec4(mix(c,c*0.42,k*0.85),1.0);}`;
+  const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const o = { p, vb, aP: gl.getAttribLocation(p, 'aP'), uC: gl.getUniformLocation(p, 'uC'), uD: gl.getUniformLocation(p, 'uD'), uPx: gl.getUniformLocation(p, 'uPx'), uNF: gl.getUniformLocation(p, 'uNF'), w: 0, h: 0, fb: gl.createFramebuffer(), ct: gl.createTexture(), dt: gl.createTexture() };
+  o.ensure = () => { if (o.w === cv.width && o.h === cv.height) return; o.w = cv.width; o.h = cv.height;
+    gl.bindTexture(gl.TEXTURE_2D, o.ct); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, o.w, o.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const t of [o.ct]) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+    gl.bindTexture(gl.TEXTURE_2D, o.dt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT, o.w, o.h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.ct, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, o.dt, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
+  o.draw = (near, far) => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.useProgram(o.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.ct); gl.uniform1i(o.uC, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.dt); gl.uniform1i(o.uD, 1);
+    gl.uniform2f(o.uPx, 1 / o.w, 1 / o.h); gl.uniform2f(o.uNF, near, far);
+    gl.bindBuffer(gl.ARRAY_BUFFER, o.vb); gl.enableVertexAttribArray(o.aP); gl.vertexAttribPointer(o.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(o.aP);
+    gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); };
+  return o; })();
 // frustum test: a box is hidden only if all 8 corners are outside the same clip plane
 function boxVisible(M, bb) {
   let out = [0, 0, 0, 0, 0];
@@ -5528,13 +5574,29 @@ function xform(m, p) { const x = p[0], y = p[1], z = p[2]; const w = m[3] * x + 
 const FOG = [0.72, 0.82, 0.90];
 // ---------------- dia e noite ----------------
 const mixv = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), sstepC = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function moonPhase() { if (window.__moonPh !== undefined) return window.__moonPh; const d = Date.now() / 86400000 - 10962.7597; return ((d / 29.530588853) % 1 + 1) % 1; }
+window.__skyState = () => skyState();
+// mapa da lua (lado visível): mares escuros nos lugares de verdade, crateras e as raias de Tycho; visto do hemisfério sul (de cabeça para baixo em relação à Europa)
+const MOON_N = 40, MOON_ALB = (() => { const N = MOON_N, A = new Float32Array(N * N);
+  const maria = [[-0.30, 0.45, 0.27, 0.27], [0.18, 0.42, 0.16, 0.15], [0.36, 0.14, 0.2, 0.17], [0.69, 0.30, 0.12, 0.09], [0.62, -0.15, 0.13, 0.17], [0.42, -0.30, 0.09, 0.08],
+    [-0.62, 0.08, 0.22, 0.36], [-0.45, 0.28, 0.2, 0.15], [-0.15, -0.38, 0.17, 0.13], [-0.48, -0.40, 0.09, 0.09], [0.05, 0.12, 0.09, 0.07], [0.0, 0.78, 0.42, 0.06], [0.2, -0.05, 0.08, 0.1]];
+  let rs = 11; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647, craters = []; for (let k = 0; k < 26; k++) craters.push([rnd() * 2 - 1, rnd() * 2 - 1, 0.03 + rnd() * 0.06]);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let u = (i + 0.5) / N * 2 - 1, v = 1 - (j + 0.5) / N * 2; u = -u; v = -v;   // gira 180° (hemisfério sul)
+    let a = 0.86 + 0.08 * Math.sin(u * 13.1 + v * 7.7) * Math.sin(v * 11.3 - u * 5.1);
+    for (const [mx, my, rx, ry] of maria) { const d = Math.hypot((u - mx) / rx, (v - my) / ry); if (d < 1.25) a -= 0.30 * (1 - Math.max(0, d - 0.75) / 0.5); }
+    for (const [cx, cy, r] of craters) { const d = Math.hypot(u - cx, v - cy) / r; if (d < 1) a -= 0.07 * (1 - d); else if (d < 1.4) a += 0.04; }
+    const ty = Math.hypot(u + 0.15, v + 0.75); if (ty < 0.07) a = 1.02; else if (ty < 0.55) a += 0.05 * Math.max(0, Math.cos(Math.atan2(v + 0.75, u + 0.15) * 7)) * (1 - ty / 0.55);   // Tycho e as raias
+    const co = Math.hypot(u + 0.3, v - 0.2); if (co < 0.05) a = 0.98;   // Copérnico
+    A[j * N + i] = Math.max(0.45, Math.min(1.02, a)); }
+  return A; })();
 function skyState() {
   const c = gameClock(), h = c.h;
   const f = (h - 6) / 12;                                 // 0 = nascer (06:00), 1 = pôr (18:00)
   const e = -0.14 + Math.sin(Math.PI * f) * 1.38;          // altura do sol: sai de trás do pico e volta para trás dele
   const az = PEAK_A + 0.45 * Math.sin(2 * Math.PI * f);
   const sunDir = [Math.cos(e) * Math.cos(az), Math.sin(e), Math.cos(e) * Math.sin(az)];
-  const g = ((h - 18 + 24) % 24) / 12, me = -0.1 + Math.sin(Math.PI * Math.min(1, g)) * 0.95, maz = PEAK_A + Math.PI + 0.3 * Math.sin(2 * Math.PI * g);
+  // lua de verdade: fase do dia de hoje (mês sinódico); ela nasce ~50 min mais tarde a cada dia (cheia nasce no pôr do sol, nova anda junto com o sol)
+  const ph = moonPhase(), mh = ((h - ph * 24.84) % 24 + 24) % 24, fm = (mh - 6) / 12, me = -0.14 + Math.sin(Math.PI * fm) * 1.25, maz = PEAK_A + 0.45 * Math.sin(2 * Math.PI * fm);
   const moonDir = [Math.cos(me) * Math.cos(maz), Math.sin(me), Math.cos(me) * Math.sin(maz)];
   const day = sstepC(-0.12, 0.22, e), gold = (1 - sstepC(0.05, 0.4, e)) * sstepC(-0.16, 0.02, e);   // dia e "hora dourada"
   const night = 1 - day;
@@ -5543,7 +5605,25 @@ function skyState() {
   const ambC = mixv(mixv([1, 1, 1], [1.02, 0.86, 0.8], gold), [0.6, 0.66, 0.92], night);
   const fog = mixv(mixv(FOG, [0.94, 0.72, 0.56], gold * 0.9), [0.19, 0.23, 0.36], night);
   const tint = mixv(mixv([1, 1, 1], [0.95, 0.72, 0.62], gold), [0.38, 0.44, 0.62], night);
-  return wxSky({ h, e, sunDir, moonDir, lightDir, sunC, ambC, fog, tint, night, gold, shadowK: day > 0.35 ? 1 : (me > 0.1 ? 0.6 : 0) });
+  const ill = (1 - Math.cos(ph * Math.PI * 2)) / 2;   // quanto da lua está iluminada (0 = nova, 1 = cheia)
+  return wxSky({ h, e, sunDir, moonDir, lightDir, sunC, ambC, fog, tint, night, gold, moonPh: ph, moonIll: ill, moonE: me, shadowK: day > 0.35 ? 1 : (me > 0.1 ? 0.6 * Math.sqrt(ill) : 0) });
+}
+// lua "pixelada" de verdade: mapa com os mares, fase certa do dia (a parte acesa aponta para o sol) e borda um pouco mais escura
+function drawMoon(B, eye, S, mf) {
+  const dir = S.moonDir; if (S.moonE < -0.03) return;
+  const dist = 2200, R = 82, N = MOON_N, c = [eye[0] + dir[0] * dist, eye[1] + dir[1] * dist, eye[2] + dir[2] * dist];
+  let rt = [-dir[2], 0, dir[0]]; const rl = Math.hypot(rt[0], rt[2]) || 1; rt = [rt[0] / rl, 0, rt[2] / rl];
+  const up = [rt[1] * dir[2] - rt[2] * dir[1], rt[2] * dir[0] - rt[0] * dir[2], rt[0] * dir[1] - rt[1] * dir[0]];
+  let sx = S.sunDir[0] * rt[0] + S.sunDir[1] * rt[1] + S.sunDir[2] * rt[2], sy = S.sunDir[0] * up[0] + S.sunDir[1] * up[1] + S.sunDir[2] * up[2]; const sl = Math.hypot(sx, sy) || 1; sx /= sl; sy /= sl;
+  const phi = S.moonPh * Math.PI * 2, Lx = sx * Math.sin(phi), Ly = sy * Math.sin(phi), Lz = -Math.cos(phi);
+  const day = 1 - S.night, nn = [-dir[0], -dir[1], -dir[2]], px = 2 * R / N;
+  const P_ = (a, b) => [c[0] + rt[0] * a + up[0] * b, c[1] + rt[1] * a + up[1] * b, c[2] + rt[2] * a + up[2] * b];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = (i + 0.5) / N * 2 - 1, v = 1 - (j + 0.5) / N * 2, r2 = u * u + v * v; if (r2 > 1) continue;
+    const nz = Math.sqrt(1 - r2), lam = u * Lx + v * Ly + nz * Lz, lit = Math.max(0, Math.min(1, (lam + 0.03) / 0.16)); if (lit < 0.05) continue;
+    const a = MOON_ALB[j * N + i] * lit * (0.8 + 0.2 * nz), k = 0.55 + 0.45 * mf;
+    const col = day > 0.5 ? [Math.round(150 + 80 * a), Math.round(165 + 72 * a), Math.round(190 + 55 * a)]   // de dia: pálida, puxando para o azul do céu
+                          : [Math.round(Math.min(255, 255 * a * k + 18)), Math.round(Math.min(255, 250 * a * k + 18)), Math.round(Math.min(255, 238 * a * k + 26))];
+    const x0 = -R + i * px, y0 = R - (j + 1) * px; B.tri(P_(x0, y0), P_(x0 + px, y0), P_(x0 + px, y0 + px), nn, col, F_GLOW); B.tri(P_(x0, y0), P_(x0 + px, y0 + px), P_(x0, y0 + px), nn, col, F_GLOW); }
 }
 function drawSky(B, eye, S) {   // sol, lua, estrelas e luz dos postes
   const disc = (dir, dist, r, col, segs) => {
@@ -5558,9 +5638,9 @@ function drawSky(B, eye, S) {   // sol, lua, estrelas e luz dos postes
   };
   const cl = S.cloud || 0;
   if (S.e > -0.25 && cl < 0.6) disc(S.sunDir, 2250, 62, mixv([255, 246, 205], [255, 170, 80], S.gold).map(Math.round), 12);
+  if (cl < 0.7) drawMoon(B, eye, S, S.night * (1 - cl));   // (de dia também aparece, clarinha, quando está acima do horizonte)
   if (S.night > 0.05 && cl < 0.7) {
     const mf = S.night * (1 - cl);
-    disc(S.moonDir, 2200, 44, [Math.round(150 + 90 * mf), Math.round(155 + 90 * mf), Math.round(170 + 85 * mf)], 10);
     if (mf > 0.3) { let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
       for (let k = 0; k < 90; k++) { const a = rnd() * Math.PI * 2, el = 0.12 + rnd() * 1.3, d = [Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a)], b = Math.round(120 + 135 * mf * (0.5 + 0.5 * rnd())); disc(d, 2150, 4 + rnd() * 3, [b, b, Math.min(255, b + 10)], 4); } }
   }
@@ -10949,7 +11029,7 @@ function frame_() {
   if (window.__camOv) { eye = window.__camOv.eye; tgt = window.__camOv.tgt; }   // câmera livre (prévias e testes)
   CAM_EYE = eye;
   if (window.__net && window.__net.setCam) window.__net.setCam(eye, tgt);
-  const proj = persp(cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, cv.width / cv.height, window.__camOv ? 0.03 : cam.fp ? 0.3 : 1.0, 2600);
+  const CAM_N = window.__camOv ? 0.03 : cam.fp ? 0.3 : 1.0, proj = persp(cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, cv.width / cv.height, CAM_N, 2600);
   const VP = mul(proj, lookAt(eye, tgt, [0, 1, 0]));
   if (window.__vhsProj) window.__vhsProj(VP);
   if (window.__skyProj) window.__skyProj(VP);
@@ -10982,8 +11062,8 @@ function frame_() {
   }
 
   // main pass
-  gl.viewport(0, 0, cv.width, cv.height);
-  const PORT = window.__portrait;   // só para gerar as prévias dos personagens (fundo magenta, sem cenário)
+  const PORT = window.__portrait, POSTON = POST && !PORT; if (POSTON) { POST.ensure(); gl.bindFramebuffer(gl.FRAMEBUFFER, POST.fb); }
+  gl.viewport(0, 0, cv.width, cv.height);   // só para gerar as prévias dos personagens (fundo magenta, sem cenário)
   if (PORT) gl.clearColor(1, 0, 1, 1); else gl.clearColor(SKY.fog[0], SKY.fog[1], SKY.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   gl.useProgram(PM);
@@ -10992,6 +11072,7 @@ function frame_() {
   gl.uniform1f(U.uGfx, GFX_NOVO ? 1 : 0); gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, grassR()); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
   gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night); gl.uniform1f(U.uWin, winFrac(SKY.h != null ? SKY.h : 12));
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
+  gl.uniform1f(U.uRef, HM_TEX ? 1 : 0); if (HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
   gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC);
   const SER = inSerrinha(player.x, player.z);   // na Serrinha não se desenha o chão grande nem as montanhas do bairro
@@ -11009,6 +11090,7 @@ function frame_() {
   if (!PORT) { const gm = grassFrame(); if (gm) { bindMain(gm); gl.drawArrays(gl.TRIANGLES, 0, gm.n); } }
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
   if (!PORT && !SER) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
+  if (POSTON) POST.draw(CAM_N, 2600);
 
   // labels
   for (const p of POIS) {
@@ -11060,7 +11142,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210110559";
+  const BUILD = "v20261210154041";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
