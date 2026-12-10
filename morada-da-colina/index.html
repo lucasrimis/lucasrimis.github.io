@@ -1777,6 +1777,54 @@ const CV2 = {
   tijolo: hex('#b5643f'), reboco: hex('#a9a69d'), sill: hex('#f1eee6'), white: hex('#f4f2ec'), dark: hex('#2a2b2e'), concrete: hex('#bdb8ad'),
   blue: hex('#2f6fb4'), blue2: hex('#4386cc'), leaf: HX(['#3d7f35', '#4c8c3a', '#5a9a40', '#2f6c33']), ceram: hex('#a3523a'),
 };
+// ---- muro contínuo ("maleável"): uma faixa só que segue a linha do terreno ponto a ponto (cantos em esquadro calculado,
+// textura e pingadeira contínuas). Em ladeira o topo desce/sobe em degraus, com um pilar em cada degrau.
+// pts: linha do muro [[x,z]...]; pTop/pBot: topo e base desejados de cada trecho (pts[j]→pts[j+1]). Devolve os degraus.
+function wallSteps(pts, pTop, pBot) {
+  const steps = []; let cur = null, acc = 0;
+  for (let j = 0; j < pts.length - 1; j++) { const L = Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]);
+    if (cur && (Math.abs(pTop[j] - cur.ref) > 0.85 || (Math.abs(pTop[j] - cur.ref) > 0.3 && acc >= 1.5))) { steps.push(cur); cur = null; }
+    if (!cur) { cur = { j0: j, j1: j, ref: pTop[j], top: pTop[j], bot: pBot[j] }; acc = 0; }
+    cur.j1 = j; cur.top = Math.max(cur.top, pTop[j]); cur.bot = Math.min(cur.bot, pBot[j]); acc += L; }
+  if (cur) steps.push(cur);
+  for (const st of steps) st.top = Math.ceil(st.top * 20) / 20;
+  return steps;
+}
+function wallRibbon(B, pts0, pTop, pBot, o) {
+  // limpa pontos repetidos (mantendo os valores do trecho seguinte)
+  const pts = [pts0[0]], T_ = [], B_ = []; for (let j = 0; j < pts0.length - 1; j++) { const q = pts0[j + 1], p = pts[pts.length - 1]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.03) continue; pts.push(q); T_.push(pTop[j]); B_.push(pBot[j]); }
+  if (pts.length < 2) return null;
+  const n = pts.length - 1, ext = o.ext === undefined ? 0.1 : o.ext;
+  { const a = pts[0], b = pts[1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); pts[0] = [a[0] - (b[0] - a[0]) / l * ext, a[1] - (b[1] - a[1]) / l * ext];
+    const c = pts[n], d = pts[n - 1], m = Math.hypot(c[0] - d[0], c[1] - d[1]); pts[n] = [c[0] + (c[0] - d[0]) / m * ext, c[1] + (c[1] - d[1]) / m * ext]; }
+  const dir = [], nor = []; for (let j = 0; j < n; j++) { const dx = pts[j + 1][0] - pts[j][0], dz = pts[j + 1][1] - pts[j][1], l = Math.hypot(dx, dz) || 1; dir.push([dx / l, dz / l]); nor.push([-dz / l, dx / l]); }
+  const mit = []; for (let k = 0; k <= n; k++) { const n1 = nor[Math.max(0, k - 1)], n2 = nor[Math.min(n - 1, k)]; let mx = n1[0] + n2[0], mz = n1[1] + n2[1]; const ml = Math.hypot(mx, mz);
+    if (ml < 1e-3) { mit.push(n2); continue; } mx /= ml; mz /= ml; const c = mx * n2[0] + mz * n2[1], sc = 1 / Math.max(0.5, c); mit.push([mx * sc, mz * sc]); }
+  const steps = wallSteps(pts, T_, B_), half = o.half || 0.1, ch = 0.13, col = o.col, fl = o.fl, cap = o.cap;
+  const at = (k, w) => [pts[k][0] + mit[k][0] * w, pts[k][1] + mit[k][1] * w];
+  // pontos no meio de um trecho reto não precisam de quadro próprio (menos peças, mesmo desenho)
+  const keep = new Uint8Array(n + 1).fill(1); for (let k = 1; k < n; k++) { const d1 = dir[k - 1], d2 = dir[k]; if (Math.abs(d1[0] * d2[1] - d1[1] * d2[0]) < 0.004 && d1[0] * d2[0] + d1[1] * d2[1] > 0) keep[k] = 0; }
+  for (const st of steps) { keep[st.j0] = 1; keep[st.j1 + 1] = 1; }
+  for (const st of steps) { const t = st.top, b = st.bot, ks = []; for (let k = st.j0; k <= st.j1 + 1; k++) if (keep[k]) ks.push(k);
+    for (let q = 0; q < ks.length - 1; q++) { const k0 = ks[q], k1 = ks[q + 1], nn = nor[k0], L0 = at(k0, half), L1 = at(k1, half), R0 = at(k0, -half), R1 = at(k1, -half);
+      B.quad([L0[0], b, L0[1]], [L1[0], b, L1[1]], [L1[0], t, L1[1]], [L0[0], t, L0[1]], [nn[0], 0, nn[1]], col, fl);
+      B.quad([R1[0], b, R1[1]], [R0[0], b, R0[1]], [R0[0], t, R0[1]], [R1[0], t, R1[1]], [-nn[0], 0, -nn[1]], col, fl);
+      if (o.band) { const sd = o.band.side, w = half + 0.012, P0 = at(k0, sd * w), P1 = at(k1, sd * w); B.quad([P0[0], t - 0.32, P0[1]], [P1[0], t - 0.32, P1[1]], [P1[0], t - 0.16, P1[1]], [P0[0], t - 0.16, P0[1]], [sd * nn[0], 0, sd * nn[1]], o.band.col, F_PLAIN); }
+      // pingadeira (um pouco mais larga, por cima)
+      const cL0 = at(k0, ch), cL1 = at(k1, ch), cR0 = at(k0, -ch), cR1 = at(k1, -ch), t2 = t + 0.05;
+      B.quad([cL0[0], t2, cL0[1]], [cL1[0], t2, cL1[1]], [cR1[0], t2, cR1[1]], [cR0[0], t2, cR0[1]], UP, cap, F_PLAIN);
+      B.quad([cL0[0], t, cL0[1]], [cL1[0], t, cL1[1]], [cL1[0], t2, cL1[1]], [cL0[0], t2, cL0[1]], [nn[0], 0, nn[1]], cap, F_PLAIN);
+      B.quad([cR1[0], t, cR1[1]], [cR0[0], t, cR0[1]], [cR0[0], t2, cR0[1]], [cR1[0], t2, cR1[1]], [-nn[0], 0, -nn[1]], cap, F_PLAIN);
+      B.quad([cL0[0], t - 0.002, cL0[1]], [cR0[0], t - 0.002, cR0[1]], [cR1[0], t - 0.002, cR1[1]], [cL1[0], t - 0.002, cL1[1]], [0, -1, 0], cap, F_PLAIN); }
+    // pontas do degrau: tampa de lado (atrás do pilar ou no fim do muro)
+    for (const [k, sg] of [[st.j0, -1], [st.j1 + 1, 1]]) { const d = dir[Math.min(n - 1, Math.max(0, k - (sg > 0 ? 1 : 0)))], A = at(k, ch), Bq = at(k, -ch), Ah = at(k, half), Bh = at(k, -half);
+      B.quad([Ah[0], b, Ah[1]], [Bh[0], b, Bh[1]], [Bh[0], t, Bh[1]], [Ah[0], t, Ah[1]], [sg * d[0], 0, sg * d[1]], col, fl);
+      B.quad([A[0], t, A[1]], [Bq[0], t, Bq[1]], [Bq[0], t + 0.05, Bq[1]], [A[0], t + 0.05, A[1]], [sg * d[0], 0, sg * d[1]], cap, F_PLAIN); } }
+  // pilar em cada troca de degrau
+  for (let s_ = 1; s_ < steps.length; s_++) { const A = steps[s_ - 1], Bs = steps[s_], k = Bs.j0, d = dir[Math.min(n - 1, k)], an = Math.atan2(d[1], d[0]), T = frame(pts[k][0], 0, pts[k][1], an), top = Math.max(A.top, Bs.top) + 0.12, bot = Math.min(A.bot, Bs.bot);
+    box(B, T, -0.18, 0.18, bot, top, -0.18, 0.18, cap, o.pil || col, o.pilFl || fl); box(B, T, -0.21, 0.21, top, top + 0.06, -0.21, 0.21, cap, cap); }
+  return { steps, pts };
+}
 function houseV2(h) {
   const [cx, cz, w, d, ang, floors, , , pool, px, pz, pw, pd, face, seed] = h;
   const hf = h[15] || 0, setb0 = h[16] || 3, condo = (hf & 32) !== 0;
@@ -2057,13 +2105,34 @@ function houseV2(h) {
       if (outA) { const k = ok.lastIndexOf(-1); for (let i = 0; i <= k; i++) ok[i] = 0; } else { const k = ok.indexOf(-1); if (k >= 0) for (let i = k; i < n; i++) ok[i] = 0; }
       // o muro liga pontos encostados na calçada (segue a curva dela); trechos alinhados viram um pedaço só
       let last = null, run = null; const Qp = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n, p = P(T0, u, 0, OFF(u)); const cs = curbSnap([p[0], p[2]], T0.az[0], T0.az[2]); Qp.push(cs || offWalk([p[0], p[2]], T0.az[0], T0.az[2])); }
-      const flush = () => { if (!run) return; const [qa, qb] = run, sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); run = null; if (sl < 0.2 || walkAt((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)) return;
-        const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an); last = muro(0, sl, 0, Ts, an); addWall({ h, a: qa, b: qb }); padWalk(qa, qb, -Math.sin(an), Math.cos(an)); };
-      for (let i = 0; i < n; i++) { const qa = Qp[i], qb = Qp[i + 1]; if (ok[i] !== 1) { flush(); continue; }
-        const dx = qb[0] - qa[0], dz = qb[1] - qa[1], dl = Math.hypot(dx, dz) || 1;
-        if (run) { const ex = run[1][0] - run[0][0], ez = run[1][1] - run[0][1], el = Math.hypot(ex, ez) || 1; if (el < 3 && Math.abs((ex * dz - ez * dx) / (el * dl)) < 0.03) { run[1] = qb; continue; } flush(); }
-        run = [qa, qb]; }
-      flush();
+      if (ms === 4) {   // muro baixo com grade: continua em painéis retos
+        const flush = () => { if (!run) return; const [qa, qb] = run, sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); run = null; if (sl < 0.2 || walkAt((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)) return;
+          const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an); last = muro(0, sl, 0, Ts, an); addWall({ h, a: qa, b: qb }); padWalk(qa, qb, -Math.sin(an), Math.cos(an)); };
+        for (let i = 0; i < n; i++) { const qa = Qp[i], qb = Qp[i + 1]; if (ok[i] !== 1) { flush(); continue; }
+          const dx = qb[0] - qa[0], dz = qb[1] - qa[1], dl = Math.hypot(dx, dz) || 1;
+          if (run) { const ex = run[1][0] - run[0][0], ez = run[1][1] - run[0][1], el = Math.hypot(ex, ez) || 1; if (el < 3 && Math.abs((ex * dz - ez * dx) / (el * dl)) < 0.03) { run[1] = qb; continue; } flush(); }
+          run = [qa, qb]; }
+        flush();
+        return last; }
+      // muro contínuo: segue a calçada ponto a ponto; em ladeira, degraus com pilar
+      const sideLv = q => { const x = q[0] + T0.az[0] * 0.45, z = q[1] + T0.az[2] * 0.45; return fieldE(x, z) <= 0 ? roadY(x, z) + SW_Y : groundAt(x, z); };
+      const chains = []; let C = null;
+      for (let i = 0; i < n; i++) { const qa = Qp[i], qb = Qp[i + 1], sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]);
+        if (ok[i] !== 1 || sl < 0.03 || walkAt((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)) { C = null; continue; }
+        const inL = h.S !== undefined ? h.S : groundAt((qa[0] + qb[0]) / 2 - T0.az[0] * 0.4, (qa[1] + qb[1]) / 2 - T0.az[2] * 0.4), oa = sideLv(qa), ob = sideLv(qb);
+        const top = Math.max(inL, (oa + ob) / 2) + mh, bot = Math.min(inL, oa, ob) - 0.6;
+        if (!C) { C = { pts: [qa], top: [], bot: [] }; chains.push(C); }
+        C.pts.push(qb); C.top.push(top); C.bot.push(bot);
+        addWall({ h, a: qa, b: qb }); padWalk(qa, qb, -Math.sin(Math.atan2(qb[1] - qa[1], qb[0] - qa[0])), Math.cos(Math.atan2(qb[1] - qa[1], qb[0] - qa[0])));
+        const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]); maskRect(frame(qa[0], 0, qa[1], an), 0, sl, -0.15, 0.15); }
+      // de que lado fica a rua (para a faixa branca do muro colorido)
+      for (const Ch of chains) { if (Ch.pts.length < 2) continue; const p = Ch.pts[0], q = Ch.pts[1], nx = -(q[1] - p[1]), nz = q[0] - p[0], sd = (nx * T0.az[0] + nz * T0.az[2]) > 0 ? 1 : -1;
+        const R = wallRibbon(B, Ch.pts, Ch.top, Ch.bot, { col: mcol, fl: mfl, cap: capC, pil: pilC, pilFl: ms === 1 ? F_PLAIN : mfl, band: ms === 1 ? { col: CV2.white, side: sd } : null });
+        if (!R) continue; const st = outA ? R.steps[R.steps.length - 1] : R.steps[0]; last = { y0: st.bot, hm: st.top - mh };
+        if (mh >= 1.5) for (const S_ of R.steps) { const j = Math.floor((S_.j0 + S_.j1 + 1) / 2), A = R.pts[j], Bq = R.pts[Math.min(R.pts.length - 1, j + 1)], len = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]) || 1;
+          let sl = 0; for (let k = S_.j0; k <= S_.j1; k++) sl += Math.hypot(R.pts[k + 1][0] - R.pts[k][0], R.pts[k + 1][1] - R.pts[k][1]); if (sl < 2) continue;
+          const c = [(A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2], sw = [c[0] + T0.az[0] * 1.3, c[1] + T0.az[2] * 1.3];
+          MUROS.push({ x: c[0], z: c[1], y: S_.top, face: Math.atan2(sw[1] - c[1], sw[0] - c[0]), sx: sw[0], sz: sw[1], ax: (Bq[0] - A[0]) / len, az: (Bq[1] - A[1]) / len }); } }
       return last; };
     const L = gap0 > mu0 ? muroClip(mu0, gap0, true) : null, R = gap1 < mu1 ? muroClip(gap1, mu1, false) : null;
     // chão no vão do portão: em descida o portão desce até o ponto mais baixo (sem ficar flutuando) e o topo fica no nível do lado mais alto
@@ -2105,7 +2174,8 @@ function houseV2(h) {
   if (LOT && LOT.length >= 3) {
     const dcol = ch(0.5) ? CV2.reboco : jit(hex('#d8d4ca'), r, 0.03), dfl = dcol === CV2.reboco ? F_REBOCO : F_PLAIN, dcap = hex('#b9b5ab');
     const mine = [], nearMine = (x, z, ie) => mine.some(w => { if (w[4] === ie) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L2 = dx * dx + dz * dz || 1; let t = ((x - w[0]) * dx + (z - w[1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z) < 0.35; });
-    for (let i = 0; i < LOT.length; i++) { if (i === FE) continue;
+    const chains = [], endChain = () => { const C = chains[chains.length - 1]; if (C) C.open = false; };
+    for (let i = 0; i < LOT.length; i++) { if (i === FE) { endChain(); continue; }
       const a = LOT[i], b = LOT[(i + 1) % LOT.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.3) continue;
       const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), Te = frame(a[0], 0, a[1], ang), n = Math.max(1, Math.ceil(len / 1.0));
       // lado de fora do muro (longe da casa): se a calçada está logo ali, o muro encosta nela
@@ -2121,21 +2191,28 @@ function houseV2(h) {
           if (fieldE(pl[0], pl[2]) >= 0.14) { for (let it = 0; it < 12; it++) { const m = (lo + hi) / 2, pm = P(Te, m, 0, 0); if (fieldE(pm[0], pm[2]) < 0.14) hi = m; else lo = m; } const pe = P(Te, lo, 0, 0); Q.push([pe[0], pe[2]]); continue; } }
         if (k === 0 && eq < 0.14) { let lo = 0, hi = len / n; for (let it = 0; it < 12; it++) { const m = (lo + hi) / 2, pm = P(Te, m, 0, 0); if (fieldE(pm[0], pm[2]) < 0.14) lo = m; else hi = m; } const pe = P(Te, hi, 0, 0); Q.push([pe[0], pe[2]]); continue; }
         Q.push(offWalk(q, onx, onz)); }
-      const seg = (qa, qb) => { const sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); if (sl < 0.05 || walkAt((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)) return; const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an);
+      // cada pedaço aceito entra numa corrente contínua (o muro é desenhado inteiro no fim, como uma peça só)
+      const oL = (q) => { const x = q[0] + onx * 0.4, z = q[1] + onz * 0.4; return fieldE(x, z) <= 0 ? roadY(x, z) + SW_Y : groundAt(x, z); };
+      const take = (qa, qb) => { const sl = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); if (sl < 0.05 || walkAt((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)) { endChain(); return; }
         // muro de divisa/fundo: vai do lado mais baixo (vizinho, calçada ou o próprio lote) até 1,95 m acima do lado mais alto
-        const oL = (q) => { const x = q[0] + onx * 0.4, z = q[1] + onz * 0.4; return fieldE(x, z) <= 0 ? roadY(x, z) + SW_Y : groundAt(x, z); }, inL = h.S !== undefined ? h.S : groundAt((qa[0] + qb[0]) / 2 - onx * 0.4, (qa[1] + qb[1]) / 2 - onz * 0.4);
-        const oa = oL(qa), ob = oL(qb), ga = Math.min(inL, oa, ob), gb = ga, top = Math.max(inL, (oa + ob) / 2) + 1.95;
-        box(B, Ts, -0.1, sl + 0.1, Math.min(ga, gb) - 0.6, top, -0.1, 0.1, dcap, dcol, dfl); slab(B, Ts, -0.12, sl + 0.12, top, top + 0.05, -0.13, 0.13, dcap);
+        const inL = h.S !== undefined ? h.S : groundAt((qa[0] + qb[0]) / 2 - onx * 0.4, (qa[1] + qb[1]) / 2 - onz * 0.4), oa = oL(qa), ob = oL(qb);
+        const top = Math.max(inL, (oa + ob) / 2) + 1.95, bot = Math.min(inL, oa, ob) - 0.6;
+        let C = chains[chains.length - 1]; const lp = C && C.open ? C.pts[C.pts.length - 1] : null;
+        if (!lp || Math.hypot(lp[0] - qa[0], lp[1] - qa[1]) > 0.35) { C = { pts: [qa], top: [], bot: [], open: true }; chains.push(C); }
+        else if (Math.hypot(lp[0] - qa[0], lp[1] - qa[1]) > 0.02) { C.pts.push(qa); C.top.push(top); C.bot.push(bot); }
+        C.pts.push(qb); C.top.push(top); C.bot.push(bot);
+        const an = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]), Ts = frame(qa[0], 0, qa[1], an);
         maskRect(Ts, 0, sl, -0.15, 0.15); addWall({ h, a: qa, b: qb }); mine.push([qa[0], qa[1], qb[0], qb[1], i]); if (street) padWalk(qa, qb, -Math.sin(ang) * sgo, Math.cos(ang) * sgo); };
-      let run = null;   // junta pedaços seguidos e alinhados num só
-      const flush = () => { if (run) seg(run[0], run[1]); run = null; };
       for (let k = 0; k < n; k++) { const qa = Q[k], qb = Q[k + 1], m = [(qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2], em = fieldE(m[0], m[1]), lm = loc(m);
         const dx = qb[0] - qa[0], dz = qb[1] - qa[1], dl = Math.hypot(dx, dz) || 1;
         const ok = !inLmLot(m[0], m[1], 0.3) && !(Math.abs(lm[0]) < W2 + 0.15 && Math.abs(lm[1]) < D2 + 0.15) && !(em <= -0.05) && !inOtherHouse(m[0], m[1], h) && !nearWall(m[0], m[1], h, 0.3, dx / dl, dz / dl) && !nearMine(m[0], m[1], i) && !crossWall(qa[0], qa[1], qb[0], qb[1], h);
-        if (!ok) { flush(); continue; }
-        if (run) { const ex = run[1][0] - run[0][0], ez = run[1][1] - run[0][1], el = Math.hypot(ex, ez) || 1; if (el < (LOT.blk ? 8 : 3) && Math.abs((ex * dz - ez * dx) / (el * dl)) < 0.02 && Math.hypot(qa[0] - run[1][0], qa[1] - run[1][1]) < 0.01) { run[1] = qb; continue; } flush(); }
-        run = [qa, qb]; }
-      flush(); }
+        if (!ok) { endChain(); continue; }
+        take(qa, qb); }
+      }
+    // a corrente que termina no último canto e a que começa no primeiro viram uma só (o muro dá a volta no canto sem emenda)
+    if (chains.length > 1) { const F = chains[0], Lc = chains[chains.length - 1], e = Lc.pts[Lc.pts.length - 1], st = F.pts[0];
+      if (Lc.open && Math.hypot(e[0] - st[0], e[1] - st[1]) < 0.35) { if (Math.hypot(e[0] - st[0], e[1] - st[1]) > 0.02) { Lc.top.push(F.top[0]); Lc.bot.push(F.bot[0]); Lc.pts.push(st); } Lc.pts.push(...F.pts.slice(1)); Lc.top.push(...F.top); Lc.bot.push(...F.bot); chains.shift(); } }
+    for (const C of chains) if (C.pts.length >= 2) wallRibbon(B, C.pts, C.top, C.bot, { col: dcol, fl: dfl, cap: dcap });
   }
   maskRect(T, -W2, W2, -D2, D2);
   if (pool) {
@@ -10632,7 +10709,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261210082048";
+  const BUILD = "v20261210083240";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
