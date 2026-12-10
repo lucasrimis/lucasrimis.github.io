@@ -493,6 +493,7 @@ const PARK_FILL = (() => {
     return u > uw - m && u < 51 + m && v > vs - m && v < vn + m; };
   return { poly, Y, inside, WPq, at: (x, z) => inside(x, z) ? Y : null };
 })();
+let CT_H = null;   // altura do piso da quadra da AEDB
 await LOADY(10, 'Terraplenando o morro');   // tela de carregamento: atualiza e deixa a tela respirar
 for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
   const x = EX0 + i * TS, z = EZ0 + j * TS;
@@ -520,6 +521,10 @@ for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
   { const d = creekD(x, z, CREEK3); if (d < 4.5) h -= 1.0 * sstep(4.5, 1.2, d); }
   if (rs && rs.e < (rs.foot ? TS + 0.8 : 0.8)) h = Math.min(h, rs.h - (rs.foot ? 0.12 : 0.22));
   if (PARK_FILL && PARK_FILL.inside(x, z, -0.5)) h = PARK_FILL.Y;
+  { const [u, b] = aedbLoc(x, z), du = Math.max(155 - u, 0, u - 182), db = Math.max(5 - b, 0, b - 25), d = Math.hypot(du, db);   // quadra da AEDB: piso plano
+    if (d < 7 && !(rs && rs.e < 0.8)) { if (CT_H === null) { let t = 0, n = 0; const c_ = Math.cos(AEDB_ANG), s_ = Math.sin(AEDB_ANG);
+        for (const [a, bb] of [[157, 7], [180, 7], [157, 23], [180, 23], [168.5, 15]]) { const px = AEDB_O[0] + a * c_ - bb * s_, pz = AEDB_O[1] + a * s_ + bb * c_, r2 = roadSurf(px, pz); t += r2 && r2.e < LOT ? r2.h + SW_Y - 0.02 : demRaw(px, pz); n++; } CT_H = t / n; }
+      h = h + (CT_H - h) * (1 - sstep(0, 7, d)); } }
   LAT[j * LW + i] = h;
 }
 // cada casa fica na altura da calçada da sua rua; o terreno em volta é rebaixado para não atravessar paredes
@@ -1728,7 +1733,9 @@ if (CASAS2) {
     const pl = { poly: L, S: h.S, h, mnx, mxx, mnz, mxz, blk: !!L.blk }; PLOTS.push(pl);
     for (let gx = Math.floor(mnx / PLG_S); gx <= Math.floor(mxx / PLG_S); gx++) for (let gz = Math.floor(mnz / PLG_S); gz <= Math.floor(mxz / PLG_S); gz++) { const k = gx * 100003 + gz; (PLG.get(k) || PLG.set(k, []).get(k)).push(pl); } }
   // corte: o morro (malha de 5 m) desce até abaixo do platô em toda célula que encosta no lote, para não furar o chão do terreno
-  for (const pl of PLOTS) { const cut = (x, z) => { const i = Math.floor((x - EX0) / TS), j = Math.floor((z - EZ0) / TS); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= LW || jj >= LH) continue; const k = jj * LW + ii; if (LAT[k] > pl.S - 0.08) LAT[k] = pl.S - 0.08; } };
+  // pátio plano da AEDB (quadra, campo, prédios) não é rebaixado pelo lote do vizinho
+  const keepFlat = (x, z) => { const [u, b] = aedbLoc(x, z); return u > 6 && u < 185 && b > -15 && b < 113; };
+  for (const pl of PLOTS) { const cut = (x, z) => { const i = Math.floor((x - EX0) / TS), j = Math.floor((z - EZ0) / TS); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= LW || jj >= LH) continue; const k = jj * LW + ii; if (LAT[k] > pl.S - 0.08 && !keepFlat(EX0 + ii * TS, EZ0 + jj * TS)) LAT[k] = pl.S - 0.08; } };
     const Q = pl.poly; for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.0); for (let k = 0; k <= n; k++) cut(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n); }
     for (let x = Math.floor(pl.mnx) + 0.5; x < pl.mxx; x += 1.5) for (let z = Math.floor(pl.mnz) + 0.5; z < pl.mxz; z += 1.5) { let ins = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > z) !== (Q[j][1] > z) && x < (Q[j][0] - Q[i][0]) * (z - Q[i][1]) / (Q[j][1] - Q[i][1]) + Q[i][0]) ins = !ins; if (ins) cut(x, z); } }
   window.__plots = PLOTS.length;
