@@ -8,7 +8,7 @@ html = html.replace('__WORLD__', (d / 'world.json').read_text()).replace('__ENGI
 import time
 build = 'v' + time.strftime('%Y%m%d%H%M%S')
 import hashlib
-html = html.replace('__WORLDHASH__', hashlib.sha1(((d / 'world.json').read_text() + 'rhg3').encode()).hexdigest()[:12])
+html = html.replace('__WORLDHASH__', hashlib.sha1(((d / 'world.json').read_text() + 'rhg4').encode()).hexdigest()[:12])
 html = html.replace('__BUILD__', build)
 (d / 'index.html').write_text(html)
 (d / 'version.json').write_text(json.dumps({'v': build}))

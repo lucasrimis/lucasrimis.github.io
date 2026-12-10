@@ -17,7 +17,7 @@ git add -A morada-da-colina && git commit -m "<o que mudou, em português>" && g
 ```
 Commit direto na `main`, com as linhas de autoria pedidas na sessão no fim da mensagem.
 Copiar sempre os três arquivos juntos: se o `version.json` servido não bater com o `index.html`, o jogo recarrega sozinho (aviso de atualização) e os testes quebram.
-Se mudar a altura do terreno perto de ruas, troque o sufixo `rhg2` em `build.py` (cache das alturas das ruas no IndexedDB).
+Se mudar a altura do terreno perto de ruas, troque o sufixo `rhgN` em `build.py` (hoje `rhg4`) (cache das alturas das ruas no IndexedDB).
 
 ## Regras do bairro (pedidas pelo Lucas — não desfazer)
 - Calçadas inteiras, sem dente nem buraco; meio-fio com curva arredondada nas esquinas.
@@ -31,7 +31,7 @@ Se mudar a altura do terreno perto de ruas, troque o sufixo `rhg2` em `build.py`
 - O Lucas costuma mandar print do jogo ou do Street View/satélite: seguir a referência real.
 
 ## Mapa do engine.js (procure pelos nomes)
-- Terreno: `demRaw` (relevo + planos da AEDB/praça/parque), laço do `LAT` (malha de 5 m; faixa de lote na altura da calçada), `groundAt`, `buildTerrainMesh` (feita depois dos terrenos nivelados), `CT_H` (quadra da AEDB plana).
+- Terreno: `demRaw` (relevo + planos da AEDB/praça/parque), laço do `LAT` (malha de 2,5 m, `TS`; faixa de lote na altura da calçada; `BBX` evita testes caros longe do lago/riachos), `groundAt`, `buildTerrainMesh` (feita depois dos terrenos nivelados; cor por vértice misturando grama, terra de barranco, grama gasta na beira da rua e lama; duas versões por pedaço de 100 m em `TERRAIN_CH`: fina perto, a cada 2 nós longe, troca em `LOD_R`), `CT_H` (quadra da AEDB plana).
 - Ruas: `roadSurf`, `roadGrid`, `roadY`/`roadH` (alturas, cache RHG).
 - Calçada única: `// ---- calçada única e quadras` — mapa de distância `FG_E`/`FG_C` (grade 0,5 m, mínimo suave entre ruas), `fieldE`, `fieldEC`, `fieldSnap` (leva ponto para 14 cm da calçada), `fgCells`, `BLOCKS`/`blockAt` (quadras).
 - Lotes: `houseLot` (recorta a quadra; `deSpike`), `lotPrep`, `LM_LOTS` (áreas feitas à mão; `.mato = true` = vizinho faz muro), `PLOTS`/`plotAt` (platôs).

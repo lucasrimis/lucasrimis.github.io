@@ -186,7 +186,7 @@ function inPoly(x, z, poly) {
 
 // ---------------- chunks ----------------
 const CH = 100;
-const chunks = new Map();
+const chunks = new Map(), TERRAIN_CH = [];
 function chunkB(x, z) {
   const k = Math.floor(x / CH) + ',' + Math.floor(z / CH);
   let c = chunks.get(k);
@@ -346,7 +346,7 @@ const MATO116_OUT = [[-130.3, -126], [-135.3, -133.4]];   // as duas casas que o
 const CREEK3 = [[-130.1, -142.4], [-130.9, -140.2], [-131.4, -138.2], [-133.6, -134.5], [-134.9, -130.1], [-137.3, -126.4], [-138.6, -121.8], [-141.2, -117.9], [-142.3, -113.4], [-144.6, -109.5], [-145.3, -105], [-146.6, -100.6]];
 const creekD = (x, z, C) => { let d = 1e9; for (let k = 0; k < C.length - 1; k++) d = Math.min(d, segDistT(x, z, C[k][0], C[k][1], C[k + 1][0], C[k + 1][1])[0]); return d; };
 
-const TS = 5; // terrain lattice spacing (m)
+const TS = 2.5; // terrain lattice spacing (m) — malha fina; perto do jogador desenha nela, longe desenha a cada 2 nós (5 m)
 const LW = Math.ceil((EX1 - EX0) / TS) + 1, LH = Math.ceil((EZ1 - EZ0) / TS) + 1;
 // terrenos nivelados (platôs): cada lote é um chão plano na altura da casa; groundAt devolve essa altura dentro dele
 const PLOTS = [], PLG = new Map(), PLG_S = 10;
@@ -505,6 +505,9 @@ const PARK_FILL = (() => {
   return { poly, Y, inside, WPq, at: (x, z) => inside(x, z) ? Y : null };
 })();
 let CT_H = null;   // altura do piso da quadra da AEDB
+// caixas em volta do lago, do campo e dos riachos (com folga): fora delas o terreno nem testa (a malha fina tem 4x mais pontos)
+const BBX = (() => { const bb = (pts, m) => { if (!pts) return [1e9, 1e9, -1e9, -1e9]; let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of pts) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); } return [a - m, b - m, c + m, d + m]; };
+  return { pitch: bb(PITCH && PITCH.pts, 9), lake: bb(LAKE && LAKE.pts, 60), creek: bb(CREEK, 7), creek2: bb(CREEK2, 5), creek3: bb(CREEK3, 5) }; })();
 await LOADY(10, 'Terraplenando o morro');   // tela de carregamento: atualiza e deixa a tela respirar
 for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
   const x = EX0 + i * TS, z = EZ0 + j * TS;
@@ -514,23 +517,23 @@ for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
   if (rs && !rs.foot && rs.e < LOT + 10) {   // lotes ao longo das ruas ficam na altura da calçada (casas e muros alinhados com ela)
     const lot = rs.h + SW_Y - 0.02, under = rs.h - 0.22;   // lote no nível da calçada
     h = rs.e < 0.8 ? under : rs.e < LOT ? lot : lot + (h - lot) * sstep(LOT, LOT + 10, rs.e);
-  } else if (rs && rs.e < TS + 8) {
-    const target = rs.h - (rs.foot ? 0.12 : 0.22), inner = TS + 0.8;
-    h = rs.e < inner ? target : target + (h - target) * sstep(inner, TS + 8, rs.e);
+  } else if (rs && rs.e < 5 + 8) {
+    const target = rs.h - (rs.foot ? 0.12 : 0.22), inner = 5 + 0.8;
+    h = rs.e < inner ? target : target + (h - target) * sstep(inner, 5 + 8, rs.e);
   }
-  if (PITCH) { const inside = inPoly(x, z, PITCH.pts), d = inside ? 0 : polyEdgeDist(x, z, PITCH.pts); h = h + (PITCH_H - h) * sstep(8, 0, d); }
-  if (LAKE) {
+  if (PITCH && x > BBX.pitch[0] && x < BBX.pitch[2] && z > BBX.pitch[1] && z < BBX.pitch[3]) { const inside = inPoly(x, z, PITCH.pts), d = inside ? 0 : polyEdgeDist(x, z, PITCH.pts); h = h + (PITCH_H - h) * sstep(8, 0, d); }
+  if (LAKE && x > BBX.lake[0] && x < BBX.lake[2] && z > BBX.lake[1] && z < BBX.lake[3]) {
     const inside = inPoly(x, z, LAKE.pts), d = polyEdgeDist(x, z, LAKE.pts);
     if (inside) h = LAKE_LEVEL - 1.8 * sstep(0, 6, d);
     else h = Math.max(h, LAKE_LEVEL + 0.25 - Math.max(0, d - 2) * 0.35) + 0 * (h);
   }
-  if (CREEK) {
+  if (CREEK && x > BBX.creek[0] && x < BBX.creek[2] && z > BBX.creek[1] && z < BBX.creek[3]) {
     let d = 1e9; for (let k = 0; k < CREEK.length - 1; k++) d = Math.min(d, segDistT(x, z, CREEK[k][0], CREEK[k][1], CREEK[k + 1][0], CREEK[k + 1][1])[0]);
     if (d < 6) h -= 1.5 * sstep(6, 1.5, d);
   }
-  if (CREEK2) { const d = creekD(x, z, CREEK2); if (d < 4.5) h -= 1.1 * sstep(4.5, 1.2, d); }   // valinha da continuação do riacho
-  { const d = creekD(x, z, CREEK3); if (d < 4.5) h -= 1.0 * sstep(4.5, 1.2, d); }
-  if (rs && rs.e < (rs.foot ? TS + 0.8 : 0.8)) h = Math.min(h, rs.h - (rs.foot ? 0.12 : 0.22));
+  if (CREEK2 && x > BBX.creek2[0] && x < BBX.creek2[2] && z > BBX.creek2[1] && z < BBX.creek2[3]) { const d = creekD(x, z, CREEK2); if (d < 4.5) h -= 1.1 * sstep(4.5, 1.2, d); }   // valinha da continuação do riacho
+  if (x > BBX.creek3[0] && x < BBX.creek3[2] && z > BBX.creek3[1] && z < BBX.creek3[3]) { const d = creekD(x, z, CREEK3); if (d < 4.5) h -= 1.0 * sstep(4.5, 1.2, d); }
+  if (rs && rs.e < (rs.foot ? 5 + 0.8 : 0.8)) h = Math.min(h, rs.h - (rs.foot ? 0.12 : 0.22));
   if (PARK_FILL && PARK_FILL.inside(x, z, -0.5)) h = PARK_FILL.Y;
   { const [u, b] = aedbLoc(x, z), du = Math.max(155 - u, 0, u - 182), db = Math.max(5 - b, 0, b - 25), d = Math.hypot(du, db);   // quadra da AEDB: piso plano
     if (d < 7 && !(rs && rs.e < 0.8)) { if (CT_H === null) { let t = 0, n = 0; const c_ = Math.cos(AEDB_ANG), s_ = Math.sin(AEDB_ANG);
@@ -613,7 +616,7 @@ await LOADY(22, 'Terraplenando o morro');   // tela de carregamento: atualiza e 
   for (let b = 0; b < zs.length - 1; b++) for (let a = 0; a < NX - 1; a++) {
     const x0 = xs[a], x1 = xs[a + 1], z0 = zs[b], z1 = zs[b + 1];
     const pa = [x0, HV[b * NX + a], z0], pb = [x1, HV[b * NX + a + 1], z0], pc = [x1, HV[(b + 1) * NX + a + 1], z1], pd = [x0, HV[(b + 1) * NX + a], z1];
-    const inner = ix[a] >= 0 && ix[a + 1] >= 0 && iz[b] >= 0 && iz[b + 1] >= 0;
+    const inner = ix[a] >= 0 && ix[a + 1] >= 0 && iz[b] >= 0 && iz[b + 1] >= 0; if (inner) continue;   // (a parte de dentro é feita abaixo, com cores misturadas)
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const slope = Math.max(Math.abs(pb[1] - pa[1]) / (x1 - x0), Math.abs(pd[1] - pa[1]) / (z1 - z0));
     const [col, fl] = cellCol(cx, cz, slope, inner);
@@ -621,6 +624,52 @@ await LOADY(22, 'Terraplenando o morro');   // tela de carregamento: atualiza e 
     B.tri(pa, pb, pc, faceN(pa, pb, pc, true), col, fl);
     B.tri(pa, pc, pd, faceN(pa, pc, pd, true), col, fl);
   }
+  // ---- dentro do bairro: malha fina (2,5 m) com cor por vértice — grama variando aos poucos, terra nos barrancos,
+  // grama gasta na beira das ruas, lama na beira dos riachos; áreas (mata, praça, campo) se misturam nas bordas.
+  // Duas versões por pedaço de 100 m: fina (perto do jogador) e a cada 2 nós (longe); saias nas bordas tapam frestas entre as duas.
+  { const SOIL = hex('#a2714a'), WORN = hex('#9a9a62');
+    // classe de cada célula de 5 m (área especial ou grama), como antes, e a cor dela
+    const CW = Math.ceil((LW - 1) / 2), CHh = Math.ceil((LH - 1) / 2), cellC = new Array(CW * CHh);
+    for (let cj = 0; cj < CHh; cj++) for (let ci = 0; ci < CW; ci++) { const x = EX0 + (ci + 0.5) * TS * 2, z = EZ0 + (cj + 0.5) * TS * 2; const c = cellCol(x, z, 0, true); cellC[cj * CW + ci] = (c[0] === G1 || c[0] === G2 || c[0] === G3) ? null : c[0]; }
+    const vn = (x, z, s) => { const xi = Math.floor(x / s), zi = Math.floor(z / s), fx = x / s - xi, fz = z / s - zi, sm = t => t * t * (3 - 2 * t), u = sm(fx), v = sm(fz);
+      const a = h2(xi, zi), b = h2(xi + 1, zi), c = h2(xi, zi + 1), d = h2(xi + 1, zi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const NC = new Uint8Array(LW * LH * 3), NN = new Int8Array(LW * LH * 3);
+    for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) { const x = EX0 + i * TS, z = EZ0 + j * TS, k = j * LW + i;
+      const hx = (LAT[j * LW + Math.min(LW - 1, i + 1)] - LAT[j * LW + Math.max(0, i - 1)]) / (TS * ((i > 0 && i < LW - 1) ? 2 : 1)), hz = (LAT[Math.min(LH - 1, j + 1) * LW + i] - LAT[Math.max(0, j - 1) * LW + i]) / (TS * ((j > 0 && j < LH - 1) ? 2 : 1));
+      const nl = Math.hypot(hx, 1, hz), ny = 1 / nl; NN[k * 3] = Math.round(-hx / nl * 127); NN[k * 3 + 1] = Math.round(ny * 127); NN[k * 3 + 2] = Math.round(-hz / nl * 127);
+      // grama: duas escalas de ruído suave
+      const n1 = vn(x, z, 19), n2 = vn(x + 300, z - 170, 7);
+      let c = mix(mix(G2, G3, n1), G1, n2 * 0.55);
+      // áreas especiais: mistura das 4 células de 5 m em volta (borda suave)
+      const fx = (x - EX0) / (TS * 2) - 0.5, fz = (z - EZ0) / (TS * 2) - 0.5, ci = Math.floor(fx), cj = Math.floor(fz), u = fx - ci, v = fz - cj;
+      let acc = [0, 0, 0], wsum = 0, any = false;
+      for (const [di, dj, w] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]]) { const a = Math.min(CW - 1, Math.max(0, ci + di)), b = Math.min(CHh - 1, Math.max(0, cj + dj)), cc = cellC[b * CW + a]; const col = cc || c; if (cc) any = true; acc[0] += col[0] * w; acc[1] += col[1] * w; acc[2] += col[2] * w; wsum += w; }
+      if (any) c = [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum];
+      // barranco: grama seca e depois terra conforme a inclinação
+      const sl = Math.hypot(hx, hz); c = mix(c, DRY, sstep(0.10, 0.28, sl) * 0.55); c = mix(c, SOIL, sstep(0.24, 0.55, sl) * 0.85);
+      // beira de rua: grama gasta (só fora da calçada)
+      const fe = fieldE(x, z); if (fe > 0 && fe < 1.8) c = mix(c, WORN, (1 - fe / 1.8) * (1 - fe / 1.8) * 0.45);
+      // beira de riacho: lama
+      let dc = 1e9; if (CREEK2 && x > BBX.creek2[0] && x < BBX.creek2[2] && z > BBX.creek2[1] && z < BBX.creek2[3]) dc = Math.min(dc, creekD(x, z, CREEK2));
+      if (x > BBX.creek3[0] && x < BBX.creek3[2] && z > BBX.creek3[1] && z < BBX.creek3[3]) dc = Math.min(dc, creekD(x, z, CREEK3));
+      if (dc < 3) c = mix(c, MUD, sstep(3, 0.9, dc));
+      NC[k * 3] = Math.max(0, Math.min(255, c[0])); NC[k * 3 + 1] = Math.max(0, Math.min(255, c[1])); NC[k * 3 + 2] = Math.max(0, Math.min(255, c[2])); }
+    const TB = new Map(), tB = (x, z, lod) => { const key = Math.floor(x / CH) * 1000 + Math.floor(z / CH) + lod * 1e7; let c = TB.get(key); if (!c) TB.set(key, c = { B: new Builder(8192), cx: (Math.floor(x / CH) + 0.5) * CH, cz: (Math.floor(z / CH) + 0.5) * CH, lod }); return c.B; };
+    const V = (B, i, j) => { const k = j * LW + i; B.v([EX0 + i * TS, LAT[k], EZ0 + j * TS], [NN[k * 3] / 127, NN[k * 3 + 1] / 127, NN[k * 3 + 2] / 127], [NC[k * 3], NC[k * 3 + 1], NC[k * 3 + 2]], F_TEX); };
+    for (const [st, lod] of [[1, 1], [2, 2]]) {
+      for (let j = 0; j < LH - 1; j += st) for (let i = 0; i < LW - 1; i += st) { const i1 = Math.min(LW - 1, i + st), j1 = Math.min(LH - 1, j + st), cx = EX0 + (i + i1) / 2 * TS, cz = EZ0 + (j + j1) / 2 * TS, B = tB(cx, cz, lod);
+        V(B, i, j); V(B, i1, j); V(B, i1, j1); V(B, i, j); V(B, i1, j1); V(B, i, j1); }
+      // saias: em cada borda de pedaço de 100 m (e na borda da malha), uma faixa vertical de 1,5 m para baixo
+      const skirt = (i0, j0, i1, j1, lod_, cx, cz) => { const B = tB(cx, cz, lod_), k0 = j0 * LW + i0, k1 = j1 * LW + i1, p0 = [EX0 + i0 * TS, LAT[k0], EZ0 + j0 * TS], p1 = [EX0 + i1 * TS, LAT[k1], EZ0 + j1 * TS];
+        const c0 = [NC[k0 * 3] * 0.8, NC[k0 * 3 + 1] * 0.8, NC[k0 * 3 + 2] * 0.8], nn = [0, 0.3, 0];
+        B.v(p0, nn, c0, F_TEX); B.v(p1, nn, c0, F_TEX); B.v([p1[0], p1[1] - 1.5, p1[2]], nn, c0, F_TEX); B.v(p0, nn, c0, F_TEX); B.v([p1[0], p1[1] - 1.5, p1[2]], nn, c0, F_TEX); B.v([p0[0], p0[1] - 1.5, p0[2]], nn, c0, F_TEX); };
+      const isB = (v, lo) => Math.abs(((v - lo) / CH) - Math.round((v - lo) / CH)) < 1e-6;
+      for (let i = 0; i < LW - 1; i += st) { const i1 = Math.min(LW - 1, i + st), x = EX0 + (i + i1) / 2 * TS;
+        for (let j = 0; j < LH; j += st) { const z = EZ0 + j * TS; if (j !== 0 && j < LH - 1 - st && Math.floor((z - 0.01) / CH) === Math.floor((z + 0.01) / CH)) continue; for (const dz of [-0.6, 0.6]) skirt(i, j, i1, j, lod, x, z + dz); } }
+      for (let j = 0; j < LH - 1; j += st) { const j1 = Math.min(LH - 1, j + st), z = EZ0 + (j + j1) / 2 * TS;
+        for (let i = 0; i < LW; i += st) { const x = EX0 + i * TS; if (i !== 0 && i < LW - 1 - st && Math.floor((x - 0.01) / CH) === Math.floor((x + 0.01) / CH)) continue; for (const dx of [-0.6, 0.6]) skirt(i, j, i, j1, lod, x + dx, z); } } }
+    TERRAIN_CH.push(...TB.values()); }
   // backstop plane far below (hides any seam)
   ground.quad([cxm - 2500, -6, czm - 2500], [cxm + 2500, -6, czm - 2500], [cxm + 2500, -6, czm + 2500], [cxm - 2500, -6, czm + 2500], UP, C.grass, F_TEX);
 }
@@ -4862,12 +4911,16 @@ function upload(B, dyn) {
 }
 const meshes = [];
 let totalV = 0;
+const LOD_R = () => LITE ? 120 : 180;   // até essa distância o chão usa a malha fina
 await LOADY(84, 'Acendendo os postes');   // tela de carregamento: atualiza e deixa a tela respirar
 for (const c of chunks.values()) {
   const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
   meshes.push({ m: upload(c.B), cx: c.cx, cz: c.cz, bb }); totalV += c.B.n; c.B = null;
 }
+for (const c of TERRAIN_CH) { if (!c.B.n) continue; const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];   // chão do bairro: fino (lod 1) ou grosso (lod 2)
+  for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
+  meshes.push({ m: upload(c.B), cx: c.cx, cz: c.cz, bb, lod: c.lod }); if (c.lod === 1) totalV += c.B.n; c.B = null; }
 for (const c of chunksD.values()) {   // detalhes das casas: só perto (DET_R) e fora da sombra
   if (!c.B.n) continue;
   const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
@@ -10379,7 +10432,7 @@ function frame_() {
     gl.useProgram(PS); gl.uniformMatrix4fv(SU.uSVP, false, SVP);
     gl.enableVertexAttribArray(SLOC.aP);
     const lim = SR * 1.45 + 75;
-    for (const c of meshes) { if (c.det || Math.abs(c.cx - sc[0]) > lim || Math.abs(c.cz - sc[2]) > lim) continue; bindShadow(c.m); gl.drawArrays(gl.TRIANGLES, 0, c.m.n); }
+    for (const c of meshes) { if (c.det || c.lod === 2 || Math.abs(c.cx - sc[0]) > lim || Math.abs(c.cz - sc[2]) > lim) continue; if (c.lod === 1 && Math.hypot(c.cx - eye[0], c.cz - eye[2]) > LOD_R()) continue; bindShadow(c.m); gl.drawArrays(gl.TRIANGLES, 0, c.m.n); }
     bindShadow(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -10404,6 +10457,7 @@ function frame_() {
   if (!PORT) for (const c of meshes) {
     const b = c.bb, nx = Math.max(b[0], Math.min(eye[0], b[3])), nz = Math.max(b[2], Math.min(eye[2], b[5]));
     if (Math.hypot(nx - eye[0], nz - eye[2]) > (c.det ? (LITE ? 45 : 75) : vis)) continue;
+    if (c.lod) { const near = Math.hypot(c.cx - eye[0], c.cz - eye[2]) <= LOD_R(); if ((c.lod === 1) !== near) continue; }
     if (!boxVisible(VP, b)) continue;
     bindMain(c.m); gl.drawArrays(gl.TRIANGLES, 0, c.m.n);
   }
