@@ -397,7 +397,7 @@ for (const lm of (W.landmarks || [])) if (lm.type === 'casa127') {   // casa 116
   const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * u + vx * v, lm.z + uz * u + vz * v];
   LM_LOTS.push([WP(-6.1, 0), WP(24.1, 0), WP(24.1, 29.1), WP(-6.1, 29.1)]);
 }
-for (const Q of MATO116) LM_LOTS.push(Q.map(p => p.slice()));   // os vizinhos não avançam o terreno deles para dentro do mato
+for (const Q of MATO116) { const q = Q.map(p => p.slice()); q.mato = true; LM_LOTS.push(q); }   // os vizinhos não avançam o terreno deles para dentro do mato
 { const inM = (x, z) => MATO116.some(Q => { let pos = 0, neg = 0; for (let i = 0; i < 4; i++) { const [x1, z1] = Q[i], [x2, z2] = Q[(i + 1) % 4], c = (x2 - x1) * (z - z1) - (z2 - z1) * (x - x1); if (c > 0) pos++; if (c < 0) neg++; } return pos === 4 || neg === 4; });
   W.trees = (W.trees || []).filter(t => !inM(t[0], t[1]));
   const r = rngFor(-137, -120, 116); let n = 0;
@@ -1207,7 +1207,7 @@ window.__bueiros = BUEIROS; window.__rlinks = RLINKS;
 // Cada casa sai sempre igual (semente da casa), para todo mundo. Perfis: 0 casa antiga, 1 sobrado, 2 moderna, 3 autoconstrução.
 // Texturas (tijolo, pedra, losango, telha, lâminas, grade, pastilha, tábuas) são desenhadas no shader: quase não somam geometria.
 // O que é fino (molduras, grades, peitoris, antenas, relógio de luz) vai para chunkD, que só aparece perto do jogador.
-const CASAS2 = !/casas=antigas/.test(location.search), GATES2 = [];   // ?casas=antigas mostra o gerador antigo
+const CASAS2 = !/casas=antigas/.test(location.search), GATES2 = [], HOUSE_WALLS = [];   // ?casas=antigas mostra o gerador antigo
 const F_TIJOLO = 231, F_PEDRA = 232, F_LOSANGO = 233, F_TELHA = 234, F_LAMINA = 235, F_GRADE = 236, F_GRADEQ = 237, F_JANELA = 238, F_REBOCO = 239, F_PASTILHA = 240, F_TABUA = 241;
 function winFrac(h) {   // parte das janelas com luz acesa conforme a hora
   if (h >= 17.3 && h < 19) return 0.55 * (h - 17.3) / 1.7;
@@ -1282,6 +1282,7 @@ function wallRibbon(B, pts0, pTop, pBot, o) {
   return { steps, pts };
 }
 function houseV2(h) {
+  let HW_GATE = null, HW_FS = null;
   const [cx, cz, w, d, ang, floors, , , pool, px, pz, pw, pd, face, seed] = h;
   const hf = h[15] || 0, setb0 = h[16] || 3, condo = (hf & 32) !== 0;
   const r = rngFor(cx, cz, seed * 3 + 11), pick = a => a[Math.floor(r() * a.length) % a.length], ch = p => r() < p;
@@ -1519,6 +1520,7 @@ function houseV2(h) {
   };
   const [mcol, mfl] = MS[ms](), capC = ms === 5 ? hex('#9a978f') : jit(CV2.sill, r, 0.02), pilC = ms === 1 ? CV2.white : mcol;
   const mur = 0.75 + r() * 0.3, flor = gradil && ch(0.45);
+  HW_FS = { col: mcol, fl: mfl, cap: capC, pil: pilC, pilFl: ms === 1 ? F_PLAIN : mfl, ms, mh, mur, gcol, band: ms === 1 ? CV2.white : null };
   const pillar = (u, y0, y1, vm) => (vm = vm === undefined ? mv : vm, box(B, T0, u - 0.2, u + 0.2, y0, y1 + 0.12, vm - 0.2, vm + 0.2, capC, pilC, ms === 1 ? F_PLAIN : mfl));
   const muro = (u0, u1, vm, Tm, Am) => { Tm = Tm || T0; Am = Am === undefined ? A : Am;
     const pa = P(Tm, u0, 0, vm), pb = P(Tm, u1, 0, vm);
@@ -1590,14 +1592,15 @@ function houseV2(h) {
           const c = [(A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2], sw = [c[0] + T0.az[0] * 1.3, c[1] + T0.az[2] * 1.3];
           MUROS.push({ x: c[0], z: c[1], y: S_.top, face: Math.atan2(sw[1] - c[1], sw[0] - c[0]), sx: sw[0], sz: sw[1], ax: (Bq[0] - A[0]) / len, az: (Bq[1] - A[1]) / len }); } }
       return last; };
-    const L = gap0 > mu0 ? muroClip(mu0, gap0, true) : null, R = gap1 < mu1 ? muroClip(gap1, mu1, false) : null;
+    const L = gap0 > mu0 + 0.3, R = gap1 < mu1 - 0.3;   // (os muros em si são feitos depois, todos juntos: ver 'muros de todos os terrenos')
     // chão no vão do portão: em descida o portão desce até o ponto mais baixo (sem ficar flutuando) e o topo fica no nível do lado mais alto
     let gLo = 1e9, gHi = -1e9;
     for (const u of [gap0, (gap0 + gap1) / 2, gap1]) for (const v of [mv - 0.3, mv, mv + 0.35]) { const p = P(T0, u, 0, v), g = groundAt(p[0], p[2]), sf = surfAt(p[0], p[2]); gLo = Math.min(gLo, g, sf); if (v >= mv) gHi = Math.max(gHi, Math.max(g, sf)); }
     if (h.S !== undefined) gHi = Math.max(gHi, h.S);
     const ga = gHi, gb = gLo - 0.15, gh = ms === 4 ? mh : mh - 0.05;
     GATES2.push({ x: P(T0, dwU, 0, mv)[0], z: P(T0, dwU, 0, mv)[2], drop: gHi - gLo, f: face });
-    for (const [u, s] of [[mu0, L], [gap0, L], [gap1, R], [mu1, R]]) if (s && ((u !== mu0 && u !== mu1) || ((q => !inOtherHouse(q[0], q[2], h) && !nearWall(q[0], q[2], h, 0.3))(P(T0, u, 0, OFF(u)))))) pillar(u, Math.min(s.y0, gb), Math.max(s.hm, (u === gap0 || u === gap1) ? ga : -1e9) + mh, (u === gap0 || u === gap1) ? mv : OFF(u));
+    HW_GATE = { x: P(T0, dwU, 0, mv)[0], z: P(T0, dwU, 0, mv)[2], ax: T0.ax[0], az: T0.ax[2], nx: T0.az[0], nz: T0.az[2], half: 1.88 };
+    for (const u of [gap0, gap1]) pillar(u, gb, ga + mh, mv);
     // portão: de carro + portãozinho
     const gk = prof === 2 ? pick(['lam', 'lam', 'chapa', 'mad']) : prof === 3 ? pick(['chapa', 'grade']) : prof === 0 ? pick(['grade', 'chapa', 'grade']) : pick(['chapa', 'mad', 'grade', 'lam']);
     const gc = gk === 'mad' ? pick(CV2.wood) : gk === 'lam' ? (ch(0.6) ? CV2.white : CV2.dark) : gcol;
@@ -1626,8 +1629,11 @@ function houseV2(h) {
     }
   }
   }
-  // muros do resto do terreno (laterais e fundo, ou a frente quando a casa é colada na calçada): pedaços de 0,6 m
-  if (LOT && LOT.length >= 3) {
+  // muros: só guarda o estilo desta casa; todos os muros do bairro são feitos juntos no fim (uma linha contínua por divisa, sem frestas)
+  if (LOT && LOT.length >= 3) { const dcol = ch(0.5) ? CV2.reboco : jit(hex('#d8d4ca'), r, 0.03);
+    HOUSE_WALLS.push({ h, L: LOT, S: h.S, gate: HW_GATE, noMuro: noMuro || condo, ds: { col: dcol, fl: dcol === CV2.reboco ? F_REBOCO : F_PLAIN, cap: hex('#b9b5ab') },
+      fs: HW_FS || { col: dcol, fl: F_PLAIN, cap: hex('#b9b5ab'), pil: dcol, pilFl: F_PLAIN, ms: 0, mh: 1.9, mur: 0.9, gcol, band: null } }); }
+  if (false) {
     const dcol = ch(0.5) ? CV2.reboco : jit(hex('#d8d4ca'), r, 0.03), dfl = dcol === CV2.reboco ? F_REBOCO : F_PLAIN, dcap = hex('#b9b5ab');
     const mine = [], nearMine = (x, z, ie) => mine.some(w => { if (w[4] === ie) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L2 = dx * dx + dz * dz || 1; let t = ((x - w[0]) * dx + (z - w[1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z) < 0.35; });
     const chains = [], endChain = () => { const C = chains[chains.length - 1]; if (C) C.open = false; };
@@ -1853,6 +1859,102 @@ for (const h of W.houses) {
     B.quad(pq(-pd / 2, -pw / 2, 0.03), pq(pd / 2, -pw / 2, 0.03), pq(pd / 2, pw / 2, 0.03), pq(-pd / 2, pw / 2, 0.03), UP, hex('#3fb4e0'), F_WATER);
     maskRect(PT, -pd / 2, pd / 2, -pw / 2, pw / 2);
   }
+}
+
+// ---------------- muros de todos os terrenos, feitos juntos ----------------
+// Pinta cada terreno numa grade fina (25 cm). Os muros nascem das bordas entre áreas diferentes (terreno × terreno, terreno × calçada,
+// terreno × terreno vazio). Cada divisa é uma linha só, compartilhada pelos dois vizinhos: não tem como sobrar fresta entre dois muros.
+// Depois cada linha vira um muro contínuo (wallRibbon): segue curvas, e em ladeira desce em degraus com pilar.
+if (CASAS2 && HOUSE_WALLS.length) {
+  const G = 0.25, TB = 64, TL = new Map(), X0 = SWX0, Z0 = SWZ0;
+  const tk = (i, j) => (i >> 6) * 100003 + (j >> 6);
+  const getL = (i, j) => { const t = TL.get(tk(i, j)); return t ? t[(i & 63) * 64 + (j & 63)] : 0; };
+  const setL = (i, j, v) => { const k = tk(i, j); let t = TL.get(k); if (!t) TL.set(k, t = new Int16Array(4096)); t[(i & 63) * 64 + (j & 63)] = v; };
+  const raster = (Q, fn) => { let mnz = 1e9, mxz = -1e9; for (const p of Q) { mnz = Math.min(mnz, p[1]); mxz = Math.max(mxz, p[1]); }
+    for (let j = Math.ceil((mnz - Z0) / G - 0.5); (j + 0.5) * G + Z0 <= mxz; j++) { const z = Z0 + (j + 0.5) * G, xs = [];
+      for (let k = 0, m = Q.length - 1; k < Q.length; m = k++) { const a = Q[m], b = Q[k]; if ((a[1] > z) !== (b[1] > z)) xs.push(a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
+      xs.sort((p, q) => p - q); for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.ceil((xs[k] - X0) / G - 0.5); X0 + (i + 0.5) * G < xs[k + 1]; i++) fn(i, j); } };
+  // terrenos das casas: id = índice + 1; a beirinha de 14 cm junto da calçada fica de fora (é onde a frente do muro passa)
+  HOUSE_WALLS.forEach((hw, n) => raster(hw.L, (i, j) => { const x = X0 + (i + 0.5) * G, z = Z0 + (j + 0.5) * G; setL(i, j, fieldE(x, z) < 0.45 ? -1 : n + 1); }));   // (faixa larga: a linha exata da frente é acertada depois)
+  // fresta fina (até 50 cm) entre dois terrenos vira parte de um deles: a divisa fica uma linha só
+  for (const [k, t] of TL) { const ti = Math.floor(k / 100003 + 1e-9), tj = k - ti * 100003;
+    for (let a = 0; a < 64; a++) for (let b = 0; b < 64; b++) { const c = a * 64 + b; if (t[c] !== 0) continue; const i = ti * 64 + a, j = tj * 64 + b;
+      const pL = a > 0 ? t[c - 64] : getL(i - 1, j); if (pL > 0) { const q1 = a < 63 ? t[c + 64] : getL(i + 1, j); if (q1 > 0 || (q1 === 0 && getL(i + 2, j) > 0)) { t[c] = pL; continue; } }
+      const pU = b > 0 ? t[c - 1] : getL(i, j - 1); if (pU > 0) { const q1 = b < 63 ? t[c + 1] : getL(i, j + 1); if (q1 > 0 || (q1 === 0 && getL(i, j + 2) > 0)) t[c] = pU; } } }
+  // lugares feitos à mão têm os muros deles: as bordas com eles não ganham muro novo
+  for (const Q of LM_LOTS) if (!Q.mato) raster(Q, (i, j) => setL(i, j, -2));
+  // bordas entre células de rótulos diferentes (ao menos um lado é terreno de casa)
+  const segs = new Map(); let nSeg = 0;   // vértice da grade -> lista de [vértice vizinho, chave do par]
+  const vk = (i, j) => i * 100003 + j, addE = (a, b, key) => { const ea = [b, key, 0], eb = [a, key, 0]; ea[3] = eb; eb[3] = ea; (segs.get(a) || segs.set(a, []).get(a)).push(ea); (segs.get(b) || segs.set(b, []).get(b)).push(eb); nSeg++; };
+  const pairK = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
+  const edge = (L0, L1, va, vb) => { if (L0 === L1 || (L0 <= 0 && L1 <= 0) || L0 === -2 || L1 === -2) return; addE(va, vb, pairK(L0 + 2, L1 + 2)); };
+  for (const [k, t] of TL) { const ti = Math.floor(k / 100003 + 1e-9), tj = k - ti * 100003, noW = !TL.has(tk((ti - 1) * 64, tj * 64)), noN = !TL.has(tk(ti * 64, (tj - 1) * 64));
+    for (let a = 0; a < 64; a++) for (let b = 0; b < 64; b++) { const c = a * 64 + b, L0 = t[c], i = ti * 64 + a, j = tj * 64 + b;
+      const R_ = a < 63 ? t[c + 64] : getL(i + 1, j); if (R_ !== L0) edge(L0, R_, vk(i + 1, j), vk(i + 1, j + 1));
+      const D_ = b < 63 ? t[c + 1] : getL(i, j + 1); if (D_ !== L0) edge(L0, D_, vk(i, j + 1), vk(i + 1, j + 1));
+      if (a === 0 && noW && L0 !== 0) edge(L0, 0, vk(i, j), vk(i, j + 1));
+      if (b === 0 && noN && L0 !== 0) edge(L0, 0, vk(i, j), vk(i + 1, j)); } }
+  // liga as arestas em linhas (cada linha separa sempre o mesmo par de áreas; quebra onde três áreas se encontram)
+  const lines = [], use = e => { e[2] = 1; e[3][2] = 1; };
+  const vxz = v => { const i = Math.floor(v / 100003 + 1e-9), j = v - i * 100003; return [X0 + i * G, Z0 + j * G]; };
+  const isNode = v => { const L = segs.get(v); if (L.length !== 2) return true; return L[0][1] !== L[1][1]; };
+  const walk = (start, first) => { const pts = [start]; let cur = first[0]; const key = first[1]; use(first);
+    while (true) { pts.push(cur); if (cur === start || isNode(cur)) break; const nx = segs.get(cur).find(e => !e[2] && e[1] === key); if (!nx) break; use(nx); cur = nx[0]; }
+    return { pts: pts.map(vxz), key }; };
+  for (const [v, L] of segs) if (isNode(v)) for (const e of L) if (!e[2]) lines.push(walk(v, e));
+  for (const [v, L] of segs) for (const e of L) if (!e[2]) lines.push(walk(v, e));   // voltas fechadas
+  // escada da grade -> linha reta/curva (Douglas-Peucker)
+  const dpS = (P_, tol) => { if (P_.length < 3) return P_; let md = 0, mi = 0; const a = P_[0], b = P_[P_.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let k = 1; k < P_.length - 1; k++) { const d = L < 1e-6 ? Math.hypot(P_[k][0] - a[0], P_[k][1] - a[1]) : Math.abs((b[0] - a[0]) * (a[1] - P_[k][1]) - (a[0] - P_[k][0]) * (b[1] - a[1])) / L; if (d > md) { md = d; mi = k; } }
+    if (md <= tol) return [a, b]; return dpS(P_.slice(0, mi + 1), tol).slice(0, -1).concat(dpS(P_.slice(mi), tol)); };
+  const inHouseAny = (x, z) => { for (const hw of HOUSE_WALLS) { const h = hw.h; if (Math.abs(x - h[0]) > 14 || Math.abs(z - h[1]) > 14) continue;
+      const c = Math.cos(h[4]), s_ = Math.sin(h[4]), dx = x - h[0], dz = z - h[1], u = dx * c + dz * s_, v = -dx * s_ + dz * c; if (Math.abs(u) < h[2] / 2 + 0.12 && Math.abs(v) < h[3] / 2 + 0.12) return true; } return false; };
+  const lvAt = (x, z) => fieldE(x, z) <= 0 ? roadY(x, z) + SW_Y : groundAt(x, z);
+  let nWall = 0;
+  for (const ln of lines) { const la = Math.floor(ln.key / 65536) - 2, lb = (ln.key % 65536) - 2;
+    let P_ = ln.pts; const closed = Math.hypot(P_[0][0] - P_[P_.length - 1][0], P_[0][1] - P_[P_.length - 1][1]) < 1e-6;
+    // dono do muro e tipo: frente (terreno × calçada), divisa (terreno × terreno) ou fundo/lado para terreno vazio
+    const street = la === -1 || lb === -1, own = la > 0 && lb > 0 ? Math.min(la, lb) : Math.max(la, lb), hw = HOUSE_WALLS[own - 1]; if (!hw) continue;
+    // a escadinha da grade volta para a linha exata da divisa (a borda de verdade do terreno de um dos dois lados)
+    if (!street) { const polys = [la, lb].filter(o => o > 0).map(o => HOUSE_WALLS[o - 1].L);
+      P_ = P_.map(p => { let best = null, bd = 0.45; for (const Q of polys) for (let k = 0; k < Q.length; k++) { const a = Q[k], b = Q[(k + 1) % Q.length], [d, px, pz] = segDistT(p[0], p[1], a[0], a[1], b[0], b[1]); if (d < bd) { bd = d; best = [px, pz]; } } return best || p; }); }
+    if (closed && P_.length > 4) { const h_ = Math.floor(P_.length / 2); P_ = dpS(P_.slice(0, h_ + 1), 0.04).slice(0, -1).concat(dpS(P_.slice(h_), 0.04)); } else P_ = dpS(P_, street ? 0.17 : 0.04);
+    if (street && hw.noMuro) continue;
+    // frente: cada ponto vai exatamente para a linha 14 cm para dentro da calçada (a escadinha da grade some)
+    if (street) P_ = P_.map(p => fieldSnap(p[0], p[1]) || p);
+    else if (P_.length >= 2) for (const end of [0, 1]) {   // divisa que chega na frente: estica até encostar no muro da frente (14 cm da calçada)
+      const e = end ? P_[P_.length - 1] : P_[0], o = end ? P_[P_.length - 2] : P_[1]; if (fieldE(e[0], e[1]) > 0.7) continue;
+      const dx = e[0] - o[0], dz = e[1] - o[1], l = Math.hypot(dx, dz) || 1; let lo = 0, hi = 1.0; if (fieldE(e[0] + dx / l * hi, e[1] + dz / l * hi) > 0.14) continue;
+      for (let it = 0; it < 14; it++) { const m = (lo + hi) / 2; if (fieldE(e[0] + dx / l * m, e[1] + dz / l * m) > 0.14) lo = m; else hi = m; }
+      const q = [e[0] + dx / l * lo, e[1] + dz / l * lo]; if (end) P_[P_.length - 1] = q; else P_[0] = q; }
+    // corta em pedaços de até 0,5 m e tira o que cai dentro de casa ou no vão do portão
+    const pieces = []; for (let k = 0; k < P_.length - 1; k++) { const a = P_[k], b = P_[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.5));
+      for (let q = 0; q < n; q++) pieces.push([[a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n], [a[0] + (b[0] - a[0]) * (q + 1) / n, a[1] + (b[1] - a[1]) * (q + 1) / n]]); }
+    const gates = []; for (const o of [la, lb]) if (o > 0 && HOUSE_WALLS[o - 1].gate) gates.push(HOUSE_WALLS[o - 1].gate);
+    const okP = ([a, b]) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (inHouseAny(m[0], m[1])) return false; if (fieldE(m[0], m[1]) < 0.02) return false;
+      for (const g of gates) { const dx = m[0] - g.x, dz = m[1] - g.z; if (Math.abs(dx * g.ax + dz * g.az) < g.half && Math.abs(dx * g.nx + dz * g.nz) < 1.2) return false; } return true; };
+    const runs = []; let cur = null; for (const pc of pieces) { if (!okP(pc)) { cur = null; continue; } if (!cur) { cur = [pc[0]]; runs.push(cur); } cur.push(pc[1]); }
+    const st = street ? hw.fs : hw.ds, H = street ? hw.fs.mh : 1.95;
+    for (const run of runs) { if (run.length < 2) continue; const R = dpS(run, 0.01); if (R.length < 2) continue; let tl = 0; for (let k = 0; k < R.length - 1; k++) tl += Math.hypot(R[k + 1][0] - R[k][0], R[k + 1][1] - R[k][1]); if (tl < 0.3) continue;
+      const pTop = [], pBot = [], grade = street && hw.fs.ms === 4;
+      for (let k = 0; k < R.length - 1; k++) { const a = R[k], b = R[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const l1 = lvAt(m[0] + nx * 0.4, m[1] + nz * 0.4), l2 = lvAt(m[0] - nx * 0.4, m[1] - nz * 0.4), la_ = lvAt(a[0] + nx * 0.4, a[1] + nz * 0.4), lb_ = lvAt(b[0] - nx * 0.4, b[1] - nz * 0.4);
+        pTop.push(Math.max(l1, l2) + (grade ? hw.fs.mur : H)); pBot.push(Math.min(l1, l2, la_, lb_) - 0.6);
+        const an = Math.atan2(dz, dx); maskRect(frame(a[0], 0, a[1], an), 0, l, -0.15, 0.15); addWall({ h: hw.h, a, b }); }
+      const cx = R[0][0], cz = R[0][1], B = chunkB(cx, cz);
+      let sd = 1; if (street) { const a = R[0], b = R[1], nx = -(b[1] - a[1]), nz = b[0] - a[0], q = [(a[0] + b[0]) / 2 + nx * 0.1, (a[1] + b[1]) / 2 + nz * 0.1]; sd = fieldE(q[0], q[1]) < fieldE((a[0] + b[0]) / 2 - nx * 0.1, (a[1] + b[1]) / 2 - nz * 0.1) ? 1 : -1; }
+      const RB = wallRibbon(B, R, pTop, pBot, { col: st.col, fl: st.fl, cap: st.cap, pil: st.pil, pilFl: st.pilFl, band: street && st.band ? { col: st.band, side: sd } : null }); if (!RB) continue; nWall++;
+      if (grade) { const D = chunkD(cx, cz);   // grade em cima do muro baixo: painéis acompanhando a linha, com montantes
+        for (const S_ of RB.steps) { const yb = S_.top, yt = S_.top - hw.fs.mur + hw.fs.mh; let acc = 0;
+          for (let k = S_.j0; k <= S_.j1; k++) { const a = RB.pts[k], b = RB.pts[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.02) continue; const nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+            D.quad([a[0], yb + 0.05, a[1]], [b[0], yb + 0.05, b[1]], [b[0], yt, b[1]], [a[0], yt, a[1]], [nx, 0, nz], hw.fs.gcol, F_GRADE);
+            const T = frame(a[0], 0, a[1], Math.atan2(b[1] - a[1], b[0] - a[0])); box(B, T, 0, l, yt - 0.06, yt, -0.03, 0.03, hw.fs.gcol, hw.fs.gcol);
+            for (let u = (2.2 - acc % 2.2) % 2.2; u < l; u += 2.2) box(B, T, u - 0.04, u + 0.04, yb, yt, -0.04, 0.04, hw.fs.gcol, hw.fs.gcol); acc += l; } } }
+      else if (street && hw.fs.mh >= 1.5) for (const S_ of RB.steps) { let sl = 0; for (let k = S_.j0; k <= S_.j1; k++) sl += Math.hypot(RB.pts[k + 1][0] - RB.pts[k][0], RB.pts[k + 1][1] - RB.pts[k][1]); if (sl < 2) continue;
+        const j = Math.floor((S_.j0 + S_.j1 + 1) / 2), A = RB.pts[j], Bq = RB.pts[Math.min(RB.pts.length - 1, j + 1)], len = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]) || 1, c = [(A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2];
+        let nx = -(Bq[1] - A[1]) / len, nz = (Bq[0] - A[0]) / len; if (fieldE(c[0] + nx * 0.5, c[1] + nz * 0.5) > fieldE(c[0] - nx * 0.5, c[1] - nz * 0.5)) { nx = -nx; nz = -nz; }
+        const sw = [c[0] + nx * 1.3, c[1] + nz * 1.3]; MUROS.push({ x: c[0], z: c[1], y: S_.top, face: Math.atan2(sw[1] - c[1], sw[0] - c[0]), sx: sw[0], sz: sw[1], ax: (Bq[0] - A[0]) / len, az: (Bq[1] - A[1]) / len }); } } }
+  window.__wallLines = [lines.length, nWall, nSeg];
 }
 
 // ---------------- utility poles with wires (Rua Albert Sabin) ----------------
