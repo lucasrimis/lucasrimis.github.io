@@ -1,0 +1,58 @@
+# Morada da Colina — guia para o Claude
+
+Jogo 3D em WebGL (pixel art) do bairro Morada da Colina (Resende, RJ). O Lucas fala em português e as respostas são em português.
+Tudo está em `fonte/`; a pasta `morada-da-colina/` é o que o GitHub Pages publica.
+
+## Arquivos
+- `fonte/engine.js` — o jogo inteiro (~10 mil linhas, uma função async grande). É aqui que quase tudo muda.
+- `fonte/template.html` — página, tela de carregamento (máquinas e casas surgindo), botões, cache em IndexedDB, aviso de atualização.
+- `fonte/world.json` — dados do mapa (ruas, áreas, relevo SRTM, casas, árvores, postes, riacho). Gerado por `prep.py`; quase nunca se mexe.
+- `fonte/build.py` — junta template + engine + world em `fonte/index.html`, gera `version.json` e `sw.js`.
+- `fonte/testes/` — ferramentas de conferência (ver abaixo).
+
+## Publicar (toda mudança)
+```
+cd morada-da-colina/fonte && python3 build.py && cp index.html sw.js version.json ..
+git add -A morada-da-colina && git commit -m "<o que mudou, em português>" && git push origin main
+```
+Commit direto na `main`, com as linhas de autoria pedidas na sessão no fim da mensagem.
+Copiar sempre os três arquivos juntos: se o `version.json` servido não bater com o `index.html`, o jogo recarrega sozinho (aviso de atualização) e os testes quebram.
+Se mudar a altura do terreno perto de ruas, troque o sufixo `rhg2` em `build.py` (cache das alturas das ruas no IndexedDB).
+
+## Regras do bairro (pedidas pelo Lucas — não desfazer)
+- Calçadas inteiras, sem dente nem buraco; meio-fio com curva arredondada nas esquinas.
+- Muro da frente sempre acompanha a calçada (14 cm para dentro da borda), inclusive em curva. Nunca muro em cima da calçada.
+- Muros contínuos, sem frestas: cada divisa é uma linha só, compartilhada pelos vizinhos. Em ladeira, topo em degraus com pilar em cada degrau.
+- Portão no meio do trecho reto mais comprido da frente do lote, alinhado com o muro (nunca na curva ou na quina).
+- Terreno de casa é nivelado (platô) na altura da calçada em frente; morro mais alto é cortado, mais baixo é aterrado, com muro de arrimo.
+- Lugares feitos à mão (casa 116, casa da Layca/sobrado9, padaria do Jorge, padoca, posto+sorveteria, AEDB, praça, igreja...) têm área reservada; vizinhos param na divisa.
+- Nada de marca real (posto é "Posto Colina", inventado). Nada de personagem/logo protegido.
+- Ao lado da casa 116 não há casa: é um terreno de mato com o riozinho (MATO116 / CREEK3).
+- O Lucas costuma mandar print do jogo ou do Street View/satélite: seguir a referência real.
+
+## Mapa do engine.js (procure pelos nomes)
+- Terreno: `demRaw` (relevo + planos da AEDB/praça/parque), laço do `LAT` (malha de 5 m; faixa de lote na altura da calçada), `groundAt`, `buildTerrainMesh` (feita depois dos terrenos nivelados), `CT_H` (quadra da AEDB plana).
+- Ruas: `roadSurf`, `roadGrid`, `roadY`/`roadH` (alturas, cache RHG).
+- Calçada única: `// ---- calçada única e quadras` — mapa de distância `FG_E`/`FG_C` (grade 0,5 m, mínimo suave entre ruas), `fieldE`, `fieldEC`, `fieldSnap` (leva ponto para 14 cm da calçada), `fgCells`, `BLOCKS`/`blockAt` (quadras).
+- Lotes: `houseLot` (recorta a quadra; `deSpike`), `lotPrep`, `LM_LOTS` (áreas feitas à mão; `.mato = true` = vizinho faz muro), `PLOTS`/`plotAt` (platôs).
+- Casas: `houseV2` (guarda estilo de muro e portão em `HOUSE_WALLS`; `GPL` = posição do portão).
+- Muros: `// ---------------- muros de todos os terrenos, feitos juntos` (grade de 25 cm com os lotes, bordas viram linhas) e `wallRibbon`/`wallSteps` (muro contínuo em degraus). `DIVISA`/`addWall` guardam os segmentos.
+- Posto: `if (lm.type === 'posto')` — totem, bombas, caminhão 3/4, conveniência. `XLIGHTS` = luzes extras que acendem o chão à noite.
+- Depuração exposta em `window`: `__houses`, `__lots`, `__divisa`, `__gates2`, `__lmlots`, `__fieldEC`, `__groundAt`, `__roadY`, `__roadSurf`, `__game` (`floorAt`, `player`), `__camOv` (câmera fixa para fotos), `__gameH`/`__timeShift` (hora).
+
+## Conferir (sempre depois de mexer em ruas, calçadas, lotes ou muros)
+Precisa de Playwright + Chrome (`MDC_CHROME` muda o caminho). Rode de `fonte/testes/`:
+- `./servidor.sh` — servidor local na porta 8765 (sobe de novo se tiver caído).
+- `python3 conferir.py` — muro na calçada (0), chão aparecendo no asfalto (0), muros cruzando (0), frestas nos muros, casas sobrepostas/na calçada, erros de JS.
+- `python3 fotos.py '[[olhoX,olhoZ,alt, alvoX,alvoZ,alt], ...]' saida.png [hora]` — fotos de qualquer ponto (13 = dia, 20.5 = noite).
+- `python3 planta.py X Z RAIO saida.png` — planta de cima (casas, lotes, muros, calçada, áreas feitas à mão).
+- `python3 avaliar.py "<expressão JS>"` — consulta qualquer coisa do jogo carregado.
+- `python3 tempo_abertura.py` — tempo de abertura (compare antes/depois; aqui sem GPU é ~3x mais lento que num celular bom).
+Mostre ao Lucas fotos do resultado (antes/depois quando for correção).
+
+## Cuidados
+- `engine.js` é grande: edite com substituições exatas (script Python com `assert s.count(a) == 1`) e rode `node --check engine.js` antes do build.
+- Variáveis de dentro de blocos `{ }` do houseV2 não existem fora deles (já deu `HW_GATE is not defined`).
+- Laços sobre grades grandes travam a abertura: percorra só os blocos ativos (`fgCells`) e evite criar arrays por célula.
+- `wallFeat` empurra a peça 4 cm para fora da parede: letreiros/texto por cima precisam de mais de 4 cm.
+- Coordenadas: o mundo usa x/z em metros; a "frente" de cada lugar feito à mão costuma ter eixos próprios (u ao longo da rua, v para dentro).
