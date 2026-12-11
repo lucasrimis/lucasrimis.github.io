@@ -2399,8 +2399,9 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
       { const u0 = 8.85, u1 = 12.45, T = at(0, 0, gmin(u0, u1, MV, MV)), h = 2.55;
         GATE389G = { T, u0, u1, MV, h, open: 0, target: 0, WD, WD2, WD3, seg: null };   // portão basculante da garagem: desenhado a cada quadro (abre em folha para cima e vira cobertura)
         const q = [[u0, MV - 0.12], [u1, MV - 0.12], [u1, 9], [u0, 9]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.04, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX); }
-      for (let u = lm.u0; u < lm.u1 - 0.01; u += 1) for (const [va, vb] of [[MV - 0.1, 12], [12, 19], [19, lm.dep]]) {   // gramado plano do quintal (no nível do terreno nivelado)
-        const q = [[u, va], [Math.min(lm.u1, u + 1), va], [Math.min(lm.u1, u + 1), vb], [u, vb]].map(([a, b]) => { const p = WP(a, b); return [p[0], groundAt(p[0], p[1]) + 0.02, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, (Math.round(u) + Math.round(va)) % 2 ? hex('#6aa64a') : hex('#72ae50'), F_TEX); }
+      for (let u = lm.u0; u < lm.u1 - 0.01; u += 1) for (const [va, vb] of [[MV - 0.1, 12], [12, 19], [19, lm.dep]]) {   // quintal cimentado com piso cerâmico (sem grama), no nível do terreno nivelado
+        const q = [[u, va], [Math.min(lm.u1, u + 1), va], [Math.min(lm.u1, u + 1), vb], [u, vb]].map(([a, b]) => { const p = WP(a, b); return [p[0], groundAt(p[0], p[1]) + 0.02, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, (Math.round(u) + Math.round(va)) % 2 ? hex('#b9b1a3') : hex('#c3bbad'), F_TEX); }
+      NOGRASS.push({ t: 'r', T: T0, u0: lm.u0 - 0.2, u1: lm.u1 + 0.2, v0: MV - 0.3, v1: lm.dep + 0.3 });   // sem tufos de capim dentro do terreno
       wallV(13.4, MV, 26, 2.0, hex('#c9c5bb')); wallU(2.6, 13.6, 26, 2.0, hex('#c9c5bb'));
       // casa térrea creme, telhado de quatro águas, aparecendo por cima do muro
       { const CW = hex('#eadcbc'); const M = body(3.2, 12.8, 9.5, 19, 3.1, CW); hipRoof(B, at(8.0, 14.25, M.g), 9.6, 9.5, M.top, 1.7, 0.7, TILE);
