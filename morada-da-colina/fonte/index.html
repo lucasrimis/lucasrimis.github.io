@@ -1795,8 +1795,8 @@ for (const h of W.houses) {
 var LOTFLAT = [];   // var: groundAt pode ser chamado antes desta linha
 for (const lm of (W.landmarks || [])) {
   let e = null;
-  if (lm.type === 'as2011' && lm.id === '389') e = { SH: 0, MV: 4.9, u0: () => lm.u0, u1: lm.u1, v1: lm.dep, raise: 0.12 };
-  if (lm.type === 'sobrado9') e = { SH: -3, MV: 5.0, u0: v => (5.5 - lm.sn[1] * v) / lm.sn[0] + 3, u1: 24.5, v1: 24.5, raise: 0.1 };
+  if (lm.type === 'as2011' && lm.id === '389') e = { SH: 0, MV: 4.9, u0: () => lm.u0, u1: lm.u1, v1: lm.dep, raise: 0 };
+  if (lm.type === 'sobrado9') e = { SH: -3, MV: 5.0, u0: v => (5.5 - lm.sn[1] * v) / lm.sn[0] + 3, u1: 24.5, v1: 24.5, raise: 0 };
   if (!e) continue;
   const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * (u + e.SH) + vx * v, lm.z + uz * (u + e.SH) + vz * v];
   const ua = Math.min(e.u0(e.MV), e.u0(e.v1)) - 1, tab = []; for (let u = ua; u <= e.u1 + 1.01; u += 0.25) { const p = WP(Math.max(e.u0(e.MV), Math.min(e.u1, u)), e.MV - 0.5), rs = roadSurf(p[0], p[1]); tab.push(rs ? Math.max(rs.h, roadY(p[0], p[1])) + SW_Y + e.raise : null); }   // calçada colada no muro (a malha da calçada usa roadY)
@@ -3431,10 +3431,10 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
     const GREEN = hex('#cfe6a8'), GREEN2 = hex('#c6df9c'), STONEC = hex('#cdbfa9'), STONED = hex('#b3a58f'), CAP = hex('#e6e0cf'), TILE = hex('#c45a3a'), TILE2 = hex('#b44f33');
     const BROWN = hex('#5b3326'), BROWN2 = hex('#4a2a1f'), CREAM = hex('#f6efd8'), CREAM2 = hex('#e8ecc8'), BRICK = hex('#9c4a36'), WHITE = hex('#f3f1ea');
     // garden lawn + patio inside the lot
-    const U1 = 24.5, V0 = 4.85, V1 = 24.5, LU = (s, v) => sideU(v) + (U1 - sideU(v)) * s;
+    const U1 = 24.5, V0 = 4.6, V1 = 24.5, LU = (s, v) => sideU(v) + (U1 - sideU(v)) * s;
     for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) {   // (mais fatias em u: o chão nivelado acompanha a calçada ao longo da rua)
       const s0 = i / 12, s1 = (i + 1) / 12, b0 = V0 + (V1 - V0) * j / 6, b1 = V0 + (V1 - V0) * (j + 1) / 6;
-      const q = [[s0, b0], [s1, b0], [s1, b1], [s0, b1]].map(([s, v]) => { const p = WP(LU(s, v), v), g = WP(LU(s, v) + (s < 0.01 ? 0.2 : s > 0.99 ? -0.2 : 0), Math.max(v, 5.05)); return [p[0], groundAt(g[0], g[1]) + 0.05, p[1]]; });
+      const q = [[s0, b0], [s1, b0], [s1, b1], [s0, b1]].map(([s, v]) => { const p = WP(LU(s, v), v), g = WP(LU(s, v) + (s < 0.01 ? 0.2 : s > 0.99 ? -0.2 : 0), Math.max(v, 4.62)); return [p[0], groundAt(g[0], g[1]) + 0.02, p[1]]; });
       const patio = LU(s0, b0) >= 10 && b1 <= 9.5;
       B.quad(q[0], q[1], q[2], q[3], UP, patio ? hex('#cfc6b4') : (i + j) % 2 ? hex('#6aa64a') : hex('#72ae50'), F_TEX);
     }
@@ -3628,8 +3628,8 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
       { const T = at(0, 0, gmin(8.3, 13.4, MV, MV)); box(B, T, 8.2, 13.5, 2.6, 2.87, MV - 0.28, MV + 0.16, CAPC, BG2); }
       { const u0 = 8.85, u1 = 12.45, T = at(0, 0, gmin(u0, u1, MV, MV)), h = 2.55;
         GATE389G = { T, u0, u1, MV, h, open: 0, target: 0, WD, WD2, WD3, seg: null };   // portão basculante da garagem: desenhado a cada quadro (abre em folha para cima e vira cobertura)
-        const q = [[u0, MV - 0.45], [u1, MV - 0.45], [u1, 9], [u0, 9]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.04, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX); }
-      for (let u = lm.u0; u < lm.u1 - 0.01; u += 1) for (const [va, vb] of [[MV - 0.1, 12], [12, 19], [19, lm.dep]]) {   // quintal cimentado com piso cerâmico (sem grama), no nível do terreno nivelado
+        const q = [[u0, MV - 0.4], [u1, MV - 0.4], [u1, 9], [u0, 9]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.035, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX); }
+      for (let u = lm.u0; u < lm.u1 - 0.01; u += 1) for (const [va, vb] of [[MV - 0.4, 12], [12, 19], [19, lm.dep]]) {   // quintal cimentado com piso cerâmico (sem grama), no nível do terreno nivelado
         const q = [[u, va], [Math.min(lm.u1, u + 1), va], [Math.min(lm.u1, u + 1), vb], [u, vb]].map(([a, b]) => { const p = WP(a, b); return [p[0], groundAt(p[0], p[1]) + 0.02, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, (Math.round(u) + Math.round(va)) % 2 ? hex('#b9b1a3') : hex('#c3bbad'), F_TEX); }
       NOGRASS.push({ t: 'r', T: T0, u0: lm.u0 - 0.2, u1: lm.u1 + 0.2, v0: MV - 0.3, v1: lm.dep + 0.3 });   // sem tufos de capim dentro do terreno
       wallV(13.4, MV, 26, 2.0, hex('#c9c5bb')); wallU(2.6, 13.6, 26, 2.0, hex('#c9c5bb'));
@@ -12454,7 +12454,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211164555";
+  const BUILD = "v20261211165344";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
