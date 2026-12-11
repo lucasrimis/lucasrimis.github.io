@@ -1789,20 +1789,34 @@ for (const h of W.houses) {
     const k = j * LW + i; LAT[k] = Math.min(LAT[k], S - 0.02);
   }
 }
-// casa 389 (da Pantufa): o lote inteiro fica no nível da calçada (acompanhando a rua em u), para dar para entrar pela porta e pela garagem
-const LOT389 = () => { for (const lm of (W.landmarks || [])) if (lm.type === 'as2011' && lm.id === '389') {
-  const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * u + vx * v, lm.z + uz * u + vz * v];
-  const sw = u => { const p = WP(Math.max(lm.u0, Math.min(lm.u1, u)), 3.2), rs = roadSurf(p[0], p[1]); return rs ? rs.h + SW_Y - 0.02 : groundAt(p[0], p[1]); };
-  const xs = [WP(lm.u0, 0), WP(lm.u1, 0), WP(lm.u1, lm.dep), WP(lm.u0, lm.dep)];
-  const i0 = Math.max(0, Math.floor((Math.min(...xs.map(p => p[0])) - EX0) / TS) - 2), i1 = Math.min(LW - 1, Math.ceil((Math.max(...xs.map(p => p[0])) - EX0) / TS) + 2);
-  const j0 = Math.max(0, Math.floor((Math.min(...xs.map(p => p[1])) - EZ0) / TS) - 2), j1 = Math.min(LH - 1, Math.ceil((Math.max(...xs.map(p => p[1])) - EZ0) / TS) + 2);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = EX0 + i * TS - lm.x, dz = EZ0 + j * TS - lm.z, u = dx * ux + dz * uz, v = dx * vx + dz * vz;
-    if (u < lm.u0 - 0.6 || u > lm.u1 + 0.6 || v < 4.8 || v > lm.dep + 0.6) continue; LAT[j * LW + i] = sw(u); }
-} };
+// terrenos feitos à mão no nível da calçada da frente (casa 389 da Pantufa e sobrado da Layca): o chão de dentro é um plano que acompanha
+// a calçada ao longo da rua (u) e é reto para dentro (v), um pouco acima dela, como na vida real. groundAt devolve esse plano lá dentro;
+// o morro embaixo só desce (fica escondido pelo gramado/piso que cada casa desenha por cima).
+var LOTFLAT = [];   // var: groundAt pode ser chamado antes desta linha
+for (const lm of (W.landmarks || [])) {
+  let e = null;
+  if (lm.type === 'as2011' && lm.id === '389') e = { SH: 0, MV: 4.9, u0: () => lm.u0, u1: lm.u1, v1: lm.dep, raise: 0.12 };
+  if (lm.type === 'sobrado9') e = { SH: -3, MV: 5.0, u0: v => (5.5 - lm.sn[1] * v) / lm.sn[0] + 3, u1: 24.5, v1: 24.5, raise: 0.1 };
+  if (!e) continue;
+  const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * (u + e.SH) + vx * v, lm.z + uz * (u + e.SH) + vz * v];
+  const ua = Math.min(e.u0(e.MV), e.u0(e.v1)) - 1, tab = []; for (let u = ua; u <= e.u1 + 1.01; u += 0.25) { const p = WP(Math.max(e.u0(e.MV), Math.min(e.u1, u)), 3.2), rs = roadSurf(p[0], p[1]); tab.push(rs ? rs.h + SW_Y + e.raise : null); }
+  for (let k = 0; k < tab.length; k++) if (tab[k] === null) tab[k] = tab.find(x => x !== null);
+  e.loc = (x, z) => { const dx = x - lm.x, dz = z - lm.z; return [dx * ux + dz * uz - e.SH, dx * vx + dz * vz]; };
+  e.y = u => { const f = Math.max(0, Math.min(tab.length - 1.001, (u - ua) / 0.25)), k = Math.floor(f); return tab[k] + (tab[k + 1] - tab[k]) * (f - k); };
+  e.inside = (x, z, m) => { const [u, v] = e.loc(x, z); m = m || 0; return v >= e.MV - 0.12 - m && v <= e.v1 + m && u >= e.u0(v) - m && u <= e.u1 + m; };
+  e.WP = WP; e.lm = lm; LOTFLAT.push(e);
+}
+function lotFlatAt(x, z) { for (const e of LOTFLAT) if (e.inside(x, z)) return e.y(e.loc(x, z)[0]); return null; }
+const LOT389 = () => { for (const e of LOTFLAT) {   // morro desce para baixo do plano (com folga em volta) e nunca fica por cima do piso
+  const pts = [e.WP(e.u0(e.MV), e.MV), e.WP(e.u1, e.MV), e.WP(e.u1, e.v1), e.WP(e.u0(e.v1), e.v1)];
+  const i0 = Math.max(0, Math.floor((Math.min(...pts.map(p => p[0])) - EX0) / TS) - 2), i1 = Math.min(LW - 1, Math.ceil((Math.max(...pts.map(p => p[0])) - EX0) / TS) + 2);
+  const j0 = Math.max(0, Math.floor((Math.min(...pts.map(p => p[1])) - EZ0) / TS) - 2), j1 = Math.min(LH - 1, Math.ceil((Math.max(...pts.map(p => p[1])) - EZ0) / TS) + 2);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = EX0 + i * TS, z = EZ0 + j * TS; if (!e.inside(x, z, TS)) continue; const y = e.y(e.loc(x, z)[0]) - 0.06, k = j * LW + i; if (LAT[k] > y) LAT[k] = y; } } };
 LOT389();
 function groundAt(x, z) {
   if (inSerrinha(x, z)) return serGround(x, z);
   if (PARK_FILL && PARK_FILL.inside(x, z, 0.25)) return PARK_FILL.Y;   // (com folga: a cerca fica exatamente na borda)
+  if (LOTFLAT && LOTFLAT.length) { const y = lotFlatAt(x, z); if (y !== null) return y; }   // terrenos nivelados (casa da Pantufa, sobrado da Layca)
   if (PLOTS.length) { const pl = plotAt(x, z); if (pl) return pl.S; }
   const fx = (x - EX0) / TS, fz = (z - EZ0) / TS;
   if (fx < 0 || fz < 0 || fx >= LW - 1 || fz >= LH - 1) return demFar(x, z);
@@ -3050,7 +3064,7 @@ if (CASAS2) {
     const li = Math.floor((x - EX0) / TS), lj = Math.floor((z - EZ0) / TS);
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const ii = li + a, jj = lj + b; if (ii < 0 || jj < 0 || ii >= LW || jj >= LH) continue; const k = jj * LW + ii; if (LAT[k] > ry - 0.2) { LAT[k] = ry - 0.2; nLow++; } } });
   window.__roadLow = nLow; }
-LOT389();   // de novo: o corte dos lotes vizinhos tinha rebaixado a beira do terreno da casa da Pantufa
+LOT389();   // de novo depois dos cortes dos vizinhos
 await buildTerrainMesh();
 function insetPoly(Q, d, ccw) {   // polígono recuado d metros para dentro (canto em esquadro, sem passar de 3d)
   const n = Q.length, out = [], sg = ccw ? 1 : -1;
@@ -3610,11 +3624,13 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
         box(B, T, 7.75, 8.25, 2.45, 2.5, MV - 0.12, MV + 0.12, BG, BG2);
         for (let k = 0; k < 7; k++) { const u0 = 6 + r() * 2, y0 = 0.4 + r() * 1.4; wallFeat(B, T, u0, u0 + 0.2 + r() * 0.5, y0, y0 + 0.1 + r() * 0.3, MV - 0.125, -1, r() < 0.5 ? STAIN : hex('#ddd3b8')); } }
       // pilares + viga sobre o portão de madeira de correr (tábuas na diagonal)
-      const TP1 = pilar(8.3, 8.85, 2.35), TP2 = pilar(12.45, 13.4, 2.35);
-      { const T = at(0, 0, gmin(8.3, 13.4, MV, MV)); box(B, T, 8.2, 13.5, 2.35, 2.62, MV - 0.28, MV + 0.16, CAPC, BG2); }
-      { const u0 = 8.85, u1 = 12.45, T = at(0, 0, gmin(u0, u1, MV, MV)), h = 2.3;
+      const TP1 = pilar(8.3, 8.85, 2.6), TP2 = pilar(12.45, 13.4, 2.6);
+      { const T = at(0, 0, gmin(8.3, 13.4, MV, MV)); box(B, T, 8.2, 13.5, 2.6, 2.87, MV - 0.28, MV + 0.16, CAPC, BG2); }
+      { const u0 = 8.85, u1 = 12.45, T = at(0, 0, gmin(u0, u1, MV, MV)), h = 2.55;
         GATE389G = { T, u0, u1, MV, h, open: 0, target: 0, WD, WD2, WD3, seg: null };   // portão basculante da garagem: desenhado a cada quadro (abre em folha para cima e vira cobertura)
-        const q = [[u0, MV + 0.1], [u1, MV + 0.1], [u1, 9], [u0, 9]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.07, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX); }
+        const q = [[u0, MV - 0.12], [u1, MV - 0.12], [u1, 9], [u0, 9]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.04, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX); }
+      for (let u = lm.u0; u < lm.u1 - 0.01; u += 1) for (const [va, vb] of [[MV - 0.1, 12], [12, 19], [19, lm.dep]]) {   // gramado plano do quintal (no nível do terreno nivelado)
+        const q = [[u, va], [Math.min(lm.u1, u + 1), va], [Math.min(lm.u1, u + 1), vb], [u, vb]].map(([a, b]) => { const p = WP(a, b); return [p[0], groundAt(p[0], p[1]) + 0.02, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, (Math.round(u) + Math.round(va)) % 2 ? hex('#6aa64a') : hex('#72ae50'), F_TEX); }
       wallV(13.4, MV, 26, 2.0, hex('#c9c5bb')); wallU(2.6, 13.6, 26, 2.0, hex('#c9c5bb'));
       // casa térrea creme, telhado de quatro águas, aparecendo por cima do muro
       { const CW = hex('#eadcbc'); const M = body(3.2, 12.8, 9.5, 19, 3.1, CW); hipRoof(B, at(8.0, 14.25, M.g), 9.6, 9.5, M.top, 1.7, 0.7, TILE);
@@ -8930,15 +8946,15 @@ function gate389gFrame(B, dt) {   // garagem da casa da Pantufa: a folha gira em
   const c = P(G.T, (G.u0 + G.u1) / 2, 0, G.MV);
   if (!WORLD_PUPPET) { G.target = nearestP(c[0], c[2]).d < 5 ? 1 : 0; G.open += Math.max(-dt * 0.45, Math.min(dt * 0.45, G.target - G.open)); }
   gateMotor('389g', c[0], c[2], G.T.o[1] + 1.5, G.open, 'abrir');
-  const e = (1 - Math.cos(G.open * Math.PI)) / 2, th = e * Math.PI / 2, yp = 1.45 + 0.8 * e, cs = Math.cos(th), sn = Math.sin(th), az = G.T.az;
+  const e = (1 - Math.cos(G.open * Math.PI)) / 2, th = e * Math.PI / 2, yp = 1.55 + 0.95 * e, cs = Math.cos(th), sn = Math.sin(th), az = G.T.az;
   const p = P(G.T, 0, yp, G.MV), H = { o: p, ax: G.T.ax, ay: [az[0] * sn, cs, az[2] * sn], az: [az[0] * cs, -sn, az[2] * cs] };
-  const s0 = -1.45, s1 = G.h - 1.45, WD = G.WD, WD2 = G.WD2, WD3 = G.WD3;
+  const s0 = -1.5, s1 = G.h - 1.5, WD = G.WD, WD2 = G.WD2, WD3 = G.WD3;
   box(B, H, G.u0 + 0.02, G.u1 - 0.02, s0, s1, -0.04, 0.05, WD, WD2);
   box(B, H, G.u0 + 0.02, G.u1 - 0.02, s1 - 0.28, s1 - 0.24, -0.06, -0.04, WD2, WD2);                         // tábua de cima
   for (let k = -12; k < 30; k++) { const c0 = G.u0 + k * 0.3, ya = Math.max(0.05, (G.u0 + 0.03 - c0) / 1.1), yb = Math.min(G.h - 0.3, (G.u1 - 0.03 - c0) / 1.1); if (yb <= ya) continue;   // tábuas na diagonal (uma viga cada)
     beam(B, P(H, c0 + ya * 1.1, s0 + ya, -0.05), P(H, c0 + yb * 1.1, s0 + yb, -0.05), 0.045, (k % 3) ? WD2 : WD3); }
   box(B, H, (G.u0 + G.u1) / 2 - 0.25, (G.u0 + G.u1) / 2 + 0.25, s0 + 0.85, s0 + 0.95, -0.09, -0.04, hex('#2a2420'), hex('#2a2420'));   // puxador
-  for (const u of [G.u0 + 0.08, G.u1 - 0.08]) { const a = P(G.T, u, yp, G.MV), b = P(G.T, u, 2.25, G.MV + 0.6); beam(B, a, b, 0.03, hex('#3a3a3a')); }   // braços do basculante
+  for (const u of [G.u0 + 0.08, G.u1 - 0.08]) { const a = P(G.T, u, yp, G.MV), b = P(G.T, u, 2.5, G.MV + 0.6); beam(B, a, b, 0.03, hex('#3a3a3a')); }   // braços do basculante
   G.blk = e < 0.75;
 }
 function gate489Frame(B, dt) {
@@ -12424,7 +12440,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211130024";
+  const BUILD = "v20261211131652";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
