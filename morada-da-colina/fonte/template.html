@@ -26,7 +26,6 @@
   #street{font-size:24px;margin-top:6px;line-height:1;text-shadow:2px 2px 0 #000}
   #street:before{content:'▶ ';color:#ffd84a}
   #mode{font-size:18px;color:#bfe3a0;margin-top:4px}
-  #med{position:fixed;right:12px;top:94px;z-index:6;display:none;background:#0d1018d9;border:2px solid #2a3040;padding:6px 8px;max-width:min(92vw,430px)} #med pre{margin:0;font:12px/1.35 'VT323',monospace;color:#d8e2ef;white-space:pre-wrap} #med .tbtn{margin-top:5px;font-size:10px;padding:4px 8px}
   #fps{position:fixed;right:12px;top:12px;font-size:16px;color:#ffffffaa;text-shadow:1px 1px 0 #000;pointer-events:none}
   #mini{position:fixed;right:12px;bottom:12px;width:200px;height:auto;image-rendering:pixelated;border:3px solid #0d1018;box-shadow:inset 0 0 0 2px #39415a,4px 4px 0 rgba(0,0,0,.35);background:#6fa64a;transition:width .2s}
   #mini.big{width:min(70vw,70vh)}
@@ -347,7 +346,7 @@
   <div id="street">…</div>
   <div id="mode"></div>
 </div>
-<div id="fps"></div><div id="med"><pre id="medTxt"></pre><button class="tbtn" id="medCopy">COPIAR</button></div>
+<div id="fps"></div>
 <canvas id="mini"></canvas>
 <button id="btnGear" class="tbtn" aria-label="Configurações">⚙</button>
 <button id="btnAlbum" class="tbtn" aria-label="Álbum de memórias" title="Álbum de memórias (B)">📔</button>
@@ -359,9 +358,6 @@
   <div class="gl">MODO LEVE (CELULAR FRACO)</div>
   <div class="gopts"><button class="tbtn" data-lite="0">DESLIGADO</button><button class="tbtn" data-lite="1">LIGADO</button></div>
   <div class="gn">Sem sombras, menos coisas ao longe e imagem mais leve: roda mais liso em aparelho simples.</div>
-  <div class="gl">MEDIDOR DE DESEMPENHO</div>
-  <div class="gopts"><button class="tbtn" data-med="0">DESLIGADO</button><button class="tbtn" data-med="1">LIGADO</button></div>
-  <div class="gn">Mostra no canto quanto tempo cada parte do quadro leva (para descobrir o que pesa no seu aparelho). Tem um botão para copiar os números.</div>
   <div class="gl">GRAMA</div>
   <div class="gopts g3"><button class="tbtn" data-grass="0">DESLIGADA</button><button class="tbtn" data-grass="1">PERTO</button><button class="tbtn" data-grass="2">LONGE</button></div>
   <div class="gn">Tufos de capim balançando em volta do personagem: PERTO até 24 m, LONGE até 40 m (mais rala de longe). No modo leve fica só bem perto. Se o jogo ficar lento, use PERTO ou DESLIGADA.</div>
