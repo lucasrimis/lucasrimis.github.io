@@ -7453,7 +7453,7 @@ const FOTO_CARRO = 'fotos/carro.jpg';
 const FOTO_PAOQ = 'fotos/pao-de-queijo.jpg';
 const FOTO_116 = 'fotos/calcada-116.jpg';
 const FOTO_PADOCA = 'fotos/padoca.jpg';
-const FOTO_116B = 'fotos/quintal-116.jpg';
+const FOTO_116B = 'fotos/quintal-116.jpg', FOTO_116C = 'fotos/aniversario-116.jpg', FOTO_116D = 'fotos/roda-gramado-116.jpg';
 const FOTO_PANTUFA = 'fotos/pantufa-1.jpg';
 const FOTO_PANTUFA2 = 'fotos/pantufa-2.jpg';
 const FOTO_LAYCA_FUNDOS = 'fotos/layca-fundos.jpg';
@@ -7468,7 +7468,9 @@ const PHOTOS = [
   { pos: SOB9_FOTOS && SOB9_FOTOS[3], src: FOTO_LAYCA_FUNDOS, caption: '' },   // quintal dos fundos do sobrado da Layca
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 1.5, v = 3.3; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116, caption: '' },   // calçada da casa 116, um pouco à direita do portão (olhando da rua)
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'padoca'); if (!L) return null; const u = 6, v = 3; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PADOCA, caption: '' },   // calçada da Padóca, do lado direito (olhando da rua), em frente às mesinhas perto da esquina
-  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 20.65; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '', ay: H116_FL !== null ? H116_FL + 1.3 : undefined },   // varanda de baixo da casa 116, entre a janela da cozinha e a porta de correr da sala
+  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 19.85; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '', ay: H116_FL !== null ? H116_FL + 1.3 : undefined },   // varanda de baixo da casa 116, entre a janela da cozinha e a porta de correr da sala
+  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 21.95; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116C, caption: '', ay: H116_FL !== null ? H116_FL + 1.3 : undefined },   // varanda de baixo da casa 116, do lado da outra (mais perto da janela da cozinha): o bolo
+  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 12.5, v = 20; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116D, caption: '' },   // gramado do quintal da casa 116: a roda sentada na grama
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 12, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA, caption: '' },   // quintal da frente da casa 389 (casa da Pantufa), logo depois do portão de madeira, longe do cantinho onde ela dorme
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 8.2, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA2, caption: '' },   // segunda foto no quintal da frente da casa 389, no meio, entre a porta e o portão
   // AEDB: na frente das colunas do pórtico (o 9º ano de 2010 foi tirado bem ali)
@@ -7485,7 +7487,7 @@ const PHOTOS = [
 { const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
     'praca.jpg': 'na pracinha redonda do alto do bairro, junto da gangorra', 'sobrado-layca.jpg': 'no terreno do sobrado da Layca, perto das fitas', 'carro.jpg': 'na calçada da frente da casa da Layca',
     'pao-de-queijo.jpg': 'no jardim da frente do sobrado da Layca (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa 116, à direita do portão',
-    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'na varanda de baixo da casa 116, entre a janela da cozinha e a porta da sala', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
+    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'na varanda de baixo da casa 116, entre a janela da cozinha e a porta da sala', 'aniversario-116.jpg': 'também na varanda de baixo da casa 116, do lado da outra foto', 'roda-gramado-116.jpg': 'no gramado do quintal da casa 116', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
     'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão',
     'aedb-time.jpg': 'na AEDB, em frente às colunas do prédio principal', 'aedb-9ano-2010.jpg': 'na AEDB, bem no meio do pórtico de colunas', 'aedb-turma.jpg': 'na AEDB, ao lado do pórtico de colunas',
     'serrinha-barraca-azul.jpg': 'na Serrinha, na roda das barracas, do lado oposto à piscina', 'serrinha-barraca-dupla.jpg': 'na Serrinha, entre as barracas, do lado da casa', 'serrinha-fogueira.jpg': 'na Serrinha, entre as barracas, do lado da piscina', 'serrinha-marshmallow.jpg': 'na Serrinha, entre as barracas, do lado da entrada', 'serrinha-mesa-amarela.jpg': 'na Serrinha, em cima da mesa amarela, na varanda da casa', 'serrinha-churrasqueira.jpg': 'na Serrinha, na churrasqueira atrás da casa', 'serrinha-roda-fogueira.jpg': 'na Serrinha, por fora da roda das barracas, do lado da entrada' };
