@@ -8397,7 +8397,7 @@ const DOG2 = {   // morfologia por raça: recolhido da barriga, peito, pescoço 
 };
 const rot2 = (a, u, y) => { const c = Math.cos(a), s = Math.sin(a); return [u * c - y * s, u * s + y * c]; };
 const segAng = (du, dy) => Math.atan2(du, -dy);   // ângulo a partir de "reto para baixo" (+ = para a frente), como o vRx espera
-function ik2(bu, by, tu, ty, a, b, bend) {   // 2 ossos no plano (u, y): devolve o joelho; bend +1 = joelho para a frente, -1 = para trás
+function ikDog(bu, by, tu, ty, a, b, bend) {   // 2 ossos no plano (u, y): devolve o joelho; bend +1 = joelho para a frente, -1 = para trás
   let du = tu - bu, dy = ty - by, d = Math.hypot(du, dy); const dm = Math.max(Math.abs(a - b) + 1e-3, Math.min(a + b - 1e-3, d));
   if (d < 1e-6) { du = 0; dy = -1; d = 1; }
   const base = Math.atan2(dy, du), k = Math.acos(Math.max(-1, Math.min(1, (a * a + dm * dm - b * b) / (2 * a * dm)))), th = base + (bend > 0 ? k : -k);
@@ -8454,7 +8454,7 @@ function buildDog2(B, d, t) {
     let pawA;
     if (d.thump && !front && side > 0) { fu = nu + Math.sin(t * 32) * 0.08; fy = 0.06 + Math.max(0, Math.sin(t * 32)) * 0.06; }   // beagle: pata de trás batendo no chão quando ganha carinho
     if (sit && !front) {   // sentado: metatarso deitado no chão, joelho dobrado para a frente
-      const hu = ju + 0.02, hy = 0.035, [ku, ky] = ik2(ju, jy, hu + s3 * 0.15, hy, s1, s2, 1);
+      const hu = ju + 0.02, hy = 0.035, [ku, ky] = ikDog(ju, jy, hu + s3 * 0.15, hy, s1, s2, 1);
       out.push([dogVox(k + 'thigh2', m => { m(-lw * 1.15 * mus, lw * 1.15 * mus, -s1, 0, -lw * 0.95, lw * 0.95, c1); m(-lw * 1.3 * mus, lw * 0.9 * mus, -s1 * 0.6, 0, -lw, lw, c1); }), at(ju, jy, lv, vRx(segAng(ku - ju, ky - jy)))]);
       out.push([dogVox(k + 'shank2', m => m(-lw * 0.75, lw * 0.75, -s2, 0, -lw * 0.8, lw * 0.8, c1)), at(ku, ky, lv, vRx(segAng(hu - ku, hy - ky)))]);
       out.push([dogVox(k + 'meta2', m => { m(-lw * 0.6, lw * 0.6, -s3, 0, -lw * 0.75, lw * 0.75, c2); m(-lw * 0.8, lw * 0.8, -s3 - 0.02, -s3 + 0.035, -lw * 0.85, lw * 0.85, c2); }), at(hu, hy, lv, vRx(Math.PI / 2))]);
@@ -8462,13 +8462,13 @@ function buildDog2(B, d, t) {
     }
     if (front) {
       pawA = ph < stance ? 0.05 : -1.1 * lift;   // punho dobra para trás no balanço
-      const wu = fu - Math.sin(pawA) * s3, wy = fy + Math.cos(pawA) * s3 + 0.02, [eu, ey] = ik2(ju, jy, wu, wy, s1, s2, -1);   // cotovelo para trás
+      const wu = fu - Math.sin(pawA) * s3, wy = fy + Math.cos(pawA) * s3 + 0.02, [eu, ey] = ikDog(ju, jy, wu, wy, s1, s2, -1);   // cotovelo para trás
       out.push([dogVox(k + 'arm2', m => { m(-lw * 1.1 * mus, lw * 1.25 * mus, -s1, 0.02, -lw * 0.9, lw * 0.9, c1); }), at(ju, jy, lv, vRx(segAng(eu - ju, ey - jy)))]);
       out.push([dogVox(k + 'fore2', m => { m(-lw * 0.8, lw * 0.85, -s2, 0, -lw * 0.82, lw * 0.82, c1); }), at(eu, ey, lv, vRx(segAng(wu - eu, wy - ey)))]);
       out.push([dogVox(k + 'fpaw2', m => { m(-lw * 0.7, lw * 0.7, -s3, 0, -lw * 0.8, lw * 0.8, c2); m(-lw * 0.6, lw * 1.25, -s3 - 0.01, -s3 + 0.035, -lw * 0.9, lw * 0.9, c2); }), at(wu, wy, lv, vRx(pawA))]);
     } else {
       pawA = ph < stance ? 0.28 : 0.28 - 0.9 * lift;   // jarrete para trás (metatarso desce para a frente); dobra no balanço
-      const hu = fu - Math.sin(pawA) * s3, hy = fy + Math.cos(pawA) * s3 + 0.02, [ku, ky] = ik2(ju, jy, hu, hy, s1, s2, 1);   // joelho para a frente
+      const hu = fu - Math.sin(pawA) * s3, hy = fy + Math.cos(pawA) * s3 + 0.02, [ku, ky] = ikDog(ju, jy, hu, hy, s1, s2, 1);   // joelho para a frente
       out.push([dogVox(k + 'thigh2', m => { m(-lw * 1.15 * mus, lw * 1.15 * mus, -s1, 0, -lw * 0.95, lw * 0.95, c1); m(-lw * 1.3 * mus, lw * 0.9 * mus, -s1 * 0.6, 0, -lw, lw, c1); }), at(ju, jy, lv, vRx(segAng(ku - ju, ky - jy)))]);
       out.push([dogVox(k + 'shank2', m => m(-lw * 0.75, lw * 0.75, -s2, 0, -lw * 0.8, lw * 0.8, c1)), at(ku, ky, lv, vRx(segAng(hu - ku, hy - ky)))]);
       out.push([dogVox(k + 'meta2', m => { m(-lw * 0.6, lw * 0.6, -s3, 0, -lw * 0.75, lw * 0.75, c2); m(-lw * 0.6, lw * 1.2, -s3 - 0.01, -s3 + 0.035, -lw * 0.85, lw * 0.85, c2); }), at(hu, hy, lv, vRx(pawA))]);
@@ -12452,7 +12452,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211143836";
+  const BUILD = "v20261211145327";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
