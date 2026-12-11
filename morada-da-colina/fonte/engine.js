@@ -570,7 +570,7 @@ for (const lm of (W.landmarks || [])) {
   if (lm.type === 'sobrado9') e = { SH: -3, MV: 5.0, u0: v => (5.5 - lm.sn[1] * v) / lm.sn[0] + 3, u1: 24.5, v1: 24.5, raise: 0.1 };
   if (!e) continue;
   const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * (u + e.SH) + vx * v, lm.z + uz * (u + e.SH) + vz * v];
-  const ua = Math.min(e.u0(e.MV), e.u0(e.v1)) - 1, tab = []; for (let u = ua; u <= e.u1 + 1.01; u += 0.25) { const p = WP(Math.max(e.u0(e.MV), Math.min(e.u1, u)), 3.2), rs = roadSurf(p[0], p[1]); tab.push(rs ? rs.h + SW_Y + e.raise : null); }
+  const ua = Math.min(e.u0(e.MV), e.u0(e.v1)) - 1, tab = []; for (let u = ua; u <= e.u1 + 1.01; u += 0.25) { const p = WP(Math.max(e.u0(e.MV), Math.min(e.u1, u)), e.MV - 0.5), rs = roadSurf(p[0], p[1]); tab.push(rs ? Math.max(rs.h, roadY(p[0], p[1])) + SW_Y + e.raise : null); }   // calçada colada no muro (a malha da calçada usa roadY)
   for (let k = 0; k < tab.length; k++) if (tab[k] === null) tab[k] = tab.find(x => x !== null);
   e.loc = (x, z) => { const dx = x - lm.x, dz = z - lm.z; return [dx * ux + dz * uz - e.SH, dx * vx + dz * vz]; };
   e.y = u => { const f = Math.max(0, Math.min(tab.length - 1.001, (u - ua) / 0.25)), k = Math.floor(f); return tab[k] + (tab[k + 1] - tab[k]) * (f - k); };
@@ -2202,9 +2202,9 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
     const BROWN = hex('#5b3326'), BROWN2 = hex('#4a2a1f'), CREAM = hex('#f6efd8'), CREAM2 = hex('#e8ecc8'), BRICK = hex('#9c4a36'), WHITE = hex('#f3f1ea');
     // garden lawn + patio inside the lot
     const U1 = 24.5, V0 = 4.85, V1 = 24.5, LU = (s, v) => sideU(v) + (U1 - sideU(v)) * s;
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
-      const s0 = i / 6, s1 = (i + 1) / 6, b0 = V0 + (V1 - V0) * j / 6, b1 = V0 + (V1 - V0) * (j + 1) / 6;
-      const q = [[s0, b0], [s1, b0], [s1, b1], [s0, b1]].map(([s, v]) => { const p = WP(LU(s, v), v); return [p[0], groundAt(p[0], p[1]) + 0.05, p[1]]; });
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) {   // (mais fatias em u: o chão nivelado acompanha a calçada ao longo da rua)
+      const s0 = i / 12, s1 = (i + 1) / 12, b0 = V0 + (V1 - V0) * j / 6, b1 = V0 + (V1 - V0) * (j + 1) / 6;
+      const q = [[s0, b0], [s1, b0], [s1, b1], [s0, b1]].map(([s, v]) => { const p = WP(LU(s, v), v), g = WP(LU(s, v) + (s < 0.01 ? 0.2 : s > 0.99 ? -0.2 : 0), Math.max(v, 5.05)); return [p[0], groundAt(g[0], g[1]) + 0.05, p[1]]; });
       const patio = LU(s0, b0) >= 10 && b1 <= 9.5;
       B.quad(q[0], q[1], q[2], q[3], UP, patio ? hex('#cfc6b4') : (i + j) % 2 ? hex('#6aa64a') : hex('#72ae50'), F_TEX);
     }
@@ -2386,8 +2386,7 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
         box(B, T, u0, u1, 2.15, 2.5, MV - 0.12, MV + 0.12, BG, BG2);                            // verga
         for (const [a, b] of [[u0, u0 + 0.12], [u1 - 0.12, u1]]) box(B, T, a, b, -0.6, 2.15, MV - 0.12, MV + 0.45, BG, BG2);
         GATE489 = { T: at(u0 + 0.12, MV + 0.44, g), L: u1 - u0 - 0.24, open: 0, want: 0, WP, door: true, WD, WD2 };   // porta: desenhada a cada quadro (abre para a Pantufa)
-        box(B, T, u0 - 0.1, u1 + 0.1, -0.6, 0.13, MV - 0.55, MV + 0.4, hex('#b9b4a8'), hex('#a9a498'));   // degraus
-        box(B, T, u0 + 0.05, u1 - 0.05, 0.13, 0.25, MV - 0.25, MV + 0.4, hex('#b9b4a8'), hex('#a9a498'));
+        box(B, T, u0 - 0.1, u1 + 0.1, -0.6, 0.04, MV - 0.45, MV + 0.4, hex('#b9b4a8'), hex('#a9a498'));   // soleira (o terreno já está no nível da calçada: sem degraus)
         maskRect(T0, u0, u0 + 0.12, MV - 0.12, MV + 0.5); maskRect(T0, u1 - 0.12, u1, MV - 0.12, MV + 0.5); }
       // trecho mais alto à direita da porta (frontão), terminando em rampa até o pilar do portão
       const TB = seg(5.85, 8.25, 2.45); cap(TB, 4.75, 7.75, 2.5, 0.02);
