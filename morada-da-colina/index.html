@@ -9319,21 +9319,9 @@ function buildNPC(B, n, t) {
     arms: npcReactArms(n, [[0.15 + g, 0.5 + g, 0.06], [-0.15, 1.9, 0.7, 1.2]]), halo: true, salve: act && R.pose === 'salve' && re > 0.2 ? PORTELA_O.skin : null });
 }
 // ---------------- resize ----------------
-// HD com resolução dinâmica: começa na densidade da tela (até 2x) e baixa sozinha se o quadro não couber em 60 fps; volta a subir quando sobra folga
-const DRS = { max: Math.min(devicePixelRatio || 1, 2), cur: Math.min(devicePixelRatio || 1, 2), n: 0, t: 0, downT: -1e9, goodT: 0 };
-DRS.min = Math.min(DRS.max, Math.max(0.75, DRS.max * 0.55));
-function drsWatch(now) {
-  if (pixel !== 1 || LITE || document.hidden || (navigator.webdriver && !window.__drsTest)) { DRS.n = 0; DRS.t = now; DRS.goodT = 0; return; }
-  DRS.n++; const el = now - DRS.t; if (el < 1500) return;
-  const fps = DRS.n * 1000 / el; DRS.n = 0; DRS.t = now;
-  if (fps < 52 && DRS.cur > DRS.min + 0.01) { DRS.cur = Math.max(DRS.min, DRS.cur * 0.85); DRS.downT = now; DRS.goodT = 0; resize(); }
-  else if (fps >= 58.5 && DRS.cur < DRS.max - 0.01) { DRS.goodT += el; if (DRS.goodT > 6000 && now - DRS.downT > 12000) { DRS.cur = Math.min(DRS.max, DRS.cur * 1.1); DRS.goodT = 0; resize(); } }
-  else DRS.goodT = 0;
-}
-window.__drs = DRS;
 function resize() {
-  // HD (pixel = 1): um pixel do jogo por ponto físico da tela, até 2x, baixando sozinho (resolução dinâmica) para segurar 60 fps
-  const px = LITE ? Math.max(pixel, 3) : pixel === 1 ? 1 / DRS.cur : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
+  // HD (pixel = 1): um pixel do jogo por ponto físico da tela (celular e monitor de alta densidade), até 2,5x
+  const px = LITE ? Math.max(pixel, 3) : pixel === 1 ? 1 / Math.min(devicePixelRatio || 1, 2.5) : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
   cv.width = Math.max(160, Math.floor(innerWidth / px));
   cv.height = Math.max(120, Math.floor(innerHeight / px));
 }
@@ -12039,7 +12027,7 @@ function bolaKey(down) {
 function frame_() {
   const now = performance.now(); PERF.tri = PERF.calls = PERF.stri = 0;
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  liteWatch(now); drsWatch(now); wxFrame(dt); guideFrame(dt); visitFrame(dt);
+  liteWatch(now); wxFrame(dt); guideFrame(dt); visitFrame(dt);
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
@@ -12243,7 +12231,7 @@ function frame_() {
   emoteLabels(VP);
   hudT += dt; if (hudT > 0.2) { hudT = 0; updateHUD(); drawMini(); }
   PERF.js = PERF.js * 0.9 + (performance.now() - now) * 0.1; PERF.dyn = dynM.n / 3;
-  frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps' + (pixel === 1 && !LITE && DRS.cur < DRS.max - 0.01 ? ' · ' + Math.round(DRS.cur / DRS.max * 100) + '%' : ''); }
+  frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps'; }
   requestAnimationFrame(frame_);
 }
 if (window.mdcLoadDone) window.mdcLoadDone(); else document.getElementById('load').style.display = 'none';
@@ -12261,7 +12249,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211103205";
+  const BUILD = "v20261211111612";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
