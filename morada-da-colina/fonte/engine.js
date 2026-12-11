@@ -7183,9 +7183,9 @@ function buildDog2(B, d, t) {
     }
   }), at(hipU, rideY, 0, vRx(pitch))]);
   // ---- pernas ----
-  const stance = 0.62, stride = Math.min(0.5 * L, 0.18 + 0.4 * (d.spd || 0) * 0.35) * walk;
+  const stance = 0.62 - 0.12 * trot, stride = Math.min(0.42 * L, L * (0.22 + 0.16 * (d.spd || 0))) * walk;   // passada cresce com a velocidade; no trote cada pata fica menos tempo no chão
   const legs = [   // [frente?, lado, defasagem do passo] — passo de 4 tempos; no trote as diagonais andam juntas
-    [false, -1, 0], [true, -1, 0.25 + 0.25 * trot], [false, 1, 0.5], [true, 1, 0.75 - 0.25 * trot]];
+    [false, -1, 0], [true, -1, 0.25 + 0.25 * trot], [false, 1, 0.5], [true, 1, 0.75 + 0.25 * trot]];   // trote: frente-esq com trás-dir, frente-dir com trás-esq
   for (const [front, side, off] of legs) {
     const [c1, c2] = legC(front), Lf = front ? lh + bh * 0.5 : lh + bh * 0.55;
     const s1 = front ? Lf * 0.4 : Lf * 0.36, s2 = front ? Lf * 0.42 : Lf * 0.38, s3 = front ? Lf * 0.18 : Lf * 0.26;
@@ -7208,13 +7208,13 @@ function buildDog2(B, d, t) {
       const wu = fu - Math.sin(pawA) * s3, wy = fy + Math.cos(pawA) * s3 + 0.02, [eu, ey] = ik2(ju, jy, wu, wy, s1, s2, -1);   // cotovelo para trás
       out.push([dogVox(k + 'arm2', m => { m(-lw * 1.1 * mus, lw * 1.25 * mus, -s1, 0.02, -lw * 0.9, lw * 0.9, c1); }), at(ju, jy, lv, vRx(segAng(eu - ju, ey - jy)))]);
       out.push([dogVox(k + 'fore2', m => { m(-lw * 0.8, lw * 0.85, -s2, 0, -lw * 0.82, lw * 0.82, c1); }), at(eu, ey, lv, vRx(segAng(wu - eu, wy - ey)))]);
-      out.push([dogVox(k + 'fpaw2', m => { m(-lw * 0.7, lw * 0.7, -s3, 0, -lw * 0.8, lw * 0.8, c2); m(-lw * 0.6, lw * 1.6, -s3 - 0.01, -s3 + 0.035, -lw * 0.95, lw * 0.95, c2); }), at(wu, wy, lv, vRx(pawA))]);
+      out.push([dogVox(k + 'fpaw2', m => { m(-lw * 0.7, lw * 0.7, -s3, 0, -lw * 0.8, lw * 0.8, c2); m(-lw * 0.6, lw * 1.25, -s3 - 0.01, -s3 + 0.035, -lw * 0.9, lw * 0.9, c2); }), at(wu, wy, lv, vRx(pawA))]);
     } else {
       pawA = ph < stance ? 0.28 : 0.28 - 0.9 * lift;   // jarrete para trás (metatarso desce para a frente); dobra no balanço
       const hu = fu - Math.sin(pawA) * s3, hy = fy + Math.cos(pawA) * s3 + 0.02, [ku, ky] = ik2(ju, jy, hu, hy, s1, s2, 1);   // joelho para a frente
       out.push([dogVox(k + 'thigh2', m => { m(-lw * 1.15 * mus, lw * 1.15 * mus, -s1, 0, -lw * 0.95, lw * 0.95, c1); m(-lw * 1.3 * mus, lw * 0.9 * mus, -s1 * 0.6, 0, -lw, lw, c1); }), at(ju, jy, lv, vRx(segAng(ku - ju, ky - jy)))]);
       out.push([dogVox(k + 'shank2', m => m(-lw * 0.75, lw * 0.75, -s2, 0, -lw * 0.8, lw * 0.8, c1)), at(ku, ky, lv, vRx(segAng(hu - ku, hy - ky)))]);
-      out.push([dogVox(k + 'meta2', m => { m(-lw * 0.6, lw * 0.6, -s3, 0, -lw * 0.75, lw * 0.75, c2); m(-lw * 0.6, lw * 1.5, -s3 - 0.01, -s3 + 0.035, -lw * 0.85, lw * 0.85, c2); }), at(hu, hy, lv, vRx(pawA))]);
+      out.push([dogVox(k + 'meta2', m => { m(-lw * 0.6, lw * 0.6, -s3, 0, -lw * 0.75, lw * 0.75, c2); m(-lw * 0.6, lw * 1.2, -s3 - 0.01, -s3 + 0.035, -lw * 0.85, lw * 0.85, c2); }), at(hu, hy, lv, vRx(pawA))]);
     }
   }
   // ---- rabo: 3 gomos, o aceno passa de um para o outro como uma onda ----
@@ -7241,7 +7241,7 @@ function buildDog2(B, d, t) {
     const c = P(H, small ? 0.06 : 0.1, up + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2; beam(B, [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R], 0.016, GOLD, F_GLOW); } }
   const hp = -sn * 0.6, HR = vMM(vRy(-look), vRx(hp)), pant = !walk && !d.sniff && !sit ? 0 : 0;
-  const eyes = (m, u, y, vs) => { for (const sv of [-1, 1]) { m(u - 0.03, u, y, y + 0.035, sv * vs - 0.018, sv * vs + 0.018, EYE); m(u - 0.03, u, y + 0.035, y + 0.045, sv * vs - 0.005 - (sv < 0 ? 0.012 : 0), sv * vs + 0.005 - (sv < 0 ? 0.012 : 0), SHINE); } };
+  const eyes = (m, u, y, vs) => { for (const sv of [-1, 1]) { m(u - 0.03, u + 0.035, y, y + 0.035, sv * vs - 0.018, sv * vs + 0.018, EYE); m(u - 0.03, u + 0.035, y + 0.035, y + 0.045, sv * vs - 0.005 - (sv < 0 ? 0.012 : 0), sv * vs + 0.005 - (sv < 0 ? 0.012 : 0), SHINE); } };   // olho sai um cubinho para a frente: aparece dos dois lados também de perfil
   out.push([dogVox(k + 'head2', m => {   // mesma cara dos cães de hoje, com testa (stop) e bochecha; orelhas caídas saem à parte para balançar
     if (k === 'beagle') { const CAR = hex('#c98a4a'); m(-0.01, 0.17, 0.02, 0.22, -0.1, 0.1, CAR); m(0.03, 0.15, 0.2, 0.24, -0.07, 0.07, CAR); m(0.17, 0.3, 0.02, 0.12, -0.065, 0.065, WHITE); m(0.1, 0.18, 0.1, 0.24, -0.02, 0.02, WHITE); m(0.28, 0.315, 0.08, 0.125, -0.03, 0.03, NOSE); m(0.18, 0.28, -0.01, 0.03, -0.055, 0.055, WHITE); eyes(m, 0.18, 0.13, 0.055); }
     else if (k === 'labrador' || k === 'golden') { m(-0.01, 0.2, 0.02, 0.26, -0.12, 0.12, BODY); m(0.03, 0.17, 0.24, 0.28, -0.09, 0.09, BODY); m(0.2, 0.36, 0.02, 0.16, -0.085, 0.085, BODY); m(0.34, 0.385, 0.1, 0.16, -0.045, 0.045, hex('#5a3d2b')); m(0.24, 0.34, 0.0, 0.04, -0.06, 0.06, PINK); eyes(m, 0.21, 0.16, 0.065); }
@@ -7257,7 +7257,7 @@ function buildDog2(B, d, t) {
   if (M2.ear === 'drop' || M2.ear === 'fold') {   // orelhas soltas: balançam com o passo e com a cabeça virando
     const EC = k === 'beagle' ? hex('#8a5229') : k === 'pitbull' ? hex('#9a6534') : DARK, flop = Math.sin((d.ph || 0) * 2 + 0.6) * 0.18 * walk + Math.sin(t * 3 + d.x) * 0.03;
     for (const sv of [-1, 1]) {
-      const eo = k === 'beagle' ? [0.04, 0.2, 0.1] : k === 'pitbull' ? [0.08, 0.3, 0.13] : [0.05, 0.24, 0.12], len = k === 'beagle' ? 0.25 : k === 'pitbull' ? 0.07 : 0.19;
+      const eo = k === 'beagle' ? [0.0, 0.2, 0.115] : k === 'pitbull' ? [0.06, 0.3, 0.14] : [-0.01, 0.25, 0.135], len = k === 'beagle' ? 0.25 : k === 'pitbull' ? 0.07 : 0.19;
       const p = vMV(HR, [-sv * eo[2], eo[1], eo[0]]);   // ponto da orelha na cabeça (voxel: x = -v, y, z = u)
       out.push([dogVox(k + 'ear2', m => m(-0.045, 0.045, -len, 0, -0.018, 0.018, EC)), at(hu + p[2], hy + p[1], -p[0], vMM(HR, vMM(vRz(-sv * (0.12 + Math.abs(flop) * 0.6)), vRx(flop))))]);
     }
