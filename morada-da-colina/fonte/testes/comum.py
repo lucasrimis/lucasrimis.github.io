@@ -2,7 +2,7 @@
 import os
 CHROME = os.environ.get('MDC_CHROME', '/usr/bin/google-chrome')
 URL = os.environ.get('MDC_URL', 'http://localhost:8765/index.html')
-INIT = ("localStorage.setItem('mdc_tour','1');localStorage.setItem('mdc_lite_asked','1');localStorage.setItem('mdc_px','1');"
+INIT = ("window.__rain=0;localStorage.setItem('mdc_tour','1');localStorage.setItem('mdc_lite_asked','1');localStorage.setItem('mdc_px','1');"
         "localStorage.setItem('mdc_grass','0');localStorage.removeItem('mdc_pos')")
 HIDE = ("document.getElementById('help')&&document.getElementById('help').classList.add('hide');"
         "document.querySelectorAll('#hud,#mini,#online,#btnGear,#btnAlbum,#fps,#btnEmo,#dica,#tbar,#btnJump,#emoBar,#labels,#lobby').forEach(e=>e&&(e.style.visibility='hidden'))")
@@ -19,6 +19,8 @@ async def abrir(p, w=600, h=420, erros=None, init=None):
             await pg.evaluate("document.getElementById('btnSolo').click()"); break
         except Exception: pass
     await pg.wait_for_timeout(1200)
+    try: await pg.wait_for_function('!window.__simp || window.__simp.all', timeout=60000, polling=300)   # malhas já simplificadas (meshoptimizer)
+    except Exception: pass
     return b, pg
 
 async def hora(pg, h):   # muda a hora do jogo (13 = dia, 20.5 = noite)

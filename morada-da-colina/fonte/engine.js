@@ -4947,6 +4947,38 @@ function upload(B, dyn) {
   gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(B.buf, 0, B.n * 20), dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
   return { vbo, n: B.n };
 }
+// malhas fixas com índice: vértices iguais (posição+normal+cor) viram um só; depois de abrir, o meshoptimizer junta triângulos
+// do mesmo plano e mesma cor (sem mudar a aparência). Menos vértices para a placa de vídeo processar e menos memória.
+const EXT_U32 = gl.getExtension('OES_element_index_uint');
+function weldUpload(B) {
+  const n = B.n; if (!n) return upload(B);
+  const U = new Uint32Array(B.buf, 0, n * 5); let cap = 1; while (cap < n * 2) cap <<= 1;
+  const tab = new Int32Array(cap).fill(-1), out = new Uint32Array(n * 5), idx = new Uint32Array(n); let nv = 0;
+  for (let i = 0; i < n; i++) { const o = i * 5, a = U[o], b = U[o + 1], c = U[o + 2], d = U[o + 3], e = U[o + 4];
+    let h = (Math.imul(a, 0x9E3779B1) ^ Math.imul(b, 0x85EBCA77) ^ Math.imul(c, 0xC2B2AE3D) ^ Math.imul(d, 0x27D4EB2F) ^ Math.imul(e, 0x165667B1)) >>> 0; h = (h ^ (h >>> 15)) & (cap - 1);
+    for (;;) { const j = tab[h]; if (j < 0) { tab[h] = nv; const q = nv * 5; out[q] = a; out[q + 1] = b; out[q + 2] = c; out[q + 3] = d; out[q + 4] = e; idx[i] = nv++; break; }
+      const q = j * 5; if (out[q] === a && out[q + 1] === b && out[q + 2] === c && out[q + 3] === d && out[q + 4] === e) { idx[i] = j; break; } h = (h + 1) & (cap - 1); } }
+  if (nv > 65535 && !EXT_U32) return upload(B);
+  const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(out.buffer, 0, nv * 20), gl.STATIC_DRAW);
+  const big = nv > 65535, ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? idx : Uint16Array.from(idx), gl.STATIC_DRAW);
+  return { vbo, ibo, n, it: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, nv, n0: n, simp: { idx, pos: new Float32Array(out.buffer, 0, nv * 5) } };
+}
+function drawM(m) { if (m.ibo) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo); gl.drawElements(gl.TRIANGLES, m.n, m.it, 0); } else gl.drawArrays(gl.TRIANGLES, 0, m.n); }
+const SIMP = window.__simp = { done: 0, tri0: 0, tri1: 0 };
+function simplifyLater() {   // depois de abrir, uma malha por vez nos intervalos (não trava a tela)
+  if (typeof MeshoptSimplifier === 'undefined' || !EXT_U32) return;
+  MeshoptSimplifier.ready.then(() => {
+    const todo = meshes.filter(c => c.m.simp); let i = 0;
+    const step = () => { const t0 = performance.now();
+      while (i < todo.length && performance.now() - t0 < 8) { const m = todo[i++].m, S_ = m.simp; m.simp = null;
+        try { const [ix] = MeshoptSimplifier.simplify(S_.idx, S_.pos, 5, 0, 0.002, ['LockBorder', 'ErrorAbsolute']);
+          SIMP.tri0 += m.n / 3; SIMP.tri1 += ix.length / 3;
+          if (ix.length && ix.length < m.n) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.it === gl.UNSIGNED_INT ? ix : Uint16Array.from(ix), gl.STATIC_DRAW); m.n = ix.length; }
+        } catch (e) { console.warn('simplify', e); } SIMP.done++; }
+      if (i < todo.length) setTimeout(step, 30); else SIMP.all = true; };
+    setTimeout(step, 1500);
+  });
+}
 const meshes = [];
 let totalV = 0;
 const LOD_R = () => LITE ? 120 : 180;   // até essa distância o chão usa a malha fina
@@ -4954,16 +4986,16 @@ await LOADY(84, 'Acendendo os postes');   // tela de carregamento: atualiza e de
 for (const c of chunks.values()) {
   const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
-  meshes.push({ m: upload(c.B), cx: c.cx, cz: c.cz, bb }); totalV += c.B.n; c.B = null;
+  meshes.push({ m: weldUpload(c.B), cx: c.cx, cz: c.cz, bb }); totalV += c.B.n; c.B = null;
 }
 for (const c of TERRAIN_CH) { if (!c.B.n) continue; const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];   // chão do bairro: fino (lod 1) ou grosso (lod 2)
   for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
-  meshes.push({ m: upload(c.B), cx: c.cx, cz: c.cz, bb, lod: c.lod }); if (c.lod === 1) totalV += c.B.n; c.B = null; }
+  meshes.push({ m: weldUpload(c.B), cx: c.cx, cz: c.cz, bb, lod: c.lod }); if (c.lod === 1) totalV += c.B.n; c.B = null; }
 for (const c of chunksD.values()) {   // detalhes das casas: só perto (DET_R) e fora da sombra
   if (!c.B.n) continue;
   const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
-  meshes.push({ m: upload(c.B), cx: c.cx, cz: c.cz, bb, det: true }); totalV += c.B.n; c.B = null;
+  meshes.push({ m: weldUpload(c.B), cx: c.cx, cz: c.cz, bb, det: true }); totalV += c.B.n; c.B = null;
 }
 // estilo refinado: mapa de alturas do chão (a cada 1 m) para escurecer o pé das paredes; azul = perto de muro/parede
 let HM_TEX = null, HM_O = [0, 0, 0, 0];
@@ -5016,6 +5048,7 @@ totalV += ground.n + farB.n;
 const dynB = new Builder(1 << 14); const dynVBO = gl.createBuffer();
 const skyMB = new Builder(1 << 12); const skyMVBO = gl.createBuffer();   // mensagem do criador (sem sombra)
 
+const PERF = window.__perf = { tri: 0, calls: 0, stri: 0, js: 0 };
 function bindMain(m) {
   gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
   gl.vertexAttribPointer(LOC.aP, 3, gl.FLOAT, false, 20, 0);
@@ -8057,9 +8090,21 @@ function buildNPC(B, n, t) {
     arms: npcReactArms(n, [[0.15 + g, 0.5 + g, 0.06], [-0.15, 1.9, 0.7, 1.2]]), halo: true, salve: act && R.pose === 'salve' && re > 0.2 ? PORTELA_O.skin : null });
 }
 // ---------------- resize ----------------
+// HD com resolução dinâmica: começa na densidade da tela (até 2x) e baixa sozinha se o quadro não couber em 60 fps; volta a subir quando sobra folga
+const DRS = { max: Math.min(devicePixelRatio || 1, 2), cur: Math.min(devicePixelRatio || 1, 2), n: 0, t: 0, downT: -1e9, goodT: 0 };
+DRS.min = Math.min(DRS.max, Math.max(0.75, DRS.max * 0.55));
+function drsWatch(now) {
+  if (pixel !== 1 || LITE || document.hidden || (navigator.webdriver && !window.__drsTest)) { DRS.n = 0; DRS.t = now; DRS.goodT = 0; return; }
+  DRS.n++; const el = now - DRS.t; if (el < 1500) return;
+  const fps = DRS.n * 1000 / el; DRS.n = 0; DRS.t = now;
+  if (fps < 52 && DRS.cur > DRS.min + 0.01) { DRS.cur = Math.max(DRS.min, DRS.cur * 0.85); DRS.downT = now; DRS.goodT = 0; resize(); }
+  else if (fps >= 58.5 && DRS.cur < DRS.max - 0.01) { DRS.goodT += el; if (DRS.goodT > 6000 && now - DRS.downT > 12000) { DRS.cur = Math.min(DRS.max, DRS.cur * 1.1); DRS.goodT = 0; resize(); } }
+  else DRS.goodT = 0;
+}
+window.__drs = DRS;
 function resize() {
-  // HD (pixel = 1): um pixel do jogo por ponto físico da tela (celular e monitor de alta densidade), até 2,5x
-  const px = LITE ? Math.max(pixel, 3) : pixel === 1 ? 1 / Math.min(devicePixelRatio || 1, 2.5) : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
+  // HD (pixel = 1): um pixel do jogo por ponto físico da tela, até 2x, baixando sozinho (resolução dinâmica) para segurar 60 fps
+  const px = LITE ? Math.max(pixel, 3) : pixel === 1 ? 1 / DRS.cur : pixel;   // modo leve: imagem nunca mais fina que o NORMAL
   cv.width = Math.max(160, Math.floor(innerWidth / px));
   cv.height = Math.max(120, Math.floor(innerHeight / px));
 }
@@ -10763,9 +10808,9 @@ function bolaKey(down) {
   else if (BOLA.held && BOLA.charge >= 0) { const t = (performance.now() - BOLA.chT) / 1300; BOLA.lastP = 1 - Math.abs((t % 2) - 1); bolaShoot(BOLA.lastP); }
 }
 function frame_() {
-  const now = performance.now();
+  const now = performance.now(); PERF.tri = PERF.calls = PERF.stri = 0;
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  liteWatch(now); wxFrame(dt); guideFrame(dt); visitFrame(dt);
+  liteWatch(now); drsWatch(now); wxFrame(dt); guideFrame(dt); visitFrame(dt);
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
@@ -10899,7 +10944,7 @@ function frame_() {
     gl.useProgram(PS); gl.uniformMatrix4fv(SU.uSVP, false, SVP);
     gl.enableVertexAttribArray(SLOC.aP);
     const lim = SR * 1.45 + 75;
-    for (const c of meshes) { if (c.det || c.lod === 2 || Math.abs(c.cx - sc[0]) > lim || Math.abs(c.cz - sc[2]) > lim) continue; if (c.lod === 1 && Math.hypot(c.cx - eye[0], c.cz - eye[2]) > LOD_R()) continue; bindShadow(c.m); gl.drawArrays(gl.TRIANGLES, 0, c.m.n); }
+    for (const c of meshes) { if (c.det || c.lod === 2 || Math.abs(c.cx - sc[0]) > lim || Math.abs(c.cz - sc[2]) > lim) continue; if (c.lod === 1 && Math.hypot(c.cx - eye[0], c.cz - eye[2]) > LOD_R()) continue; if (!boxVisible(SVP, c.bb)) continue; bindShadow(c.m); drawM(c.m); PERF.stri += c.m.n / 3; }
     bindShadow(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -10927,7 +10972,7 @@ function frame_() {
     if (Math.hypot(nx - eye[0], nz - eye[2]) > (c.det ? (LITE ? 45 : 75) : vis)) continue;
     if (c.lod) { const near = Math.hypot(c.cx - eye[0], c.cz - eye[2]) <= LOD_R(); if ((c.lod === 1) !== near) continue; }
     if (!boxVisible(VP, b)) continue;
-    bindMain(c.m); gl.drawArrays(gl.TRIANGLES, 0, c.m.n);
+    bindMain(c.m); drawM(c.m); PERF.tri += c.m.n / 3; PERF.calls++;
   }
   bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n);
   if (!PORT) { const gm = grassFrame(); if (gm) { bindMain(gm); gl.drawArrays(gl.TRIANGLES, 0, gm.n); } }
@@ -10968,10 +11013,12 @@ function frame_() {
   if (window.__net) window.__net.labels(VP);
   emoteLabels(VP);
   hudT += dt; if (hudT > 0.2) { hudT = 0; updateHUD(); drawMini(); }
-  frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps'; }
+  PERF.js = PERF.js * 0.9 + (performance.now() - now) * 0.1; PERF.dyn = dynM.n / 3;
+  frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps' + (pixel === 1 && !LITE && DRS.cur < DRS.max - 0.01 ? ' · ' + Math.round(DRS.cur / DRS.max * 100) + '%' : ''); }
   requestAnimationFrame(frame_);
 }
 if (window.mdcLoadDone) window.mdcLoadDone(); else document.getElementById('load').style.display = 'none';
+simplifyLater();
 updateHUD(); drawMini();
 requestAnimationFrame(frame_);
 window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x, z) => floorAt(x, z), player, cam, totalV, NPCS, DOGS, PROPS, gate: () => GATE116, beagle: () => BEAGLE, gate489: () => GATE489, gate9: () => GATE9, bench: () => BENCH, skymsg: () => SKYMSG, vhs: () => ({ pos: vhsPos(), near: VHS.near, vis: VHS.vis, sx: VHS.tapes[0].sx, sy: VHS.tapes[0].sy, open: VHS.open, tapes: VHS.tapes, cur: VHS.cur && VHS.cur.video }), PROPDEF, freeAt, groundAt, demRaw, SEGS, setPixel: p => { pixel = p; resize(); }, traffic, stats: () => ({ totalV, chunks: meshes.length, houses: W.houses.length, trees: W.trees.length, traffic: traffic.length, shadowOK }) };
