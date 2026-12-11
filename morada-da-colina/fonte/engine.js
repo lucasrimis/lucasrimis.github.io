@@ -124,7 +124,8 @@ let GATE116 = null, H116_FL = null;   // H116_FL: altura do piso da varanda de b
 let PLATS = [];              // patamares onde dá para subir pulando (degraus do terreno baldio)
 let GATE9 = null;            // portão grande do sobrado da esquina: duas folhas que abrem para fora
 let SOB9_TAPE = null, SOB9_TAPE_A = null, SOB9_FOTOS = null;        // fita dentro do terreno do sobrado, junto ao muro da esquerda
-let GATE489 = null;          // porta de madeira da casa 389 (abre para dentro para a Pantufa)
+let GATE489 = null, GATE389G = null;   // GATE389G: portão basculante da garagem da casa 389
+let GATE489_ = null;          // porta de madeira da casa 389 (abre para dentro para a Pantufa)
 const angOf = T => Math.atan2(T.ax[2], T.ax[0]);
 function P(T, u, y, v) { return [T.o[0] + u * T.ax[0] + y * T.ay[0] + v * T.az[0], T.o[1] + u * T.ax[1] + y * T.ay[1] + v * T.az[1], T.o[2] + u * T.ax[2] + y * T.ay[2] + v * T.az[2]]; }
 function N(T, u, y, v) { return [u * T.ax[0] + y * T.ay[0] + v * T.az[0], u * T.ax[1] + y * T.ay[1] + v * T.az[1], u * T.ax[2] + y * T.ay[2] + v * T.az[2]]; }
@@ -559,6 +560,17 @@ for (const h of W.houses) {
     const k = j * LW + i; LAT[k] = Math.min(LAT[k], S - 0.02);
   }
 }
+// casa 389 (da Pantufa): o lote inteiro fica no nível da calçada (acompanhando a rua em u), para dar para entrar pela porta e pela garagem
+const LOT389 = () => { for (const lm of (W.landmarks || [])) if (lm.type === 'as2011' && lm.id === '389') {
+  const [ux, uz] = lm.u, [vx, vz] = lm.v, WP = (u, v) => [lm.x + ux * u + vx * v, lm.z + uz * u + vz * v];
+  const sw = u => { const p = WP(Math.max(lm.u0, Math.min(lm.u1, u)), 3.2), rs = roadSurf(p[0], p[1]); return rs ? rs.h + SW_Y - 0.02 : groundAt(p[0], p[1]); };
+  const xs = [WP(lm.u0, 0), WP(lm.u1, 0), WP(lm.u1, lm.dep), WP(lm.u0, lm.dep)];
+  const i0 = Math.max(0, Math.floor((Math.min(...xs.map(p => p[0])) - EX0) / TS) - 2), i1 = Math.min(LW - 1, Math.ceil((Math.max(...xs.map(p => p[0])) - EX0) / TS) + 2);
+  const j0 = Math.max(0, Math.floor((Math.min(...xs.map(p => p[1])) - EZ0) / TS) - 2), j1 = Math.min(LH - 1, Math.ceil((Math.max(...xs.map(p => p[1])) - EZ0) / TS) + 2);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = EX0 + i * TS - lm.x, dz = EZ0 + j * TS - lm.z, u = dx * ux + dz * uz, v = dx * vx + dz * vz;
+    if (u < lm.u0 - 0.6 || u > lm.u1 + 0.6 || v < 4.8 || v > lm.dep + 0.6) continue; LAT[j * LW + i] = sw(u); }
+} };
+LOT389();
 function groundAt(x, z) {
   if (inSerrinha(x, z)) return serGround(x, z);
   if (PARK_FILL && PARK_FILL.inside(x, z, 0.25)) return PARK_FILL.Y;   // (com folga: a cerca fica exatamente na borda)
@@ -1809,6 +1821,7 @@ if (CASAS2) {
     const li = Math.floor((x - EX0) / TS), lj = Math.floor((z - EZ0) / TS);
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const ii = li + a, jj = lj + b; if (ii < 0 || jj < 0 || ii >= LW || jj >= LH) continue; const k = jj * LW + ii; if (LAT[k] > ry - 0.2) { LAT[k] = ry - 0.2; nLow++; } } });
   window.__roadLow = nLow; }
+LOT389();   // de novo: o corte dos lotes vizinhos tinha rebaixado a beira do terreno da casa da Pantufa
 await buildTerrainMesh();
 function insetPoly(Q, d, ccw) {   // polígono recuado d metros para dentro (canto em esquadro, sem passar de 3d)
   const n = Q.length, out = [], sg = ccw ? 1 : -1;
@@ -2371,14 +2384,12 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
       const TP1 = pilar(8.3, 8.85, 2.35), TP2 = pilar(12.45, 13.4, 2.35);
       { const T = at(0, 0, gmin(8.3, 13.4, MV, MV)); box(B, T, 8.2, 13.5, 2.35, 2.62, MV - 0.28, MV + 0.16, CAPC, BG2); }
       { const u0 = 8.85, u1 = 12.45, T = at(0, 0, gmin(u0, u1, MV, MV)), h = 2.3;
-        box(B, T, u0, u1, 0.03, h, MV - 0.04, MV + 0.06, WD, WD2); maskRect(T0, u0, u1, MV - 0.1, MV + 0.1);
-        box(B, T, u0, u1, h - 0.28, h - 0.24, MV - 0.06, MV - 0.04, WD2, WD2);                    // tábua de cima
-        for (let y = 0.05; y < h - 0.3; y += 0.09) for (let k = -12; k < 30; k++) { const a = u0 + k * 0.3 + y * 1.1; if (a < u0 || a + 0.05 > u1) continue; wallFeat(B, T, a, a + 0.05, y, y + 0.09, MV - 0.04, -1, (k % 3) ? WD2 : WD3); }
+        GATE389G = { T, u0, u1, MV, h, open: 0, target: 0, WD, WD2, WD3, seg: null };   // portão basculante da garagem: desenhado a cada quadro (abre em folha para cima e vira cobertura)
         const q = [[u0, MV + 0.1], [u1, MV + 0.1], [u1, 9], [u0, 9]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.07, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX); }
       wallV(13.4, MV, 26, 2.0, hex('#c9c5bb')); wallU(2.6, 13.6, 26, 2.0, hex('#c9c5bb'));
       // casa térrea creme, telhado de quatro águas, aparecendo por cima do muro
       { const CW = hex('#eadcbc'); const M = body(3.2, 12.8, 9.5, 19, 3.1, CW); hipRoof(B, at(8.0, 14.25, M.g), 9.6, 9.5, M.top, 1.7, 0.7, TILE);
-        win(M.T, 4.2, 5.6, 1.0, 2.2, 9.5, -1, true); wallFeat(B, M.T, 6.4, 7.4, 0, 2.2, 9.5, -1, hex('#7a4b2a')); }
+        const Td = at(0, 0, gp(6.9, 9.3)); win(Td, 4.2, 5.6, 1.0, 2.2, 9.5, -1, true); wallFeat(B, Td, 6.4, 7.4, 0, 2.2, 9.5, -1, hex('#7a4b2a')); }   // porta e janela no nível do chão da frente da casa
       { const p = WP(3.2, 3.4); tree(chunkB(p[0], p[1]), p[0], p[1], 0, 0.85, true); }       // árvore na calçada, à esquerda
     } else if (lm.id === '489') {   // sobrado verde-menta (prints 2022/2024): garagem com quarto aberto em cima à esquerda, varanda elevada, grade branca
       const MT = hex('#b5d1c2'), MT2 = hex('#a6c3b4'), MTD = hex('#94b2a3'), RAIL = hex('#eef0ec'), RAIL2 = hex('#dfe2de'), DK = hex('#33393d');
@@ -4827,6 +4838,7 @@ await LOADY(80, 'Subindo os muros e portões');   // tela de carregamento: atual
 function gateBlocks(x, z) {
   for (const G of AEDB_GATES) for (const [ax, az, bx, bz] of G.segs) { const ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2)), qx = ax + ex * t - x, qz = az + ez * t - z; if (qx * qx + qz * qz < 0.05) return true; }
   if (GATE9) for (const [ax, az, bx, bz] of GATE9.segs) { const ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2)), qx = ax + ex * t - x, qz = az + ez * t - z; if (qx * qx + qz * qz < 0.03) return true; }
+  { const G = GATE389G; if (G && G.blk) { const dx = x - G.T.o[0], dz = z - G.T.o[2], u = dx * G.T.ax[0] + dz * G.T.ax[2], v = dx * G.T.az[0] + dz * G.T.az[2]; if (Math.abs(v - G.MV) < 0.12 && u > G.u0 - 0.05 && u < G.u1 + 0.05) return true; } }
   { const G = GATE489; if (G && G.open < 0.4) { const dx = x - G.T.o[0], dz = z - G.T.o[2], u = dx * G.T.ax[0] + dz * G.T.ax[2], v = dx * G.T.az[0] + dz * G.T.az[2]; if (Math.abs(v) < 0.12 && u > -0.05 && u < G.L + 0.05) return true; } }
   const G = GATE116; if (!G) return false;
   const dx = x - G.T.o[0], dz = z - G.T.o[2], u = dx * G.T.ax[0] + dz * G.T.ax[2], v = dx * G.T.az[0] + dz * G.T.az[2];
@@ -7684,6 +7696,22 @@ function aedbGatesFrame(B, dt) {   // portões da AEDB: correm para a esquerda (
     G.segs = [[sx, sz, sx + ux * L, sz + uz * L]];
   }
 }
+function gate389gFrame(B, dt) {   // garagem da casa da Pantufa: a folha gira em volta de um eixo e sobe; aberta, fica deitada por cima, metade para fora (cobertura)
+  const G = GATE389G; if (!G) return;
+  const c = P(G.T, (G.u0 + G.u1) / 2, 0, G.MV);
+  if (!WORLD_PUPPET) { G.target = nearestP(c[0], c[2]).d < 5 ? 1 : 0; G.open += Math.max(-dt * 0.45, Math.min(dt * 0.45, G.target - G.open)); }
+  gateMotor('389g', c[0], c[2], G.T.o[1] + 1.5, G.open, 'abrir');
+  const e = (1 - Math.cos(G.open * Math.PI)) / 2, th = e * Math.PI / 2, yp = 1.45 + 0.8 * e, cs = Math.cos(th), sn = Math.sin(th), az = G.T.az;
+  const p = P(G.T, 0, yp, G.MV), H = { o: p, ax: G.T.ax, ay: [az[0] * sn, cs, az[2] * sn], az: [az[0] * cs, -sn, az[2] * cs] };
+  const s0 = -1.45, s1 = G.h - 1.45, WD = G.WD, WD2 = G.WD2, WD3 = G.WD3;
+  box(B, H, G.u0 + 0.02, G.u1 - 0.02, s0, s1, -0.04, 0.05, WD, WD2);
+  box(B, H, G.u0 + 0.02, G.u1 - 0.02, s1 - 0.28, s1 - 0.24, -0.06, -0.04, WD2, WD2);                         // tábua de cima
+  for (let k = -12; k < 30; k++) { const c0 = G.u0 + k * 0.3, ya = Math.max(0.05, (G.u0 + 0.03 - c0) / 1.1), yb = Math.min(G.h - 0.3, (G.u1 - 0.03 - c0) / 1.1); if (yb <= ya) continue;   // tábuas na diagonal (uma viga cada)
+    beam(B, P(H, c0 + ya * 1.1, s0 + ya, -0.05), P(H, c0 + yb * 1.1, s0 + yb, -0.05), 0.045, (k % 3) ? WD2 : WD3); }
+  box(B, H, (G.u0 + G.u1) / 2 - 0.25, (G.u0 + G.u1) / 2 + 0.25, s0 + 0.85, s0 + 0.95, -0.09, -0.04, hex('#2a2420'), hex('#2a2420'));   // puxador
+  for (const u of [G.u0 + 0.08, G.u1 - 0.08]) { const a = P(G.T, u, yp, G.MV), b = P(G.T, u, 2.25, G.MV + 0.6); beam(B, a, b, 0.03, hex('#3a3a3a')); }   // braços do basculante
+  G.blk = e < 0.75;
+}
 function gate489Frame(B, dt) {
   const G = GATE489; if (!G) return;
   if (!WORLD_PUPPET) G.open += Math.max(-dt * 0.7, Math.min(dt * 0.7, G.want - G.open));
@@ -7973,7 +8001,7 @@ function worldEncDogs() {
   const dog = d => [r2(d.x), r2(d.z), r2(d.a), r1(d.spd || 0), (d.sit ? 1 : 0) | (d.sniff ? 2 : 0) | (d.thump ? 4 : 0) | (d.pet ? 8 : 0) | (d.smile ? 16 : 0), r1(d.wag || 0), r2(d.look || 0)];
   const R = BEAGLE, b = R.d ? dog(R.d).concat([r1(R.s || 0), ['out', 'going', 'enter', 'in', 'leave'].indexOf(R.home)]) : null;
   const bn = BOTICO.n, m = bn && bn.active ? [r2(bn.x), r2(bn.z), r2(bn.base), r1(bn.spd || 0), r2(bn.y), bn.r > 1 ? 1 : 0] : 0;   // mendigo do morro
-  return JSON.stringify({ m, d: DOGS.map(dog), b, g: [r2(GATE116 ? GATE116.open : 0), r2(GATE489 ? GATE489.open : 0), GATE116 && GATE116.fired ? 1 : 0, r2(GATE9 ? GATE9.open : 0)] });
+  return JSON.stringify({ m, d: DOGS.map(dog), b, g: [r2(GATE116 ? GATE116.open : 0), r2(GATE489 ? GATE489.open : 0), GATE116 && GATE116.fired ? 1 : 0, r2(GATE9 ? GATE9.open : 0), r2(GATE389G ? GATE389G.open : 0)] });
 }
 function worldRecvDogs(ts, str) {
   let v; try { v = JSON.parse(str); } catch (e) { return; }
@@ -8000,6 +8028,7 @@ function worldPuppetApply(dt) {
   if (GATE116) { GATE116.open = g0[0] + (g1[0] - g0[0]) * k; GATE116.target = GATE116.open; if (g1[2]) GATE116.fired = true; }
   if (GATE489) { GATE489.open = g0[1] + (g1[1] - g0[1]) * k; GATE489.want = GATE489.open; }
   if (GATE9 && g1[3] !== undefined) GATE9.open = (g0[3] || 0) + (g1[3] - (g0[3] || 0)) * k;
+  if (GATE389G && g1[4] !== undefined) GATE389G.open = (g0[4] || 0) + (g1[4] - (g0[4] || 0)) * k;
 }
 function worldPuppetFrame(B, dt, t) { for (const d of DOGS) drawDog(B, d, t); }
 function worldEncCars() { return JSON.stringify(traffic.map(c => [c.a.i, c.b.i, r1(c.s), r1(c.v), c.rc | 0])); }
@@ -11010,7 +11039,7 @@ function frame_() {
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
-  gate489Frame(dynB, dt); gate9Frame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000); bichosPop(dynB, dt);
+  gate489Frame(dynB, dt); gate9Frame(dynB, dt); gate389gFrame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000); bichosPop(dynB, dt);
   beagleFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
@@ -11155,5 +11184,5 @@ if (window.mdcLoadDone) window.mdcLoadDone(); else document.getElementById('load
 simplifyLater();
 updateHUD(); drawMini();
 requestAnimationFrame(frame_);
-window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x, z) => floorAt(x, z), player, cam, totalV, NPCS, DOGS, PROPS, gate: () => GATE116, beagle: () => BEAGLE, gate489: () => GATE489, gate9: () => GATE9, bench: () => BENCH, skymsg: () => SKYMSG, vhs: () => ({ pos: vhsPos(), near: VHS.near, vis: VHS.vis, sx: VHS.tapes[0].sx, sy: VHS.tapes[0].sy, open: VHS.open, tapes: VHS.tapes, cur: VHS.cur && VHS.cur.video }), PROPDEF, freeAt, groundAt, demRaw, SEGS, setPixel: p => { pixel = p; resize(); }, traffic, stats: () => ({ totalV, chunks: meshes.length, houses: W.houses.length, trees: W.trees.length, traffic: traffic.length, shadowOK }) };
+window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x, z) => floorAt(x, z), player, cam, totalV, NPCS, DOGS, PROPS, gate: () => GATE116, beagle: () => BEAGLE, gate489: () => GATE489, gate389g: () => GATE389G, gate9: () => GATE9, bench: () => BENCH, skymsg: () => SKYMSG, vhs: () => ({ pos: vhsPos(), near: VHS.near, vis: VHS.vis, sx: VHS.tapes[0].sx, sy: VHS.tapes[0].sy, open: VHS.open, tapes: VHS.tapes, cur: VHS.cur && VHS.cur.video }), PROPDEF, freeAt, groundAt, demRaw, SEGS, setPixel: p => { pixel = p; resize(); }, traffic, stats: () => ({ totalV, chunks: meshes.length, houses: W.houses.length, trees: W.trees.length, traffic: traffic.length, shadowOK }) };
 })();
