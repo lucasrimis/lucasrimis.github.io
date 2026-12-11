@@ -1,0 +1,626 @@
+// ---- emotes rápidos: acenar, rir, dançar ----
+const EMOTES = { acenar: { ic: '👋', d: 3.2 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
+function emoteOf(p) {
+  if (p.bp && !p.car && !p.sit && !(p.em && EMOTES[p.em] && performance.now() - (p.emT || 0) < EMOTES[p.em].d * 1000)) return { k: 'bp_' + p.bp, t: performance.now() / 1000, f: 1, ph: p.bph };   // segurando a bola de basquete
+  if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;
+  const t = (performance.now() - (p.emT || 0)) / 1000, d = EMOTES[p.em].d;
+  if (t < 0 || t > d || (p.speed || 0) > 1.2) return null;
+  return { k: p.em, t, f: Math.max(0, Math.min(1, t * 5, (d - t) * 4)) };
+}
+function emoteRoot(E, root) {
+  if (!E) return; const t = E.t, f = E.f;
+  if (E.k === 'dancar') { root.R = vMM(root.R, vMM(vRy(Math.sin(t * 4) * 0.55 * f), vRz(Math.sin(t * 8) * 0.08 * f))); root.t[1] += Math.abs(Math.sin(t * 8)) * 0.9 * f; root.t[0] += Math.sin(t * 4) * 0.5 * f; }
+  if (E.k === 'rir') { root.R = vMM(root.R, vRx((0.2 + 0.07 * Math.sin(t * 28)) * f)); root.t[1] += Math.abs(Math.sin(t * 14)) * 0.25 * f; }
+}
+function emoteArm(E, sd, sw, el) {   // devolve [sw, el, rz extra]
+  if (!E) return [sw, el, 0]; const t = E.t, f = E.f, L = (a, b) => a + (b - a) * f;
+  if (E.k === 'acenar') return sd < 0 ? [L(sw, 2.75), L(el, 0.35 + 0.45 * Math.sin(t * 11)), sd * 0.35 * f] : [sw, el, 0];
+  if (E.k === 'salve') return sd < 0 ? [L(sw, 1.3 + 0.06 * Math.sin(t * 7)), L(el, 1.55), sd * 0.5 * f] : [sw, el, 0];   // braço para a frente, antebraço em pé, dedo do meio levantado
+  if (E.k === 'rir') return [L(sw, 0.55), L(el, 1.75), -sd * 0.1 * f];
+  if (E.k === 'dancar') return [L(sw, 2.3 + 0.6 * Math.sin(t * 8 + (sd > 0 ? Math.PI : 0))), L(el, 0.9), sd * 0.4 * f];
+  if (E.k === 'gol' || E.k === 'cesta2' || E.k === 'cesta3') return [L(sw, 2.85 + 0.15 * Math.sin(t * 9 + sd)), L(el, 0.25), sd * 0.3 * f];   // braços para cima comemorando
+  if (E.k === 'bp_d') return sd < 0 ? [0.55 + 0.1 * (E.ph ?? 1), 0.55 + 0.6 * (E.ph ?? Math.abs(Math.sin(t * 7))), 0] : [sw, el, 0];      // quicando a bola
+  if (E.k === 'bp_h') return [2.7, 1.5, -sd * 0.15];                                                         // bola acima da cabeça, pronto para arremessar
+  return [sw, el, 0];
+}
+// mão do gesto SALVE (como na foto): costas da mão para a frente, dedo do meio em pé, indicador e anelar dobrados (nós aparecendo),
+// mindinho dobrado mais baixo e o polegar aberto para fora. Cubinhos com metade do tamanho, presos no fim do antebraço.
+function salveHand(out, FA, SK) {
+  const S2 = shade(SK, 0.85), NAIL = [Math.min(255, SK[0] + 30), Math.min(255, SK[1] + 18), Math.min(255, SK[2] + 18)];
+  const part = vxPart('salve' + SK.join('.'), b => {
+    b(-1, 2, -3, -1, -1, 0, SK);                        // palma / costas da mão
+    b(0, 0, -8, -4, -1, -1, SK); b(0, 0, -8, -8, 0, 0, NAIL); b(0, 0, -7, -4, 0, 0, S2);   // dedo do meio em pé
+    b(-1, -1, -4, -4, -1, 0, S2); b(1, 1, -4, -4, -1, 0, S2); b(2, 2, -4, -4, 0, 0, S2);   // indicador, anelar e mindinho dobrados
+    b(-2, -2, -2, -1, -1, 0, SK); b(-3, -3, -3, -2, -1, -1, SK); b(-4, -4, -3, -3, -1, -1, SK);   // polegar aberto para fora, levemente para cima
+  });
+  const R = vMM(FA.R, vRy(0)).map(v => v * 0.5), t = vMV(FA.R, [-0.25, -4.1, -0.25]).map((x, i) => x + FA.t[i]);   // gira a mão: costas viradas para a frente
+  out.push([part, { R, t }]);
+}
+function vxHash(s) { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+function buildPlayerVox(B, p, look, sk, SKN) {
+  const SH = look.shirt, SH2 = shade(SH, 0.8), JE = SHORTS, JE2 = shade(SHORTS, 0.82), SK2 = shade(SKN, 0.85), HR = HAIR, WH = hex('#ffffff'), PU = hex('#1a1a1a'), BR = shade(HAIR, 0.8), MO = hex('#6a3424');
+  const style = sk === 'carlos' || sk === 'kiko' ? 0 : vxHash(p === player ? player.n : p.n) % 3, F = sk === 'kiko' ? 4 : 0, kS = SKN.join('.') + '|' + SH.join('.');
+  const LS = hex('#cf9c78'), LS2 = hex('#b9876a'), LSH = hex('#3d4148'), LSH2 = hex('#2c2f35'), INK = hex('#4a4440'), INK2 = hex('#665c55');   // Lucas: pele, short cinza-chumbo, tinta das tatuagens
+  if (sk === 'lucas') return buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2);
+  if (sk === 'camila') return buildCamilaVox(B, p);
+  const pelvis = vxPart('pel' + (sk === 'manoel' ? 'M' : ''), (b, put) => { b(-3, 3, 0, 1, -1, 1, JE); b(-3, 3, 2, 2, -1, 1, x => x === 0 ? hex('#c9b46a') : hex('#3b2a1e'));
+    if (sk === 'manoel') { b(0, 0, 0, 0, 2, 3, hex('#efe6d2')); b(-1, 1, -1, 1, 4, 4, hex('#d23a2e')); b(-1, 1, 0, 0, 5, 5, hex('#d23a2e')); put(-1, 1, 5, WH); put(1, -1, 5, WH); put(0, 0, 5, WH); } });
+  const torso = sk === 'manoel' ? vxPart('torManoel' + SKN.join('.'), (b, put) => { const BK = hex('#1c1c1f'), BK2 = hex('#141416'), LF = hex('#3fae3a'), LF2 = hex('#2f8a2c');
+    b(-3, 3, 0, 6, -1, 1, (x, y) => y === 0 ? BK2 : BK); b(-1, 1, 6, 6, 1, 1, SKN); put(0, 5, 1, SKN); b(-1, 1, 7, 7, -1, 1, SKN);
+    const leaf = ['...X...', 'X.XXX.X', '.XXXXX.', '..XXX..', '...X...'];   // folha estampada no peito
+    leaf.forEach((row, i) => [...row].forEach((ch, j) => { if (ch === 'X') put(j - 3, 5 - i, 1, i === 4 ? LF2 : LF); }));
+  }) : vxPart('tor' + kS, (b, put) => { b(-3, 3, 0, 6, -1, 1, (x, y) => y === 0 ? SH2 : SH); b(-1, 1, 6, 6, 1, 1, SKN); put(0, 5, 1, SKN); b(-1, 1, 7, 7, -1, 1, SKN); });
+  const head = sk === 'biblia' ? vxPart('hdBruno3', (b, put) => {   // Bruno: pele morena, cabelo escuro bagunçado com franja, bigode fino e cavanhaque no queixo, lábios grossos entreabertos
+    const BS = hex('#b98563'), BS2 = hex('#a3714f'), BD = hex('#3a2a20'), HB = hex('#221a14'), HB2 = hex('#33271e');
+    b(-3, 3, 0, 7, -3, 3, BS); b(-4, -4, 1, 4, -2, 2, BS); b(4, 4, 1, 4, -2, 2, BS); b(-2, 2, -1, -1, -2, 2, BS);   // rosto arredondado
+    b(-1, 1, -2, -2, 0, 2, BS);   // cavanhaque no queixo
+                         // bigode fino caindo nos cantos
+    b(-1, 1, 1, 1, 3, 3, hex('#a8665d')); b(-1, 1, 0, 0, 3, 3, hex('#b97c70')); put(0, 0, 4, hex('#c48a7e')); put(0, 1, 3, hex('#5a3029'));   // lábios grossos entreabertos
+    for (const ex of [-2, 1]) { put(ex + (ex < 0 ? 1 : 0), 4, 3, hex('#2a1a12')); put(ex + (ex < 0 ? 0 : 1), 4, 3, hex('#eadfd4')); b(ex, ex + 1, 5, 5, 3, 3, BS2); b(ex, ex + 1, 6, 6, 3, 3, HB2); }   // olhos escuros com pálpebra pesada
+    b(-1, 1, 3, 3, 4, 4, BS); put(0, 4, 4, BS); put(-1, 3, 5, BS2); put(1, 3, 5, BS2);   // nariz largo
+    // cabelo escuro volumoso e bagunçado, franja grossa caindo na testa, laterais por cima das orelhas
+    for (let x = -5; x <= 5; x++) for (let z = -5; z <= 4; z++) for (let y = 6; y <= 11; y++) { const d = x * x / 26 + (z + 0.5) * (z + 0.5) / 22 + (y - 7.5) * (y - 7.5) / 9; if (d < 1.05 && !(z >= 3 && y < 7) && ((x * 5 + y * 7 + z * 3) % 6 !== 0 || d < 0.75)) put(x, y, z, (x + y + z) % 3 ? HB : HB2); }
+    b(-4, -4, 2, 6, -4, 1, HB); b(4, 4, 2, 6, -4, 1, HB); b(-3, 3, 1, 6, -4, -4, HB);
+    for (const [x, y] of [[-3, 6], [-2, 6], [-1, 6], [1, 6], [2, 6], [3, 6], [-2, 5], [2, 5], [3, 5]]) put(x, y, 4, HB);   // franja
+    }) : sk === 'manoel' ? vxPart('hdManoel', (b, put) => {   // Manoel: rosto largo, olhos apertados de sorriso, sorrisão com dentes, barba rala, cabelo curto penteado para trás
+    const MS = hex('#d8ab92'), MS2 = hex('#c39479'), BEARD = hex('#8a6e5e'), HB = hex('#2b211b'), HB2 = hex('#3d3027');
+    b(-3, 3, 0, 7, -3, 3, MS); b(-4, -4, 0, 5, -2, 2, MS); b(4, 4, 0, 5, -2, 2, MS);    // rosto largo
+    b(-3, 3, -1, -1, -2, 2, MS); b(-5, -5, 2, 4, -1, 0, MS2); b(5, 5, 2, 4, -1, 0, MS2);
+    b(-3, 3, -1, -1, 1, 3, BEARD); b(-4, -4, -1, 1, 0, 2, BEARD); b(4, 4, -1, 1, 0, 2, BEARD); b(-2, 2, 0, 0, 3, 3, BEARD); put(-1, 2, 3, BEARD); put(1, 2, 3, BEARD);   // barba rala
+    for (const ex of [-2, 1]) { b(ex, ex + 1, 4, 4, 3, 3, hex('#3a2a22')); b(ex, ex + 1, 3, 3, 3, 3, MS2); b(ex - (ex < 0 ? 1 : 0), ex + 1 + (ex > 0 ? 1 : 0), 5, 5, 3, 3, HB); }   // olhos apertados + sobrancelhas grossas
+    b(-1, 1, 3, 3, 4, 4, MS); put(0, 4, 4, MS); b(-1, 1, 2, 2, 4, 4, MS2);               // nariz largo
+    b(-2, 2, 1, 1, 3, 3, hex('#f0ebe0')); put(-3, 1, 3, hex('#b77a6d')); put(3, 2, 3, hex('#b77a6d')); b(-2, 2, 2, 2, 3, 3, hex('#b77a6d'));   // sorrisão com dentes (um canto mais alto)
+    // cabelo curto penteado para trás, entradas nas têmporas
+    b(-3, 3, 8, 8, -3, 3, HB); b(-2, 2, 9, 9, -3, 2, HB2); b(-1, 3, 7, 7, 3, 3, HB); b(-2, 3, 8, 8, 4, 4, HB);
+    b(-4, -4, 5, 8, -3, 0, HB); b(4, 4, 5, 8, -3, 0, HB); b(-3, 3, 3, 8, -4, -4, HB);
+  }) : sk === 'miguel' ? vxPart('hdMiguel', (b, put) => {   // Miguel: rosto largo, barba rala, sobrancelhas grossas, olhos claros com o esquerdo (da foto) caído, cabelo curto degradê
+    const MS = hex('#c99878'), MS2 = hex('#b48467'), BEARD = hex('#8f6d58'), HB = hex('#2a201a'), HB2 = hex('#4a3a30'), EY = hex('#2a1a12');
+    b(-3, 3, 0, 7, -3, 3, MS); b(-4, -4, 1, 4, -2, 2, MS); b(4, 4, 1, 4, -2, 2, MS);    // rosto largo, bochechas cheias
+    b(-3, 3, -1, -1, -2, 2, MS); b(-5, -5, 2, 4, -1, 0, MS2); b(5, 5, 2, 4, -1, 0, MS2);   // queixo largo + orelhas
+    b(-3, 3, -1, 0, 3, 3, BEARD); b(-4, -4, 0, 2, 1, 2, BEARD); b(4, 4, 0, 2, 1, 2, BEARD); b(-3, 3, -1, -1, 1, 2, BEARD);   // barba rala no queixo e mandíbula
+    b(-1, 1, 2, 2, 3, 3, BEARD);                                                          // bigode ralo
+    // olhos: o da direita de quem olha (lado esquerdo dele) mais caído e meio fechado
+    put(-2, 4, 3, hex('#efe6dc')); put(-1, 4, 3, EY); b(-2, -1, 5, 5, 3, 3, MS2);
+    put(1, 3, 3, EY); put(2, 3, 3, hex('#efe6dc')); b(1, 2, 4, 5, 3, 3, MS2);
+    b(-3, -1, 6, 6, 3, 3, HB); b(1, 3, 6, 6, 3, 3, HB);                                   // sobrancelhas grossas
+    b(-1, 1, 3, 3, 4, 4, MS); put(0, 4, 4, MS); b(-1, 1, 2, 2, 4, 4, MS2);               // nariz largo
+    b(-1, 1, 1, 1, 3, 3, hex('#a8706a'));                                                 // lábios cheios fechados
+    // cabelo curto: um pouco mais alto em cima, degradê nas laterais
+    // cabelo crespo curtinho em cima (bolinhas de cacho), degradê baixo nas laterais e nuca, contorno reto na testa
+    const FADE = hex('#7a6252'), FADE2 = hex('#5a463a');
+    b(-3, 3, 8, 8, -3, 3, HB); b(-3, 3, 7, 7, 3, 3, HB);
+    for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if ((x * 5 + z * 3 + 7) % 3) put(x, 9, z, (x + z) % 2 ? HB : hex('#1d1612'));   // textura de cachos
+    for (const [x, z] of [[-2, -2], [0, 1], [2, -1], [-1, 3], [1, -3], [3, 2]]) put(x, 10, z, HB);
+    b(-4, -4, 7, 8, -3, 2, HB); b(4, 4, 7, 8, -3, 2, HB); b(-3, 3, 7, 8, -4, -4, HB);
+    b(-4, -4, 5, 6, -3, 1, FADE2); b(4, 4, 5, 6, -3, 1, FADE2); b(-3, 3, 5, 6, -4, -4, FADE2);   // degradê
+    b(-4, -4, 3, 4, -3, 0, FADE); b(4, 4, 3, 4, -3, 0, FADE); b(-3, 3, 2, 4, -4, -4, FADE);
+  }) : sk === 'carlos' ? vxPart('hdCarlos', (b, put) => {   // Carlos: rosto redondo e cheio, orelhas de abano, olhos meio fechados, sobrancelhas grossas, franja bagunçada caída na testa
+    const CS = hex('#d9a684'), CS2 = hex('#c48f6d'), EAR = hex('#d98a72'), HB = hex('#3b2a20'), HB2 = hex('#4e3828');
+    b(-3, 3, 0, 7, -3, 3, CS); b(-4, -4, 1, 4, -2, 2, CS); b(4, 4, 1, 4, -2, 2, CS);   // bochechas cheias
+    b(-2, 2, -1, -1, -2, 2, CS);                                                        // queixo redondo
+    b(-5, -5, 2, 5, -1, 0, EAR); b(5, 5, 2, 5, -1, 0, EAR); put(-5, 3, 1, EAR); put(5, 3, 1, EAR);   // orelhas de abano
+    for (const ex of [-2, 1]) { b(ex, ex + 1, 4, 4, 3, 3, CS2); put(ex + (ex < 0 ? 0 : 1), 3, 3, PU); put(ex + (ex < 0 ? 1 : 0), 3, 3, hex('#f1e7dc'));   // olhos meio fechados (pálpebra pesada)
+      b(ex - (ex < 0 ? 1 : 0), ex + 1 + (ex > 0 ? 1 : 0), 5, 5, 3, 3, HB); }              // sobrancelhas grossas e retas
+    b(-1, 1, 2, 2, 4, 4, CS2); put(0, 3, 4, CS); put(-1, 2, 3, CS2); put(1, 2, 3, CS2); // nariz largo
+    b(-1, 1, 1, 1, 3, 3, hex('#b97568')); put(2, 1, 3, CS2);                           // lábios fechados, sorrisinho de lado
+    // cabelo castanho-escuro bagunçado com franja caindo de lado na testa
+    b(-4, 4, 7, 9, -4, 3, (x, y, z) => (x * 3 + y + z * 2) % 4 ? HB : HB2);
+    b(-4, -4, 3, 6, -4, 1, HB); b(4, 4, 4, 6, -4, 1, HB); b(-3, 3, 2, 6, -4, -4, HB);
+    for (const [x0, x1, y] of [[-3, 2, 6], [-1, 3, 5.5], [0, 2, 5]]) b(x0, x1, Math.floor(y), Math.floor(y), 3, 4, HB);   // franja
+    for (const [x, y, z] of [[-3, 10, 0], [-1, 10, 1], [2, 10, -1], [3, 9, 3], [-4, 9, 2], [1, 10, -3]]) put(x, y, z, HB2);   // fios soltos
+  }) : sk === 'kiko' ? vxPart('hdKiko', (b, put) => {   // Kiko: testa alta enrugada, olhos arregalados, nariz marcado, boca aberta mostrando os dentes, cabelo escuro volumoso
+    const KS = hex('#d6a17c'), KS2 = hex('#c08a66'), KS3 = hex('#b07a58');
+    b(-3, 3, 0, 9, -3, 3, KS); b(-2, 2, -1, -1, -2, 2, KS);                    // cabeça alongada + queixo fino
+    b(-4, -4, 2, 4, -1, 0, KS2); b(4, 4, 2, 4, -1, 0, KS2);                     // orelhas
+    for (const y of [7, 8]) b(-2, 2, y, y, 3, 3, (x) => (x + y) % 2 ? KS3 : KS2);   // rugas da testa
+    for (const ex of [-3, 1]) { b(ex, ex + 1, 3, 4, 3, 3, WH); put(ex + (ex < 0 ? 1 : 0), 3, 4, hex('#5d6a74')); put(ex + (ex < 0 ? 1 : 0), 4, 4, PU);   // olhos arregalados (branco em volta da íris)
+      b(ex, ex + 1, 6, 6, 3, 3, BR); }                                           // sobrancelhas levantadas
+    b(0, 0, 2, 3, 4, 4, KS2); put(0, 1, 5, KS3);                                // nariz
+    b(-1, 1, 0, 0, 3, 3, hex('#7a3a2e')); b(-1, 1, 1, 1, 3, 3, hex('#f2efe6')); put(-2, 1, 3, hex('#7a3a2e')); put(2, 1, 3, hex('#7a3a2e'));   // boca aberta com os dentes
+    b(-1, 1, -1, -1, 3, 3, hex('#b8786a'));                                     // lábio de baixo
+    // cabelo: volume bagunçado em cima, laterais curtas
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 3; z++) for (let y = 9; y <= 12; y++) { const d = x * x / 18 + (z + 0.5) * (z + 0.5) / 15 + (y - 9.5) * (y - 9.5) / 6; if (d < 1.1 && !(z === 3 && y < 10) && ((x * 5 + y * 7 + z * 3) % 5 !== 0 || d < 0.7)) put(x, y, z, (x + y * 2 + z) % 3 ? HR : shade(HR, 1.3)); }
+    b(-4, -4, 5, 9, -3, 1, HR); b(4, 4, 5, 9, -3, 1, HR); b(-3, 3, 3, 9, -4, -4, HR);
+  }) : vxPart('hd' + style + sk + SKN.join('.'), (b, put) => {
+    b(-3, 3, 0, 6 + F, -3, 3, SKN); b(-4, -4, 2, 3, -1, 0, SK2); b(4, 4, 2, 3, -1, 0, SK2);
+    for (const ex of [-2, 1]) { const droop = sk === 'miguel' && ex < 0 ? 1 : 0; put(ex, 3 - droop, 3, WH); put(ex + 1, 3 - droop, 3, PU); b(ex, ex + 1, 4, 4, 3, 3, droop ? SK2 : BR); }
+    put(0, 2, 4, SK2); b(-1, 1, 1, 1, 3, 3, MO);
+    if (F) b(-2, 2, 6, 6, 3, 3, shade(SKN, 0.9));
+    const y = F;
+    if (style === 0) { b(-3, 3, 6 + y, 7 + y, -3, 3, HR); b(-3, 3, 4 + y, 5 + y, -3, -3, HR); b(-4, -4, 4 + y, 6 + y, -3, 2, HR); b(4, 4, 4 + y, 6 + y, -3, 2, HR); b(-3, 3, 5 + y, 5 + y, 3, 3, HR); }
+    if (style === 1) { const CP = hex('#c23a2a'); b(-4, 4, 6, 8, -4, 3, CP); b(-3, 3, 6, 6, 4, 6, CP); b(-4, -4, 3, 5, -3, 1, HR); b(4, 4, 3, 5, -3, 1, HR); put(0, 8, -1, WH); }
+    if (style === 2) for (let x = -4; x <= 4; x++) for (let z = -4; z <= 3; z++) for (let yy = 5; yy <= 9; yy++) { const d = x * x / 20 + (z + 0.5) * (z + 0.5) / 16 + (yy - 6) * (yy - 6) / 10; if (d < 1.15 && !(z === 3 && yy < 6) && ((x * 7 + yy * 3 + z * 5) % 4 !== 0 || d < 0.8)) put(x, yy, z, (x + yy + z) % 3 ? HR : shade(HR, 1.25)); }
+  });
+  const uArm = vxPart('ua' + (sk === 'manoel' ? 'M' : '') + kS, b => { b(-1, 0, -2, 0, -1, 1, sk === 'manoel' ? hex('#141416') : SH2); b(-1, 0, -4, -3, -1, 1, SKN); });
+  const fArm = vxPart('fa' + SKN.join('.'), b => { b(-1, 0, -4, -1, -1, 0, SKN); b(-1, 0, -5, -5, -1, 0, SK2); });
+  const fArmGun = vxPart('fg' + SKN.join('.'), b => { b(-1, 0, -4, -1, -1, 0, SKN); b(-1, 0, -5, -5, -1, 0, SK2); b(-1, 0, -11, -6, 0, 0, hex('#26282c')); b(-1, 0, -7, -6, 1, 2, hex('#3a3d42')); b(-1, 0, -11, -11, -1, -1, hex('#e8e4d6')); });
+  const fArmBib = vxPart('fb' + SKN.join('.'), (b, put) => { b(-1, 0, -4, -1, -1, 0, SKN); b(-1, 0, -5, -5, -1, 0, SK2);
+    b(-3, 1, -9, -4, 1, 1, hex('#1c1714')); b(-3, 1, -9, -4, 2, 2, hex('#f1ead6')); b(-3, 1, -9, -4, 3, 3, hex('#1c1714')); b(-1, -1, -8, -5, 4, 4, hex('#d8b24a')); b(-2, 0, -7, -7, 4, 4, hex('#d8b24a')); put(-2, -3, 2, hex('#a3262a')); });
+  const thigh = vxPart('th', b => b(-1, 1, -6, -1, -1, 1, (x, y, z) => x === 0 && z === 1 ? JE2 : JE));
+  const shin = vxPart('sh', b => b(-1, 1, -3, -1, -1, 1, (x, y) => y === -3 ? JE2 : JE));
+  const foot = vxPart('ft', b => { b(-1, 1, -3, -3, -2, 3, hex('#3a3a3a')); b(-1, 1, -2, -1, -1, 3, (x, y, z) => z === 3 && y === -1 ? hex('#c8c8c8') : SHOE); });
+  // animação
+  const t = performance.now() / 1000, w = p.sit ? 0 : Math.min(1, (p.speed || 0) / 3), ph = p.walk || 0, s_ = Math.sin(ph), c_ = Math.cos(ph), br = Math.sin(t * 1.8 + (p.x || 0)) * (1 - w);
+  // corrida (como a do Caudinho): corpo inclinado para a frente, joelho sobe alto, calcanhar quase no bumbum na volta, braços dobrados balançando forte e um pulinho a cada passada
+  const rn = p.sit || p.car ? 0 : Math.max(0, Math.min(1, ((p.speed || 0) - 5) / 5));
+  const bob = w * (-0.55 + 0.55 * Math.abs(c_)) * (1 - rn) + rn * (-0.2 + 1.1 * Math.abs(c_)) + br * 0.08 - (p.land > 0 ? Math.sin(p.land / 0.2 * Math.PI) * 1.1 : 0);   // amortece a queda
+  const BK = p.car ? bikeRig(p) : null;
+  const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
+  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root);
+  const out = [[pelvis, root]];
+  const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
+  out.push([torso, tor]);
+  const hd = vX(tor, [0, 8, 0], vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));
+  if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
+  out.push([head, hd]);
+  for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
+    const q = sd < 0 ? ph : ph + Math.PI, ls = Math.sin(q);
+    let hip, knee, ank;
+    if (BK) [hip, knee, ank] = BK.legs[sd < 0 ? 0 : 1];
+    else if (p.sit) { hip = Math.PI / 2; knee = Math.PI / 2; ank = 0; }
+    else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); hip = (0.55 + (sd < 0 ? 0.25 : -0.05)) * k; knee = 1.15 * k; ank = 0.35 * k; }   // no ar: encolhe as pernas
+    else { hip = w * ls * 0.48; knee = w * (0.08 + 0.75 * Math.max(0, -Math.sin(q - 0.5)) ** 1.4) + (1 - w) * 0.03; ank = knee - hip + w * 0.18 * Math.max(0, Math.cos(q));
+      if (rn > 0) {   // passada de corrida
+        const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
+        hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
+    const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
+    out.push([thigh, th], [shin, shn], [foot, ft]);
+    const armed = p.gun !== undefined && sd < 0, bib = sk === 'biblia' && sd > 0;
+    let sw = -w * ls * 0.5 + br * 0.03 * sd, el = 0.18 + w * (0.25 + 0.3 * Math.max(0, -ls));
+    if (rn > 0) { sw = sw * (1 - rn) + (-ls * 0.95 + 0.15) * rn; el = el * (1 - rn) + (1.35 + 0.25 * Math.max(0, ls)) * rn; }   // correndo: braços dobrados, balançando forte
+    if (p.sit) { sw = 0.35; el = 0.6; }
+    else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); sw = sw * (1 - k) - 0.55 * k; el = el * (1 - k) + 0.9 * k; }   // braços sobem no ar
+    if (BK) { sw = BK.sw; el = BK.el; }
+    let erz = 0; if (!armed && !bib) [sw, el, erz] = emoteArm(EM, sd, sw, el);
+    if (sk === 'carlos' && EM && EM.k === 'bp_h' && !armed && !bib) { sw = 1.35; el = 0.45; erz = -sd * 0.3; }   // Carlos segura a bola na frente do peito (não acima do cabeção)
+    else if (sk === 'carlos' && sw > 0.8) {   // cabeção do Carlos: braço erguido abre para o lado, por fora da cabeça, e o antebraço não dobra para dentro dela
+      const k = Math.min(1, (sw - 0.8) / 1.2); erz += sd * 1.05 * k; el = Math.min(el, 1.5 - 0.9 * k); }
+    if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
+    if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
+    const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
+    const fa = vX(ua, [0, -4.5, 0], vRx(el));
+    const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
+    out.push([uArm, off(ua)], [armed ? (p.sl ? fArm : fArmGun) : bib ? fArmBib : fArm, off(fa)]); if (armed && p.sl) out.push([slingVx(), off(fa)]);
+    if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
+  }
+  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
+  vxDraw(B, T, out);
+}
+// ================= Lucas / Rimis: musculoso, sem camisa, short e chinelo; cabeça raspada, bigodão, barba rala, brinco, tatuagens =================
+function buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2) {
+  const HB = hex('#1e1813'), STB = hex('#8f6f5a'), STB2 = hex('#a07c64'), WH = hex('#f2ece4');
+  const pelvis = vxPart('pelL', (b, put) => { b(-3, 3, 0, 1, -1, 1, LSH); b(-3, 3, 2, 2, -1, 1, LSH2); put(0, 2, 2, hex('#d9d4cc')); put(-1, 1, 2, hex('#d9d4cc')); });   // short cinza com cordão
+  const torso = vxPart('torL', (b, put) => {   // tronco em V: cintura estreita, peito largo, peitoral e abdômen marcados
+    b(-3, 3, 0, 2, -1, 1, LS); b(-4, 4, 3, 6, -2, 1, LS); b(-3, 3, 7, 7, -2, 1, LS);   // cintura, peito/costas, trapézio
+    b(-4, -1, 4, 6, 2, 2, LS); b(1, 4, 4, 6, 2, 2, LS); b(-4, 4, 3, 3, 2, 2, LS2);   // peitorais (com sombra embaixo)
+    put(-2, 4, 3, LS2); put(2, 4, 3, LS2);   // mamilos
+    for (const y of [0, 1, 2]) { put(-1, y, 2, LS); put(1, y, 2, LS); put(0, y, 2, LS2); }   // gomos do abdômen com a linha no meio
+    put(0, 0, 2, hex('#8a6450'));   // umbigo
+    b(-1, 1, 8, 8, -1, 1, LS);   // pescoço
+    // tatuagem: crânio de dinossauro desenhado no peitoral direito
+    const tat = ['.XXXX', 'X.X.X', 'XXXXX', 'X.X..'];
+    tat.forEach((row, i) => [...row].forEach((ch, j) => { if (ch === 'X') put(-5 + j, 6 - i, 2, i % 2 ? INK2 : INK); }));
+  });
+  const head = vxPart('hdLucas9', (b, put) => {   // rosto da foto: cabeça raspada, óculos retangulares, sobrancelhas grossas, bigodão, barba rala grisalha, brinco
+    const ST = hex('#8a7466'), ST2 = hex('#a48d7d'), MU = hex('#2b211c'), MU2 = hex('#3d3029'), GL = hex('#6a5248'), SC = hex('#a07a64');
+    b(-3, 3, 0, 7, -3, 3, LS); b(-2, 2, -1, -1, -2, 2, LS); b(-2, 2, 8, 8, -2, 2, LS);   // rosto oval, testa alta, topo arredondado
+    b(-4, -4, 2, 4, -1, 0, LS2); b(4, 4, 2, 4, -1, 0, LS2);   // orelhas
+    put(5, 1, 0, hex('#b9bcc2')); put(5, 0, 0, hex('#8d9096'));   // argola prateada
+    // cabelo raspado bem baixinho (máquina zero): só a cor do cabelo rente na pele, sem volume; testa alta livre
+    const HA = hex('#3e332c'), HA2 = hex('#56463b'), HA3 = hex('#6d5646');
+    for (let x = -3; x <= 3; x++) for (let y = 4; y <= 8; y++) for (let z = -3; z <= 3; z++) {
+      const shell = y === 8 ? Math.abs(x) <= 2 && Math.abs(z) <= 2 : (Math.abs(x) === 3 || z === -3 || y === 7);
+      if (!shell) continue;
+      if (y < 8 && z >= 2) continue;   // testa e têmporas na frente
+      if (Math.abs(x) === 3 && y < 6 && z >= 0) continue;   // costeleta curta acima da orelha
+      put(x, y, z, [HA, HA2, HA, HA3][(x * 7 + y * 3 + z * 5 + 99) % 4]);
+    }
+    b(-2, 2, 2, 6, -3, -3, HA); for (let x = -2; x <= 2; x++) put(x, 3, -3, HA2);   // nuca
+    // barba rala grisalha no maxilar, queixo e bochecha de baixo
+    for (let x = -3; x <= 3; x++) for (let y = -1; y <= 3; y++) for (let z = -2; z <= 3; z++) {
+      const out = Math.abs(x) === 3 || z === 3 || y === -1 || (y === 0 && z >= 1);
+      if (!out) continue;
+      if (z === 3 && y >= 1 && Math.abs(x) <= 2) continue;   // boca e bigode
+      if (y >= 2 && Math.abs(x) < 3) continue;
+      if (Math.abs(x) === 3 && y === 3 && z < 1) continue;
+      put(x, y, z, [ST, ST2, LS2][(x * 5 + y * 3 + z + 30) % 3]);
+    }
+    b(-3, 3, 2, 2, 3, 3, MU); b(-1, 1, 2, 2, 4, 4, MU2); put(-3, 1, 3, MU); put(3, 1, 3, MU); put(-3, 0, 3, MU2); put(3, 0, 3, MU2);   // bigodão largo descendo nos cantos
+    b(-2, 2, 1, 1, 3, 3, hex('#c08378')); put(0, 1, 4, hex('#cf958a'));   // lábios rosados
+    b(-1, 1, 3, 3, 4, 4, LS); put(0, 3, 5, LS2); put(0, 2, 4, LS2);   // nariz
+    for (const ex of [-2, 1]) { put(ex + (ex < 0 ? 1 : 0), 4, 3, hex('#4a3020')); put(ex + (ex < 0 ? 0 : 1), 4, 3, WH); }   // olhos castanhos
+       // sobrancelhas grossas
+  });
+  const glasses = vxPart('glL2', b => {   // óculos em meia escala: armação retangular fina (meio cubinho)
+    const G = hex('#3b2e29');
+    for (const sg of [-1, 1]) { b(sg < 0 ? -7 : 1, sg < 0 ? -1 : 7, 7, 7, 8, 8, G); b(sg < 0 ? -7 : 1, sg < 0 ? -1 : 7, 10, 10, 8, 8, G); b(sg * 7, sg * 7, 8, 9, 8, 8, G); b(sg, sg, 8, 9, 8, 8, G);   // aro
+      b(sg * 8, sg * 8, 10, 10, 0, 8, G); }   // hastes até a orelha
+    b(0, 0, 9, 9, 8, 8, G);   // ponte
+    const SB = hex('#2b211c'); b(-7, -2, 11, 11, 7, 7, SB); b(-6, -3, 12, 12, 7, 7, SB); b(2, 7, 11, 11, 7, 7, SB); b(3, 6, 12, 12, 7, 7, SB);   // sobrancelhas grossas logo acima da armação
+  });
+  const uArm = vxPart('uaL', b => b(-1, 1, -4, 0, -1, 1, (x, y) => y === 0 ? LS2 : LS));   // braço grosso, ombro redondo
+  const fArmR = vxPart('faLr', b => { b(-1, 0, -4, -1, -1, 0, LS); b(-1, 0, -5, -5, -1, 0, LS2); });
+  const fArmL = vxPart('faLl', (b, put) => { b(-1, 0, -4, -1, -1, 0, LS); b(-1, 0, -5, -5, -1, 0, LS2);   // antebraço esquerdo tatuado: lua e pinheiros
+    put(0, -1, 0, INK2); put(-1, -3, 0, INK); put(-1, -4, 0, INK2); put(0, -4, -1, INK); put(-1, -2, -1, INK2); });
+  const fArmGun = vxPart('fgL', b => { b(-1, 0, -4, -1, -1, 0, LS); b(-1, 0, -5, -5, -1, 0, LS2); b(-1, 0, -11, -6, 0, 0, hex('#26282c')); b(-1, 0, -7, -6, 1, 2, hex('#3a3d42')); b(-1, 0, -11, -11, -1, -1, hex('#e8e4d6')); });
+  const thigh = vxPart('thL', b => { b(-1, 1, -3, -1, -1, 1, LSH); b(-1, 1, -4, -4, -1, 1, LSH2); b(-1, 1, -6, -5, -1, 1, LS); });   // short até o meio da coxa
+  const shin = vxPart('shL', b => b(-1, 1, -3, -1, -1, 1, (x, y, z) => z === 1 && y === -1 ? LS2 : LS));
+  const foot = vxPart('ftL', (b, put) => { b(-1, 1, -3, -3, -2, 3, hex('#1d1d20')); b(-1, 1, -2, -2, -1, 3, LS); put(0, -2, 2, hex('#1d1d20')); b(-1, 1, -2, -2, 1, 1, hex('#1d1d20')); b(-1, 1, -1, -1, -1, 0, LS2); });   // chinelo de dedo
+  rigVox(B, p, { pelvis, torso, head, glasses, thigh, shin, foot, uArm, fArmL, fArmR, fArmGun, skin: LS }, 5.5);
+}
+// esqueleto animado comum dos personagens em cubinhos com peças próprias (Lucas, Camila...)
+function rigVox(B, p, Pt, shX) {
+  const { pelvis, torso, head, glasses, thigh, shin, foot, uArm, fArmL, fArmR, fArmGun } = Pt;
+  const t = performance.now() / 1000, w = p.sit ? 0 : Math.min(1, (p.speed || 0) / 3), ph = p.walk || 0, s_ = Math.sin(ph), c_ = Math.cos(ph), br = Math.sin(t * 1.8 + (p.x || 0)) * (1 - w);
+  const rn = p.sit || p.car ? 0 : Math.max(0, Math.min(1, ((p.speed || 0) - 5) / 5));   // corrida
+  const bob = w * (-0.55 + 0.55 * Math.abs(c_)) * (1 - rn) + rn * (-0.2 + 1.1 * Math.abs(c_)) + br * 0.08 - (p.land > 0 ? Math.sin(p.land / 0.2 * Math.PI) * 1.1 : 0);   // amortece a queda
+  const BK = p.car ? bikeRig(p) : null;
+  const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
+  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root);
+  const out = [[pelvis, root]];
+  const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
+  out.push([torso, tor]);
+  const hdM = vX(tor, [0, 9, 0], vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));   // correndo: cabeça olha para a frente
+  out.push([head, hdM]); if (glasses) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
+  if (Pt.extraTor) out.push([Pt.extraTor, tor]);
+  for (const sd of [-1, 1]) {
+    const q = sd < 0 ? ph : ph + Math.PI, ls = Math.sin(q);
+    let hip, knee, ank;
+    if (BK) [hip, knee, ank] = BK.legs[sd < 0 ? 0 : 1];
+    else if (p.sit) { hip = Math.PI / 2; knee = Math.PI / 2; ank = 0; }
+    else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); hip = (0.55 + (sd < 0 ? 0.25 : -0.05)) * k; knee = 1.15 * k; ank = 0.35 * k; }   // no ar: encolhe as pernas
+    else { hip = w * ls * 0.48; knee = w * (0.08 + 0.75 * Math.max(0, -Math.sin(q - 0.5)) ** 1.4) + (1 - w) * 0.03; ank = knee - hip + w * 0.18 * Math.max(0, Math.cos(q));
+      if (rn > 0) { const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
+        hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
+    const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
+    out.push([thigh, th], [shin, shn], [foot, ft]); if (Pt.coat) out.push([Pt.coat, th]);
+    const armed = p.gun !== undefined && sd < 0;
+    let sw = -w * ls * 0.5 + br * 0.03 * sd, el = 0.22 + w * (0.25 + 0.3 * Math.max(0, -ls));
+    if (rn > 0) { sw = sw * (1 - rn) + (-ls * 0.95 + 0.15) * rn; el = el * (1 - rn) + (1.35 + 0.25 * Math.max(0, ls)) * rn; }   // braços dobrados, balançando forte
+    if (p.sit) { sw = 0.35; el = 0.6; }
+    else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); sw = sw * (1 - k) - 0.55 * k; el = el * (1 - k) + 0.9 * k; }   // braços sobem no ar
+    if (BK) { sw = BK.sw; el = BK.el; }
+    let erz = 0; if (!armed) [sw, el, erz] = emoteArm(EM, sd, sw, el);
+    if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
+    const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
+    const fa = vX(ua, [0, -4.5, 0], vRx(el));
+    const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
+    out.push([uArm, off(ua)], [armed && !p.sl ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]); if (armed && p.sl) out.push([slingVx(), off(fa)]);
+    if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
+  }
+  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
+  vxDraw(B, T, out);
+}
+
+// ================= Camila: jaleco branco, estetoscópio no pescoço, cabelo comprido escuro, óculos, sorriso largo e lábios carnudos =================
+function buildCamilaVox(B, p) {
+  const S = hex('#d9a587'), S2 = hex('#c48f72'), HB = hex('#2e1d14'), HB2 = hex('#45291b'), WH = hex('#f7f7f4'), WH2 = hex('#e4e6e8'), SC = hex('#5b8fbf'), SC2 = hex('#4a7aa8'), TUB = hex('#2a2c31'), MET = hex('#c9ccd2'), PN = hex('#30415c'), PN2 = hex('#26354d');
+  const pelvis = vxPart('pelCam', b => { b(-3, 3, 0, 2, -1, 1, WH); b(-1, 1, 0, 2, 2, 2, WH2); });
+  const torso = vxPart('torCam', (b, put) => {   // jaleco aberto em V mostrando a blusa azul, bolsos, botões; estetoscópio pendurado no pescoço
+    b(-3, 3, 0, 6, -1, 1, WH); b(-3, 3, 0, 6, 2, 2, WH);
+    b(-1, 1, 3, 6, 2, 2, SC); put(0, 2, 2, SC2); put(0, 6, 2, S); put(0, 7, 1, S);   // decote em V com a blusa azul
+    b(-2, -2, 4, 6, 2, 2, WH2); b(2, 2, 4, 6, 2, 2, WH2);   // lapelas
+    b(-3, -2, 0, 1, 3, 3, WH2); b(2, 3, 0, 1, 3, 3, WH2); b(-3, -2, 4, 4, 3, 3, WH2);   // bolsos
+    for (const y of [1, 3]) put(-1, y, 3, hex('#bfc3c9'));   // botões
+    b(-1, 1, 7, 7, -1, 1, S);   // pescoço
+    // estetoscópio: tubo por trás do pescoço, descendo pelos dois lados do peito; auscultador prateado na ponta
+    b(-2, 2, 7, 7, -2, -2, TUB); put(-2, 7, -1, TUB); put(2, 7, -1, TUB); put(-2, 7, 0, TUB); put(2, 7, 0, TUB); put(-2, 7, 1, TUB); put(2, 7, 1, TUB);
+    for (let y = 3; y <= 6; y++) { put(-2, y, 3, TUB); put(2, y, 3, TUB); }
+    put(2, 2, 3, MET); put(2, 1, 3, MET); put(-2, 2, 3, MET); put(-2, 2, 4, MET);
+  });
+  const head = vxPart('hdCam', (b, put) => {
+    b(-3, 3, 0, 7, -3, 3, S); b(-2, 2, -1, -1, -2, 2, S); b(-4, -4, 2, 4, -1, 0, S2); b(4, 4, 2, 4, -1, 0, S2);
+    put(-3, 2, 3, hex('#e2a68f')); put(3, 2, 3, hex('#e2a68f'));   // bochechas do sorriso
+    for (const ex of [-2, 1]) { put(ex + (ex < 0 ? 1 : 0), 4, 3, hex('#2a1810')); put(ex + (ex < 0 ? 0 : 1), 4, 3, hex('#3b2418')); }   // olhos escuros, apertadinhos do sorriso
+    b(-1, 1, 3, 3, 4, 4, S); put(0, 3, 5, S2);   // nariz
+    // sorriso largo com dentes e lábios carnudos
+    b(-2, 2, 2, 2, 3, 3, hex('#c0605f')); b(-1, 1, 2, 2, 4, 4, hex('#c86a68')); put(-3, 2, 3, hex('#b45a58')); put(3, 2, 3, hex('#b45a58'));
+    b(-2, 2, 1, 1, 3, 3, hex('#f5f2ec'));
+    b(-2, 2, 0, 0, 3, 3, hex('#c56f6d')); b(-1, 1, 0, 0, 4, 4, hex('#d27d7a')); put(0, -1, 4, hex('#c56f6d'));
+    // cabelo castanho-escuro, liso e comprido, repartido de lado, caindo pelos ombros
+    b(-4, 4, 7, 8, -4, 2, HB); b(-3, 3, 9, 9, -3, 1, HB2); b(-3, 3, 7, 7, 3, 3, HB);
+    for (const [x, y] of [[-3, 6], [-2, 6], [-3, 5], [2, 6], [3, 6], [3, 5]]) put(x, y, 3, HB);   // franja aberta de lado
+    put(-1, 9, 1, S2);   // risca
+    b(-4, -4, -4, 6, -4, 1, HB); b(4, 4, -4, 6, -4, 1, HB); b(-5, -5, -5, 5, -3, 1, HB2); b(5, 5, -5, 5, -3, 1, HB2);   // laterais compridas
+    b(-4, 4, -6, 7, -4, -4, HB); b(-3, 3, -7, -5, -5, -5, HB2);   // costas: cabelo até abaixo dos ombros
+    b(-5, -4, -6, -1, 2, 3, HB); b(4, 5, -6, -1, 2, 3, HB);   // mechas na frente dos ombros
+  });
+  const glasses = vxPart('glCam', b => {   // óculos meio-aro: barra de cima escura, aro de baixo fino prateado
+    const G = hex('#2a2626'), G2 = hex('#a9adb3');
+    for (const sg of [-1, 1]) { const a = sg < 0 ? -7 : 1, c = sg < 0 ? -1 : 7; b(a, c, 10, 11, 8, 8, G); b(a, c, 7, 7, 8, 8, G2); b(sg * 7, sg * 7, 8, 9, 8, 8, G2); b(sg * 8, sg * 8, 10, 10, 0, 8, G); }
+    b(0, 0, 10, 10, 8, 8, G2);
+    const SB = hex('#3a2418'); b(-6, -2, 12, 12, 7, 7, SB); b(2, 6, 12, 12, 7, 7, SB);   // sobrancelhas
+  });
+  const uArm = vxPart('uaCam', b => b(-1, 0, -4, 0, -1, 1, (x, y) => y === 0 ? WH2 : WH));
+  const fArm = vxPart('faCam', b => { b(-1, 0, -4, -1, -1, 0, WH); b(-1, 0, -4, -4, -1, 0, WH2); b(-1, 0, -5, -5, -1, 0, S); });
+  const fArmGun = vxPart('fgCam', b => { b(-1, 0, -4, -1, -1, 0, WH); b(-1, 0, -5, -5, -1, 0, S); b(-1, 0, -11, -6, 0, 0, hex('#26282c')); b(-1, 0, -7, -6, 1, 2, hex('#3a3d42')); b(-1, 0, -11, -11, -1, -1, hex('#e8e4d6')); });
+  const thigh = vxPart('thCam', b => b(-1, 1, -6, -1, -1, 1, (x, y, z) => x === 0 && z === 1 ? PN2 : PN));   // calça azul-marinho
+  const coat = vxPart('coCam', b => { b(-2, 2, -4, -1, -2, 2, WH); b(-2, 2, -4, -4, -2, 2, WH2); });   // jaleco comprido até o meio da coxa
+  const shin = vxPart('shCam', b => b(-1, 1, -3, -1, -1, 1, (x, y) => y === -3 ? PN2 : PN));
+  const foot = vxPart('ftCam', b => { b(-1, 1, -3, -3, -2, 3, hex('#d7d9dc')); b(-1, 1, -2, -1, -1, 3, WH); b(-1, 1, -2, -2, 3, 3, hex('#d7d9dc')); });   // tênis branco
+  rigVox(B, p, { pelvis, torso, head, glasses, thigh, shin, foot, uArm, fArmL: fArm, fArmR: fArm, fArmGun, coat, skin: S }, 4.5);
+}
+
+// ================= bicicleta do jogador (BMX prateada) + pose de quem pedala =================
+function firstName(n) { return String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().split(/\s+/)[0]; }
+// bike de cada um: o Bruno anda de BMX prateada; os outros numa bicicleta comum igual à do Portela, da cor da camisa
+const BIKE_PSC = PSC / 0.95;   // a do Portela, na escala do jogador
+const BIKES = {
+  bmx: { seat: [-0.22, 0.72], hip: [-0.22, 0.72 + 0.6 * VX * PSC], ped: [-0.05, 0.27], pr: 0.1, bar: [0.26, 0.98, 0.3], lean: 0.32, ank: 3.1, wr: 0.25 },
+  city: { hip: [-0.2 * BIKE_PSC, 0.86 * BIKE_PSC], ped: [-0.05 * BIKE_PSC, 0.33 * BIKE_PSC], pr: 0.17 * BIKE_PSC, bar: [0.38 * BIKE_PSC, 1.12 * BIKE_PSC, 0.28 * BIKE_PSC], lean: 0.42, ank: 3.1, wr: 0.33 * BIKE_PSC }
+};
+function bikeKind(p) { return charOf(p) === 'biblia' ? 'bmx' : 'city'; }
+function bikeColor(p, look) {   // cor da camisa que aparece no personagem
+  const sk = charOf(p);
+  return sk === 'lucas' ? hex('#3d4148') : sk === 'camila' ? hex('#f7f7f4') : sk === 'manoel' ? hex('#141416') : (look && look.shirt) || SHIRT;
+}
+function bikeMesh(B, p, look) {
+  const kind = bikeKind(p), S = BIKES[kind], ped = p.ped || 0, wr = p.wr || 0, tire = hex('#17181b'), chrome = hex('#e3e6ea');
+  const K = frame(p.x, floorAt(p.x, p.z) + 0.02, p.z, p.a);
+  const pedals = (cx, cy, pr, sw, fr) => { for (const sd of [-1, 1]) { const a = ped + (sd > 0 ? 0 : Math.PI), px = cx + Math.cos(a) * pr, py = cy - Math.sin(a) * pr;
+    beam(B, P(K, cx, cy, sd * sw), P(K, px, py, sd * sw), 0.025, chrome); box(B, K, px - 0.06, px + 0.06, py - 0.015, py + 0.015, sd * sw + (sd > 0 ? 0 : -0.1), sd * sw + (sd > 0 ? 0.1 : 0), hex('#2a2a2a'), hex('#2a2a2a')); } };
+  if (kind === 'bmx') {   // BMX prateada do Bruno
+    const rr = 0.25, fr = hex('#b9bec6');
+    const wheel = cu => { for (let q = 0; q < 12; q++) { const b0 = q / 12 * Math.PI * 2, b1 = (q + 1) / 12 * Math.PI * 2; beam(B, P(K, cu + Math.cos(b0) * rr, rr + Math.sin(b0) * rr, 0), P(K, cu + Math.cos(b1) * rr, rr + Math.sin(b1) * rr, 0), 0.07, tire); }
+      for (let q = 0; q < 4; q++) { const b = q / 4 * Math.PI - wr; beam(B, P(K, cu - Math.cos(b) * rr * 0.9, rr - Math.sin(b) * rr * 0.9, 0), P(K, cu + Math.cos(b) * rr * 0.9, rr + Math.sin(b) * rr * 0.9, 0), 0.014, chrome); } };
+    wheel(-0.42); wheel(0.42);
+    const rear = P(K, -0.42, rr, 0), crank = P(K, S.ped[0], S.ped[1], 0), seat = P(K, S.seat[0], S.seat[1] - 0.06, 0), head = P(K, 0.3, 0.72, 0), front = P(K, 0.42, rr, 0);
+    beam(B, rear, crank, 0.04, fr); beam(B, rear, seat, 0.04, fr); beam(B, crank, seat, 0.05, fr); beam(B, crank, head, 0.055, fr); beam(B, seat, head, 0.05, fr); beam(B, head, front, 0.04, chrome);
+    box(B, K, S.seat[0] - 0.12, S.seat[0] + 0.12, S.seat[1] - 0.06, S.seat[1] - 0.01, -0.06, 0.06, tire, tire);
+    beam(B, head, P(K, S.bar[0], S.bar[1], 0), 0.035, chrome); beam(B, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.035, chrome);
+    for (const sv of [-S.bar[2], S.bar[2]]) beam(B, P(K, S.bar[0], S.bar[1], sv), P(K, S.bar[0] - 0.06, S.bar[1], sv), 0.05, tire);
+    pedals(S.ped[0], S.ped[1], S.pr, 0.07);
+    return;
+  }
+  // bicicleta comum (como a do Portela), quadro da cor da camisa
+  const k = BIKE_PSC, rr = 0.33 * k, fr = bikeColor(p, look), steel = hex('#9aa0a6');
+  const wheel = cu => { for (let q = 0; q < 12; q++) { const a0 = q / 12 * Math.PI * 2, a1 = (q + 1) / 12 * Math.PI * 2; beam(B, P(K, cu + Math.cos(a0) * rr, rr + Math.sin(a0) * rr, 0), P(K, cu + Math.cos(a1) * rr, rr + Math.sin(a1) * rr, 0), 0.055, tire); }
+    for (let q = 0; q < 4; q++) { const b = q / 4 * Math.PI - wr; beam(B, P(K, cu - Math.cos(b) * rr * 0.92, rr - Math.sin(b) * rr * 0.92, 0), P(K, cu + Math.cos(b) * rr * 0.92, rr + Math.sin(b) * rr * 0.92, 0), 0.012, steel); } };
+  wheel(-0.52 * k); wheel(0.52 * k);
+  const rear = P(K, -0.52 * k, rr, 0), crank = P(K, S.ped[0], S.ped[1], 0), seatP = P(K, -0.18 * k, 0.92 * k, 0), head = P(K, 0.42 * k, 0.95 * k, 0), front = P(K, 0.52 * k, rr, 0);
+  beam(B, rear, crank, 0.04, fr); beam(B, rear, seatP, 0.04, fr); beam(B, crank, seatP, 0.045, fr); beam(B, crank, head, 0.05, fr); beam(B, seatP, head, 0.045, fr); beam(B, head, front, 0.04, fr);
+  box(B, K, -0.32 * k, -0.08 * k, 1.0 * k, 1.06 * k, -0.07, 0.07, tire, tire);
+  beam(B, P(K, 0.42 * k, 0.95 * k, 0), P(K, S.bar[0], S.bar[1], 0), 0.03, steel);
+  beam(B, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.03, steel);
+  for (const sv of [-S.bar[2], S.bar[2]]) beam(B, P(K, S.bar[0], S.bar[1], sv), P(K, S.bar[0] - 0.06, S.bar[1], sv), 0.045, tire);
+  pedals(S.ped[0], S.ped[1], S.pr, 0.08);
+}
+function bikeRig(p) {   // em cubinhos (escala PSC): quadril no selim, bola do pé no pedal (ponta do pé desce no fundo da pedalada), mãos no guidão
+  const kind = bikeKind(p), S = BIKES[kind], u = 1 / (VX * PSC), hipZ = S.hip[0] * u, lean = S.lean, ped = p.ped || 0, FB = 1.5, REACH = 6 + 3 - 0.25;
+  const ankAt = a => { const ph = 0.12 + 0.38 * Math.max(0, Math.sin(a)), c = Math.cos(ph), s = Math.sin(ph);   // ph: ponta do pé para baixo
+    const pz = (S.ped[0] + Math.cos(a) * S.pr) * u, py = (S.ped[1] - Math.sin(a) * S.pr) * u;   // onde está o pedal
+    return [pz - (FB * c - S.ank * s), py + (FB * s + S.ank * c), ph]; };
+  if (S.hipY === undefined) {   // abaixa o quadril o necessário para o pé alcançar o pedal lá embaixo
+    let hy = S.hip[1] * u;
+    for (let k = 0; k < 40; k++) { let mx = 0; for (let q = 0; q < 24; q++) { const [z, y] = ankAt(q / 24 * Math.PI * 2); mx = Math.max(mx, Math.hypot(z - hipZ, y - hy)); } if (mx <= REACH) break; hy -= 0.1; }
+    S.hipY = hy;
+  }
+  const hipY = S.hipY;
+  const legs = [-1, 1].map(sd => { const a = ped + (sd > 0 ? Math.PI : 0), [az, ay, ph] = ankAt(a);   // o lado +x do boneco fica no lado -v da bicicleta (vxDraw): perna esquerda = pedal de fase ped+π
+    const [th, al, kb] = ik2(6, 3, az - hipZ, ay - hipY); return [th + al, kb, kb - (th + al) - ph]; });
+  const sy = hipY + 3 + 6 * Math.cos(lean), sz = hipZ + 6 * Math.sin(lean), [ath, aal, akb] = ik2(4.5, 5, S.bar[0] * u - sz, S.bar[1] * u - sy);
+  return { y: hipY, z: hipZ, lean, legs, sw: ath - aal + lean, el: akb };
+}
+function buildPlayer(B, p, look) {
+  p = p || player; look = look || { shirt: SHIRT, car: PCAR };
+  let SHIRT_ = look.shirt; const CAR_ = look.car;
+  if (p.car) bikeMesh(B, p, look);   // de bicicleta: desenha a bike e o personagem pedalando
+  const sk = charOf(p), SKN = sk === 'miguel' ? hex('#c99878') : sk === 'kiko' ? hex('#d6a17c') : sk === 'carlos' ? hex('#d9a684') : sk === 'manoel' ? hex('#d8ab92') : sk === 'biblia' ? hex('#b98563') : sk === 'lucas' ? hex('#cf9c78') : sk === 'camila' ? hex('#d9a587') : SKIN;
+  if (p === player || Math.hypot(p.x - player.x, p.z - player.z) < 45) { buildPlayerVox(B, p, look, sk, SKN); return; }   // perto: modelo detalhado; longe: o simples
+  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.75 * PSC : floorAt(p.x, p.z) + 0.02 + (p.jy || 0) + (p.climbY || 0) + (p.by || 0), p.z, p.a), PSC);
+  const sw = p.sit ? 0 : Math.sin(p.walk) * 0.7 * Math.min(1, p.speed / 3);
+  const bob = Math.abs(Math.cos(p.walk)) * 0.06 * Math.min(1, p.speed / 3);
+  const Tb = { o: [T.o[0], T.o[1] + bob, T.o[2]], ax: T.ax, ay: T.ay, az: T.az };
+  // legs
+  if (p.sit) for (const v of [-0.17, 0.17]) {   // sentado: coxa para a frente, canela para baixo
+    box(B, Tb, -0.12, 0.42, 0.75, 0.97, v - 0.11, v + 0.11, SHORTS, SHORTS);
+    box(B, Tb, 0.26, 0.48, 0.38, 0.86, v - 0.11, v + 0.11, SHORTS, SHORTS);
+    box(B, Tb, 0.255, 0.485, 0.38, 0.46, v - 0.115, v + 0.115, hex('#1f3a6e'), hex('#1f3a6e'));
+    box(B, Tb, 0.25, 0.6, 0.28, 0.4, v - 0.12, v + 0.12, SHOE, SHOE);
+  } else
+  for (const [v, ph] of [[-0.17, sw], [0.17, -sw]]) {
+    const L = swing(Tb, 0, 0.85, v, ph);
+    if (sk === 'lucas') { box(B, L, -0.13, 0.13, -0.3, 0.02, -0.12, 0.12, hex('#3d4148'), hex('#3d4148')); box(B, L, -0.11, 0.11, -0.84, -0.3, -0.1, 0.1, SKN, SKN); box(B, L, -0.12, 0.24, -0.88, -0.84, -0.11, 0.11, hex('#1d1d20'), hex('#1d1d20')); continue; }   // short, perna de fora, chinelo
+    box(B, L, -0.12, 0.12, -0.78, 0.02, -0.11, 0.11, SHORTS, SHORTS);      // calça até o tornozelo
+    box(B, L, -0.125, 0.125, -0.78, -0.7, -0.115, 0.115, hex('#1f3a6e'), hex('#1f3a6e')); // barra da calça
+    box(B, L, -0.13, 0.22, -0.88, -0.76, -0.12, 0.12, SHOE, SHOE);
+  }
+  if (sk === 'lucas') SHIRT_ = SKN;   // sem camisa
+  if (sk === 'camila') SHIRT_ = hex('#f7f7f4');   // jaleco
+  box(B, Tb, -0.18, 0.18, 0.8, 1.45, -0.3, 0.3, SHIRT_, SHIRT_);
+  if (sk !== 'lucas') box(B, Tb, 0.181, 0.19, 1.05, 1.3, -0.12, 0.12, SHIRT2, SHIRT2);
+  for (const [v, ph] of [[-0.39, -sw], [0.39, sw]]) {
+    const armed = p.gun !== undefined && v > 0;   // pegador: braço direito aponta para a mira com a arma
+    const bib = sk === 'biblia' && v < 0;   // Bruno / Mendes: bíblia na mão esquerda, junto ao peito
+    const A = swing(Tb, 0, 1.42, v, armed ? Math.PI / 2 + p.gun : bib ? 0.85 + ph * 0.1 : ph * 0.9);
+    box(B, A, -0.09, 0.09, -0.3, 0.03, -0.09, 0.09, sk === 'lucas' ? SKN : SHIRT_, sk === 'lucas' ? SKN : SHIRT_);
+    box(B, A, -0.08, 0.08, -0.62, -0.3, -0.08, 0.08, SKN, SKN);
+    if (bib) {
+      const BK = hex('#1c1714'), BK2 = hex('#2a211c'), PG = hex('#f1ead6'), GD = hex('#d8b24a');
+      box(B, A, -0.04, 0.26, -0.78, -0.42, 0.06, 0.15, BK, BK2);                 // capa
+      box(B, A, -0.03, 0.25, -0.77, -0.43, 0.075, 0.135, PG, PG);                 // folhas
+      box(B, A, 0.255, 0.265, -0.75, -0.45, 0.065, 0.145, BK, BK);
+      box(B, A, 0.08, 0.14, -0.7, -0.5, 0.151, 0.156, GD, GD); box(B, A, 0.03, 0.19, -0.58, -0.55, 0.151, 0.156, GD, GD);   // cruz dourada
+      box(B, A, 0.1, 0.12, -0.42, -0.36, 0.1, 0.11, hex('#a3262a'), hex('#a3262a'));   // marcador de fita
+    }
+    if (armed && p.sl) { const WD = hex('#8a5a2b'); box(B, A, -0.03, 0.03, -0.9, -0.6, -0.03, 0.03, WD, WD); box(B, A, -0.15, 0.15, -0.95, -0.9, -0.03, 0.03, WD, WD); }
+    else if (armed) {
+      const G = hex('#26282c'), G2 = hex('#3a3d42');
+      box(B, A, -0.06, 0.06, -0.98, -0.58, -0.045, 0.045, G, G2);      // cano/ferrolho
+      box(B, A, -0.24, -0.04, -0.72, -0.6, -0.04, 0.04, G2, G);        // cabo
+      box(B, A, -0.1, -0.05, -0.8, -0.74, -0.015, 0.015, G, G);        // gatilho
+      box(B, A, 0.06, 0.08, -0.95, -0.9, -0.012, 0.012, hex('#e8e4d6'), hex('#e8e4d6')); // mira
+    }
+  }
+  // cabeça (medidas a partir do pescoço, y = 1.47)
+  const hs = sk === 'carlos' ? 2 : 1, Th = { o: P(Tb, 0, 1.47, 0), ax: Tb.ax.map(v => v * hs), ay: Tb.ay.map(v => v * hs), az: Tb.az.map(v => v * hs) };
+  const fh = sk === 'kiko' ? 0.26 : 0;   // Kiko: testa grande
+  box(B, Th, -0.2, 0.2, 0, 0.4 + fh, -0.2, 0.2, SKN, SKN);
+  box(B, Th, -0.23, 0.17 - fh * 0.6, 0.33 + fh, 0.48 + fh, -0.22, 0.22, HAIR, HAIR);
+  box(B, Th, -0.23, -0.1, 0.08, 0.38 + fh, -0.22, 0.22, HAIR, HAIR);
+  box(B, Th, 0.2, 0.21, 0.19, 0.25, -0.12, -0.05, HAIR, HAIR); // olhos
+  if (sk === 'miguel') { box(B, Th, 0.2, 0.21, 0.135, 0.18, 0.05, 0.12, HAIR, HAIR); box(B, Th, 0.2, 0.212, 0.18, 0.205, 0.04, 0.13, SKN, hex('#5a3622')); }   // olho direito caído, com pálpebra pesada
+  else box(B, Th, 0.2, 0.21, 0.19, 0.25, 0.05, 0.12, HAIR, HAIR);
+  if (sk === 'kiko') box(B, Th, 0.2, 0.205, 0.33, 0.36, -0.14, 0.14, hex('#c99a74'), hex('#c99a74'));   // ruguinha da testa
+  if (sk === 'manoel') {   // cogumelo saindo da calça
+    box(B, Tb, 0.11, 0.25, 0.79, 0.85, -0.035, 0.035, hex('#efe6d2'), hex('#ded3bb'));            // talo
+    box(B, Tb, 0.23, 0.33, 0.73, 0.91, -0.1, 0.1, hex('#d23a2e'), hex('#b52f25'));                 // chapéu vermelho
+    box(B, Tb, 0.25, 0.31, 0.76, 0.88, -0.11, 0.11, hex('#d23a2e'), hex('#b52f25'));
+    for (const [y, v] of [[0.86, -0.05], [0.78, 0.04], [0.83, 0.07], [0.76, -0.07]]) box(B, Tb, 0.332, 0.336, y - 0.02, y + 0.02, v - 0.02, v + 0.02, hex('#ffffff'), hex('#ffffff'));   // bolinhas brancas
+  }
+}
+
+const P_SKIN = hex('#a8754f'), P_SHIRT = hex('#5f6d80'), P_PANTS = hex('#30343c'), P_CAP = hex('#24365e'), P_HAIR = hex('#b9b4ac'), P_SHOE = hex('#2a2420');
+const C_SKIN = hex('#b07a50'), C_SHORTS = hex('#1d4f9c'), C_HAIR = hex('#17110c'), C_SLIP = hex('#f2f2f2'), C_DARK = hex('#120d0a');
+// ================= NPCs em cubinhos (mesmo esqueleto dos jogadores) =================
+const VOFF = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
+function ik2(a, b, dz, dy) {   // perna/braço de dois segmentos: ângulo do 1º (a partir de "para baixo", + = para a frente) e dobra do 2º
+  const L = Math.min(a + b - 0.01, Math.hypot(dz, dy)), th = Math.atan2(dz, -dy), al = Math.acos(Math.max(-1, Math.min(1, (a * a + L * L - b * b) / (2 * a * L))));
+  return [th, al, Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - L * L) / (2 * a * b))))];
+}
+function npcParts(key, o) {   // o: pele, roupa de cima (null = sem camisa), manga, calça/short, perna de fora?, sapato, cinto
+  const SK = o.skin, SK2 = shade(SK, 0.86), PA = o.pants, PA2 = shade(PA, 0.82);
+  return {
+    pelvis: vxPart('npel' + key, (b, put) => { b(-3, 3, 0, 1, -1, 1, PA); b(-3, 3, 2, 2, -1, 1, o.belt); if (o.buckle) put(0, 2, 2, o.buckle); }),
+    torso: vxPart('ntor' + key, (b, put) => {
+      if (o.shirt) { b(-3, 3, 0, 6, -1, 1, (x, y) => y === 0 ? shade(o.shirt, 0.85) : o.shirt); b(-1, 1, 6, 6, 1, 1, SK); put(0, 5, 1, SK); if (o.pocket) b(-3, -2, 4, 5, 2, 2, shade(o.shirt, 0.88)); }
+      else { b(-3, 3, 0, 6, -1, 1, SK); b(-3, -1, 4, 5, 2, 2, SK); b(1, 3, 4, 5, 2, 2, SK); put(-2, 4, 2, SK2); put(2, 4, 2, SK2); put(0, 1, 2, SK2); if (o.belly) b(-2, 2, 0, 2, 2, 2, SK); }
+      b(-1, 1, 7, 7, -1, 1, SK);
+    }),
+    uArm: vxPart('nua' + key, b => { b(-1, 0, -2, 0, -1, 1, o.sleeve || SK); b(-1, 0, -4, -3, -1, 1, SK); }),
+    fArm: vxPart('nfa' + key, b => { b(-1, 0, -4, -1, -1, 0, SK); b(-1, 0, -5, -5, -1, 0, SK2); }),
+    thigh: vxPart('nth' + key, b => { if (o.shorts) { b(-1, 1, -3, -1, -1, 1, PA); b(-1, 1, -4, -4, -1, 1, PA2); b(-1, 1, -6, -5, -1, 1, SK); } else b(-1, 1, -6, -1, -1, 1, (x, y, z) => x === 0 && z === 1 ? PA2 : PA); }),
+    shin: vxPart('nsh' + key, b => b(-1, 1, -3, -1, -1, 1, o.shorts ? SK : (x, y) => y === -3 ? PA2 : PA)),
+    foot: vxPart('nft' + key, (b, put) => { if (o.slipper) { b(-1, 1, -3, -3, -2, 3, o.shoe); b(-1, 1, -2, -2, -1, 3, SK); put(0, -2, 2, o.shoe); b(-1, 1, -2, -2, 1, 1, o.shoe); }
+      else { b(-1, 1, -3, -3, -2, 3, shade(o.shoe, 0.7)); b(-1, 1, -2, -1, -1, 3, o.shoe); } }),
+  };
+}
+function npcPose(B, T, Pt, head, pose) {   // pose: y, lean, legs [[hip,knee,ank],..] (sd -1, +1), arms [[sw,el,rz,er],..], hy (cabeça), hp, extra [[parte, f(tor)]]
+  const root = { R: vRy(pose.twist || 0), t: [0, pose.y === undefined ? 12 : pose.y, pose.z || 0] };
+  const out = [[Pt.pelvis, root]];
+  const tor = vX(root, [0, 3, 0], vRx(-(pose.lean || 0)));
+  out.push([Pt.torso, tor]);
+  const hdM = vX(tor, [0, 8, 0], vMM(vRy(pose.hy || 0), vRx(pose.hp || 0)));
+  out.push([head, hdM]);
+  if (pose.halo) {   // auréola dourada flutuando sobre a cabeça (como a dos cães)
+    const q = vMV(hdM.R, [0, 14, 0]).map((v, i) => v + hdM.t[i]), c = [0, 1, 2].map(i => T.o[i] + (T.ax[i] * q[2] + T.ay[i] * q[1] - T.az[i] * q[0]) * VX);
+    const tt = nowMs() / 1000; c[1] += Math.sin(tt * 2.4) * 0.03;
+    for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 1) / 16 * Math.PI * 2, R = 0.19;
+      beam(B, [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R], 0.022, [255, 214, 90], F_GLOW); }
+  }
+  [-1, 1].forEach((sd, i) => {
+    const [hip, knee, ank] = pose.legs[i];
+    const th = vX(root, [sd * 2, 0, 0], vRx(hip)), sh = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(sh, [0, -3, 0], vRx(ank));
+    out.push([Pt.thigh, th], [Pt.shin, sh], [Pt.foot, ft]);
+    const a = pose.arms[i]; if (!a) return;
+    const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(a[0]), vRz(sd * (a[2] || 0.06))));
+    const fa = vX(ua, [0, -4.5, 0], vMM(vRx(a[1]), vRz(-sd * (a[3] || 0))));
+    out.push([Pt.uArm, VOFF(ua)], [Pt.fArm, VOFF(fa)]);
+    if (pose.salve && sd < 0) salveHand(out, VOFF(fa), pose.salve);
+  });
+  if (pose.extra) for (const [part, f] of pose.extra) out.push([part, f(tor)]);
+  vxDraw(B, T, out);
+}
+function buildCaudinho(B, n, t) {   // sem camisa, short azul de elástico branco, chinelo, braços cruzados, cara de bravo
+  const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC), br = Math.sin(t * 2.2);   // respirando forte, irritado
+  const Pt = npcParts('caud', { skin: C_SKIN, pants: C_SHORTS, belt: hex('#f2f2f2'), shorts: true, shoe: C_SLIP, slipper: true, belly: true });
+  const head = vxPart('hdCaud', (b, put) => {
+    const S = C_SKIN, S2 = shade(C_SKIN, 0.85), H = C_HAIR, D = C_DARK, M = hex('#5a2a1e');
+    b(-3, 3, 0, 7, -3, 3, S); b(-4, -4, 2, 4, -1, 0, S2); b(4, 4, 2, 4, -1, 0, S2);
+    b(-3, 3, 8, 8, -3, 2, H); b(-3, 3, 7, 7, -3, -3, H); b(-3, 3, 3, 7, -4, -4, H); b(-4, -4, 5, 7, -3, 1, H); b(4, 4, 5, 7, -3, 1, H); b(-3, 3, 7, 7, 3, 3, H);   // cabelo curto
+    for (const sd of [-1, 1]) { put(sd * 2, 6, 3, D); put(sd * 1, 5, 3, D); put(sd * 3, 6, 3, D);   // sobrancelhas franzidas, descendo para o meio
+      put(sd * 2, 4, 3, D); put(sd > 0 ? 1 : -1, 4, 3, hex('#e9e2d8')); }   // olhos apertados
+    b(-1, 1, 3, 3, 4, 4, S); put(0, 2, 4, S2);   // nariz
+    b(-1, 1, 1, 1, 3, 3, M); put(-2, 0, 3, M); put(2, 0, 3, M);   // boca virada para baixo
+  });
+  const cross = vxPart('crossCaud', b => { b(-4, 3, 3, 3, 2, 3, C_SKIN); b(-3, 4, 4, 4, 2, 3, shade(C_SKIN, 0.93)); b(-5, -5, 3, 4, 2, 3, shade(C_SKIN, 0.86)); b(5, 5, 4, 5, 2, 3, shade(C_SKIN, 0.86)); });   // antebraços cruzados no peito
+  const up = vxPart('nuaCaudX', b => b(-1, 0, -4, 0, -1, 1, C_SKIN));
+  const S = n.cs, st = S ? S.st : 'idle', now = performance.now() / 1000;
+  if (st === 'caido' || st === 'medo' || st === 'levanta') {   // treme de medo, cai de costas, desmaiado; depois levanta
+    const e = now - S.t, fall = st === 'caido' ? Math.min(1, e / 0.45) : st === 'levanta' ? 1 - Math.min(1, e / 1.0) : 0, sh = st === 'medo' ? Math.sin(e * 60) * 0.04 : 0;
+    const a = fall * Math.PI / 2 * 0.97, c = Math.cos(a), s_ = Math.sin(a), F = frame(n.x, n.y, n.z, n.base);
+    const T2 = scaleT({ o: [F.o[0] - F.az[0] * s_ * 0.05, F.o[1] + (fall > 0.9 ? 0.12 : 0), F.o[2] - F.az[2] * s_ * 0.05], ax: F.ax, ay: F.ay.map((v, i) => v * c - F.az[i] * s_), az: F.az.map((v, i) => v * c + F.ay[i] * s_) }, PSC);
+    const arms = st === 'medo' ? [[2.6 + sh * 5, 0.4, 0.3], [2.6 - sh * 5, 0.4, 0.3]] : [[0.3 + fall * 2.4, 0.2, 0.9 * fall], [0.3 + fall * 2.4, 0.2, 0.9 * fall]];
+    npcPose(B, T2, Pt, head, { y: 12, twist: sh, lean: st === 'medo' ? 0.12 : 0, hp: st === 'medo' ? -0.25 : 0.1 * fall, legs: [[0.15 * fall, 0.3 * fall, 0.1], [-0.1 * fall, 0.15 * fall, 0.1]], arms });
+    if (st === 'caido' && Math.floor(now * 2) % 2 === 0) { const hp = P(F, 0, 0.35, -1.1 * PSC / 0.75); for (let k = 0; k < 3; k++) { const aa = now * 3 + k * 2.1; box(B, frame(hp[0] + Math.cos(aa) * 0.25, hp[1] + 0.1, hp[2] + Math.sin(aa) * 0.25, 0), -0.04, 0.04, 0, 0.08, -0.04, 0.04, [255, 225, 70], [255, 225, 70], F_GLOW); } }   // estrelinhas girando
+    return;
+  }
+  if (n.cspd > 0 || st === 'pegou') {   // correndo atrás do Kiko (braços balançando, punho fechado); comemora quando pega
+    const q = n.cph || 0, sw = Math.sin(q), run = Math.min(1, (n.cspd || 0) / 3), bob = Math.abs(Math.cos(q)) * 0.5 * run;
+    const arms = st === 'pegou' ? [[2.85 + 0.15 * Math.sin(now * 9), 0.25, 0.3], [2.85 + 0.15 * Math.sin(now * 9 + 1), 0.25, 0.3]] : [[-sw * 0.8 * run, 1.2, 0.1], [sw * 0.8 * run, 1.2, 0.1]];
+    npcPose(B, T, Pt, head, { y: 12 + bob, lean: 0.18 * run, hy: 0, legs: [[sw * 0.7 * run, 0.15 + Math.max(0, -sw) * 1.1 * run, 0.1], [-sw * 0.7 * run, 0.15 + Math.max(0, sw) * 1.1 * run, 0.1]], arms });
+    return;
+  }
+  npcPose(B, T, Pt, head, { y: 12 + br * 0.12, lean: -0.04 - br * 0.02, hy: -(n.look || 0), hp: -0.08, legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]], arms: [null, null],
+    extra: [[up, tor => VOFF(vX(tor, [-4.5, 6, 0], vMM(vRx(0.35), vRz(-0.12))))], [up, tor => VOFF(vX(tor, [4.5, 6, 0], vMM(vRx(0.35), vRz(0.12))))], [cross, tor => tor]] });
+}
+// ---------------- morador de rua das colinas ("Onde está o botico?") ----------------
+// Aparece depois de 15 s andando pelo alto das colinas (sul do bairro, acima de ~428 m), vem andando até o jogador,
+// pergunta pelo botico e vai embora quando o jogador desce das colinas. Só existe para quem está jogando (não sincroniza).
+const BOT_SKIN = hex('#4a2f20'), BOT_SHIRT = hex('#7d6c4f'), BOT_PANTS = hex('#3f3a34'), BOT_SACK = hex('#b49a6a');
+function buildBotico(B, n, t) {
+  if (!n.active) return;
+  const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC), w = Math.min(1, (n.spd || 0) / 0.8), ph = n.ph || 0, sw = Math.sin(ph) * 0.5 * w;
+  const Pt = npcParts('botico', { skin: BOT_SKIN, shirt: BOT_SHIRT, sleeve: BOT_SHIRT, pants: BOT_PANTS, belt: hex('#2c2620'), shoe: hex('#26211c'), slipper: true, pocket: true });
+  const head = vxPart('hdBotico', (b, put) => {
+    const S = BOT_SKIN, S2 = shade(BOT_SKIN, 0.82), H = hex('#17120e'), G = hex('#8d8780'), D = hex('#0e0b09');
+    b(-3, 3, 0, 7, -3, 3, S); b(-4, -4, 2, 4, -1, 0, S2); b(4, 4, 2, 4, -1, 0, S2);   // cabeça e orelhas
+    b(-3, 3, 8, 8, -3, 2, H); b(-3, 3, 7, 7, -3, -3, H); b(-3, 3, 3, 7, -4, -4, H); b(-4, -4, 5, 7, -3, 1, H); b(4, 4, 5, 7, -3, 1, H); b(-3, 3, 7, 7, 3, 3, H);   // cabelo curtinho
+    put(-2, 8, 0, G); put(1, 8, -1, G); put(3, 7, 1, G);   // fios grisalhos
+    for (const sd of [-1, 1]) { put(sd * 2, 5, 3, D); put(sd * 2, 4, 3, D); put(sd > 0 ? 1 : -1, 4, 3, hex('#e6ddd0')); }   // olhos
+    b(-1, 1, 3, 3, 4, 4, S); put(0, 2, 4, S2);   // nariz
+    b(-3, 3, 0, 1, 3, 3, G); b(-3, -3, 2, 3, 3, 3, G); b(3, 3, 2, 3, 3, 3, G); b(-2, 2, -1, -1, 1, 3, G);   // barba grisalha
+    b(-1, 1, 1, 1, 3, 3, hex('#5a2a22'));   // boca
+  });
+  // saco de estopa nas costas, preso pela mão no ombro direito
+  const sack = vxPart('sackBotico', (b, put) => { const S1 = BOT_SACK, S2 = shade(BOT_SACK, 0.84), S3 = shade(BOT_SACK, 0.7);
+    b(-3, 3, -7, 1, -3, 3, (x, y, z) => (x + y + z) % 3 === 0 ? S2 : S1); b(-2, 2, 2, 2, -2, 2, S1); b(-1, 1, 3, 4, -1, 1, S3);   // bojo, boca amarrada e nó
+    put(-2, -3, 4, S3); put(1, -5, 4, S3); });   // remendos
+  npcPose(B, T, Pt, head, { y: 12 + Math.abs(Math.sin(ph)) * 0.25 * w, lean: 0.08, hy: -(n.look || 0), hp: 0.05,
+    legs: [[sw, 0.05 + Math.max(0, -sw) * 0.8, 0.03], [-sw, 0.05 + Math.max(0, sw) * 0.8, 0.03]],
+    arms: [[-sw * 0.8 + 0.05, 0.3, 0.06], [-2.75, -1.9, 0.15, 0]],   // braço esquerdo balança; o direito segura o saco por cima do ombro
+    extra: [[sack, tor => ({ R: tor.R, t: vMV(tor.R, [4, 8, -5]).map((v, i) => v + tor.t[i]) })]] });
+}
+const BOTICO_MORRO = [-210, 515], BOTICO_R = 120;   // centro do morro: foto do alto do morro e a fita entre as árvores
+const BOTICO = { n: null, inT: 0, hills: false, st: 'off', tx: 0, tz: 0 };
+function boticoAlt(x, z) { return (DEM ? DEM.base : 0) + groundAt(x, z); }
+function boticoStep(n, tx, tz, sp, dt) {   // anda em direção ao alvo, desviando de casas e muros
+  const base = Math.atan2(tz - n.z, tx - n.x);
+  for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+    const a = base + da, nx = n.x + Math.cos(a) * sp * dt, nz = n.z + Math.sin(a) * sp * dt;
+    if (!freeAt(nx, nz, 0.3)) continue;
+    let tr = a - n.base; while (tr > Math.PI) tr -= 2 * Math.PI; while (tr < -Math.PI) tr += 2 * Math.PI; n.base += tr * Math.min(1, dt * 6);
+    n.x = nx; n.z = nz; n.y = floorAt(nx, nz) + 0.02; n.spd = sp; n.ph = (n.ph || 0) + dt * sp * 4.2; return true;
+  }
+  n.spd = 0; return false;
+}
+function boticoFrame(dt) {   // online: só o dono do mundo roda isto, e o mendigo segue o jogador mais perto que estiver no morro
+  const R = BOTICO; if (!R.n) return;
+  const n = R.n, inH = (p, was) => { const a = boticoAlt(p.x, p.z), dm = Math.hypot(p.x - BOTICO_MORRO[0], p.z - BOTICO_MORRO[1]); return was ? !(a < 424 || dm > BOTICO_R + 15) : a >= 428 && dm < BOTICO_R; };   // só no morro atrás do bairro (foto e fita), com folga na borda
+  R.inSet = R.inSet || new Set(); const now = new Set(); let tgt = null, td = 1e9;
+  for (const p of allPlayers()) { if (p.stale) continue; const was = R.inSet.has(p); if (inH(p, was)) { now.add(p); const d = Math.hypot(p.x - n.x, p.z - n.z); if (d < td) { td = d; tgt = p; } } }
+  R.inSet = now; R.hills = now.size > 0;
+  R.inT = R.hills ? R.inT + dt : 0;
+  const player = tgt || window.__game.player, cam = { yaw: player === window.__game.player ? window.__game.cam.yaw : Math.atan2(-Math.cos(player.a || 0), -Math.sin(player.a || 0)) };   // alvo (o código abaixo segue "player")
+  if (R.hills && R.inT >= 15 && (R.st === 'off' || R.st === 'leave')) {
+    if (R.st === 'off') {   // surge a ~30 m, de preferência atrás da câmera, num lugar livre do alto
+      const back = Math.atan2(Math.cos(cam.yaw), Math.sin(cam.yaw)); let ok = false;
+      for (let k = 0; k < 16 && !ok; k++) { const ang = back + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4, d = 30, x = player.x + Math.cos(ang) * d, z = player.z + Math.sin(ang) * d;
+        if (freeAt(x, z, 0.4) && boticoAlt(x, z) >= 422) { n.x = x; n.z = z; ok = true; } }
+      if (!ok) { n.x = player.x + 30; n.z = player.z; }
+      n.y = floorAt(n.x, n.z) + 0.02; n.base = Math.atan2(player.z - n.z, player.x - n.x); n.k = 0; n.near = false;
+    }
+    R.st = 'come'; n.active = true; n.r = 4;
+  }
+  if ((R.st === 'come' || R.st === 'stay') && !R.hills) {   // desceu das colinas: ele vai embora, para longe do jogador
+    const ang = Math.atan2(n.z - player.z, n.x - player.x); R.tx = n.x + Math.cos(ang) * 60; R.tz = n.z + Math.sin(ang) * 60; R.st = 'leave'; n.r = 0.01;   // (n.r || 6) trataria 0 como 6
+  }
+  if (R.st === 'come' || R.st === 'stay') {
+    const d = Math.hypot(player.x - n.x, player.z - n.z);
+    if (d > 2.0) { R.st = 'come'; boticoStep(n, player.x, player.z, d > 12 ? 1.6 : 1.2, dt); }
+    else { R.st = 'stay'; n.spd = 0; let tr = Math.atan2(player.z - n.z, player.x - n.x) - n.base; while (tr > Math.PI) tr -= 2 * Math.PI; while (tr < -Math.PI) tr += 2 * Math.PI; n.base += tr * Math.min(1, dt * 3); }
+  } else if (R.st === 'leave') {
+    const moved = boticoStep(n, R.tx, R.tz, 1.3, dt), d = Math.hypot(player.x - n.x, player.z - n.z);
+    if (d > 45 || Math.hypot(R.tx - n.x, R.tz - n.z) < 1 || !moved) { R.st = 'off'; n.active = false; n.x = n.z = 1e6; n.spd = 0; }
+  }
+}

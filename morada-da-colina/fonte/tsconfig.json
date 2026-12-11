@@ -1,0 +1,9 @@
+{
+  // verificação do TypeScript em cima do JavaScript do jogo (o build.py junta src/*.js em .tipos/engine.js e roda o tsc)
+  "compilerOptions": {
+    "allowJs": true, "checkJs": true, "noEmit": true,
+    "target": "es2022", "lib": ["es2023", "dom", "dom.iterable"],
+    "strict": false, "skipLibCheck": true
+  },
+  "files": [".tipos/engine.js", "tipos/globais.d.ts"]
+}

@@ -28,4 +28,4 @@ Na tela inicial, **ESCONDE-ESCONDE** cria uma sala com código de 6 letras (ou e
 - Casas, árvores e detalhes de rua: gerados ou recriados a partir de referências visuais.
 
 ## Fonte
-A pasta `fonte/` tem o código: `prep.py` processa os dados em `world.json`, `engine.js` é o motor 3D (WebGL puro) e `build.py` junta tudo em `index.html`.
+A pasta `fonte/` tem o código: `prep.py` processa os dados em `world.json`, `src/` tem o motor 3D (WebGL puro) dividido em partes por assunto, e `build.py` confere o código (sintaxe e verificador do TypeScript) e junta tudo em `index.html`.
