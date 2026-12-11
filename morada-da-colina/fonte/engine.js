@@ -5076,6 +5076,11 @@ const dynB = new Builder(1 << 14); const dynVBO = gl.createBuffer();
 const skyMB = new Builder(1 << 12); const skyMVBO = gl.createBuffer();   // mensagem do criador (sem sombra)
 
 const PERF = window.__perf = { tri: 0, calls: 0, stri: 0, js: 0 };
+// medidor de desempenho (engrenagem → MEDIDOR ou ?medidor): tempo de cada parte do quadro, média de 1 s; espera a placa de vídeo terminar
+// (lê 1 pixel) para separar o tempo da GPU do tempo do processador — por isso, ligado, o jogo fica um pouco mais lento
+const MED = window.__med = { on: /[?&]medidor/.test(location.search) || (() => { try { return localStorage.getItem('mdc_med') === '1'; } catch (e) { return false; } })(), acc: {}, n: 0, t0: 0, last: 0, gap: 0, txt: '', px: new Uint8Array(4),
+  gpuName: (() => { try { const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER)); } catch (er) { return '?'; } })() };
+const medMark = (k, t) => { if (MED.on) MED.acc[k] = (MED.acc[k] || 0) + t; };
 function bindMain(m) {
   gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
   gl.vertexAttribPointer(LOC.aP, 3, gl.FLOAT, false, 20, 0);
@@ -5457,6 +5462,10 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
       vr.addEventListener('keydown', e => e.stopPropagation()); vr.addEventListener('pointerdown', e => e.stopPropagation()); } }
   window.__setLite = v => { LITE = !!v; lsSet('mdc_lite', LITE ? 1 : 0); shadowsOn = shadowOK && !LITE; resize(); mark(); };
   G.querySelectorAll('[data-lite]').forEach(b => b.addEventListener('click', () => window.__setLite(b.dataset.lite === '1')));
+  const medShow = () => { document.getElementById('med').style.display = MED.on ? 'block' : 'none'; G.querySelectorAll('[data-med]').forEach(b => b.classList.toggle('sel', (b.dataset.med === '1') === MED.on)); };
+  G.querySelectorAll('[data-med]').forEach(b => b.addEventListener('click', () => { MED.on = b.dataset.med === '1'; lsSet('mdc_med', MED.on ? 1 : 0); MED.acc = {}; MED.n = 0; MED.last = 0; medShow(); })); medShow();
+  { const c = document.getElementById('medCopy'); c.addEventListener('click', e => { e.stopPropagation(); const t = MED.txt; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { c.textContent = 'COPIADO!'; setTimeout(() => c.textContent = 'COPIAR', 1500); }).catch(() => { c.textContent = 'NÃO DEU'; }); });
+    for (const ev of ['pointerdown', 'touchstart', 'mousedown']) c.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }
   G.querySelectorAll('[data-ctl]').forEach(b => b.addEventListener('click', () => { CTL = +b.dataset.ctl; lsSet('mdc_ctl', CTL); document.documentElement.style.setProperty('--ctl', CTL); mark(); }));
   G.querySelectorAll('[data-hud]').forEach(b => b.addEventListener('click', () => { document.body.classList.toggle('nohud', b.dataset.hud === '0'); lsSet('mdc_hud', b.dataset.hud); mark(); }));
   G.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => { document.body.classList.toggle('nojump', b.dataset.jump === '0'); lsSet('mdc_jump', b.dataset.jump); mark(); }));
@@ -11069,9 +11078,11 @@ function frame_() {
   for (const c of traffic) { if (c.off) continue; c.wr = ((c.wr || 0) + (c.v || 0) * dt / 0.31) % 6.2832; const br = (c.v || 0) < (c.vp || 0) - 0.02 * 60 * dt || (c.v || 0) < 0.3; c.vp = c.v || 0; carMesh(dynB, groundFrame(c.x, c.z, c.a_, 0.0), c.col, { wr: c.wr, brake: br }); }
   skyMB.reset(); skyMsgFrame(skyMB, t);
   if (skyMB.n) { gl.bindBuffer(gl.ARRAY_BUFFER, skyMVBO); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(skyMB.buf, 0, skyMB.n * 20), gl.DYNAMIC_DRAW); }
+  const tm1 = performance.now(); medMark('cena', tm1 - now);
   gl.bindBuffer(gl.ARRAY_BUFFER, dynVBO);
   gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(dynB.buf, 0, dynB.n * 20), gl.DYNAMIC_DRAW);
   const dynM = { vbo: dynVBO, n: dynB.n };
+  const tm2 = performance.now(); medMark('envio', tm2 - tm1);
 
   // camera
   const gy = floorAt(player.x, player.z) + (player.jy || 0) * 0.7 + (player.climbY || 0) + (player.by || 0);
@@ -11127,6 +11138,7 @@ function frame_() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
+  const tm3 = performance.now(); medMark('sombra', tm3 - tm2);
   // main pass
   const PORT = window.__portrait, REF = REF_ON(); if (REF && !HM_TEX) buildHM(); const POSTON = REF && POST && !PORT; if (POSTON) { POST.ensure(); gl.bindFramebuffer(gl.FRAMEBUFFER, POST.fb); }
   gl.viewport(0, 0, cv.width, cv.height);   // só para gerar as prévias dos personagens (fundo magenta, sem cenário)
@@ -11157,6 +11169,9 @@ function frame_() {
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
   if (!PORT && !SER) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
   if (POSTON) POST.draw(CAM_N, 2600);
+  const tm4 = performance.now(); medMark('desenho', tm4 - tm3);
+  if (MED.on) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, MED.px); medMark('gpu', performance.now() - tm4); }
+  const tm5 = performance.now();
 
   // labels
   for (const p of POIS) {
@@ -11192,6 +11207,15 @@ function frame_() {
   emoteLabels(VP);
   hudT += dt; if (hudT > 0.2) { hudT = 0; updateHUD(); drawMini(); }
   PERF.js = PERF.js * 0.9 + (performance.now() - now) * 0.1; PERF.dyn = dynM.n / 3;
+  if (MED.on) { const te = performance.now(); medMark('telas', te - tm5); medMark('quadro', MED.last ? now - MED.last : 0); MED.last = now; MED.n++;
+    MED.tri = PERF.tri; MED.stri = PERF.stri; MED.dynT = PERF.dyn;
+    if (now - MED.t0 > 1000) { const A = MED.acc, n = MED.n || 1, f = k => ((A[k] || 0) / n).toFixed(1), cpu = ['cena', 'envio', 'sombra', 'desenho', 'telas'].reduce((s_, k) => s_ + (A[k] || 0), 0) / n, k_ = v => Math.round(v / 1000) + 'k';
+      MED.txt = `${Math.round(1000 / ((A.quadro || 1) / n))} fps · ${f('quadro')} ms por quadro\n` +
+        `processador: ${cpu.toFixed(1)} ms\n  montar cena (lógica, bonecos, carros) ${f('cena')}\n  enviar à placa ${f('envio')} · sombra ${f('sombra')} · desenho ${f('desenho')}\n  textos e mapinha ${f('telas')}\n` +
+        `placa de vídeo (espera): ${f('gpu')} ms\n` +
+        `triângulos: cena ${k_(MED.tri)} · sombra ${k_(MED.stri)} · bonecos/carros ${k_(MED.dynT)}\n` +
+        `tela ${cv.width}×${cv.height} (${(cv.width / innerWidth).toFixed(2)}x) · ${pixel === 1 ? 'HD' : 'pixel ' + pixel}${LITE ? ' · leve' : ''}${shadowsOn ? '' : ' · sem sombra'}\n${MED.gpuName}`;
+      document.getElementById('medTxt').textContent = MED.txt; MED.acc = {}; MED.n = 0; MED.t0 = now; } }
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps'; }
   requestAnimationFrame(frame_);
 }
