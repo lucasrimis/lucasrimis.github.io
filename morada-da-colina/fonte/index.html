@@ -1803,9 +1803,10 @@ for (const lm of (W.landmarks || [])) {
   for (let k = 0; k < tab.length; k++) if (tab[k] === null) tab[k] = tab.find(x => x !== null);
   e.loc = (x, z) => { const dx = x - lm.x, dz = z - lm.z; return [dx * ux + dz * uz - e.SH, dx * vx + dz * vz]; };
   e.y = u => { const f = Math.max(0, Math.min(tab.length - 1.001, (u - ua) / 0.25)), k = Math.floor(f); return tab[k] + (tab[k + 1] - tab[k]) * (f - k); };
-  e.inside = (x, z, m) => { const [u, v] = e.loc(x, z); m = m || 0; return v >= e.MV - 0.12 - m && v <= e.v1 + m && u >= e.u0(v) - m && u <= e.u1 + m; };
+  e.inside = (x, z, m) => { const [u, v] = e.loc(x, z); m = m || 0; return v >= e.MV - 0.45 - m && v <= e.v1 + m && u >= e.u0(v) - m && u <= e.u1 + m; };
   e.WP = WP; e.lm = lm; LOTFLAT.push(e);
 }
+window.__LOTFLAT = LOTFLAT;
 function lotFlatAt(x, z) { for (const e of LOTFLAT) if (e.inside(x, z)) return e.y(e.loc(x, z)[0]); return null; }
 const LOT389 = () => { for (const e of LOTFLAT) {   // morro desce para baixo do plano (com folga em volta) e nunca fica por cima do piso
   const pts = [e.WP(e.u0(e.MV), e.MV), e.WP(e.u1, e.MV), e.WP(e.u1, e.v1), e.WP(e.u0(e.v1), e.v1)];
@@ -3627,7 +3628,7 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
       { const T = at(0, 0, gmin(8.3, 13.4, MV, MV)); box(B, T, 8.2, 13.5, 2.6, 2.87, MV - 0.28, MV + 0.16, CAPC, BG2); }
       { const u0 = 8.85, u1 = 12.45, T = at(0, 0, gmin(u0, u1, MV, MV)), h = 2.55;
         GATE389G = { T, u0, u1, MV, h, open: 0, target: 0, WD, WD2, WD3, seg: null };   // portão basculante da garagem: desenhado a cada quadro (abre em folha para cima e vira cobertura)
-        const q = [[u0, MV - 0.12], [u1, MV - 0.12], [u1, 9], [u0, 9]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.04, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX); }
+        const q = [[u0, MV - 0.45], [u1, MV - 0.45], [u1, 9], [u0, 9]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.04, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX); }
       for (let u = lm.u0; u < lm.u1 - 0.01; u += 1) for (const [va, vb] of [[MV - 0.1, 12], [12, 19], [19, lm.dep]]) {   // quintal cimentado com piso cerâmico (sem grama), no nível do terreno nivelado
         const q = [[u, va], [Math.min(lm.u1, u + 1), va], [Math.min(lm.u1, u + 1), vb], [u, vb]].map(([a, b]) => { const p = WP(a, b); return [p[0], groundAt(p[0], p[1]) + 0.02, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, (Math.round(u) + Math.round(va)) % 2 ? hex('#b9b1a3') : hex('#c3bbad'), F_TEX); }
       NOGRASS.push({ t: 'r', T: T0, u0: lm.u0 - 0.2, u1: lm.u1 + 0.2, v0: MV - 0.3, v1: lm.dep + 0.3 });   // sem tufos de capim dentro do terreno
@@ -12453,7 +12454,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211163644";
+  const BUILD = "v20261211164555";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
