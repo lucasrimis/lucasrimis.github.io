@@ -4347,12 +4347,12 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
       box(B, T, fN, fS, HC + 0.18, TOP - 0.1, MV + 0.24, BV + 0.15, hex('#bcb9b0'), hex('#bcb9b0'));
       // piso de concreto em trapézio
       { // piso de concreto do recuo coberto (sem grama): plano, acima do chão mais alto do trapézio, com borda descendo até o terreno
-        const Q = [[fN, MV - 0.25], [fS, MV - 0.25], [gB + 0.4, BV + 0.1], [gA - 0.25, BV + 0.1]], PW = Q.map(([u, v]) => WP(u, v));
-        let yF = -1e9; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const a = i / 6, b = j / 6, u = (Q[0][0] + (Q[1][0] - Q[0][0]) * a) * (1 - b) + (Q[3][0] + (Q[2][0] - Q[3][0]) * a) * b, v = MV - 0.25 + (BV + 0.35 - MV) * b, p = WP(u, v); yF = Math.max(yF, groundAt(p[0], p[1]), surfAt(p[0], p[1])); }
+        const Q = [[fN, MV - 0.45], [fS, MV - 0.45], [gB + 0.4, BV + 0.1], [gA - 0.25, BV + 0.1]], PW = Q.map(([u, v]) => WP(u, v));
+        let yF = -1e9; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const a = i / 6, b = j / 6, u = (Q[0][0] + (Q[1][0] - Q[0][0]) * a) * (1 - b) + (Q[3][0] + (Q[2][0] - Q[3][0]) * a) * b, v = MV - 0.45 + (BV + 0.55 - MV) * b, p = WP(u, v); yF = Math.max(yF, groundAt(p[0], p[1]), surfAt(p[0], p[1])); }
         yF += 0.04; const q = PW.map(p => [p[0], yF, p[1]]); B.quad(q[0], q[1], q[2], q[3], UP, hex('#aaa79e'), F_TEX);
         for (let k = 0; k < 4; k++) { const a = PW[k], b = PW[(k + 1) % 4]; const A3 = [a[0], yF, a[1]], B3 = [b[0], yF, b[1]], C3 = [b[0], yF - 0.8, b[1]]; B.quad(A3, B3, C3, [a[0], yF - 0.8, a[1]], faceN(A3, B3, C3), hex('#9d9a91'), F_PLAIN); }
         NOGRASS.push({ t: 'r', T: at(0, 0, 0), u0: fN - 0.3, u1: fS + 0.3, v0: MV - 0.5, v1: BV + 0.6 });
-        { const o = WP(0, 0), c = WP((fN + fS) / 2, (MV + BV) / 2), v0 = MV - 0.25, v1 = BV + 0.1, uL = v => fN + (gA - 0.25 - fN) * (v - v0) / (v1 - v0), uR = v => fS + (gB + 0.4 - fS) * (v - v0) / (v1 - v0);
+        { const o = WP(0, 0), c = WP((fN + fS) / 2, (MV + BV) / 2), v0 = MV - 0.45, v1 = BV + 0.1, uL = v => fN + (gA - 0.25 - fN) * (v - v0) / (v1 - v0), uR = v => fS + (gB + 0.4 - fS) * (v - v0) / (v1 - v0);
           PLATS.push({ ox: c[0], oz: c[1], r2: 60, ax: AX, az: AZ, bx: o[0], bz: o[1], u0: fN, u1: fS, v0, v1, y: yF, ok: (u, v) => u >= uL(v) && u <= uR(v) }); } }   // pisa no piso (não afunda onde o morro embaixo é mais baixo)
       // entrada da garagem em concreto com grama no meio
       for (const [a, b] of [[gA + 0.2, gA + 1.2], [gB - 1.2, gB - 0.2]]) { const q = [[a, 2.6], [b, 2.6], [b, MV - 0.1], [a, MV - 0.1]].map(([u, v]) => { const p = WP(u, v); return [p[0], groundAt(p[0], p[1]) + 0.09, p[1]]; }); B.quad(q[0], q[1], q[2], q[3], UP, hex('#b5b2a8'), F_TEX); }
@@ -8280,7 +8280,7 @@ function dogVox(key, fill) {   // fill(m, put): m(u0,u1,y0,y1,v0,v1,cor) em metr
   });
 }
 function buildDog(B, d, t) {
-  const D = DOGDEF[d.kind], y0 = surfAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
+  const D = DOGDEF[d.kind], y0 = floorAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
   const { L, W, lh, bh } = D, BODY = hex(D.body), DARK = hex(D.dark), k = d.kind;
   const walk = Math.min(1, d.spd / 0.6), sw = Math.sin(d.ph) * 0.55 * walk;
   const TAN = hex('#b5702c'), TAN2 = hex('#a3612a'), WHITE = hex('#f3efe8'), PINK = hex('#e8a2a8'), NOSE = hex('#151313'), EYE = hex('#1a1414'), SHINE = hex('#f6f2ea');
@@ -8412,7 +8412,7 @@ function ikDog(bu, by, tu, ty, a, b, bend) {   // 2 ossos no plano (u, y): devol
   return [bu + Math.cos(th) * a, by + Math.sin(th) * a];
 }
 function buildDog2(B, d, t) {
-  const D = DOGDEF[d.kind], M2 = DOG2[d.kind], k = d.kind, y0 = surfAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
+  const D = DOGDEF[d.kind], M2 = DOG2[d.kind], k = d.kind, y0 = floorAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
   const { L, W, lh, bh } = D, BODY = hex(D.body), DARK = hex(D.dark);
   const TAN = hex('#b5702c'), TAN2 = hex('#a3612a'), WHITE = hex('#f3efe8'), PINK = hex('#e8a2a8'), NOSE = hex('#151313'), EYE = hex('#1a1414'), SHINE = hex('#f6f2ea'), BLK = hex('#1e1b19');
   const at = (u, y, v, R) => ({ R, t: vMV(R, [0.5, 0, 0.5]).map((x, i) => x + [-v / DS, y / DS, u / DS][i]) });
@@ -12460,7 +12460,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211182329";
+  const BUILD = "v20261211234422";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

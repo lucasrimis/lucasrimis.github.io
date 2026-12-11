@@ -19,7 +19,7 @@ function dogVox(key, fill) {   // fill(m, put): m(u0,u1,y0,y1,v0,v1,cor) em metr
   });
 }
 function buildDog(B, d, t) {
-  const D = DOGDEF[d.kind], y0 = surfAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
+  const D = DOGDEF[d.kind], y0 = floorAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
   const { L, W, lh, bh } = D, BODY = hex(D.body), DARK = hex(D.dark), k = d.kind;
   const walk = Math.min(1, d.spd / 0.6), sw = Math.sin(d.ph) * 0.55 * walk;
   const TAN = hex('#b5702c'), TAN2 = hex('#a3612a'), WHITE = hex('#f3efe8'), PINK = hex('#e8a2a8'), NOSE = hex('#151313'), EYE = hex('#1a1414'), SHINE = hex('#f6f2ea');
@@ -151,7 +151,7 @@ function ikDog(bu, by, tu, ty, a, b, bend) {   // 2 ossos no plano (u, y): devol
   return [bu + Math.cos(th) * a, by + Math.sin(th) * a];
 }
 function buildDog2(B, d, t) {
-  const D = DOGDEF[d.kind], M2 = DOG2[d.kind], k = d.kind, y0 = surfAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
+  const D = DOGDEF[d.kind], M2 = DOG2[d.kind], k = d.kind, y0 = floorAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
   const { L, W, lh, bh } = D, BODY = hex(D.body), DARK = hex(D.dark);
   const TAN = hex('#b5702c'), TAN2 = hex('#a3612a'), WHITE = hex('#f3efe8'), PINK = hex('#e8a2a8'), NOSE = hex('#151313'), EYE = hex('#1a1414'), SHINE = hex('#f6f2ea'), BLK = hex('#1e1b19');
   const at = (u, y, v, R) => ({ R, t: vMV(R, [0.5, 0, 0.5]).map((x, i) => x + [-v / DS, y / DS, u / DS][i]) });
