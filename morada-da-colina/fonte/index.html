@@ -8353,11 +8353,11 @@ function buildDog(B, d, t) {
   out.push([head, at(hu, hy, 0, vRy(-(d.look || 0)))]);
   vxDraw(B, Tv, out);
 }
-// ---------------- cães detalhados (exemplo: ?caes=detalhados) ----------------
+// ---------------- cães detalhados (padrão; ?caes=antigos mostra os de antes) ----------------
 // Esqueleto de verdade: pescoço, tronco com peito fundo e barriga recolhida, pernas da frente em 3 partes (braço, antebraço, pata)
 // e de trás em 3 partes (coxa, canela, metatarso com o jarrete para trás), resolvidas por IK de 2 ossos a partir de onde a pata pisa.
 // Passo em 4 tempos (trás-esq, frente-esq, trás-dir, frente-dir), rabo em 3 gomos que abanam em onda, orelhas caídas que balançam.
-const CAES2 = /[?&]caes=detalhados/.test(location.search) || (() => { try { return localStorage.getItem('mdc_caes') === 'detalhados'; } catch (e) { return false; } })();
+const CAES2 = !/[?&]caes=antigos/.test(location.search);   // cães detalhados são o padrão; ?caes=antigos volta aos de antes
 const DOG2 = {   // morfologia por raça: recolhido da barriga, peito, pescoço (ângulo/comprimento), rabo (ângulo/comprimento/grossura), costas caídas, orelha
   pitbull:     { tuck: 0.34, chest: 1.18, na: 0.5, nl: 0.05, tu: 0.25, tl: 0.22, tw: 0.03, slope: 0, ear: 'fold', mus: 1.25 },
   bull:        { tuck: 0.32, chest: 1.1, na: 0.55, nl: 0.06, tu: 0.2, tl: 0.22, tw: 0.026, slope: 0, ear: 'up', mus: 1.2 },
@@ -8425,6 +8425,7 @@ function buildDog2(B, d, t) {
     if (ph < stance) { fu = nu + stride * (0.5 - ph / stance); fy = 0; }
     else { const s = (ph - stance) / (1 - stance); lift = Math.sin(Math.PI * s); fu = nu + stride * (-0.5 + s); fy = lift * lh * 0.28 * walk; }
     let pawA;
+    if (d.thump && !front && side > 0) { fu = nu + Math.sin(t * 32) * 0.08; fy = 0.06 + Math.max(0, Math.sin(t * 32)) * 0.06; }   // beagle: pata de trás batendo no chão quando ganha carinho
     if (sit && !front) {   // sentado: metatarso deitado no chão, joelho dobrado para a frente
       const hu = ju + 0.02, hy = 0.035, [ku, ky] = ik2(ju, jy, hu + s3 * 0.15, hy, s1, s2, 1);
       out.push([dogVox(k + 'thigh2', m => { m(-lw * 1.15 * mus, lw * 1.15 * mus, -s1, 0, -lw * 0.95, lw * 0.95, c1); m(-lw * 1.3 * mus, lw * 0.9 * mus, -s1 * 0.6, 0, -lw, lw, c1); }), at(ju, jy, lv, vRx(segAng(ku - ju, ky - jy)))]);
@@ -8471,7 +8472,7 @@ function buildDog2(B, d, t) {
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2; beam(B, [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R], 0.016, GOLD, F_GLOW); } }
   const hp = -sn * 0.6, HR = vMM(vRy(-look), vRx(hp)), pant = !walk && !d.sniff && !sit ? 0 : 0;
   const eyes = (m, u, y, vs) => { for (const sv of [-1, 1]) { m(u - 0.03, u + 0.035, y, y + 0.035, sv * vs - 0.018, sv * vs + 0.018, EYE); m(u - 0.03, u + 0.035, y + 0.035, y + 0.045, sv * vs - 0.005 - (sv < 0 ? 0.012 : 0), sv * vs + 0.005 - (sv < 0 ? 0.012 : 0), SHINE); } };   // olho sai um cubinho para a frente: aparece dos dois lados também de perfil
-  out.push([dogVox(k + 'head2', m => {   // mesma cara dos cães de hoje, com testa (stop) e bochecha; orelhas caídas saem à parte para balançar
+  out.push([dogVox(k + 'head2' + (k === 'yorkieRoupa' && d.smile ? 'S' : ''), m => {   // mesma cara dos cães de hoje, com testa (stop) e bochecha; orelhas caídas saem à parte para balançar
     if (k === 'beagle') { const CAR = hex('#c98a4a'); m(-0.01, 0.17, 0.02, 0.22, -0.1, 0.1, CAR); m(0.03, 0.15, 0.2, 0.24, -0.07, 0.07, CAR); m(0.17, 0.3, 0.02, 0.12, -0.065, 0.065, WHITE); m(0.1, 0.18, 0.1, 0.24, -0.02, 0.02, WHITE); m(0.28, 0.315, 0.08, 0.125, -0.03, 0.03, NOSE); m(0.18, 0.28, -0.01, 0.03, -0.055, 0.055, WHITE); eyes(m, 0.18, 0.13, 0.055); }
     else if (k === 'labrador' || k === 'golden') { m(-0.01, 0.2, 0.02, 0.26, -0.12, 0.12, BODY); m(0.03, 0.17, 0.24, 0.28, -0.09, 0.09, BODY); m(0.2, 0.36, 0.02, 0.16, -0.085, 0.085, BODY); m(0.34, 0.385, 0.1, 0.16, -0.045, 0.045, hex('#5a3d2b')); m(0.24, 0.34, 0.0, 0.04, -0.06, 0.06, PINK); eyes(m, 0.21, 0.16, 0.065); }
     else if (k === 'pastor') { m(-0.01, 0.18, 0.03, 0.25, -0.1, 0.1, BODY); m(0.18, 0.4, 0.03, 0.15, -0.07, 0.07, BLK); m(0.39, 0.425, 0.09, 0.15, -0.035, 0.035, NOSE); m(0.08, 0.19, 0.2, 0.26, -0.06, 0.06, BLK); eyes(m, 0.19, 0.16, 0.06);
@@ -8481,7 +8482,8 @@ function buildDog2(B, d, t) {
       for (const sv of [-1, 1]) { m(0.02, 0.09, 0.27, 0.42, sv * 0.07 - 0.03, sv * 0.07 + 0.03, BODY); m(0.06, 0.1, 0.29, 0.4, sv * 0.07 - 0.015, sv * 0.07 + 0.015, PINK); } }
     else { const HC = k === 'yorkie' ? TAN : TAN2; m(-0.02, 0.16, 0.02, 0.2, -0.09, 0.09, HC); m(0.0, 0.17, 0.17, 0.25, -0.1, 0.1, hex(k === 'yorkie' ? '#c27d3a' : '#b06c33')); m(0.14, 0.24, -0.02, 0.11, -0.055, 0.055, HC); m(0.22, 0.255, 0.07, 0.11, -0.025, 0.025, NOSE); eyes(m, 0.17, 0.12, 0.045);
       for (const sv of [-1, 1]) m(0.0, 0.05, 0.22, 0.31, sv * 0.06 - 0.025, sv * 0.06 + 0.025, HC);
-      if (k === 'yorkieRoupa') m(0.2, 0.31, -0.03, 0.06, -0.06, 0.06, hex('#3fae5f')); }
+      if (k === 'yorkieRoupa' && d.smile) { const MTH = hex('#3a1e1e'), TNG = hex('#f07a8a'); m(0.21, 0.245, 0.0, 0.035, -0.035, 0.07, MTH); m(0.21, 0.245, 0.035, 0.07, 0.035, 0.07, MTH); m(0.21, 0.245, 0.035, 0.07, -0.035, 0.0, MTH); m(0.21, 0.28, -0.035, 0.0, 0.0, 0.035, TNG); }
+      else if (k === 'yorkieRoupa') m(0.2, 0.31, -0.03, 0.06, -0.06, 0.06, hex('#3fae5f')); }
   }), at(hu, hy, 0, HR)]);
   if (M2.ear === 'drop' || M2.ear === 'fold') {   // orelhas soltas: balançam com o passo e com a cabeça virando
     const EC = k === 'beagle' ? hex('#8a5229') : k === 'pitbull' ? hex('#9a6534') : DARK, flop = Math.sin((d.ph || 0) * 2 + 0.6) * 0.18 * walk + Math.sin(t * 3 + d.x) * 0.03;
@@ -12391,7 +12393,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211114930";
+  const BUILD = "v20261211124043";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
