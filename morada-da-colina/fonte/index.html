@@ -8877,7 +8877,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && VHS.open) vhsClose(
   }, true);
 }
 // ---------------- beagle passeando em volta do quarteirão (Albert Sabin / Darci / Carlos F. Pinto / Cel. Bruno) ----------------
-const BEAGLE = { d: null, path: null, cum: null, len: 0, s: 0, stop: 0, sniffs: [], nextSniff: 0, hearts: [], scratch: 0, after: 0 };
+const BEAGLE = { d: null, path: null, cum: null, len: 0, s: 0, stop: 0, sniffs: [], nextSniff: 0, hearts: [], scratch: 0, after: 0 }; window.__beagle = BEAGLE;
 function beagleRoute() {
   const nodes = new Map(), key = p => Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2);
   const node = p => { const k = key(p); if (!nodes.has(k)) nodes.set(k, { k, x: p[0], z: p[1], e: [] }); return nodes.get(k); };
@@ -9032,7 +9032,7 @@ function beagleFrame(B, dt, t) {
     for (const q of R.sniffs) if (sm > q.s && sm - q.s < 0.5 && R.nextSniff !== q) { R.nextSniff = q; if (Math.random() < 0.6) { R.stop = 2.5 + Math.random() * 3; d.sniff = true; d.a = Math.atan2(q.z - d.z, q.x - d.x); } }
   }
   d.look = d.look || 0;
-  if (Math.abs(d.x - player.x) < 160 && Math.abs(d.z - player.z) < 160) buildDog(B, d, t);
+  if (Math.abs(d.x - player.x) < 160 && Math.abs(d.z - player.z) < 160) (CAES2 ? buildDog2 : buildDog)(B, d, t);
   // coraçõezinhos subindo
   R.hearts = R.hearts.filter(h => (h.life += dt) < 1.6);
   for (const h of R.hearts) {
@@ -12452,7 +12452,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211140218";
+  const BUILD = "v20261211143836";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
