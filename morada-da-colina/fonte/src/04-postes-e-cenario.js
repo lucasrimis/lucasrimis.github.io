@@ -99,12 +99,15 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
       const patio = LU(s0, b0) >= 10 && b1 <= 9.5;
       B.quad(q[0], q[1], q[2], q[3], UP, patio ? hex('#cfc6b4') : (i + j) % 2 ? hex('#6aa64a') : hex('#72ae50'), F_TEX);
     }
+    // altura única do muro: 2,3 m acima do ponto mais alto do chão nivelado de dentro (por dentro nunca fica baixo)
+    let TOPY = -1e9; for (let u = sideU(8) + 1; u <= 24.3; u += 0.5) for (const v of [5.6, 12, 23.8]) { const p = WP(u, v); TOPY = Math.max(TOPY, groundAt(p[0], p[1])); }
+    TOPY += 2.3;
     // ---- muro: painéis verde-claro entre pilares revestidos de pedra ----
     const panel = (u0, v0, u1, v1, h) => {
       const L = Math.hypot(u1 - u0, v1 - v0), m = Math.max(1, Math.round(L / 3.2));
       for (let k = 0; k < m; k++) {
         const ua = u0 + (u1 - u0) * k / m, va = v0 + (v1 - v0) * k / m, ub = u0 + (u1 - u0) * (k + 1) / m, vb = v0 + (v1 - v0) * (k + 1) / m;
-        const a = WP(ua, va), b = WP(ub, vb), ya = groundAt(a[0], a[1]), yb = groundAt(b[0], b[1]), yl = Math.min(ya, yb) - 0.5, yt = Math.max(ya, yb) + h;
+        const a = WP(ua, va), b = WP(ub, vb), ya = groundAt(a[0], a[1]), yb = groundAt(b[0], b[1]), yl = Math.min(ya, yb) - 0.5, yt = Math.max(TOPY, Math.max(ya, yb) + 1.9);   // topo numa altura só (onde a rua é mais baixa, o muro fica mais alto por fora)
         const T = frame(a[0], 0, a[1], Math.atan2(b[1] - a[1], b[0] - a[0])), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
         box(B, T, 0, l, yl, Math.max(ya, yb) + 0.35, -0.16, 0.16, STONED, STONED);           // rodapé de pedra
         box(B, T, 0, l, Math.max(ya, yb) + 0.35, yt, -0.12, 0.12, CAP, k % 2 ? GREEN : GREEN2);
