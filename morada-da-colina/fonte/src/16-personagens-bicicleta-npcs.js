@@ -180,7 +180,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
-    out.push([uArm, off(ua)], [armed ? (p.sl ? fArm : fArmGun) : bib ? fArmBib : fArm, off(fa)]); if (armed && p.sl) out.push([slingVx(), off(fa)]);
+    out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
@@ -285,7 +285,7 @@ function rigVox(B, p, Pt, shX) {
     const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
-    out.push([uArm, off(ua)], [armed && !p.sl ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]); if (armed && p.sl) out.push([slingVx(), off(fa)]);
+    out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
@@ -443,8 +443,7 @@ function buildPlayer(B, p, look) {
       box(B, A, 0.08, 0.14, -0.7, -0.5, 0.151, 0.156, GD, GD); box(B, A, 0.03, 0.19, -0.58, -0.55, 0.151, 0.156, GD, GD);   // cruz dourada
       box(B, A, 0.1, 0.12, -0.42, -0.36, 0.1, 0.11, hex('#a3262a'), hex('#a3262a'));   // marcador de fita
     }
-    if (armed && p.sl) { const WD = hex('#8a5a2b'); box(B, A, -0.03, 0.03, -0.9, -0.6, -0.03, 0.03, WD, WD); box(B, A, -0.15, 0.15, -0.95, -0.9, -0.03, 0.03, WD, WD); }
-    else if (armed) {
+    if (armed) {
       const G = hex('#26282c'), G2 = hex('#3a3d42');
       box(B, A, -0.06, 0.06, -0.98, -0.58, -0.045, 0.045, G, G2);      // cano/ferrolho
       box(B, A, -0.24, -0.04, -0.72, -0.6, -0.04, 0.04, G2, G);        // cabo

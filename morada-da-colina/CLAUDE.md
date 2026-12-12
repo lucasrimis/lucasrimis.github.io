@@ -4,7 +4,7 @@ Jogo 3D em WebGL (pixel art) do bairro Morada da Colina (Resende, RJ). O Lucas f
 Tudo está em `fonte/`; a pasta `morada-da-colina/` é o que o GitHub Pages publica.
 
 ## Arquivos
-- `fonte/src/*.js` — o jogo, dividido em partes por assunto (`00-base`, `01-terreno`, … `17-caes`, `20-online-mamona`, `25-quadro`). As partes são pedaços de UMA função async grande: o `build.py` junta todas em ordem pelo número (o `00-base` abre a função e o `25-quadro` fecha). Por isso uma parte sozinha não roda nem passa no `node --check`; tudo o que está numa parte enxerga o que está nas outras. Para achar algo: `grep -n "nome" src/*.js`.
+- `fonte/src/*.js` — o jogo, dividido em partes por assunto (`00-base`, `01-terreno`, … `17-caes`, `20-online`, `25-quadro`). As partes são pedaços de UMA função async grande: o `build.py` junta todas em ordem pelo número (o `00-base` abre a função e o `25-quadro` fecha). Por isso uma parte sozinha não roda nem passa no `node --check`; tudo o que está numa parte enxerga o que está nas outras. Para achar algo: `grep -n "nome" src/*.js`.
 - `fonte/tipos/` — verificação: `globais.d.ts` (o que vem de fora do jogo: `window.*`, Firebase, `mdcIDB`) e `duplicados.cjs` (função declarada duas vezes no mesmo escopo). `fonte/tsconfig.json` liga o verificador do TypeScript no JavaScript. `fonte/.tipos/` é gerado e não vai para o git.
 - `fonte/template.html` — página, tela de carregamento (máquinas e casas surgindo), botões, cache em IndexedDB, aviso de atualização.
 - `fonte/world.json` — dados do mapa (ruas, áreas, relevo SRTM, casas, árvores, postes, riacho). Gerado por `prep.py`; quase nunca se mexe.
@@ -21,6 +21,7 @@ Copiar sempre os três arquivos juntos: se o `version.json` servido não bater c
 Se mudar a altura do terreno perto de ruas, troque o sufixo `rhgN` em `build.py` (hoje `rhg5`) (cache das alturas das ruas no IndexedDB).
 
 ## Regras do bairro (pedidas pelo Lucas — não desfazer)
+- Nada de modo battle royale/guerra de mamona: o Lucas pediu para tirar (o bairro é fechado por muros e os jogadores ficavam presos em ruas diferentes).
 - Calçadas inteiras, sem dente nem buraco; meio-fio com curva arredondada nas esquinas.
 - Muro da frente sempre acompanha a calçada (14 cm para dentro da borda), inclusive em curva. Nunca muro em cima da calçada.
 - Muros contínuos, sem frestas: cada divisa é uma linha só, compartilhada pelos vizinhos. Em ladeira, topo em degraus com pilar em cada degrau.
@@ -42,7 +43,6 @@ Se mudar a altura do terreno perto de ruas, troque o sufixo `rhgN` em `build.py`
 - Posto: `if (lm.type === 'posto')` — totem, bombas, caminhão 3/4, conveniência. `XLIGHTS` = luzes extras que acendem o chão à noite.
 - Desempenho: malhas fixas com índice (`weldUpload`: vértices iguais viram um só) e, depois de abrir, `simplifyLater` usa o meshoptimizer num Web Worker (`fonte/vendor/meshopt_simplifier.js`, MIT; o build.py guarda o texto na página em `<script id="mdc-meshopt">` e o worker é criado a partir dele) para juntar triângulos do mesmo plano e cor (~17% menos). Sombra só desenha o que cai no quadro da luz (`boxVisible(SVP, …)`). HD é fixo em até 2,5x a densidade da tela (o usuário não quer resolução variável). Contadores: `window.__perf` (tri, stri, calls, dyn, js). Testes: `comum.py` fixa `__rain=0` e espera `__simp.all`.
 - Cães: `buildDog2` (padrão; `?caes=antigos` usa `buildDog`): tronco em fatias, pernas em 3 partes com IK (`ikDog`; `ik2` é do personagem/bicicleta), passo em 4 tempos / trote em diagonal, rabo em gomos, orelhas soltas. Morfologia por raça em `DOG2`. Prévias: `window.__dogShow = [{kind,x,z,a,ph,spd,sit,wag,v2}]`.
-- Guerra de mamona (battle royale de estilingue): objeto `M` dentro de `window.__net` (`// ===== GUERRA DE MAMONA`). Sala com código usa as mesmas salas do esconde-esconde (`meta.game = 'mamona'`); treino sozinho = `M.local`. Tudo da partida vai no registro do próprio jogador (ms tiros, mh acertos, mp itens, mhp/md vida/eliminado; `bt` = bots, só o dono). Bots andam pelas ruas com A* (`navBuild`/`navPath`). Zona: `ZST`, `M.zone`. Teste rápido: `__mam.startLocal(5)` e `__mam._sim(segundos)`.
 - Depuração exposta em `window`: `__houses`, `__lots`, `__divisa`, `__gates2`, `__lmlots`, `__fieldEC`, `__groundAt`, `__roadY`, `__roadSurf`, `__game` (`floorAt`, `player`), `__camOv` (câmera fixa para fotos), `__gameH`/`__timeShift` (hora).
 
 ## Conferir (sempre depois de mexer em ruas, calçadas, lotes ou muros)

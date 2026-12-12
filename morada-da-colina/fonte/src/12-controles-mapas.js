@@ -191,7 +191,6 @@ function drawMini() {
   mctx.fillStyle = '#ffffff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 6;
   mctx.beginPath(); mctx.moveTo(26, 0); mctx.lineTo(-16, 15); mctx.lineTo(-8, 0); mctx.lineTo(-16, -15); mctx.closePath(); mctx.stroke(); mctx.fill();
   mctx.restore();
-  if (window.__mam) window.__mam.mini(mctx, s);
   if (mini.classList.contains('big')) bigMapOverlay(s);
 }
 // ---------------- mapa grande: memórias, lugares visitados, amigos online e viagem rápida ----------------

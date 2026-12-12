@@ -20,10 +20,6 @@ function scaleT(T, k) { T.ax = T.ax.map(x => x * k); T.ay = T.ay.map(x => x * k)
 // ================= personagem em voxels articulado (cubinhos de ~6 cm; partes com quadril, joelho, tornozelo, ombro, cotovelo e pescoço) =================
 const VX = 1.95 / 31;                                   // tamanho do cubinho antes da escala das pessoas
 const VXCACHE = new Map();
-// estilingue na mão (guerra de mamona): forquilha de goiabeira com elástico vermelho, no lugar da arma
-const slingVx = () => vxPart('slingshot', b => { const WD = hex('#8a5a2b'), WD2 = hex('#6b4320'), RB = hex('#b0302a');
-  b(-1, 0, -7, -6, -2, 1, WD2); b(-2, 1, -7, -6, 2, 2, WD); b(-2, -2, -7, -6, 3, 5, WD); b(1, 1, -7, -6, 3, 5, WD);   // cabo na mão, forquilha para cima
-  b(-2, -2, -5, -4, 5, 5, RB); b(1, 1, -5, -4, 5, 5, RB); b(-1, 0, -3, -3, 5, 5, hex('#3a2a1c')); });                 // elástico puxado para trás
 function vxPart(key, fill) {   // constrói a parte e junta cubinhos iguais em blocos maiores (poucas caixas por parte)
   let r = VXCACHE.get(key); if (r) return r;
   const V = new Map(), put = (x, y, z, c) => V.set(x + ',' + y + ',' + z, c);
