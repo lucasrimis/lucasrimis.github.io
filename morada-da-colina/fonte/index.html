@@ -4574,19 +4574,20 @@ for (const a of W.areas) if (a.t === 'island') {
     // floreira comprida de concreto branco (com terra) e base quadrada de concreto
     { const g = gw(-3.5, -9.5), Tf = frame(g[0], g[1], g[2], 0.35 + 0.15); NOGRASS.push({ t: 'r', T: Tf, u0: -2.6, u1: 2.6, v0: -0.6, v1: 0.6 }); box(B, Tf, -2.4, 2.4, -0.1, 0.42, -0.4, 0.4, WHT, WHT2); box(B, Tf, -2.25, 2.25, 0.3, 0.44, -0.26, 0.26, DIRT, DIRT); maskRect(Tf, -2.4, 2.4, -0.4, 0.4); }
     { const g = gw(7.5, -7.5), Tq = frame(g[0], g[1], g[2], 0.35 - 0.2); NOGRASS.push({ t: 'r', T: Tq, u0: -1.4, u1: 1.4, v0: -1.2, v1: 1.2 }); box(B, Tq, -1.2, 1.2, -0.1, 0.16, -1.0, 1.0, WHT, WHT2); box(B, Tq, -0.45, 0.25, 0.16, 0.42, -0.3, 0.3, WHT2, WHT2); box(B, Tq, 0.35, 0.7, 0.16, 0.3, -0.2, 0.2, hex('#4a4d52'), hex('#4a4d52')); }
-    // pilar do relógio de luz (branco com a base azul) e o poste azul alto ao lado
-    { const g = gw(11, 1.5), Tp = frame(g[0], g[1], g[2], 0.35); box(B, Tp, -0.3, 0.3, -0.1, 0.45, -0.3, 0.3, BLU, BLU); box(B, Tp, -0.28, 0.28, 0.45, 2.1, -0.28, 0.28, WHT, WHT2);
+    // pilar do relógio de luz (branco com a base azul) e o poste azul alto ao lado (fica ao lado do balanço, como na rua)
+    { const g = gw(-11.7, 5.9), Tp = frame(g[0], g[1], g[2], 0.35 + 0.25);   // do lado do balanço, na ponta da caixa de areia
+      box(B, Tp, -0.3, 0.3, -0.1, 0.45, -0.3, 0.3, BLU, BLU); box(B, Tp, -0.28, 0.28, 0.45, 2.1, -0.28, 0.28, WHT, WHT2);
       box(B, Tp, 0.29, 0.31, 1.2, 1.6, -0.15, 0.15, hex('#9aa0a6'), hex('#9aa0a6')); box(B, Tp, 0.29, 0.31, 0.8, 1.0, -0.12, 0.12, hex('#6b6f74'), hex('#6b6f74'));
       box(B, Tp, -0.07, 0.07, 2.1, 7.2, -0.07, 0.07, BLU, BLU); maskRect(Tp, -0.32, 0.32, -0.32, 0.32); }
     // palmeirinhas baixas (folhas em leque) e árvores novas com gaiola de proteção
     const palm = (u, v) => { const g = gw(u, v), C = hex('#5f8f3a'), C2 = hex('#79a54a'), rr = rngFor(u * 7, v * 7, 3); for (let k = 0; k < 9; k++) { const an = k / 9 * Math.PI * 2 + rr(), L = 0.7 + rr() * 0.4; beam(B, [g[0], g[1] + 0.05, g[2]], [g[0] + Math.cos(an) * L, g[1] + 0.55 + rr() * 0.4, g[2] + Math.sin(an) * L], 0.05, k % 2 ? C : C2); } };
-    for (const [u, v] of [[-12, -3], [-2, 13], [4, 12], [13, -6], [-9, -13], [0, -15.5], [14, 7], [-15, 4], [5, -12]]) if (inIsl(u, v)) palm(u, v);
+    for (const [u, v] of [[-12, -3], [-2, 13], [4, 12], [13, -6], [-9, -13], [2.2, -15.5], [14, 7], [-14.6, 6.2], [5, -12]]) if (inIsl(u, v)) palm(u, v);   // todas na grama, fora dos caminhos de brita
     const young = (u, v) => { const g = gw(u, v), Ty = frame(g[0], g[1], g[2], 0), BR = hex('#6b5440'), LF = hex('#8ab35a'), LF2 = hex('#a3c46d');
       box(B, Ty, -0.05, 0.05, 0, 2.6, -0.05, 0.05, BR, BR); for (const [x, y, z, s] of [[0.3, 2.5, 0.1, 0.45], [-0.3, 2.8, -0.2, 0.4], [0.1, 3.1, 0.3, 0.35], [-0.1, 2.3, -0.4, 0.3]]) box(B, Ty, x - s, x + s, y - s * 0.6, y + s * 0.6, z - s, z + s, LF, LF2);
       for (const [x, z] of [[-0.22, -0.22], [0.22, -0.22], [0.22, 0.22], [-0.22, 0.22]]) box(B, Ty, x - 0.015, x + 0.015, 0, 1.1, z - 0.015, z + 0.015, hex('#8a8d90'), hex('#8a8d90'));
       for (const y of [0.35, 0.75, 1.1]) for (const [x0, z0, x1, z1] of [[-0.22, -0.22, 0.22, -0.22], [0.22, -0.22, 0.22, 0.22], [0.22, 0.22, -0.22, 0.22], [-0.22, 0.22, -0.22, -0.22]]) beam(B, P(Ty, x0, y, z0), P(Ty, x1, y, z1), 0.01, hex('#8a8d90'));
       maskRect(Ty, -0.25, 0.25, -0.25, 0.25); };
-    for (const [u, v] of [[3.2, 3.6], [-11, 1.5], [12.5, -2.5]]) if (inIsl(u, v)) young(u, v);
+    for (const [u, v] of [[3.2, 3.6], [-11.4, -0.8], [12.5, -2.5]]) if (inIsl(u, v)) young(u, v);   // a do oeste fica na grama, ao lado do caminho
   }
 }
 
@@ -12460,7 +12461,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261211234422";
+  const BUILD = "v20261212095917";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
