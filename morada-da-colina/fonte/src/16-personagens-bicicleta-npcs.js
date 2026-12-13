@@ -194,7 +194,8 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 const L3D = { ok: false, st: 0, PT: null,
   load() {
     if (this.st) return; this.st = 1;
-    fetch('personagens/lucas3d.bin').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    fetch('personagens/lucas3d.bin?v=__L3DV__')   // ?v muda quando o arquivo muda: o service worker guarda personagens/ para sempre
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
       .then(buf => { if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== 'L3D2') throw new Error('formato'); l3dParse(buf); this.ok = true; })
       .catch(e => { console.warn('lucas3d', e); setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
   } };

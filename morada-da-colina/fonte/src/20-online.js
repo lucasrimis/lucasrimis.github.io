@@ -17,7 +17,7 @@ window.__net = (function () {
   N.char = saved.k ? (charOk(saved.k) || 'morador') : (skinOf(saved.n) || 'morador');   // quem já jogava com o nome de um personagem continua com ele
   { const cp = $('charPick'), sw2 = $('shirtWrap');
     const mark = () => { [...cp.children].forEach(x => x.classList.toggle('on', x.dataset.k === N.char)); const c = CHARS.find(c => c.k === N.char); if (sw2) sw2.style.display = c && c.shirt ? '' : 'none'; };
-    for (const c of CHARS) { const b = document.createElement('button'); b.className = 'ch'; b.dataset.k = c.k; b.innerHTML = '<div class="spr" style="background-image:url(personagens/' + c.k + '.png)"></div><span>' + c.n + '</span>';
+    for (const c of CHARS) { const b = document.createElement('button'); b.className = 'ch'; b.dataset.k = c.k; b.innerHTML = '<div class="spr" style="background-image:url(personagens/' + c.k + '.png' + (c.k === 'lucas3d' ? '?v=__L3DV__' : '') + ')"></div><span>' + c.n + '</span>';
       b.onclick = () => { N.char = c.k; mark(); }; cp.appendChild(b); }
     mark(); }
   LOOK_CSS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'sw' + (i === N.look ? ' on' : ''); b.style.background = c; b.onclick = () => { N.look = i; [...sw.children].forEach((x, k) => x.classList.toggle('on', k === i)); }; sw.appendChild(b); });

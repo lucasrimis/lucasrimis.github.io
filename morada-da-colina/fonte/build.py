@@ -65,6 +65,8 @@ html = html.replace('__WORLD__', (d / 'world.json').read_text()).replace('__ENGI
 build = 'v' + time.strftime('%Y%m%d%H%M%S')
 html = html.replace('__WORLDHASH__', hashlib.sha1(((d / 'world.json').read_text() + 'rhg5').encode()).hexdigest()[:12])
 html = html.replace('__BUILD__', build)
+# versão dos arquivos do Lucas 3D (o service worker guarda personagens/ para sempre; o ?v novo força baixar de novo)
+html = html.replace('__L3DV__', hashlib.sha1(b''.join((d.parent / 'personagens' / f).read_bytes() for f in ('lucas3d.bin', 'lucas3d.png'))).hexdigest()[:10])
 (d / 'index.html').write_text(html)
 (d / 'version.json').write_text(json.dumps({'v': build}))
 (d / 'sw.js').write_text((d / 'sw_template.js').read_text().replace('__BUILD__', build))
