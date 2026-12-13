@@ -1,5 +1,6 @@
 # Animações do Mixamo (.fbx, "Without Skin") para o Lucas 3D: grava personagens/lucas3d_anim.bin com todas juntas.
-# uso: python3 anim_lucas3d.py ../../personagens/lucas3d.bin ../../personagens/lucas3d_anim.bin andar=caminhando.fbx correr=correndo.fbx ...
+# uso: python3 anim_lucas3d.py ../../personagens/lucas3d.bin ../../personagens/lucas3d_anim.bin andar=caminhando.fbx correr=correndo.fbx rir=Laughing.fbx@50:185 ...
+# (@a:b = usa só os quadros de a até b, para cortar o parado do começo e do fim)
 #
 # Cada animação vira, a 30 quadros por segundo, a rotação de cada osso do Lucas (fora os dedos, que o jogo dobra sozinho)
 # no espaço do modelo, já como "quanto o osso girou desde a pose de repouso do Lucas" (o mesmo D que a pele usa no jogo),
@@ -84,7 +85,10 @@ def child_for(n, have):   # osso que dá a direção do osso n (no Lucas e na an
 
 hdr = {'bones': BONES, 'fps': FPS, 'clips': []}; data = bytearray()
 for nm, path in CLIPS:
+    cut = None
+    if '@' in path: path, cut = path.rsplit('@', 1); cut = [int(x) for x in cut.split(':')]
     nF, G0, P0, FR = clip(path)
+    if cut: FR = FR[cut[0]:cut[1] + 1]; nF = len(FR)
     have = set(G0) & set(names)
     hy = P0['Hips'][1] - min(p[1] for p in P0.values()); sc = bp[names.index('Hips'), 1] / hy   # tamanho da animação -> tamanho do Lucas (pela altura do quadril)
     C = {}
