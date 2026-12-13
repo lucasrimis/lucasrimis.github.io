@@ -103,7 +103,10 @@ for vi, f in enumerate((ffr, fbk)):
         # máscara final: fundo branco tirado pela borda (roupa clara inteira) mas só onde o modelo encaixado cobre (tira sombra e chão)
         sil = np.zeros(mk.shape, np.uint8)
         for t in np.round(np.stack([px, py], -1) * 8).astype(np.int32): cv2.fillConvexPoly(sil, t, 1, shift=3)
-        mk = mk & (cv2.dilate(sil, np.ones((9, 9), np.uint8)) > 0)
+        mk = mk & (cv2.dilate(sil, np.ones((3, 3), np.uint8)) > 0)
+        # entre as pernas e nas sombras do chão o fundo é cinza-claro: abaixo do quadril, claro e sem cor vira fundo (a borda das pernas preenche)
+        yq = int(byp - (Qv[names.index('Hips'), 1] - b0) * s * 0.85); im16 = im.astype(np.int16)
+        cinza = (im16.min(2) >= 228) & ((im16.max(2) - im16.min(2)) < 14); mk[yq:] &= ~cinza[yq:]
     else:
         px = (x1 + x0) / 2 + sg * T3[..., 0] * s; py = y1 + DY[vi] - (T3[..., 1] - b0) * s
     # quem aparece: desenha os triângulos do mais longe para o mais perto, cada um com o seu número
