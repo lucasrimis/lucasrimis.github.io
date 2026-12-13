@@ -4,10 +4,13 @@
 # dobravam de lado e ficavam tortos.
 # uso: python3 dedos_3d.py ../../personagens/kiko3d.bin [...]
 import sys, struct, json, numpy as np
-def palma(bp, names, S):
-    g = lambda x: bp[names.index(x)]; h = g(S + 'Hand')
-    i = g(S + 'HandIndex1') - h; p = g(next(S + 'Hand' + f + '1' for f in ('Pinky', 'Ring', 'Middle') if S + 'Hand' + f + '1' in names)) - h
-    n = np.cross(i, p); n /= np.linalg.norm(n); t = g(S + 'HandThumb2') - h
+def palma(bp, names, S, pts=None):
+    # pts (opcional): vértices da mão, usados quando o esqueleto só tem polegar e indicador (o plano da mão sai da forma dela)
+    g = lambda x: bp[names.index(x)]; h = g(S + 'Hand'); outro = [S + 'Hand' + f + '1' for f in ('Pinky', 'Ring', 'Middle') if S + 'Hand' + f + '1' in names]
+    if outro: n = np.cross(g(S + 'HandIndex1') - h, g(outro[0]) - h)
+    elif pts is not None and len(pts) > 10: q = pts - pts.mean(0); n = np.linalg.svd(q, full_matrices=False)[2][2]
+    else: n = np.array([0, 1.0, 0])   # sem como saber: pose T do Mixamo, palma para baixo
+    n = n / np.linalg.norm(n); t = g(S + 'HandThumb2' if S + 'HandThumb2' in names else S + 'HandThumb1') - h
     return n if t @ n > 0 else -n
 def corrige(path):
     d = bytearray(open(path, 'rb').read()); nV, nT, nJ = struct.unpack('<III', d[4:16])

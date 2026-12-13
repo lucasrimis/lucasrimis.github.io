@@ -115,7 +115,9 @@ for k, n in enumerate(names):
             ref = bp[kids[0]] if kids else bp[k] + (bp[k] - bp[par[k]])
             d = ref - bp[k]; d /= np.linalg.norm(d); axis[k] = d   # o eixo de verdade é calculado no fim (dedos_3d.palma), com a palma achada pelos ossos
 from dedos_3d import palma
-PALM = {S: palma(bp, list(names), S) for S in ('Left', 'Right')}
+def _mao(S):   # vértices presos principalmente à mão ou aos dedos desse lado
+    ks = [k for k, n_ in enumerate(names) if n_.startswith(S + 'Hand')]; return P[np.isin(JO[:, 0], ks) & (Wq[:, 0] > 128)]
+PALM = {S: palma(bp, list(names), S, _mao(S)) for S in ('Left', 'Right')}
 for k in range(len(bones)):
     if grp[k]: ax = np.cross(axis[k], PALM['Right' if names[k].startswith('Right') else 'Left']); axis[k] = ax / np.linalg.norm(ax)
 nT = len(IX); out = bytearray(b'L3D2') + struct.pack('<III', nV, nT, len(bones))

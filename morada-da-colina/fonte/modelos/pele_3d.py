@@ -53,12 +53,13 @@ def pose(ang):   # braços a 'ang' rad abaixo da horizontal
 def normais(T3):
     N = np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0]); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12; c = T3.mean(1)
     return (-N if N[(c[:, 1] > c[:, 1].max() * 0.86) & (c[:, 2] > np.percentile(c[:, 2], 90)), 2].mean() < 0 else N), c   # normais para fora (o rosto olha para +z)
-def mascara(im):   # personagem = tudo que não é o fundo branco ligado à borda (roupa branca/clara continua sendo personagem)
+def mascara(im, cheia=False):   # personagem = tudo que não é o fundo branco ligado à borda (roupa branca/clara continua sendo personagem)
     if not AJ: return im.min(2) < 215   # como foi feito o Lucas
     claro = (im.min(2) >= 243).astype(np.uint8); n, lab = cv2.connectedComponents(claro, connectivity=4)
     borda = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     m = ~np.isin(lab, list(borda)); m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
     # da cintura para baixo: o chão entre as pernas e a sombra são cinza sem cor; lá vale só o que tem cor ou é escuro
+    if cheia: k, lb, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), 8); return lb == 1 + np.argmax(st[1:, 4])
     ys = np.where(m.any(1))[0]; yc = int(ys.min() + 0.55 * (ys.max() - ys.min())); im16 = im.astype(np.int16)
     baixo = ((im16.max(2) - im16.min(2)) > 18) | (im16.min(2) < 120)
     m[yc:] = cv2.morphologyEx(baixo[yc:].astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)) > 0
@@ -101,6 +102,10 @@ for vi, f in enumerate((ffr, fbk)):
     if AJ:
         ang, kA, s, cxp, byp = ajusta(mk, sg); Qv = pose_k(ang, kA); T3 = Qv[IX]; N, _ = normais(T3); b0 = Qv[:, 1].min()
         px = cxp + sg * T3[..., 0] * s; py = byp - (T3[..., 1] - b0) * s
+        # máscara final: fundo branco tirado pela borda (roupa clara inteira) mas só onde o modelo encaixado cobre (tira sombra e chão)
+        sil = np.zeros(mk.shape, np.uint8)
+        for t in np.round(np.stack([px, py], -1) * 8).astype(np.int32): cv2.fillConvexPoly(sil, t, 1, shift=3)
+        mk = mascara(im, True) & (cv2.dilate(sil, np.ones((9, 9), np.uint8)) > 0)
     else:
         px = (x1 + x0) / 2 + sg * T3[..., 0] * s; py = y1 + DY[vi] - (T3[..., 1] - b0) * s
     # quem aparece: desenha os triângulos do mais longe para o mais perto, cada um com o seu número

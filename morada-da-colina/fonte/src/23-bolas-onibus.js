@@ -165,7 +165,7 @@ function bolaFrame(B, dt) {
   const H = BOLA.held;
   if (H) {   // na mão (basquete, quicando) ou nos pés (futsal/futebol, conduzindo)
     const [pu, pb] = H.S.loc(player.x, player.z), fw = H.S.dir([Math.cos(player.a), Math.sin(player.a)]), sd = [-fw[1], fw[0]], t = now / 1000, mv = Math.min(1, (player.speed || 0) / 4);
-    if (H.k === 'bb') { if (BOLA.charge >= 0) { const cb = charOf(player) === 'carlos', f = cb ? 0.62 : 0.25; H.u = pu + fw[0] * f; H.b = pb + fw[1] * f; H.y = bolaFloor(H) + (cb ? 1.02 : 2.05); }
+    if (H.k === 'bb') { if (BOLA.charge >= 0) { const cb = (BASE_OF_3D[charOf(player)] || charOf(player)) === 'carlos', f = cb ? 0.62 : 0.25; H.u = pu + fw[0] * f; H.b = pb + fw[1] * f; H.y = bolaFloor(H) + (cb ? 1.02 : 2.05); }
       else { const ph = Math.abs(Math.sin(t * (6 + 3 * mv))); player.bph = ph; H.u = pu + fw[0] * (0.35 + 0.2 * mv) + sd[0] * 0.28; H.b = pb + fw[1] * (0.35 + 0.2 * mv) + sd[1] * 0.28; const ny = bolaFloor(H) + ph * 0.85;
         if (ny < H.y - 0.3 && ph < 0.15 && !H.dq) { H.dq = 1; bolaSnd('quica', H, 0.35); } if (ph > 0.5) H.dq = 0; H.y = ny; } }
     else { const lead = 0.5 + 0.25 * mv * (0.5 + 0.5 * Math.sin(t * 5)); H.u = pu + fw[0] * lead; H.b = pb + fw[1] * lead; H.y = bolaFloor(H); H.spin += (player.speed || 0) * dt / H.r; }
