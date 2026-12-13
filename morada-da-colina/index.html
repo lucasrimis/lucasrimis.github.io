@@ -6982,7 +6982,7 @@ function skinOf(name) {
   return ['carlos', 'kiko', 'miguel', 'manoel'].includes(f) ? f : null;
 }
 // personagens escolhíveis (antes vinham do nome digitado): k = id interno do visual, shirt = usa a cor de camisa escolhida
-const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
+const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'lucas3d', n: 'Lucas 3D' }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
   { k: 'carlos', n: 'Carlos', shirt: true }, { k: 'kiko', n: 'Kiko', shirt: true }, { k: 'miguel', n: 'Miguel', shirt: true }, { k: 'manoel', n: 'Manoel' }];
 let MY_CHAR = null;   // null = morador
 const charOk = k => CHARS.some(c => c.k === k) ? (k === 'morador' ? null : k) : null;
@@ -7668,6 +7668,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const SH = look.shirt, SH2 = shade(SH, 0.8), JE = SHORTS, JE2 = shade(SHORTS, 0.82), SK2 = shade(SKN, 0.85), HR = HAIR, WH = hex('#ffffff'), PU = hex('#1a1a1a'), BR = shade(HAIR, 0.8), MO = hex('#6a3424');
   const style = sk === 'carlos' || sk === 'kiko' ? 0 : vxHash(p === player ? player.n : p.n) % 3, F = sk === 'kiko' ? 4 : 0, kS = SKN.join('.') + '|' + SH.join('.');
   const LS = hex('#cf9c78'), LS2 = hex('#b9876a'), LSH = hex('#3d4148'), LSH2 = hex('#2c2f35'), INK = hex('#4a4440'), INK2 = hex('#665c55');   // Lucas: pele, short cinza-chumbo, tinta das tatuagens
+  if (sk === 'lucas3d') { if (L3D.ok) return rigVox(B, p, L3D.PT, 5.5); L3D.load(); return buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2); }   // enquanto o modelo baixa, aparece o Lucas de cubinhos
   if (sk === 'lucas') return buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2);
   if (sk === 'camila') return buildCamilaVox(B, p);
   const pelvis = vxPart('pel' + (sk === 'manoel' ? 'M' : ''), (b, put) => { b(-3, 3, 0, 1, -1, 1, JE); b(-3, 3, 2, 2, -1, 1, x => x === 0 ? hex('#c9b46a') : hex('#3b2a1e'));
@@ -7813,6 +7814,116 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxDraw(B, T, out);
 }
+// ================= Lucas 3D (low poly, gerado no Meshy a partir da imagem do Lucas) =================
+// O modelo tem esqueleto (24 ossos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
+// Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
+// senta, pedala e faz emotes igual aos outros personagens.
+const L3D = { ok: false, st: 0, PT: null,
+  load() {
+    if (this.st) return; this.st = 1;
+    fetch('personagens/lucas3d.bin').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+      .then(buf => { l3dParse(buf); this.ok = true; })
+      .catch(e => { console.warn('lucas3d', e); setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
+  } };
+function l3dParse(buf) {
+  const dv = new DataView(buf), nV = dv.getUint32(4, true), nT = dv.getUint32(8, true), nJ = dv.getUint32(12, true); let o = 16;
+  const P = new Float32Array(buf.slice(o, o + nV * 12)); o += nV * 12;
+  const JI = new Uint8Array(buf, o, nV * 4).slice(); o += nV * 4;
+  const JW = new Uint8Array(buf, o, nV * 4).slice(); o += nV * 4;
+  const IX = new Uint16Array(buf.slice(o, o + nT * 6)); o += nT * 6;
+  const COL = new Uint8Array(buf, o, nT * 3).slice(); o += nT * 3;
+  const par = [], bp = [];
+  for (let j = 0; j < nJ; j++) { par.push(dv.getInt8(o)); bp.push([dv.getFloat32(o + 1, true), dv.getFloat32(o + 5, true), dv.getFloat32(o + 9, true)]); o += 13; }
+  const names = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o)));
+  const id = n => names.indexOf(n);
+  const depth = j => par[j] < 0 ? 0 : 1 + depth(par[j]), order = names.map((_, j) => j).sort((a, b) => depth(a) - depth(b));   // pai antes do filho
+  // ajuste de repouso: o modelo está em pose T (braços na horizontal); o boneco de cubinhos tem braços e pernas pendurados (-y)
+  const align = names.map(() => [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  const rot = (u, v) => {   // menor rotação que leva a direção u para a direção v (matriz 3x3 por linhas)
+    const c = u[0] * v[0] + u[1] * v[1] + u[2] * v[2], ax = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], s = Math.hypot(...ax);
+    if (s < 1e-6) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const [x, y, z] = ax.map(a => a / s), C = 1 - c;
+    return [c + x * x * C, x * y * C - z * s, x * z * C + y * s, y * x * C + z * s, c + y * y * C, y * z * C - x * s, z * x * C - y * s, z * y * C + x * s, c + z * z * C];
+  };
+  const dirTo = (a, b) => { const d = [0, 1, 2].map(i => bp[id(b)][i] - bp[id(a)][i]), l = Math.hypot(...d); return d.map(x => x / l); };
+  for (const S of ['Left', 'Right']) {
+    const arm = rot(dirTo(S + 'Arm', S + 'ForeArm'), [0, -1, 0]), fore = rot(dirTo(S + 'ForeArm', S + 'Hand'), [0, -1, 0]);
+    align[id(S + 'Arm')] = arm; align[id(S + 'ForeArm')] = fore; align[id(S + 'Hand')] = fore;
+    align[id(S + 'UpLeg')] = rot(dirTo(S + 'UpLeg', S + 'Leg'), [0, -1, 0]); align[id(S + 'Leg')] = rot(dirTo(S + 'Leg', S + 'Foot'), [0, -1, 0]);
+  }
+  const M = { nV, nT, P, JI, JW, IX, COL, par, bp, names, order, align, id, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
+  // marcadores: o rigVox devolve [marcador, {R, t}] para cada peça; daqui só se usam as rotações (e a altura do quadril)
+  const mk = k => ({ k });
+  const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
+    pose3d: (B, T, out, p, bike) => l3dDraw(B, T, out, p, bike, M) };
+  L3D.PT = PT;
+}
+const q3 = R => {   // matriz 3x3 (por linhas) -> quatérnio [w,x,y,z]
+  const t = R[0] + R[4] + R[8];
+  if (t > 0) { const s = Math.sqrt(t + 1) * 2; return [0.25 * s, (R[7] - R[5]) / s, (R[2] - R[6]) / s, (R[3] - R[1]) / s]; }
+  if (R[0] > R[4] && R[0] > R[8]) { const s = Math.sqrt(1 + R[0] - R[4] - R[8]) * 2; return [(R[7] - R[5]) / s, 0.25 * s, (R[1] + R[3]) / s, (R[2] + R[6]) / s]; }
+  if (R[4] > R[8]) { const s = Math.sqrt(1 + R[4] - R[0] - R[8]) * 2; return [(R[2] - R[6]) / s, (R[1] + R[3]) / s, 0.25 * s, (R[5] + R[7]) / s]; }
+  const s = Math.sqrt(1 + R[8] - R[0] - R[4]) * 2; return [(R[3] - R[1]) / s, (R[2] + R[6]) / s, (R[5] + R[7]) / s, 0.25 * s];
+};
+const m3 = ([w, x, y, z]) => [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)];
+function rMix(A, B_, k) {   // meio-termo entre duas rotações (para a coluna dobrar aos poucos)
+  const a = q3(A), b = q3(B_); if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0) for (let i = 0; i < 4; i++) b[i] = -b[i];
+  const q = a.map((v, i) => v + (b[i] - v) * k), l = Math.hypot(...q); return m3(q.map(v => v / l));
+}
+const L3D_K = 0.965;   // 1,75 m do modelo -> mesma altura do Lucas de cubinhos
+function l3dDraw(B, T, out, p, bike, M) {
+  const R = {}; let nLeg = 0, nArm = 0, root = null;   // 1ª perna/braço que aparece é o lado direito (sd = -1)
+  for (const [pt, X] of out) {
+    if (!pt || !pt.k) continue;
+    if (pt.k === 'pelvis') { R.pelvis = X.R; root = X.t; }
+    else if (pt.k === 'torso' || pt.k === 'head') R[pt.k] = X.R;
+    else if (pt.k === 'thigh') R[(nLeg++ ? 'L' : 'R') + 'thigh'] = X.R;
+    else if (pt.k === 'shin') R[(nLeg > 1 ? 'L' : 'R') + 'shin'] = X.R;
+    else if (pt.k === 'foot') R[(nLeg > 1 ? 'L' : 'R') + 'foot'] = X.R;
+    else if (pt.k === 'uArm') R[(nArm++ ? 'L' : 'R') + 'uArm'] = X.R;
+    else if (pt.k === 'fArmL') R.LfArm = X.R; else if (pt.k === 'fArmR') R.RfArm = X.R;
+  }
+  const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], g = k => R[k] || I3;
+  const drive = {
+    Hips: g('pelvis'), Spine02: rMix(g('pelvis'), g('torso'), 0.35), Spine01: rMix(g('pelvis'), g('torso'), 0.7), Spine: g('torso'),
+    neck: rMix(g('torso'), g('head'), 0.5), Head: g('head'), head_end: g('head'), headfront: g('head'), LeftShoulder: g('torso'), RightShoulder: g('torso'),
+    LeftArm: g('LuArm'), LeftForeArm: g('LfArm'), LeftHand: g('LfArm'), RightArm: g('RuArm'), RightForeArm: g('RfArm'), RightHand: g('RfArm'),
+    LeftUpLeg: g('Lthigh'), LeftLeg: g('Lshin'), LeftFoot: g('Lfoot'), LeftToeBase: g('Lfoot'), RightUpLeg: g('Rthigh'), RightLeg: g('Rshin'), RightFoot: g('Rfoot'), RightToeBase: g('Rfoot') };
+  const k = L3D_K, sc = VX * PSC;   // tamanho de 1 cubinho em metros
+  const hip = M.bp[M.id('Hips')].slice();
+  if (root) { hip[1] += (root[1] - 12) * sc / k; hip[2] += root[2] * sc / k; }
+  if (p.sit) hip[1] = (0.755 * PSC + 0.07) / k;   // sentado: quadril no assento
+  else if (bike && root) hip[1] = root[1] * sc / k + 0.05;   // na bicicleta: quadril no selim
+  for (const j of M.order) {   // rotação de cada osso (peça do boneco x ajuste de repouso) e posição da junta
+    const D = vMM(drive[M.names[j]] || I3, M.align[j]); M.D[j] = D;
+    const pj = M.par[j];
+    if (pj < 0) M.J[j] = hip;
+    else { const P0 = M.bp[pj], P1 = M.bp[j], Dp = M.D[pj], d0 = P1[0] - P0[0], d1 = P1[1] - P0[1], d2 = P1[2] - P0[2], Jp = M.J[pj];
+      M.J[j] = [Jp[0] + Dp[0] * d0 + Dp[1] * d1 + Dp[2] * d2, Jp[1] + Dp[3] * d0 + Dp[4] * d1 + Dp[5] * d2, Jp[2] + Dp[6] * d0 + Dp[7] * d1 + Dp[8] * d2]; }
+  }
+  // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
+  const { nV, P, JI, JW, S } = M, f = k / PSC, ax = T.ax, ay = T.ay, az = T.az, o = T.o;
+  for (let v = 0; v < nV; v++) {
+    const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
+    for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;
+      x += ww * (J[0] + D[0] * dx + D[1] * dy + D[2] * dz); y += ww * (J[1] + D[3] * dx + D[4] * dy + D[5] * dz); z += ww * (J[2] + D[6] * dx + D[7] * dy + D[8] * dz); }
+    S[v * 3] = o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f; S[v * 3 + 1] = o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f; S[v * 3 + 2] = o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f;
+  }
+  // triângulos com a cor lisa de cada um, escritos direto no buffer do Builder (sem criar arrays por triângulo)
+  const { nT, IX, COL } = M; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
+  const F = B.f, Bb = B.b, U = B.u;
+  for (let t = 0; t < nT; t++) {
+    const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;
+    const ux = S[b] - S[a], uy = S[b + 1] - S[a + 1], uz = S[b + 2] - S[a + 2], wx = S[c] - S[a], wy = S[c + 1] - S[a + 1], wz = S[c + 2] - S[a + 2];
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = -(Math.hypot(nx, ny, nz) || 1);
+    nx /= l; ny /= l; nz /= l;   // o frame do jogo espelha o modelo (v = -x): a ordem dos vértices inverte, então a normal é virada
+    for (let r = 0; r < 3; r++) { const q = r === 0 ? a : r === 1 ? b : c, n = B.n, oo = n * 5, bo = n * 20 + 12;
+      F[oo] = S[q]; F[oo + 1] = S[q + 1]; F[oo + 2] = S[q + 2];
+      Bb[bo] = Math.round(nx * 127); Bb[bo + 1] = Math.round(ny * 127); Bb[bo + 2] = Math.round(nz * 127);
+      U[bo + 4] = COL[t * 3]; U[bo + 5] = COL[t * 3 + 1]; U[bo + 6] = COL[t * 3 + 2]; U[bo + 7] = F_PLAIN; B.n++; }
+  }
+}
+
 // ================= Lucas / Rimis: musculoso, sem camisa, short e chinelo; cabeça raspada, bigodão, barba rala, brinco, tatuagens =================
 function buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2) {
   const HB = hex('#1e1813'), STB = hex('#8f6f5a'), STB2 = hex('#a07c64'), WH = hex('#f2ece4');
@@ -7916,6 +8027,7 @@ function rigVox(B, p, Pt, shX) {
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
+  if (Pt.pose3d) return Pt.pose3d(B, T, out, p, !!BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }
 
@@ -12102,7 +12214,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261212142727";
+  const BUILD = "v20261213095327";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
