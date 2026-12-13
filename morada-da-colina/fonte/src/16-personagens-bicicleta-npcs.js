@@ -251,7 +251,7 @@ function rMix(A, B_, k) {   // meio-termo entre duas rotações (para a coluna d
   const a = q3(A), b = q3(B_); if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0) for (let i = 0; i < 4; i++) b[i] = -b[i];
   const q = a.map((v, i) => v + (b[i] - v) * k), l = Math.hypot(...q); return m3(q.map(v => v / l));
 }
-const L3D_K = 0.965;   // 1,75 m do modelo -> mesma altura do Lucas de cubinhos
+const L3D_K = 33 * VX * PSC / 1.75;   // mesma altura do Lucas de cubinhos (33 cubinhos do pé ao topo da cabeça = 1,74 m); o modelo tem 1,75 m
 function l3dDraw(B, T, out, p, bike, M) {
   const R = {}; let nLeg = 0, nArm = 0, root = null;   // 1ª perna/braço que aparece é o lado direito (sd = -1)
   for (const [pt, X] of out) {
