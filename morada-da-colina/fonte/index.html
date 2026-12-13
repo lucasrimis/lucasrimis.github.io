@@ -6112,7 +6112,7 @@ uniform float uT;uniform vec3 uPl;uniform float uGR;
 void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
 vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
-const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;
+const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
 uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;
@@ -6127,7 +6127,7 @@ void main(){
  vec3 N=normalize(vN);vec3 base=vC.rgb;float fl=vC.a;float emit=0.0;vec3 ec=vec3(0.0);
  if(fl<0.012&&bayer(gl_FragCoord.xy)>=uFade)discard;
  float pid=floor(fl*255.0+0.5);
- bool skin=pid>241.5&&pid<243.5;if(skin)base=pid<242.5?texture2D(uSkin,vUV).rgb:texture2D(uSkin2,vUV).rgb;
+ bool skin=pid>241.5&&pid<244.5;if(skin)base=pid<242.5?texture2D(uSkin,vUV).rgb:pid<243.5?texture2D(uSkin2,vUV).rgb:texture2D(uSkin3,vUV).rgb;
  if(pid>230.5&&pid<241.5){
   vec2 t2=vec2(-N.z,N.x);float tl=length(t2);t2=tl>0.01?t2/tl:vec2(1.0,0.0);
   float pu=dot(vW.xz,t2),pv=vW.y;if(abs(N.y)>0.92){pu=vW.x;pv=vW.z;}
@@ -6196,7 +6196,7 @@ const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=frac
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
 const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC'), aX: gl.getAttribLocation(PM, 'aX') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
-const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
+const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
 function upload(B, dyn) {
@@ -6673,7 +6673,7 @@ function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V 
 { const be = document.getElementById('btnEmo'), bar = document.getElementById('emoBar');
   if (be && bar) {
     be.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const r = be.getBoundingClientRect(); bar.style.right = Math.round(innerWidth - r.left + 8) + 'px'; bar.style.bottom = Math.round(innerHeight - r.bottom - 6) + 'px';
-      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = TO_3D[MY_CHAR] || BASE_OF_3D[MY_CHAR] ? '' : 'none'; tb.querySelector('span').textContent = BASE_OF_3D[MY_CHAR] ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só quem tem versão 3D (Lucas, Kiko)
+      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = TO_3D[MY_CHAR] || BASE_OF_3D[MY_CHAR] ? '' : 'none'; tb.querySelector('span').textContent = BASE_OF_3D[MY_CHAR] ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só quem tem versão 3D (Lucas, Kiko, Manoel)
       bar.classList.toggle('on'); });
     bar.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('button'); if (b) doEmote(b.dataset.emo); });
     addEventListener('pointerdown', e => { if (bar.classList.contains('on') && !bar.contains(e.target) && e.target !== be) bar.classList.remove('on'); });
@@ -6987,7 +6987,7 @@ function skinOf(name) {
   return ['carlos', 'kiko', 'miguel', 'manoel'].includes(f) ? f : null;
 }
 // personagens escolhíveis (antes vinham do nome digitado): k = id interno do visual, shirt = usa a cor de camisa escolhida
-const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'lucas3d', n: 'Lucas 3D', hide: true }, { k: 'kiko3d', n: 'Kiko 3D', hide: true }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
+const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'lucas3d', n: 'Lucas 3D', hide: true }, { k: 'kiko3d', n: 'Kiko 3D', hide: true }, { k: 'manoel3d', n: 'Manoel 3D', hide: true }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
   { k: 'carlos', n: 'Carlos', shirt: true }, { k: 'kiko', n: 'Kiko', shirt: true }, { k: 'miguel', n: 'Miguel', shirt: true }, { k: 'manoel', n: 'Manoel' }];
 let MY_CHAR = null;   // null = morador
 const charOk = k => CHARS.some(c => c.k === k) ? (k === 'morador' ? null : k) : null;
@@ -7828,11 +7828,11 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
-const M3D_V = {"kiko3d": "110958b4ef", "lucas3d": "d277202b46"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
-const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d' };   // personagem de cubinhos <-> versão 3D
+const M3D_V = {"kiko3d": "110958b4ef", "lucas3d": "d277202b46", "manoel3d": "3234d5519d"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
+const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
-const SKIN_TEX = [null, null];   // texturas das peles 3D (unidades 3 e 4; o shader usa nos vértices com F_SKIN e F_SKIN + 1)
+const SKIN_TEX = [null, null, null];   // texturas das peles 3D (unidades 3, 4 e 5; o shader usa nos vértices com F_SKIN, F_SKIN + 1 e F_SKIN + 2)
 function m3dGet(k) {
   return M3D[k] || (M3D[k] = { ok: false, st: 0, PT: null,
     load() {
@@ -12320,8 +12320,8 @@ function frame_() {
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
   gl.uniform1f(U.uRef, REF && HM_TEX ? 1 : 0); if (REF && HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
-  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[0]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[1]); gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1i(U.uSkin, 3); gl.uniform1i(U.uSkin2, 4);   // peles dos personagens 3D
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[0]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[1]); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[2]); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(U.uSkin, 3); gl.uniform1i(U.uSkin2, 4); gl.uniform1i(U.uSkin3, 5);   // peles dos personagens 3D
   gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC); gl.enableVertexAttribArray(LOC.aX);
   const SER = inSerrinha(player.x, player.z);   // na Serrinha não se desenha o chão grande nem as montanhas do bairro
   const F2B = !window.__noSort;   // de perto para longe: o que fica escondido atrás nem chega a ser pintado (economiza a placa de vídeo)
@@ -12398,7 +12398,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261213171917";
+  const BUILD = "v20261213173612";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
