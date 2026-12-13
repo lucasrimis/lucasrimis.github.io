@@ -344,8 +344,8 @@ function l3dDraw(B, T, out, p, bike, M) {
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;
     const ux = S[b] - S[a], uy = S[b + 1] - S[a + 1], uz = S[b + 2] - S[a + 2], wx = S[c] - S[a], wy = S[c + 1] - S[a + 1], wz = S[c + 2] - S[a + 2];
-    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = -(Math.hypot(nx, ny, nz) || 1);
-    nx /= l; ny /= l; nz /= l;   // o frame do jogo espelha o modelo (v = -x): a ordem dos vértices inverte, então a normal é virada
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l; ny /= l; nz /= l;   // (x, y, z) do modelo vai para (-az, ay, ax) do frame: é uma rotação (sem espelho), então a ordem dos vértices e a normal ficam como estão
     for (let r = 0; r < 3; r++) { const q = r === 0 ? a : r === 1 ? b : c, n = B.n, oo = n * 5, bo = n * 20 + 12;
       F[oo] = S[q]; F[oo + 1] = S[q + 1]; F[oo + 2] = S[q + 2];
       Bb[bo] = Math.round(nx * 127); Bb[bo + 1] = Math.round(ny * 127); Bb[bo + 2] = Math.round(nz * 127);
