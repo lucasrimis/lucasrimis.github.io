@@ -194,6 +194,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 const M3D_V = __M3DV__;   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
 const BASE_OF_3D = { lucas3d: 'lucas' }, TO_3D = { lucas: 'lucas3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
+const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
 let SKIN_TEX = null;   // textura da pele do Lucas 3D (unidade 3; o shader usa nos vértices com F_SKIN)
 function m3dGet(k) {
   return M3D[k] || (M3D[k] = { ok: false, st: 0, PT: null,
@@ -246,7 +247,7 @@ function l3dParse(buf, slot) {
   }
   const seg = names.map(n => +(n.match(/(\d)$/) || [0, 0])[1]);   // 1 = junta da mão, 3 = ponta
   let top = 0; for (let v = 1; v < nV * 3; v += 3) top = Math.max(top, P[v]);   // altura do modelo: k deixa ele da altura do boneco de cubinhos (33 cubinhos = 1,74 m)
-  const M = { nV, nT, P, JI, JW, IX, COL, UV, par, bp, names, order, align, id, fax, fgr, seg, aa: rotAA, k: 33 * VX * PSC / top, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
+  const M = { nV, nT, P, JI, JW, IX, COL, UV, par, bp, names, order, align, id, fax, fgr, seg, aa: rotAA, k: L3D_ALT * 33 * VX * PSC / top, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
   // marcadores: o rigVox devolve [marcador, {R, t}] para cada peça; daqui só se usam as rotações (e a altura do quadril)
   const mk = k => ({ k });
   const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
