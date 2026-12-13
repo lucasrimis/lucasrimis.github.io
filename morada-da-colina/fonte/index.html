@@ -8008,7 +8008,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     let c = f === 1 ? 0.18 : 0.28 + 0.05 * sg; if (grip) c = f === 1 ? 0.5 : 1.0;
     if (right && salve) c = c + ((f === 3 ? 0 : f === 1 ? 0.85 : sg === 1 ? 1.45 : 1.35) - c) * salve;
     return c; };
-  const twist = salve ? M.aa([0, 1, 0], 1.45 * salve) : null;
+  const twist = salve ? M.aa([0, 1, 0], (1.45 - Math.PI) * salve) : null;   // meia volta a mais: as costas da mão (não a palma) para quem olha
   const AW = bike ? 0 : l3aPose(p, M), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
   if (AW) { const H0 = M.bp[M.id('Hips')]; for (let i = 0; i < 3; i++) hip[i] = hip[i] * (1 - AW) + (H0[i] + A.off[i]) * AW; }
   for (const j of M.order) {   // rotação de cada osso (peça do boneco x ajuste de repouso; dedos: dobra sobre o osso de cima) e posição da junta
@@ -12396,7 +12396,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261213154404";
+  const BUILD = "v20261213155325";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
