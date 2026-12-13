@@ -7,6 +7,7 @@ JI = np.frombuffer(d, np.uint8, nV * 4, o).reshape(-1, 4); o += nV * 4
 JW = np.frombuffer(d, np.uint8, nV * 4, o).reshape(-1, 4) / 255.0; o += nV * 4
 IX = np.frombuffer(d, np.uint16, nT * 3, o).reshape(-1, 3).astype(int); o += nT * 6
 C = np.frombuffer(d, np.uint8, nT * 3, o).reshape(-1, 3); o += nT * 3
+if d[:4] == b'L3D3': o += nT * 12   # coordenadas de textura (a figurinha usa a cor lisa de cada triângulo)
 par, bp = [], []
 for j in range(nJ): par.append(struct.unpack('<b', d[o:o + 1])[0]); bp.append(np.frombuffer(d, np.float32, 3, o + 1).astype(float)); o += 26   # formato L3D2
 names = json.loads(d[o:].decode()); idx = names.index

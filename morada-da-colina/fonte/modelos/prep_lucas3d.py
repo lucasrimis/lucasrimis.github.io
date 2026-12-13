@@ -13,6 +13,30 @@ import sys, struct, json, io, numpy as np, fbx
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 src, texsrc, dst = sys.argv[1:4]
+def cor_de_frente(img):
+    # sem textura: projeta uma imagem de frente do personagem (pose T, fundo branco) sobre o modelo, pelo x e y de cada triângulo.
+    # As costas da cabeça viram cabelo (na imagem só aparece o rosto).
+    im = np.asarray(Image.open(img).convert('RGB')).astype(np.float64); m = (im.min(2) < 225)
+    ys, xs = np.where(m); x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    C = P[IX]; c = C.mean(1); n = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+    a0, a1 = P[:, 0].min(), P[:, 0].max(); b0, b1 = P[:, 1].min(), P[:, 1].max()
+    S = []
+    for t, b in enumerate([[1/3, 1/3, 1/3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]]):
+        q = np.einsum('k,tkc->tc', b, C)
+        X = (x0 + (q[:, 0] - a0) / (a1 - a0) * (x1 - x0)).round().astype(int).clip(0, im.shape[1] - 1)
+        Y = (y1 - (q[:, 1] - b0) / (b1 - b0) * (y1 - y0)).round().astype(int).clip(0, im.shape[0] - 1)
+        # pixel branco (fora do desenho, entre dedos...): procura o mais perto que é do personagem
+        for i in np.where(~m[Y, X])[0]:
+            for r in range(1, 40):
+                yy, xx = np.mgrid[max(0, Y[i] - r):Y[i] + r + 1, max(0, X[i] - r):X[i] + r + 1]; ok = m[yy, xx]
+                if ok.any(): Y[i], X[i] = yy[ok][0], xx[ok][0]; break
+        S.append(im[Y, X])
+    S = np.stack(S, 1); mu = S.mean(1, keepdims=True); col = S[np.arange(len(S)), ((S - mu) ** 2).sum(2).argmin(1)]   # a amostra mais típica (listras ficam nítidas)
+    hair = np.median(im[y0 + (y1 - y0) // 40: y0 + (y1 - y0) // 20, (x0 + x1) // 2 - 40:(x0 + x1) // 2 + 40].reshape(-1, 3), 0)
+    neck = bp[names.index('Neck')][1] if 'Neck' in names else b1 - 0.2 * (b1 - b0)
+    back = (c[:, 1] > neck + 0.12 * (b1 - neck)) & (n[:, 2] < -0.05)   # costas da cabeça: cabelo
+    col[back] = hair
+    return col.clip(0, 255).astype(np.uint8)
 R = fbx.parse(src); O = R.one('Objects')
 def arr(n): return n.props[0] if isinstance(n.props[0], np.ndarray) else np.array(n.props)   # FBX 6 guarda listas como muitos valores soltos
 g = O.one('Geometry') or next(m for m in O.find('Model') if m.one('Vertices') is not None)
@@ -20,25 +44,6 @@ P = arr(g.one('Vertices')).reshape(-1, 3).astype(np.float32)
 PI = arr(g.one('PolygonVertexIndex')).astype(np.int64)
 assert (PI < 0).sum() * 3 == len(PI), 'o modelo precisa ser só de triângulos'
 IX = np.where(PI < 0, -PI - 1, PI).reshape(-1, 3)
-if texsrc.endswith('.npz'):
-    from scipy.spatial import cKDTree
-    Z = np.load(texsrc); _, nn = cKDTree(Z['cen']).query(P[IX].mean(1)); col = Z['col'][nn]
-elif texsrc.endswith('.glb'):
-    b = open(texsrc, 'rb').read(); cl = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + cl]); BIN = 20 + cl + 8
-    ti = J['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']; bv = J['bufferViews'][J['images'][J['textures'][ti]['source']]['bufferView']]
-    tex = Image.open(io.BytesIO(b[BIN + bv.get('byteOffset', 0): BIN + bv.get('byteOffset', 0) + bv['byteLength']]))
-else:
-    tex = Image.open(texsrc)
-if not texsrc.endswith('.npz'):
-  uvl = g.one('LayerElementUV'); UV = uvl.one('UV').props[0].reshape(-1, 2); UVI = uvl.one('UVIndex').props[0].reshape(-1, 3)
-  assert uvl.one('MappingInformationType').props[0] == 'ByPolygonVertex'
-  tex = np.asarray(tex.convert('RGB').resize((2048, 2048), Image.LANCZOS)).astype(np.float64); TS = 2048
-  bary = np.array([[1/3, 1/3, 1/3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [0.45, 0.45, 0.1], [0.45, 0.1, 0.45], [0.1, 0.45, 0.45], [0.7, 0.15, 0.15], [0.15, 0.7, 0.15], [0.15, 0.15, 0.7], [0.33, 0.55, 0.12], [0.55, 0.33, 0.12]])
-  uvt = UV[UVI]; pts = np.einsum('kj,tjc->tkc', bary, uvt)
-  u = pts[..., 0] % 1.0; v = pts[..., 1] % 1.0
-  v = 1.0 - v   # FBX conta o v de baixo para cima; a imagem (do glb ou solta), de cima para baixo
-  px = np.clip(u * TS, 0, TS - 1).astype(int); py = np.clip(v * TS, 0, TS - 1).astype(int)
-  col = np.median(tex[py, px], axis=1).clip(0, 255).astype(np.uint8)
 # esqueleto: ossos (Model LimbNode), clusters de pele e ligações
 ids = {}; v6 = isinstance(O.find('Model')[0].props[0], str)   # FBX 6: o 1º campo já é o nome
 for m in O.find('Model'): ids[m.props[0]] = ((m.props[0] if v6 else m.props[1]).split('\x00')[0].replace('mixamorig:', ''), m.props[1] if v6 else m.props[2])
@@ -58,6 +63,33 @@ bind = {}
 for c_id, bid in cl_bone.items(): bind[bid] = arr(CL[c_id].one('TransformLink')).reshape(4, 4).T[:3, 3]
 names = [ids[i][0] for i in bones]; par = [bones.index(anc(i)) if anc(i) is not None else -1 for i in bones]
 bp = np.array([bind[i] for i in bones], np.float32)
+# a malha pode vir com transformação própria (deitada, em centímetros...): o Transform do cluster é osso⁻¹ x malha, então TransformLink x Transform = malha no mundo
+c0 = next(iter(CL.values())); G = arr(c0.one('TransformLink')).reshape(4, 4).T @ arr(c0.one('Transform')).reshape(4, 4).T
+if not np.allclose(G, np.eye(4), atol=1e-4): P = (P.astype(np.float64) @ G[:3, :3].T + G[:3, 3]).astype(np.float32)
+if np.ptp(P[:, 1]) > 10:   # em centímetros: passa para metros, chão no y = 0
+    hb = bp[names.index('Hips')]; off = np.array([hb[0], P[:, 1].min(), hb[2]], np.float32)
+    P = ((P - off) * 0.01).astype(np.float32); bp = ((bp - off) * 0.01).astype(np.float32)
+if texsrc.startswith('frente:'):
+    col = cor_de_frente(texsrc[7:])
+elif texsrc.endswith('.npz'):
+    from scipy.spatial import cKDTree
+    Z = np.load(texsrc); _, nn = cKDTree(Z['cen']).query(P[IX].mean(1)); col = Z['col'][nn]
+elif texsrc.endswith('.glb'):
+    b = open(texsrc, 'rb').read(); cl = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + cl]); BIN = 20 + cl + 8
+    ti = J['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']; bv = J['bufferViews'][J['images'][J['textures'][ti]['source']]['bufferView']]
+    tex = Image.open(io.BytesIO(b[BIN + bv.get('byteOffset', 0): BIN + bv.get('byteOffset', 0) + bv['byteLength']]))
+else:
+    tex = Image.open(texsrc)
+if not texsrc.endswith('.npz') and not texsrc.startswith('frente:'):
+  uvl = g.one('LayerElementUV'); UV = uvl.one('UV').props[0].reshape(-1, 2); UVI = uvl.one('UVIndex').props[0].reshape(-1, 3)
+  assert uvl.one('MappingInformationType').props[0] == 'ByPolygonVertex'
+  tex = np.asarray(tex.convert('RGB').resize((2048, 2048), Image.LANCZOS)).astype(np.float64); TS = 2048
+  bary = np.array([[1/3, 1/3, 1/3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [0.45, 0.45, 0.1], [0.45, 0.1, 0.45], [0.1, 0.45, 0.45], [0.7, 0.15, 0.15], [0.15, 0.7, 0.15], [0.15, 0.15, 0.7], [0.33, 0.55, 0.12], [0.55, 0.33, 0.12]])
+  uvt = UV[UVI]; pts = np.einsum('kj,tjc->tkc', bary, uvt)
+  u = pts[..., 0] % 1.0; v = pts[..., 1] % 1.0
+  v = 1.0 - v   # FBX conta o v de baixo para cima; a imagem (do glb ou solta), de cima para baixo
+  px = np.clip(u * TS, 0, TS - 1).astype(int); py = np.clip(v * TS, 0, TS - 1).astype(int)
+  col = np.median(tex[py, px], axis=1).clip(0, 255).astype(np.uint8)
 # pele: até 4 ossos por vértice
 nV = len(P); W = np.zeros((nV, len(bones)), np.float64)
 for c_id, bid in cl_bone.items():

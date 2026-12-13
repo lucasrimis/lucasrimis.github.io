@@ -64,7 +64,7 @@ const pick = (arr, r) => arr[Math.floor(r() * arr.length)];
 
 // vertex flag (stored in colour alpha)
 const F_SKYF = 2;   // céu com dissolver (uFade)
-const F_PLAIN = 255, F_TEX = 204, F_WATER = 140, F_PAVE = 100, F_FAR = 50, F_UNLIT = 20, F_GLOW = 11, F_SKY = 5;
+const F_PLAIN = 255, F_SKIN = 242, F_TEX = 204, F_WATER = 140, F_PAVE = 100, F_FAR = 50, F_UNLIT = 20, F_GLOW = 11, F_SKY = 5;
 
 // ---------------- mesh builder ----------------
 let GLASSIFY = false;   // ligado enquanto as casas feitas à mão são montadas

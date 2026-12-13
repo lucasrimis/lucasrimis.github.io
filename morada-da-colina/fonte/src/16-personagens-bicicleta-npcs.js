@@ -38,10 +38,10 @@ function salveHand(out, FA, SK) {
 }
 function vxHash(s) { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
 function buildPlayerVox(B, p, look, sk, SKN) {
+  if (BASE_OF_3D[sk]) { const m = m3dGet(sk); if (m.ok) return rigVox(B, p, m.PT, 5.5); m.load(); sk = BASE_OF_3D[sk]; }   // versão 3D; enquanto baixa, aparece a de cubinhos
   const SH = look.shirt, SH2 = shade(SH, 0.8), JE = SHORTS, JE2 = shade(SHORTS, 0.82), SK2 = shade(SKN, 0.85), HR = HAIR, WH = hex('#ffffff'), PU = hex('#1a1a1a'), BR = shade(HAIR, 0.8), MO = hex('#6a3424');
   const style = sk === 'carlos' || sk === 'kiko' ? 0 : vxHash(p === player ? player.n : p.n) % 3, F = sk === 'kiko' ? 4 : 0, kS = SKN.join('.') + '|' + SH.join('.');
   const LS = hex('#cf9c78'), LS2 = hex('#b9876a'), LSH = hex('#3d4148'), LSH2 = hex('#2c2f35'), INK = hex('#4a4440'), INK2 = hex('#665c55');   // Lucas: pele, short cinza-chumbo, tinta das tatuagens
-  if (sk === 'lucas3d') { if (L3D.ok) return rigVox(B, p, L3D.PT, 5.5); L3D.load(); return buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2); }   // enquanto o modelo baixa, aparece o Lucas de cubinhos
   if (sk === 'lucas') return buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2);
   if (sk === 'camila') return buildCamilaVox(B, p);
   const pelvis = vxPart('pel' + (sk === 'manoel' ? 'M' : ''), (b, put) => { b(-3, 3, 0, 1, -1, 1, JE); b(-3, 3, 2, 2, -1, 1, x => x === 0 ? hex('#c9b46a') : hex('#3b2a1e'));
@@ -191,21 +191,36 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
-const L3D = { ok: false, st: 0, PT: null,
-  load() {
-    if (this.st) return; this.st = 1;
-    fetch('personagens/lucas3d.bin?v=__L3DV__')   // ?v muda quando o arquivo muda: o service worker guarda personagens/ para sempre
-      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-      .then(buf => { if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== 'L3D2') throw new Error('formato'); l3dParse(buf); this.ok = true; })
-      .catch(e => { console.warn('lucas3d', e); setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
-  } };
-function l3dParse(buf) {
+const M3D_V = __M3DV__;   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
+const BASE_OF_3D = { lucas3d: 'lucas' }, TO_3D = { lucas: 'lucas3d' };   // personagem de cubinhos <-> versão 3D
+const M3D = {};
+let SKIN_TEX = null;   // textura da pele do Lucas 3D (unidade 3; o shader usa nos vértices com F_SKIN)
+function m3dGet(k) {
+  return M3D[k] || (M3D[k] = { ok: false, st: 0, PT: null,
+    load() {
+      if (this.st) return; this.st = 1;
+      const v = '?v=' + (M3D_V[k] || '0');
+      fetch('personagens/' + k + '.bin' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+        .then(buf => { const f = new TextDecoder().decode(new Uint8Array(buf, 0, 4)); if (f !== 'L3D2' && f !== 'L3D3') throw new Error('formato'); l3dParse(buf, this);
+          if (f === 'L3D2') return;
+          return fetch('personagens/' + k + '.jpg' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(img => {   // L3D3: pele com textura
+            gl.activeTexture(gl.TEXTURE3); SKIN_TEX = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.activeTexture(gl.TEXTURE0); }); })
+        .then(() => { this.ok = true; })
+        .catch(e => { console.warn(k, e); setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
+    } });
+}
+function l3dParse(buf, slot) {
   const dv = new DataView(buf), nV = dv.getUint32(4, true), nT = dv.getUint32(8, true), nJ = dv.getUint32(12, true); let o = 16;
   const P = new Float32Array(buf.slice(o, o + nV * 12)); o += nV * 12;
   const JI = new Uint8Array(buf, o, nV * 4).slice(); o += nV * 4;
   const JW = new Uint8Array(buf, o, nV * 4).slice(); o += nV * 4;
   const IX = new Uint16Array(buf.slice(o, o + nT * 6)); o += nT * 6;
   const COL = new Uint8Array(buf, o, nT * 3).slice(); o += nT * 3;
+  const UV = dv.getUint8(3) === 51 ? new Uint16Array(buf.slice(o, o + nT * 12)) : null; if (UV) o += nT * 12;   // L3D3: coordenada de textura de cada canto (16 bits)
   const par = [], bp = [];
   const fax = [], fgr = [];   // dedos: eixo de dobrar (no espaço da pose T) e grupo (1 polegar 2 indicador 3 médio 4 anelar; +16 = mão direita)
   for (let j = 0; j < nJ; j++) { par.push(dv.getInt8(o)); bp.push([dv.getFloat32(o + 1, true), dv.getFloat32(o + 5, true), dv.getFloat32(o + 9, true)]);
@@ -228,12 +243,13 @@ function l3dParse(buf) {
     align[id(S + 'UpLeg')] = rot(dirTo(S + 'UpLeg', S + 'Leg'), [0, -1, 0]); align[id(S + 'Leg')] = rot(dirTo(S + 'Leg', S + 'Foot'), [0, -1, 0]);
   }
   const seg = names.map(n => +(n.match(/(\d)$/) || [0, 0])[1]);   // 1 = junta da mão, 3 = ponta
-  const M = { nV, nT, P, JI, JW, IX, COL, par, bp, names, order, align, id, fax, fgr, seg, aa: rotAA, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
+  let top = 0; for (let v = 1; v < nV * 3; v += 3) top = Math.max(top, P[v]);   // altura do modelo: k deixa ele da altura do boneco de cubinhos (33 cubinhos = 1,74 m)
+  const M = { nV, nT, P, JI, JW, IX, COL, UV, par, bp, names, order, align, id, fax, fgr, seg, aa: rotAA, k: 33 * VX * PSC / top, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
   // marcadores: o rigVox devolve [marcador, {R, t}] para cada peça; daqui só se usam as rotações (e a altura do quadril)
   const mk = k => ({ k });
   const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
     pose3d: (B, T, out, p, bike) => l3dDraw(B, T, out, p, bike, M) };
-  L3D.PT = PT;
+  slot.PT = PT;
 }
 function rotAA(a, ang) {   // rotação de ang radianos em volta do eixo a (matriz 3x3 por linhas)
   const [x, y, z] = a, c = Math.cos(ang), s = Math.sin(ang), C = 1 - c;
@@ -268,7 +284,6 @@ function l3dBike(p, M, k) {   // em metros no frame da bicicleta; devolve o quad
   const arms = [-1, 1].map(sd => { const Ru = vMM(Rtor, vMM(vRx(sw), vRz(sd * 0.1))); return [Ru, vMM(Ru, vRx(akb))]; });
   return { hipY: (hy + upY) / k, hipZ: hz / k, legs, arms };
 }
-const L3D_K = 33 * VX * PSC / 1.75;   // mesma altura do Lucas de cubinhos (33 cubinhos do pé ao topo da cabeça = 1,74 m); o modelo tem 1,75 m
 function l3dDraw(B, T, out, p, bike, M) {
   const R = {}; let nLeg = 0, nArm = 0, root = null;   // 1ª perna/braço que aparece é o lado direito (sd = -1)
   for (const [pt, X] of out) {
@@ -282,7 +297,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     else if (pt.k === 'fArmL') R.LfArm = X.R; else if (pt.k === 'fArmR') R.RfArm = X.R;
   }
   const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], g = k => R[k] || I3;
-  const k = L3D_K, sc = VX * PSC;   // tamanho de 1 cubinho em metros
+  const k = M.k, sc = VX * PSC;   // k: escala do modelo; sc: tamanho de 1 cubinho em metros
   const hip = M.bp[M.id('Hips')].slice();
   if (root) { hip[1] += (root[1] - 12) * sc / k; hip[2] += root[2] * sc / k; }
   if (p.sit) hip[1] = (0.755 * PSC + 0.07) / k;   // sentado: quadril no assento
@@ -324,7 +339,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     S[v * 3] = o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f; S[v * 3 + 1] = o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f; S[v * 3 + 2] = o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f;
   }
   // triângulos com a cor lisa de cada um, escritos direto no buffer do Builder (sem criar arrays por triângulo)
-  const { nT, IX, COL } = M; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
+  const { nT, IX, COL } = M, UV = M.UV && SKIN_TEX ? M.UV : null; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
   const F = B.f, Bb = B.b, U = B.u;
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;
@@ -334,7 +349,9 @@ function l3dDraw(B, T, out, p, bike, M) {
     for (let r = 0; r < 3; r++) { const q = r === 0 ? a : r === 1 ? b : c, n = B.n, oo = n * 5, bo = n * 20 + 12;
       F[oo] = S[q]; F[oo + 1] = S[q + 1]; F[oo + 2] = S[q + 2];
       Bb[bo] = Math.round(nx * 127); Bb[bo + 1] = Math.round(ny * 127); Bb[bo + 2] = Math.round(nz * 127);
-      U[bo + 4] = COL[t * 3]; U[bo + 5] = COL[t * 3 + 1]; U[bo + 6] = COL[t * 3 + 2]; U[bo + 7] = F_PLAIN; B.n++; }
+      if (UV) { const uu = UV[t * 6 + r * 2], vv = UV[t * 6 + r * 2 + 1]; U[bo + 3] = uu & 255; U[bo + 4] = uu >> 8; U[bo + 5] = vv >> 8; U[bo + 6] = vv & 255; U[bo + 7] = F_SKIN; }
+      else { U[bo + 4] = COL[t * 3]; U[bo + 5] = COL[t * 3 + 1]; U[bo + 6] = COL[t * 3 + 2]; U[bo + 7] = F_PLAIN; }
+      B.n++; }
   }
 }
 
@@ -504,7 +521,7 @@ const BIKES = {
 };
 function bikeKind(p) { return charOf(p) === 'biblia' ? 'bmx' : 'city'; }
 function bikeColor(p, look) {   // cor da camisa que aparece no personagem
-  const sk = charOf(p);
+  const sk = BASE_OF_3D[charOf(p)] || charOf(p);
   return sk === 'lucas' ? hex('#3d4148') : sk === 'camila' ? hex('#f7f7f4') : sk === 'manoel' ? hex('#141416') : (look && look.shirt) || SHIRT;
 }
 function bikeMesh(B, p, look) {
@@ -531,7 +548,7 @@ function bikeMesh(B, p, look) {
     for (let q = 0; q < 4; q++) { const b = q / 4 * Math.PI - wr; beam(B, P(K, cu - Math.cos(b) * rr * 0.92, rr - Math.sin(b) * rr * 0.92, 0), P(K, cu + Math.cos(b) * rr * 0.92, rr + Math.sin(b) * rr * 0.92, 0), 0.012, steel); } };
   wheel(-0.52 * k); wheel(0.52 * k);
   // selim na altura de quem pedala: o boneco de cubinhos tem pernas curtas e senta mais baixo (o selim não pode ficar dentro da barriga)
-  const sTop = charOf(p) === 'lucas3d' && L3D.ok ? 1.06 * k : Math.min(1.06 * k, bikeRig(p).y * VX * PSC + 0.01), sDy = sTop - 1.06 * k;
+  const sTop = BASE_OF_3D[charOf(p)] && m3dGet(charOf(p)).ok ? 1.06 * k : Math.min(1.06 * k, bikeRig(p).y * VX * PSC + 0.01), sDy = sTop - 1.06 * k;
   const rear = P(K, -0.52 * k, rr, 0), crank = P(K, S.ped[0], S.ped[1], 0), seatP = P(K, -0.18 * k, 0.92 * k + sDy, 0), head = P(K, 0.42 * k, 0.95 * k, 0), front = P(K, 0.52 * k, rr, 0);
   beam(B, rear, crank, 0.04, fr); beam(B, rear, seatP, 0.04, fr); beam(B, crank, seatP, 0.045, fr); beam(B, crank, head, 0.05, fr); beam(B, seatP, head, 0.045, fr); beam(B, head, front, 0.04, fr);
   box(B, K, -0.32 * k, -0.08 * k, sTop - 0.06 * k, sTop, -0.07, 0.07, tire, tire);
@@ -559,10 +576,10 @@ function bikeRig(p) {   // em cubinhos (escala PSC): quadril no selim, bola do p
 // ---- transformação Lucas <-> Lucas 3D (tecla T ou botão ✨ nos emotes): gira, encolhe numa nuvem de faíscas, clarão e o outro surge ----
 const TF_D = 1.6, TF_MID = 0.8;
 function tfToggle() {
-  if (MY_CHAR !== 'lucas' && MY_CHAR !== 'lucas3d') return false;
+  const base = BASE_OF_3D[MY_CHAR] || MY_CHAR, k3 = TO_3D[base]; if (!k3) return false;   // só quem tem versão 3D
   if (player.tf || player.car || player.sit) return true;
-  if (!L3D.ok) { L3D.load(); const t0 = performance.now(), w = () => { if (L3D.ok) tfToggle(); else if (performance.now() - t0 < 15000) setTimeout(w, 200); }; setTimeout(w, 200); return true; }   // espera o modelo baixar
-  MY_CHAR = MY_CHAR === 'lucas' ? 'lucas3d' : 'lucas';
+  const m = m3dGet(k3); if (!m.ok) { m.load(); const t0 = performance.now(), w = () => { if (m.ok) tfToggle(); else if (performance.now() - t0 < 15000) setTimeout(w, 200); }; setTimeout(w, 200); return true; }   // espera o modelo baixar
+  MY_CHAR = MY_CHAR === k3 ? base : k3;
   const N = window.__net; if (N) { N.char = MY_CHAR; try { const s = JSON.parse(localStorage.getItem('mdc_profile') || '{}'); s.k = MY_CHAR; localStorage.setItem('mdc_profile', JSON.stringify(s)); } catch (e) {} }
   tfSound(); return true;
 }
@@ -574,7 +591,7 @@ function tfSound() {   // subida brilhante + estalo no clarão
 }
 function tfBegin(B, p) {   // devolve o personagem a desenhar durante a transformação (ou null) e ajusta giro/escala/altura
   const k = charOf(p), now = performance.now();
-  if (p.tfK !== undefined && p.tfK !== k && (k === 'lucas3d' || p.tfK === 'lucas3d') && (k === 'lucas' || k === 'lucas3d') && (p.tfK === 'lucas' || p.tfK === 'lucas3d')) { p.tf = { t0: now, from: p.tfK, to: k }; if (k === 'lucas3d') L3D.load(); }
+  if (p.tfK !== undefined && p.tfK !== k && (TO_3D[p.tfK] === k || TO_3D[k] === p.tfK)) { p.tf = { t0: now, from: p.tfK, to: k }; if (BASE_OF_3D[k]) m3dGet(k).load(); }
   p.tfK = k;
   if (!p.tf) return null;
   const t = (now - p.tf.t0) / 1000; if (t >= TF_D || p.car || p.sit) { p.tf = null; p.tfS = undefined; return null; }
@@ -605,7 +622,7 @@ function buildPlayer(B, p, look) {
   p = p || player; look = look || { shirt: SHIRT, car: PCAR };
   let SHIRT_ = look.shirt; const CAR_ = look.car;
   if (p.car) bikeMesh(B, p, look);   // de bicicleta: desenha a bike e o personagem pedalando
-  const tfo = tfBegin(B, p); let sk = tfo ? tfo.sk : charOf(p); const SKN = sk === 'miguel' ? hex('#c99878') : sk === 'kiko' ? hex('#d6a17c') : sk === 'carlos' ? hex('#d9a684') : sk === 'manoel' ? hex('#d8ab92') : sk === 'biblia' ? hex('#b98563') : sk === 'lucas' ? hex('#cf9c78') : sk === 'camila' ? hex('#d9a587') : SKIN;
+  const tfo = tfBegin(B, p); let sk = tfo ? tfo.sk : charOf(p); const skB = BASE_OF_3D[sk] || sk; const SKN = skB === 'miguel' ? hex('#c99878') : skB === 'kiko' ? hex('#d6a17c') : skB === 'carlos' ? hex('#d9a684') : skB === 'manoel' ? hex('#d8ab92') : skB === 'biblia' ? hex('#b98563') : skB === 'lucas' ? hex('#cf9c78') : skB === 'camila' ? hex('#d9a587') : SKIN;
   if (tfo) { buildPlayerVox(B, p, look, sk, SKN); tfEnd(p, tfo); return; }
   if (p === player || Math.hypot(p.x - player.x, p.z - player.z) < 45) { buildPlayerVox(B, p, look, sk, SKN); return; }   // perto: modelo detalhado; longe: o simples
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.75 * PSC : floorAt(p.x, p.z) + 0.02 + (p.jy || 0) + (p.climbY || 0) + (p.by || 0), p.z, p.a), PSC);

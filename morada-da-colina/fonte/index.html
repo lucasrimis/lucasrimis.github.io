@@ -1286,7 +1286,7 @@ const pick = (arr, r) => arr[Math.floor(r() * arr.length)];
 
 // vertex flag (stored in colour alpha)
 const F_SKYF = 2;   // céu com dissolver (uFade)
-const F_PLAIN = 255, F_TEX = 204, F_WATER = 140, F_PAVE = 100, F_FAR = 50, F_UNLIT = 20, F_GLOW = 11, F_SKY = 5;
+const F_PLAIN = 255, F_SKIN = 242, F_TEX = 204, F_WATER = 140, F_PAVE = 100, F_FAR = 50, F_UNLIT = 20, F_GLOW = 11, F_SKY = 5;
 
 // ---------------- mesh builder ----------------
 let GLASSIFY = false;   // ligado enquanto as casas feitas à mão são montadas
@@ -6106,13 +6106,13 @@ const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: tru
 if (!gl) { document.getElementById('load').textContent = 'Seu navegador não suporta WebGL.'; return; }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
-const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;uniform mat4 uVP;uniform mat4 uSVP;
-varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
+const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute float aX;uniform mat4 uVP;uniform mat4 uSVP;
+varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;
 uniform float uT;uniform vec3 uPl;uniform float uGR;
 void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
-vN=aN;vC=aC;vW=p;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
-const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;
+vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
+const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
 uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;
@@ -6127,6 +6127,7 @@ void main(){
  vec3 N=normalize(vN);vec3 base=vC.rgb;float fl=vC.a;float emit=0.0;vec3 ec=vec3(0.0);
  if(fl<0.012&&bayer(gl_FragCoord.xy)>=uFade)discard;
  float pid=floor(fl*255.0+0.5);
+ if(pid>241.5&&pid<242.5)base=texture2D(uSkin,vUV).rgb;
  if(pid>230.5&&pid<241.5){
   vec2 t2=vec2(-N.z,N.x);float tl=length(t2);t2=tl>0.01?t2/tl:vec2(1.0,0.0);
   float pu=dot(vW.xz,t2),pv=vW.y;if(abs(N.y)>0.92){pu=vW.x;pv=vW.z;}
@@ -6192,9 +6193,9 @@ void main(){
 const SVS = `attribute vec3 aP;uniform mat4 uSVP;varying float vD;void main(){vec4 p=uSVP*vec4(aP,1.0);vD=p.z/p.w*0.5+0.5;gl_Position=p;}`;
 const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=fract(d*vec4(1.0,255.0,65025.0,16581375.0));e-=e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);return e;}void main(){gl_FragColor=pk(vD);}`;
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
-const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC') };
+const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC'), aX: gl.getAttribLocation(PM, 'aX') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
-const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
+const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
 function upload(B, dyn) {
@@ -6315,6 +6316,7 @@ function bindMain(m) {
   gl.vertexAttribPointer(LOC.aP, 3, gl.FLOAT, false, 20, 0);
   gl.vertexAttribPointer(LOC.aN, 3, gl.BYTE, true, 20, 12);
   gl.vertexAttribPointer(LOC.aC, 4, gl.UNSIGNED_BYTE, true, 20, 16);
+  gl.vertexAttribPointer(LOC.aX, 1, gl.UNSIGNED_BYTE, false, 20, 15);   // byte livre depois da normal: parte baixa do u da pele com textura
 }
 function bindShadow(m) { gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo); gl.vertexAttribPointer(SLOC.aP, 3, gl.FLOAT, false, 20, 0); }
 
@@ -6670,7 +6672,7 @@ function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V 
 { const be = document.getElementById('btnEmo'), bar = document.getElementById('emoBar');
   if (be && bar) {
     be.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const r = be.getBoundingClientRect(); bar.style.right = Math.round(innerWidth - r.left + 8) + 'px'; bar.style.bottom = Math.round(innerHeight - r.bottom - 6) + 'px';
-      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = MY_CHAR === 'lucas' || MY_CHAR === 'lucas3d' ? '' : 'none'; tb.querySelector('span').textContent = MY_CHAR === 'lucas3d' ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só com o Lucas
+      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = TO_3D[MY_CHAR] || BASE_OF_3D[MY_CHAR] ? '' : 'none'; tb.querySelector('span').textContent = BASE_OF_3D[MY_CHAR] ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só quem tem versão 3D (Lucas)
       bar.classList.toggle('on'); });
     bar.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('button'); if (b) doEmote(b.dataset.emo); });
     addEventListener('pointerdown', e => { if (bar.classList.contains('on') && !bar.contains(e.target) && e.target !== be) bar.classList.remove('on'); });
@@ -7668,10 +7670,10 @@ function salveHand(out, FA, SK) {
 }
 function vxHash(s) { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
 function buildPlayerVox(B, p, look, sk, SKN) {
+  if (BASE_OF_3D[sk]) { const m = m3dGet(sk); if (m.ok) return rigVox(B, p, m.PT, 5.5); m.load(); sk = BASE_OF_3D[sk]; }   // versão 3D; enquanto baixa, aparece a de cubinhos
   const SH = look.shirt, SH2 = shade(SH, 0.8), JE = SHORTS, JE2 = shade(SHORTS, 0.82), SK2 = shade(SKN, 0.85), HR = HAIR, WH = hex('#ffffff'), PU = hex('#1a1a1a'), BR = shade(HAIR, 0.8), MO = hex('#6a3424');
   const style = sk === 'carlos' || sk === 'kiko' ? 0 : vxHash(p === player ? player.n : p.n) % 3, F = sk === 'kiko' ? 4 : 0, kS = SKN.join('.') + '|' + SH.join('.');
   const LS = hex('#cf9c78'), LS2 = hex('#b9876a'), LSH = hex('#3d4148'), LSH2 = hex('#2c2f35'), INK = hex('#4a4440'), INK2 = hex('#665c55');   // Lucas: pele, short cinza-chumbo, tinta das tatuagens
-  if (sk === 'lucas3d') { if (L3D.ok) return rigVox(B, p, L3D.PT, 5.5); L3D.load(); return buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2); }   // enquanto o modelo baixa, aparece o Lucas de cubinhos
   if (sk === 'lucas') return buildLucasVox(B, p, SKN, LS, LS2, LSH, LSH2, INK, INK2);
   if (sk === 'camila') return buildCamilaVox(B, p);
   const pelvis = vxPart('pel' + (sk === 'manoel' ? 'M' : ''), (b, put) => { b(-3, 3, 0, 1, -1, 1, JE); b(-3, 3, 2, 2, -1, 1, x => x === 0 ? hex('#c9b46a') : hex('#3b2a1e'));
@@ -7821,21 +7823,36 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
-const L3D = { ok: false, st: 0, PT: null,
-  load() {
-    if (this.st) return; this.st = 1;
-    fetch('personagens/lucas3d.bin?v=74d1496d54')   // ?v muda quando o arquivo muda: o service worker guarda personagens/ para sempre
-      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-      .then(buf => { if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== 'L3D2') throw new Error('formato'); l3dParse(buf); this.ok = true; })
-      .catch(e => { console.warn('lucas3d', e); setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
-  } };
-function l3dParse(buf) {
+const M3D_V = {"lucas3d": "4b22ff2591"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
+const BASE_OF_3D = { lucas3d: 'lucas' }, TO_3D = { lucas: 'lucas3d' };   // personagem de cubinhos <-> versão 3D
+const M3D = {};
+let SKIN_TEX = null;   // textura da pele do Lucas 3D (unidade 3; o shader usa nos vértices com F_SKIN)
+function m3dGet(k) {
+  return M3D[k] || (M3D[k] = { ok: false, st: 0, PT: null,
+    load() {
+      if (this.st) return; this.st = 1;
+      const v = '?v=' + (M3D_V[k] || '0');
+      fetch('personagens/' + k + '.bin' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+        .then(buf => { const f = new TextDecoder().decode(new Uint8Array(buf, 0, 4)); if (f !== 'L3D2' && f !== 'L3D3') throw new Error('formato'); l3dParse(buf, this);
+          if (f === 'L3D2') return;
+          return fetch('personagens/' + k + '.jpg' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(img => {   // L3D3: pele com textura
+            gl.activeTexture(gl.TEXTURE3); SKIN_TEX = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.activeTexture(gl.TEXTURE0); }); })
+        .then(() => { this.ok = true; })
+        .catch(e => { console.warn(k, e); setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
+    } });
+}
+function l3dParse(buf, slot) {
   const dv = new DataView(buf), nV = dv.getUint32(4, true), nT = dv.getUint32(8, true), nJ = dv.getUint32(12, true); let o = 16;
   const P = new Float32Array(buf.slice(o, o + nV * 12)); o += nV * 12;
   const JI = new Uint8Array(buf, o, nV * 4).slice(); o += nV * 4;
   const JW = new Uint8Array(buf, o, nV * 4).slice(); o += nV * 4;
   const IX = new Uint16Array(buf.slice(o, o + nT * 6)); o += nT * 6;
   const COL = new Uint8Array(buf, o, nT * 3).slice(); o += nT * 3;
+  const UV = dv.getUint8(3) === 51 ? new Uint16Array(buf.slice(o, o + nT * 12)) : null; if (UV) o += nT * 12;   // L3D3: coordenada de textura de cada canto (16 bits)
   const par = [], bp = [];
   const fax = [], fgr = [];   // dedos: eixo de dobrar (no espaço da pose T) e grupo (1 polegar 2 indicador 3 médio 4 anelar; +16 = mão direita)
   for (let j = 0; j < nJ; j++) { par.push(dv.getInt8(o)); bp.push([dv.getFloat32(o + 1, true), dv.getFloat32(o + 5, true), dv.getFloat32(o + 9, true)]);
@@ -7858,12 +7875,13 @@ function l3dParse(buf) {
     align[id(S + 'UpLeg')] = rot(dirTo(S + 'UpLeg', S + 'Leg'), [0, -1, 0]); align[id(S + 'Leg')] = rot(dirTo(S + 'Leg', S + 'Foot'), [0, -1, 0]);
   }
   const seg = names.map(n => +(n.match(/(\d)$/) || [0, 0])[1]);   // 1 = junta da mão, 3 = ponta
-  const M = { nV, nT, P, JI, JW, IX, COL, par, bp, names, order, align, id, fax, fgr, seg, aa: rotAA, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
+  let top = 0; for (let v = 1; v < nV * 3; v += 3) top = Math.max(top, P[v]);   // altura do modelo: k deixa ele da altura do boneco de cubinhos (33 cubinhos = 1,74 m)
+  const M = { nV, nT, P, JI, JW, IX, COL, UV, par, bp, names, order, align, id, fax, fgr, seg, aa: rotAA, k: 33 * VX * PSC / top, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
   // marcadores: o rigVox devolve [marcador, {R, t}] para cada peça; daqui só se usam as rotações (e a altura do quadril)
   const mk = k => ({ k });
   const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
     pose3d: (B, T, out, p, bike) => l3dDraw(B, T, out, p, bike, M) };
-  L3D.PT = PT;
+  slot.PT = PT;
 }
 function rotAA(a, ang) {   // rotação de ang radianos em volta do eixo a (matriz 3x3 por linhas)
   const [x, y, z] = a, c = Math.cos(ang), s = Math.sin(ang), C = 1 - c;
@@ -7898,7 +7916,6 @@ function l3dBike(p, M, k) {   // em metros no frame da bicicleta; devolve o quad
   const arms = [-1, 1].map(sd => { const Ru = vMM(Rtor, vMM(vRx(sw), vRz(sd * 0.1))); return [Ru, vMM(Ru, vRx(akb))]; });
   return { hipY: (hy + upY) / k, hipZ: hz / k, legs, arms };
 }
-const L3D_K = 33 * VX * PSC / 1.75;   // mesma altura do Lucas de cubinhos (33 cubinhos do pé ao topo da cabeça = 1,74 m); o modelo tem 1,75 m
 function l3dDraw(B, T, out, p, bike, M) {
   const R = {}; let nLeg = 0, nArm = 0, root = null;   // 1ª perna/braço que aparece é o lado direito (sd = -1)
   for (const [pt, X] of out) {
@@ -7912,7 +7929,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     else if (pt.k === 'fArmL') R.LfArm = X.R; else if (pt.k === 'fArmR') R.RfArm = X.R;
   }
   const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], g = k => R[k] || I3;
-  const k = L3D_K, sc = VX * PSC;   // tamanho de 1 cubinho em metros
+  const k = M.k, sc = VX * PSC;   // k: escala do modelo; sc: tamanho de 1 cubinho em metros
   const hip = M.bp[M.id('Hips')].slice();
   if (root) { hip[1] += (root[1] - 12) * sc / k; hip[2] += root[2] * sc / k; }
   if (p.sit) hip[1] = (0.755 * PSC + 0.07) / k;   // sentado: quadril no assento
@@ -7954,7 +7971,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     S[v * 3] = o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f; S[v * 3 + 1] = o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f; S[v * 3 + 2] = o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f;
   }
   // triângulos com a cor lisa de cada um, escritos direto no buffer do Builder (sem criar arrays por triângulo)
-  const { nT, IX, COL } = M; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
+  const { nT, IX, COL } = M, UV = M.UV && SKIN_TEX ? M.UV : null; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
   const F = B.f, Bb = B.b, U = B.u;
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;
@@ -7964,7 +7981,9 @@ function l3dDraw(B, T, out, p, bike, M) {
     for (let r = 0; r < 3; r++) { const q = r === 0 ? a : r === 1 ? b : c, n = B.n, oo = n * 5, bo = n * 20 + 12;
       F[oo] = S[q]; F[oo + 1] = S[q + 1]; F[oo + 2] = S[q + 2];
       Bb[bo] = Math.round(nx * 127); Bb[bo + 1] = Math.round(ny * 127); Bb[bo + 2] = Math.round(nz * 127);
-      U[bo + 4] = COL[t * 3]; U[bo + 5] = COL[t * 3 + 1]; U[bo + 6] = COL[t * 3 + 2]; U[bo + 7] = F_PLAIN; B.n++; }
+      if (UV) { const uu = UV[t * 6 + r * 2], vv = UV[t * 6 + r * 2 + 1]; U[bo + 3] = uu & 255; U[bo + 4] = uu >> 8; U[bo + 5] = vv >> 8; U[bo + 6] = vv & 255; U[bo + 7] = F_SKIN; }
+      else { U[bo + 4] = COL[t * 3]; U[bo + 5] = COL[t * 3 + 1]; U[bo + 6] = COL[t * 3 + 2]; U[bo + 7] = F_PLAIN; }
+      B.n++; }
   }
 }
 
@@ -8134,7 +8153,7 @@ const BIKES = {
 };
 function bikeKind(p) { return charOf(p) === 'biblia' ? 'bmx' : 'city'; }
 function bikeColor(p, look) {   // cor da camisa que aparece no personagem
-  const sk = charOf(p);
+  const sk = BASE_OF_3D[charOf(p)] || charOf(p);
   return sk === 'lucas' ? hex('#3d4148') : sk === 'camila' ? hex('#f7f7f4') : sk === 'manoel' ? hex('#141416') : (look && look.shirt) || SHIRT;
 }
 function bikeMesh(B, p, look) {
@@ -8161,7 +8180,7 @@ function bikeMesh(B, p, look) {
     for (let q = 0; q < 4; q++) { const b = q / 4 * Math.PI - wr; beam(B, P(K, cu - Math.cos(b) * rr * 0.92, rr - Math.sin(b) * rr * 0.92, 0), P(K, cu + Math.cos(b) * rr * 0.92, rr + Math.sin(b) * rr * 0.92, 0), 0.012, steel); } };
   wheel(-0.52 * k); wheel(0.52 * k);
   // selim na altura de quem pedala: o boneco de cubinhos tem pernas curtas e senta mais baixo (o selim não pode ficar dentro da barriga)
-  const sTop = charOf(p) === 'lucas3d' && L3D.ok ? 1.06 * k : Math.min(1.06 * k, bikeRig(p).y * VX * PSC + 0.01), sDy = sTop - 1.06 * k;
+  const sTop = BASE_OF_3D[charOf(p)] && m3dGet(charOf(p)).ok ? 1.06 * k : Math.min(1.06 * k, bikeRig(p).y * VX * PSC + 0.01), sDy = sTop - 1.06 * k;
   const rear = P(K, -0.52 * k, rr, 0), crank = P(K, S.ped[0], S.ped[1], 0), seatP = P(K, -0.18 * k, 0.92 * k + sDy, 0), head = P(K, 0.42 * k, 0.95 * k, 0), front = P(K, 0.52 * k, rr, 0);
   beam(B, rear, crank, 0.04, fr); beam(B, rear, seatP, 0.04, fr); beam(B, crank, seatP, 0.045, fr); beam(B, crank, head, 0.05, fr); beam(B, seatP, head, 0.045, fr); beam(B, head, front, 0.04, fr);
   box(B, K, -0.32 * k, -0.08 * k, sTop - 0.06 * k, sTop, -0.07, 0.07, tire, tire);
@@ -8189,10 +8208,10 @@ function bikeRig(p) {   // em cubinhos (escala PSC): quadril no selim, bola do p
 // ---- transformação Lucas <-> Lucas 3D (tecla T ou botão ✨ nos emotes): gira, encolhe numa nuvem de faíscas, clarão e o outro surge ----
 const TF_D = 1.6, TF_MID = 0.8;
 function tfToggle() {
-  if (MY_CHAR !== 'lucas' && MY_CHAR !== 'lucas3d') return false;
+  const base = BASE_OF_3D[MY_CHAR] || MY_CHAR, k3 = TO_3D[base]; if (!k3) return false;   // só quem tem versão 3D
   if (player.tf || player.car || player.sit) return true;
-  if (!L3D.ok) { L3D.load(); const t0 = performance.now(), w = () => { if (L3D.ok) tfToggle(); else if (performance.now() - t0 < 15000) setTimeout(w, 200); }; setTimeout(w, 200); return true; }   // espera o modelo baixar
-  MY_CHAR = MY_CHAR === 'lucas' ? 'lucas3d' : 'lucas';
+  const m = m3dGet(k3); if (!m.ok) { m.load(); const t0 = performance.now(), w = () => { if (m.ok) tfToggle(); else if (performance.now() - t0 < 15000) setTimeout(w, 200); }; setTimeout(w, 200); return true; }   // espera o modelo baixar
+  MY_CHAR = MY_CHAR === k3 ? base : k3;
   const N = window.__net; if (N) { N.char = MY_CHAR; try { const s = JSON.parse(localStorage.getItem('mdc_profile') || '{}'); s.k = MY_CHAR; localStorage.setItem('mdc_profile', JSON.stringify(s)); } catch (e) {} }
   tfSound(); return true;
 }
@@ -8204,7 +8223,7 @@ function tfSound() {   // subida brilhante + estalo no clarão
 }
 function tfBegin(B, p) {   // devolve o personagem a desenhar durante a transformação (ou null) e ajusta giro/escala/altura
   const k = charOf(p), now = performance.now();
-  if (p.tfK !== undefined && p.tfK !== k && (k === 'lucas3d' || p.tfK === 'lucas3d') && (k === 'lucas' || k === 'lucas3d') && (p.tfK === 'lucas' || p.tfK === 'lucas3d')) { p.tf = { t0: now, from: p.tfK, to: k }; if (k === 'lucas3d') L3D.load(); }
+  if (p.tfK !== undefined && p.tfK !== k && (TO_3D[p.tfK] === k || TO_3D[k] === p.tfK)) { p.tf = { t0: now, from: p.tfK, to: k }; if (BASE_OF_3D[k]) m3dGet(k).load(); }
   p.tfK = k;
   if (!p.tf) return null;
   const t = (now - p.tf.t0) / 1000; if (t >= TF_D || p.car || p.sit) { p.tf = null; p.tfS = undefined; return null; }
@@ -8235,7 +8254,7 @@ function buildPlayer(B, p, look) {
   p = p || player; look = look || { shirt: SHIRT, car: PCAR };
   let SHIRT_ = look.shirt; const CAR_ = look.car;
   if (p.car) bikeMesh(B, p, look);   // de bicicleta: desenha a bike e o personagem pedalando
-  const tfo = tfBegin(B, p); let sk = tfo ? tfo.sk : charOf(p); const SKN = sk === 'miguel' ? hex('#c99878') : sk === 'kiko' ? hex('#d6a17c') : sk === 'carlos' ? hex('#d9a684') : sk === 'manoel' ? hex('#d8ab92') : sk === 'biblia' ? hex('#b98563') : sk === 'lucas' ? hex('#cf9c78') : sk === 'camila' ? hex('#d9a587') : SKIN;
+  const tfo = tfBegin(B, p); let sk = tfo ? tfo.sk : charOf(p); const skB = BASE_OF_3D[sk] || sk; const SKN = skB === 'miguel' ? hex('#c99878') : skB === 'kiko' ? hex('#d6a17c') : skB === 'carlos' ? hex('#d9a684') : skB === 'manoel' ? hex('#d8ab92') : skB === 'biblia' ? hex('#b98563') : skB === 'lucas' ? hex('#cf9c78') : skB === 'camila' ? hex('#d9a587') : SKIN;
   if (tfo) { buildPlayerVox(B, p, look, sk, SKN); tfEnd(p, tfo); return; }
   if (p === player || Math.hypot(p.x - player.x, p.z - player.z) < 45) { buildPlayerVox(B, p, look, sk, SKN); return; }   // perto: modelo detalhado; longe: o simples
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.75 * PSC : floorAt(p.x, p.z) + 0.02 + (p.jy || 0) + (p.climbY || 0) + (p.by || 0), p.z, p.a), PSC);
@@ -9752,9 +9771,9 @@ window.__net = (function () {
   nameIn.value = saved.n || ''; N.look = saved.c || 0;
   N.char = saved.k ? (charOk(saved.k) || 'morador') : (skinOf(saved.n) || 'morador');   // quem já jogava com o nome de um personagem continua com ele
   { const cp = $('charPick'), sw2 = $('shirtWrap');
-    const mark = () => { [...cp.children].forEach(x => x.classList.toggle('on', x.dataset.k === (N.char === 'lucas3d' ? 'lucas' : N.char)));   // o Lucas 3D aparece como Lucas (vira 3D pela transformação)
+    const mark = () => { [...cp.children].forEach(x => x.classList.toggle('on', x.dataset.k === (BASE_OF_3D[N.char] || N.char)));   // a versão 3D aparece como o personagem de base (vira 3D pela transformação)
     const c = CHARS.find(c => c.k === N.char); if (sw2) sw2.style.display = c && c.shirt ? '' : 'none'; };
-    for (const c of CHARS) { if (c.hide) continue; const b = document.createElement('button'); b.className = 'ch'; b.dataset.k = c.k; b.innerHTML = '<div class="spr" style="background-image:url(personagens/' + c.k + '.png' + (c.k === 'lucas3d' ? '?v=74d1496d54' : '') + ')"></div><span>' + c.n + '</span>';
+    for (const c of CHARS) { if (c.hide) continue; const b = document.createElement('button'); b.className = 'ch'; b.dataset.k = c.k; b.innerHTML = '<div class="spr" style="background-image:url(personagens/' + c.k + '.png)"></div><span>' + c.n + '</span>';
       b.onclick = () => { N.char = c.k; mark(); }; cp.appendChild(b); }
     mark(); }
   LOOK_CSS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'sw' + (i === N.look ? ' on' : ''); b.style.background = c; b.onclick = () => { N.look = i; [...sw.children].forEach((x, k) => x.classList.toggle('on', k === i)); }; sw.appendChild(b); });
@@ -12232,7 +12251,8 @@ function frame_() {
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
   gl.uniform1f(U.uRef, REF && HM_TEX ? 1 : 0); if (REF && HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
-  gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX); gl.uniform1i(U.uSkin, 3); gl.activeTexture(gl.TEXTURE0);   // pele do Lucas 3D
+  gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC); gl.enableVertexAttribArray(LOC.aX);
   const SER = inSerrinha(player.x, player.z);   // na Serrinha não se desenha o chão grande nem as montanhas do bairro
   const F2B = !window.__noSort;   // de perto para longe: o que fica escondido atrás nem chega a ser pintado (economiza a placa de vídeo)
   if (!F2B && !PORT && !SER) { bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n); }
@@ -12308,7 +12328,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261213115527";
+  const BUILD = "v20261213131415";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

@@ -20,3 +20,4 @@ interface Document {
   querySelectorAll(sel: string): any;
 }
 interface Element { [k: string]: any }
+declare const __M3DV__: Record<string, string>;   // build.py troca pelo hash de cada personagens/*3d.bin
