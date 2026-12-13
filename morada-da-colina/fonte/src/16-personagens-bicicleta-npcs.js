@@ -209,6 +209,8 @@ function m3dGet(k) {
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
             gl.activeTexture(gl.TEXTURE0); }); })
+        .then(() => fetch('personagens/' + k + '_anim.bin' + v).then(r => r.ok ? r.arrayBuffer() : null)   // animações do Mixamo (se não vier, copia o boneco de cubinhos)
+          .then(b => { if (b && this.M) l3aParse(b, this.M); }).catch(e => console.warn(k + ' anim', e)))
         .then(() => { this.ok = true; })
         .catch(e => { console.warn(k, e); setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
     } });
@@ -249,7 +251,7 @@ function l3dParse(buf, slot) {
   const mk = k => ({ k });
   const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
     pose3d: (B, T, out, p, bike) => l3dDraw(B, T, out, p, bike, M) };
-  slot.PT = PT;
+  slot.PT = PT; slot.M = M;
 }
 function rotAA(a, ang) {   // rotação de ang radianos em volta do eixo a (matriz 3x3 por linhas)
   const [x, y, z] = a, c = Math.cos(ang), s = Math.sin(ang), C = 1 - c;
@@ -283,6 +285,57 @@ function l3dBike(p, M, k) {   // em metros no frame da bicicleta; devolve o quad
   const Rtor = vRx(-lean), sy = hy + shY * Math.cos(lean), sz = hz + shY * Math.sin(lean), [ath, aal, akb] = ik2(La, Lf, S.bar[0] - sz, S.bar[1] - sy), sw = ath - aal + lean;
   const arms = [-1, 1].map(sd => { const Ru = vMM(Rtor, vMM(vRx(sw), vRz(sd * 0.1))); return [Ru, vMM(Ru, vRx(akb))]; });
   return { hipY: (hy + upY) / k, hipZ: hz / k, legs, arms };
+}
+// ---- animações do Mixamo (personagens/lucas3d_anim.bin, feito por fonte/modelos/anim_lucas3d.py) ----
+// Cada quadro tem o deslocamento do quadril e a rotação de cada osso (fora os dedos) já no espaço do modelo, igual ao D da pele.
+function l3aParse(buf, M) {
+  const dv = new DataView(buf), hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl)));
+  let o = 8 + hl + (hl % 2); const nb = H.bones.length, per = 3 + nb * 4, C = {};
+  for (const c of H.clips) { C[c.n] = Object.assign({}, c, { d: new Int16Array(buf, o, per * c.f) }); o += per * c.f * 2; }
+  M.anim = { C, nb, per, idx: M.names.map(n => H.bones.indexOf(n)), Q: new Float32Array(nb * 4), off: [0, 0, 0] };
+}
+function l3aAdd(A, c, fr, w) {   // soma o quadro fr (com fração) do clipe c, com peso w, no acumulado A.Q / A.off
+  const n = c.f, d = c.d, per = A.per, Q = A.Q; let f0 = Math.floor(fr), t = fr - f0, f1;
+  if (c.loop) { f0 = ((f0 % n) + n) % n; f1 = (f0 + 1) % n; } else { if (f0 < 0) { f0 = 0; t = 0; } if (f0 >= n - 1) { f0 = n - 1; t = 0; } f1 = Math.min(n - 1, f0 + 1); }
+  const a = f0 * per, b = f1 * per;
+  for (let i = 0; i < 3; i++) A.off[i] += w * (d[a + i] * (1 - t) + d[b + i] * t) / 1000;
+  for (let k = 0; k < A.nb; k++) {
+    const qa = a + 3 + k * 4, qb = b + 3 + k * 4, o = k * 4, sg = d[qa] * d[qb] + d[qa + 1] * d[qb + 1] + d[qa + 2] * d[qb + 2] + d[qa + 3] * d[qb + 3] < 0 ? -t : t;
+    const q0 = d[qa] * (1 - t) + d[qb] * sg, q1 = d[qa + 1] * (1 - t) + d[qb + 1] * sg, q2 = d[qa + 2] * (1 - t) + d[qb + 2] * sg, q3_ = d[qa + 3] * (1 - t) + d[qb + 3] * sg;
+    const ww = (Q[o] * q0 + Q[o + 1] * q1 + Q[o + 2] * q2 + Q[o + 3] * q3_ < 0 ? -w : w) / 32767;   // mesmo lado do que já foi somado
+    Q[o] += ww * q0; Q[o + 1] += ww * q1; Q[o + 2] += ww * q2; Q[o + 3] += ww * q3_;
+  }
+}
+const sm01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devolve o peso delas (0 = só o boneco de cubinhos)
+  const A = M.anim; if (!A) return 0;
+  if (p.car || p.sit || (p.climbY || 0) < -0.05) { p.l3j = null; return 0; }
+  A.Q.fill(0); A.off[0] = A.off[1] = A.off[2] = 0;
+  const now = performance.now() / 1000, sp = p.speed || 0, C = A.C; let W = 0;
+  const add = (c, fr, w) => { if (c && w > 0.001) { l3aAdd(A, c, fr, w); W += w; } };
+  // pulo: a parte no ar do clipe estica no tempo de voo do jogo; depois da queda, o amortecer some aos poucos
+  const air = (p.jy || 0) > 0.02; let wj = 0;
+  if (air && !p.l3j) p.l3j = { t0: now, run: sp > 3, land: 0 };
+  if (p.l3j && !air && !p.l3j.land) p.l3j.land = now;
+  if (p.l3j) { const J = p.l3j, c = J.run ? C.pular_correndo : C.pular;
+    if (!c || !c.air) p.l3j = null;
+    else if (!J.land) { const u = (now - J.t0) / (2 * JUMP_V / JUMP_G); wj = sm01(u / 0.12); add(c, c.air[0] + (c.air[1] - c.air[0]) * Math.min(1, u), wj); }
+    else { const L = J.run ? Math.min(9, c.f - 1 - c.air[1]) : 16, fr = (now - J.land) * 30; wj = 1 - sm01((fr - L * 0.4) / (L * 0.6));
+      if (fr > L) p.l3j = null; else add(c, c.air[1] + fr, wj); } }
+  // dança (emote)
+  const E = emoteOf(p), wd = E && E.k === 'dancar' ? E.f * (1 - wj) : 0; add(C.dancar, E ? E.t * 30 : 0, wd);
+  // andar / trotar / correr, no passo do jogo (p.walk: uma volta = dois passos); a fase do pé direito na frente bate em todos
+  const wl = sm01((sp - 0.25) / 1.0) * (1 - wj) * (1 - wd);
+  if (wl > 0.001) { const ph = (p.walk || 0) / (2 * Math.PI), a = sm01((sp - 4.6) / 2.9), b = sm01((sp - 7.5) / 3);
+    const fr = c => ((((ph - 0.25 + (c.ph0 || 0)) % 1) + 1) % 1) * c.f;
+    if (C.andar) add(C.andar, fr(C.andar), wl * (1 - a)); if (C.trotar) add(C.trotar, fr(C.trotar), wl * a * (1 - b)); if (C.correr) add(C.correr, fr(C.correr), wl * a * b); }
+  if (W < 0.001) return 0;
+  for (let i = 0; i < 3; i++) A.off[i] /= W;
+  return Math.min(1, W);
+}
+function l3aMat(A, j) {   // rotação do osso j que as animações mandam (matriz 3x3 por linhas)
+  const o = A.idx[j] * 4, Q = A.Q, l = Math.hypot(Q[o], Q[o + 1], Q[o + 2], Q[o + 3]) || 1;
+  return m3([Q[o] / l, Q[o + 1] / l, Q[o + 2] / l, Q[o + 3] / l]);
 }
 function l3dDraw(B, T, out, p, bike, M) {
   const R = {}; let nLeg = 0, nArm = 0, root = null;   // 1ª perna/braço que aparece é o lado direito (sd = -1)
@@ -318,11 +371,14 @@ function l3dDraw(B, T, out, p, bike, M) {
     if (right && salve) c = c + ((f === 3 ? 0 : f === 1 ? 0.85 : sg === 1 ? 1.45 : 1.35) - c) * salve;
     return c; };
   const twist = salve ? M.aa([0, 1, 0], 1.45 * salve) : null;
+  const AW = bike ? 0 : l3aPose(p, M), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
+  if (AW) { const H0 = M.bp[M.id('Hips')]; for (let i = 0; i < 3; i++) hip[i] = hip[i] * (1 - AW) + (H0[i] + A.off[i]) * AW; }
   for (const j of M.order) {   // rotação de cada osso (peça do boneco x ajuste de repouso; dedos: dobra sobre o osso de cima) e posição da junta
     const nm = M.names[j]; let D;
     if (M.fgr[j]) D = vMM(M.D[M.par[j]], M.aa(M.fax[j], curl(M.fgr[j], M.seg[j])));
     else if (twist && nm === 'RightHand') D = vMM(drive[nm], vMM(twist, M.align[j]));
     else D = vMM(drive[nm] || I3, M.align[j]);
+    if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); }
     M.D[j] = D;
     const pj = M.par[j];
     if (pj < 0) M.J[j] = hip;
