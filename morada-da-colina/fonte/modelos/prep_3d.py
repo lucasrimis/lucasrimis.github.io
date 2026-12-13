@@ -42,8 +42,13 @@ def arr(n): return n.props[0] if isinstance(n.props[0], np.ndarray) else np.arra
 g = O.one('Geometry') or next(m for m in O.find('Model') if m.one('Vertices') is not None)
 P = arr(g.one('Vertices')).reshape(-1, 3).astype(np.float32)
 PI = arr(g.one('PolygonVertexIndex')).astype(np.int64)
-assert (PI < 0).sum() * 3 == len(PI), 'o modelo precisa ser só de triângulos'
-IX = np.where(PI < 0, -PI - 1, PI).reshape(-1, 3)
+if (PI < 0).sum() * 3 == len(PI): IX = np.where(PI < 0, -PI - 1, PI).reshape(-1, 3)
+else:   # quadrados e polígonos maiores: divide em leque (a textura por UV só funciona com triângulos)
+    tri, cur = [], []
+    for v in PI:
+        cur.append(-v - 1 if v < 0 else v)
+        if v < 0: tri += [(cur[0], cur[k], cur[k + 1]) for k in range(1, len(cur) - 1)]; cur = []
+    IX = np.array(tri, np.int64); print('polígonos divididos em', len(IX), 'triângulos')
 # esqueleto: ossos (Model LimbNode), clusters de pele e ligações
 ids = {}; v6 = isinstance(O.find('Model')[0].props[0], str)   # FBX 6: o 1º campo já é o nome
 for m in O.find('Model'): ids[m.props[0]] = ((m.props[0] if v6 else m.props[1]).split('\x00')[0].replace('mixamorig:', ''), m.props[1] if v6 else m.props[2])

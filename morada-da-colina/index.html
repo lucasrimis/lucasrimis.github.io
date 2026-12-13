@@ -6673,7 +6673,7 @@ function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V 
 { const be = document.getElementById('btnEmo'), bar = document.getElementById('emoBar');
   if (be && bar) {
     be.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const r = be.getBoundingClientRect(); bar.style.right = Math.round(innerWidth - r.left + 8) + 'px'; bar.style.bottom = Math.round(innerHeight - r.bottom - 6) + 'px';
-      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = TO_3D[MY_CHAR] || BASE_OF_3D[MY_CHAR] ? '' : 'none'; tb.querySelector('span').textContent = BASE_OF_3D[MY_CHAR] ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só quem tem versão 3D (Lucas)
+      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = TO_3D[MY_CHAR] || BASE_OF_3D[MY_CHAR] ? '' : 'none'; tb.querySelector('span').textContent = BASE_OF_3D[MY_CHAR] ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só quem tem versão 3D (Lucas, Kiko)
       bar.classList.toggle('on'); });
     bar.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('button'); if (b) doEmote(b.dataset.emo); });
     addEventListener('pointerdown', e => { if (bar.classList.contains('on') && !bar.contains(e.target) && e.target !== be) bar.classList.remove('on'); });
@@ -6872,8 +6872,8 @@ function portelaLines(n) {
 }
 function caudinhoLines(n) {
   const X = npcCtx(), nm = X.nome, L = [];
-  if (MY_CHAR === 'kiko') return ['KIKO!! Achei você! Vem cá que eu vou te pegar!', 'Não adianta correr, Kiko, eu conheço o bairro todo!'];
-  const kk = X.others.find(p => p.k === 'kiko' || /kiko/i.test(p.n || ''));
+  if ((BASE_OF_3D[MY_CHAR] || MY_CHAR) === 'kiko') return ['KIKO!! Achei você! Vem cá que eu vou te pegar!', 'Não adianta correr, Kiko, eu conheço o bairro todo!'];
+  const kk = X.others.find(p => p.k === 'kiko' || p.k === 'kiko3d' || /kiko/i.test(p.n || ''));
   if (kk) L.push('Peraí... o Kiko tá aqui no bairro?! Onde ele tá?');
   L.push(n.says && n.says[0] || 'Sabe onde está o Kiko?');
   if (X.rain > 0.25) L.push('Nem essa chuva vai salvar o Kiko.');
@@ -6882,7 +6882,7 @@ function caudinhoLines(n) {
   return L;
 }
 // ---- Caudinho x Kiko: quem entra no campinho como Kiko é perseguido; dois ou mais Kikos perto dele e ele desmaia de susto ----
-const isKiko = p => p === player ? MY_CHAR === 'kiko' : p.k === 'kiko';
+const isKiko = p => (BASE_OF_3D[p === player ? MY_CHAR : p.k] || (p === player ? MY_CHAR : p.k)) === 'kiko';   // o Kiko 3D também é o Kiko
 function inCampo(n, x, z, m) { const F = n.field, dx = x - F.T.o[0], dz = z - F.T.o[2], u = dx * F.T.ax[0] + dz * F.T.ax[2], v = dx * F.T.az[0] + dz * F.T.az[2]; m = m || 0; return u > F.u0 - m && u < F.u1 + m && v > F.v0 - m && v < F.v1 + m; }
 function caudinhoUpdate(n, dt) {
   if (!n.field || !n.home) return;
@@ -6987,7 +6987,7 @@ function skinOf(name) {
   return ['carlos', 'kiko', 'miguel', 'manoel'].includes(f) ? f : null;
 }
 // personagens escolhíveis (antes vinham do nome digitado): k = id interno do visual, shirt = usa a cor de camisa escolhida
-const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'lucas3d', n: 'Lucas 3D', hide: true }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
+const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'lucas3d', n: 'Lucas 3D', hide: true }, { k: 'kiko3d', n: 'Kiko 3D', hide: true }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
   { k: 'carlos', n: 'Carlos', shirt: true }, { k: 'kiko', n: 'Kiko', shirt: true }, { k: 'miguel', n: 'Miguel', shirt: true }, { k: 'manoel', n: 'Manoel' }];
 let MY_CHAR = null;   // null = morador
 const charOk = k => CHARS.some(c => c.k === k) ? (k === 'morador' ? null : k) : null;
@@ -7828,8 +7828,8 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
-const M3D_V = {"lucas3d": "d277202b46"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
-const BASE_OF_3D = { lucas3d: 'lucas' }, TO_3D = { lucas: 'lucas3d' };   // personagem de cubinhos <-> versão 3D
+const M3D_V = {"kiko3d": "110958b4ef", "lucas3d": "d277202b46"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
+const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
 const SKIN_TEX = [null, null];   // texturas das peles 3D (unidades 3 e 4; o shader usa nos vértices com F_SKIN e F_SKIN + 1)
@@ -12398,7 +12398,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261213171335";
+  const BUILD = "v20261213171917";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

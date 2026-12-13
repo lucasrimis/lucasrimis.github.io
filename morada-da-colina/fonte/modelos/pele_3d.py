@@ -52,7 +52,17 @@ def pose(ang):   # braços a 'ang' rad abaixo da horizontal
     return Q, G
 def normais(T3):
     N = np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0]); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12; c = T3.mean(1)
-    return (-N if N[(c[:, 1] > 1.5) & (c[:, 2] > 0.08), 2].mean() < 0 else N), c   # normais para fora (o rosto olha para +z)
+    return (-N if N[(c[:, 1] > c[:, 1].max() * 0.86) & (c[:, 2] > np.percentile(c[:, 2], 90)), 2].mean() < 0 else N), c   # normais para fora (o rosto olha para +z)
+def mascara(im):   # personagem = tudo que não é o fundo branco ligado à borda (roupa branca/clara continua sendo personagem)
+    if not AJ: return im.min(2) < 215   # como foi feito o Lucas
+    claro = (im.min(2) >= 243).astype(np.uint8); n, lab = cv2.connectedComponents(claro, connectivity=4)
+    borda = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    m = ~np.isin(lab, list(borda)); m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
+    # da cintura para baixo: o chão entre as pernas e a sombra são cinza sem cor; lá vale só o que tem cor ou é escuro
+    ys = np.where(m.any(1))[0]; yc = int(ys.min() + 0.55 * (ys.max() - ys.min())); im16 = im.astype(np.int16)
+    baixo = ((im16.max(2) - im16.min(2)) > 18) | (im16.min(2) < 120)
+    m[yc:] = cv2.morphologyEx(baixo[yc:].astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)) > 0
+    k, lb, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), 8); return lb == 1 + np.argmax(st[1:, 4])   # só o pedaço maior (tira sombras soltas)
 def preenche(img, m):   # o fundo vira a cor da borda do personagem (sem branco vazando nas bordas dos triângulos)
     _, (iy, ix) = distance_transform_edt(~m, return_indices=True); return img[iy, ix]
 def pose_k(ang, kA):   # pose + braço encolhido/esticado ao longo dele (a partir do ombro)
@@ -85,7 +95,7 @@ T3 = Q[IX]; N, cen = normais(T3)
 
 tex = np.full((TH, TW, 3), 255, np.uint8); score = np.zeros((nT, 2)); per = []
 for vi, f in enumerate((ffr, fbk)):
-    im = np.asarray(Image.open(f).convert('RGB')); mk = im.min(2) < 215; ys, xs = np.where(mk)
+    im = np.asarray(Image.open(f).convert('RGB')); mk = mascara(im); ys, xs = np.where(mk)
     x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max(); b0, b1 = Q[:, 1].min(), Q[:, 1].max(); s = (y1 - y0) / (b1 - b0)
     sg = 1 if vi == 0 else -1   # de frente a esquerda dele (x+) fica à direita da foto; de costas, à esquerda
     if AJ:

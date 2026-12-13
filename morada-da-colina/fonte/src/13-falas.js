@@ -48,8 +48,8 @@ function portelaLines(n) {
 }
 function caudinhoLines(n) {
   const X = npcCtx(), nm = X.nome, L = [];
-  if (MY_CHAR === 'kiko') return ['KIKO!! Achei você! Vem cá que eu vou te pegar!', 'Não adianta correr, Kiko, eu conheço o bairro todo!'];
-  const kk = X.others.find(p => p.k === 'kiko' || /kiko/i.test(p.n || ''));
+  if ((BASE_OF_3D[MY_CHAR] || MY_CHAR) === 'kiko') return ['KIKO!! Achei você! Vem cá que eu vou te pegar!', 'Não adianta correr, Kiko, eu conheço o bairro todo!'];
+  const kk = X.others.find(p => p.k === 'kiko' || p.k === 'kiko3d' || /kiko/i.test(p.n || ''));
   if (kk) L.push('Peraí... o Kiko tá aqui no bairro?! Onde ele tá?');
   L.push(n.says && n.says[0] || 'Sabe onde está o Kiko?');
   if (X.rain > 0.25) L.push('Nem essa chuva vai salvar o Kiko.');
@@ -58,7 +58,7 @@ function caudinhoLines(n) {
   return L;
 }
 // ---- Caudinho x Kiko: quem entra no campinho como Kiko é perseguido; dois ou mais Kikos perto dele e ele desmaia de susto ----
-const isKiko = p => p === player ? MY_CHAR === 'kiko' : p.k === 'kiko';
+const isKiko = p => (BASE_OF_3D[p === player ? MY_CHAR : p.k] || (p === player ? MY_CHAR : p.k)) === 'kiko';   // o Kiko 3D também é o Kiko
 function inCampo(n, x, z, m) { const F = n.field, dx = x - F.T.o[0], dz = z - F.T.o[2], u = dx * F.T.ax[0] + dz * F.T.ax[2], v = dx * F.T.az[0] + dz * F.T.az[2]; m = m || 0; return u > F.u0 - m && u < F.u1 + m && v > F.v0 - m && v < F.v1 + m; }
 function caudinhoUpdate(n, dt) {
   if (!n.field || !n.home) return;

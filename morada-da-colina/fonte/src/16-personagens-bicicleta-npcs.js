@@ -192,7 +192,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
 const M3D_V = __M3DV__;   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
-const BASE_OF_3D = { lucas3d: 'lucas' }, TO_3D = { lucas: 'lucas3d' };   // personagem de cubinhos <-> versão 3D
+const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
 const SKIN_TEX = [null, null];   // texturas das peles 3D (unidades 3 e 4; o shader usa nos vértices com F_SKIN e F_SKIN + 1)

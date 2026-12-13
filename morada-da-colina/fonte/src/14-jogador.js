@@ -8,7 +8,7 @@ function skinOf(name) {
   return ['carlos', 'kiko', 'miguel', 'manoel'].includes(f) ? f : null;
 }
 // personagens escolhíveis (antes vinham do nome digitado): k = id interno do visual, shirt = usa a cor de camisa escolhida
-const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'lucas3d', n: 'Lucas 3D', hide: true }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
+const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lucas' }, { k: 'lucas3d', n: 'Lucas 3D', hide: true }, { k: 'kiko3d', n: 'Kiko 3D', hide: true }, { k: 'biblia', n: 'Bruno', shirt: true }, { k: 'camila', n: 'Camila' },
   { k: 'carlos', n: 'Carlos', shirt: true }, { k: 'kiko', n: 'Kiko', shirt: true }, { k: 'miguel', n: 'Miguel', shirt: true }, { k: 'manoel', n: 'Manoel' }];
 let MY_CHAR = null;   // null = morador
 const charOk = k => CHARS.some(c => c.k === k) ? (k === 'morador' ? null : k) : null;
