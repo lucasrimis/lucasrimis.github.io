@@ -1,5 +1,5 @@
 // ---- emotes rápidos: acenar, rir, dançar ----
-const EMOTES = { acenar: { ic: '👋', d: 3.2 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
+const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
 function emoteOf(p) {
   if (p.bp && !p.car && !p.sit && !(p.em && EMOTES[p.em] && performance.now() - (p.emT || 0) < EMOTES[p.em].d * 1000)) return { k: 'bp_' + p.bp, t: performance.now() / 1000, f: 1, ph: p.bph };   // segurando a bola de basquete
   if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;

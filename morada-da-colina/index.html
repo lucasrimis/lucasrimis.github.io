@@ -7631,7 +7631,7 @@ function ratsFrame(B, t, h) {
 }
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000); window.__bxNoise = bxNoise; window.__traffic = traffic;
 // ---- emotes rápidos: acenar, rir, dançar ----
-const EMOTES = { acenar: { ic: '👋', d: 3.2 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
+const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
 function emoteOf(p) {
   if (p.bp && !p.car && !p.sit && !(p.em && EMOTES[p.em] && performance.now() - (p.emT || 0) < EMOTES[p.em].d * 1000)) return { k: 'bp_' + p.bp, t: performance.now() / 1000, f: 1, ph: p.bph };   // segurando a bola de basquete
   if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;
@@ -7823,7 +7823,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
-const M3D_V = {"lucas3d": "be54c9b945"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
+const M3D_V = {"lucas3d": "49fe3dffc4"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
 const BASE_OF_3D = { lucas3d: 'lucas' }, TO_3D = { lucas: 'lucas3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 let SKIN_TEX = null;   // textura da pele do Lucas 3D (unidade 3; o shader usa nos vértices com F_SKIN)
@@ -12384,7 +12384,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261213144952";
+  const BUILD = "v20261213151418";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

@@ -1,6 +1,6 @@
 # Animações do Mixamo (.fbx, "Without Skin") para o Lucas 3D: grava personagens/lucas3d_anim.bin com todas juntas.
 # uso: python3 anim_lucas3d.py ../../personagens/lucas3d.bin ../../personagens/lucas3d_anim.bin andar=caminhando.fbx correr=correndo.fbx rir=Laughing.fbx@50:185 ...
-# (@a:b = usa só os quadros de a até b, para cortar o parado do começo e do fim)
+# (@a:b = usa só os quadros de a até b, para cortar o parado do começo e do fim; +abre=15 = abre 15 graus o braço que sobe acima do ombro)
 #
 # Cada animação vira, a 30 quadros por segundo, a rotação de cada osso do Lucas (fora os dedos, que o jogo dobra sozinho)
 # no espaço do modelo, já como "quanto o osso girou desde a pose de repouso do Lucas" (o mesmo D que a pele usa no jogo),
@@ -85,7 +85,8 @@ def child_for(n, have):   # osso que dá a direção do osso n (no Lucas e na an
 
 hdr = {'bones': BONES, 'fps': FPS, 'clips': []}; data = bytearray()
 for nm, path in CLIPS:
-    cut = None
+    cut = None; abre = 0
+    if '+abre=' in path: path, abre = path.split('+abre='); abre = np.radians(float(abre))
     if '@' in path: path, cut = path.rsplit('@', 1); cut = [int(x) for x in cut.split(':')]
     nF, G0, P0, FR = clip(path)
     if cut: FR = FR[cut[0]:cut[1] + 1]; nF = len(FR)
@@ -113,6 +114,14 @@ for nm, path in CLIPS:
             n = names[j]; pj = par[j]
             J[n] = bp[j] + OFF[f] if pj < 0 else J[names[pj]] + D.get(names[pj], np.eye(3)) @ (bp[j] - bp[pj])
         return J
+    if abre:   # braço levantado perto da cabeça (o Lucas tem a cabeça e os ombros de outro tamanho): abre o braço para o lado
+        for f in range(nF):
+            J = feet(f)
+            for S, sg in (('Left', 1), ('Right', -1)):
+                k = min(1, max(0, (J[S + 'Hand'][1] - J[S + 'Arm'][1]) / 0.25))
+                if k <= 0: continue
+                Ro = rz(-sg * abre * k); sub = [n for n in BONES if n.startswith(S) and n.replace(S, '') in ('Arm', 'ForeArm', 'Hand')]
+                for n in sub: DS[f][n] = Ro @ DS[f][n]
     FT = [feet(f) for f in range(nF)]; info = {'n': nm, 'f': nF, 'loop': nm in LOOP}
     if nm in ('andar', 'trotar', 'correr', 'comecar'):   # quadro em que o pé direito está mais à frente (= fase 1/4 do passo no jogo)
         info['ph0'] = int(np.argmax([J['RightFoot'][2] - J['Hips'][2] for J in FT])) / nF
