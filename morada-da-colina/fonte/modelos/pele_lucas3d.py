@@ -2,18 +2,24 @@
 # próprio modelo) sobre a malha e grava:
 #   - personagens/lucas3d.bin no formato L3D3 (o L3D2 + coordenada de textura de cada canto de cada triângulo)
 #   - personagens/lucas3d.jpg (textura 2048x1024: frente na metade da esquerda, costas na da direita)
-# uso: python3 pele_lucas3d.py ../../personagens/lucas3d.bin frente.jpg costas.jpg ../../personagens/lucas3d.bin ../../personagens/lucas3d.jpg
+# uso: python3 pele_lucas3d.py ../../personagens/lucas3d.bin frente.jpg costas.jpg ../../personagens/lucas3d.bin ../../personagens/lucas3d.jpg [--vistas vistas.jpg vistas_lucas3d.json]
+# --vistas: imagem com 3 vistas em perspectiva (lado, de baixo, de cima; da esquerda para a direita) e as câmeras de cada uma,
+# achadas encaixando o contorno do modelo no da imagem (vistas_lucas3d.json: giro, inclinação, rolagem, escala, 1/distância,
+# centro x, centro y, ângulo dos braços). Elas cobrem o que frente e costas não mostram (lados, debaixo do queixo e dos braços,
+# alto da cabeça); a textura passa a 2048x2048 (frente | costas em cima, as 3 vistas embaixo).
 # Cada triângulo usa a foto em que ele aparece de frente (sem nada na frente); os que não aparecem em nenhuma das duas
 # (debaixo do braço, entre as pernas...) pegam a cor do vizinho visível mais perto.
 import sys, struct, json, numpy as np, cv2
 from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
 from scipy.ndimage import distance_transform_edt
-src, ffr, fbk, dst, dtex = sys.argv[1:6]
+args = sys.argv[1:]; VIS = None
+if '--vistas' in args: i = args.index('--vistas'); VIS = args[i + 1:i + 3]; del args[i:i + 3]
+src, ffr, fbk, dst, dtex = args[:5]
 ANG = 0.04          # nas fotos os braços estão quase na horizontal (0,04 rad abaixo); o modelo está em pose A: gira os braços para encaixar
 DY = {0: -8, 1: 0}  # ajuste fino vertical (pixels) achado comparando o contorno do modelo com o das fotos
 TW, TH = 2048, 1024
-OKMIN = float(sys.argv[6]) if len(sys.argv) > 6 else 0.45   # abaixo disso o triângulo está de lado demais nas duas fotos (a imagem esticaria em listras)
+OKMIN = float(args[5]) if len(args) > 5 else 0.45   # abaixo disso o triângulo está de lado demais nas duas fotos (a imagem esticaria em listras)
 
 d = open(src, 'rb').read(); assert d[:4] in (b'L3D2', b'L3D3'); nV, nT, nJ = struct.unpack('<III', d[4:16]); o = 16
 head = d[16:16 + nV * 20 + nT * 6]; P = np.frombuffer(d, np.float32, nV * 3, o).reshape(-1, 3).astype(float); o += nV * 12
@@ -27,18 +33,26 @@ names = json.loads(d[o:].decode()); bp = np.array(bp)
 
 # braços girados no ombro até a pose das fotos (pele com os mesmos pesos do jogo)
 def rotz(a): c, s = np.cos(a), np.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
-G = [None] * nJ
-for S, sg in (('Left', 1), ('Right', -1)):
-    a = names.index(S + 'Arm'); dv = bp[names.index(S + 'Hand')] - bp[a]; R = rotz(sg * (-ANG - np.arctan2(dv[1], abs(dv[0]))))
-    for j in range(nJ):
-        k = j
-        while k not in (-1, a): k = par[k]
-        if k == a: G[j] = (R, bp[a])
-Q = np.zeros_like(P)
-for i in range(4):
-    for j in np.unique(JI[:, i]):
-        s = JI[:, i] == j; w = JW[s, i][:, None]
-        Q[s] += w * (P[s] if G[j] is None else (P[s] - G[j][1]) @ G[j][0].T + G[j][1])
+def pose(ang):   # braços a 'ang' rad abaixo da horizontal
+    G = [None] * nJ
+    for S, sg in (('Left', 1), ('Right', -1)):
+        a = names.index(S + 'Arm'); dv = bp[names.index(S + 'Hand')] - bp[a]; R = rotz(sg * (-ang - np.arctan2(dv[1], abs(dv[0]))))
+        for j in range(nJ):
+            k = j
+            while k not in (-1, a): k = par[k]
+            if k == a: G[j] = (R, bp[a])
+    Q = np.zeros_like(P)
+    for i in range(4):
+        for j in np.unique(JI[:, i]):
+            s = JI[:, i] == j; w = JW[s, i][:, None]
+            Q[s] += w * (P[s] if G[j] is None else (P[s] - G[j][1]) @ G[j][0].T + G[j][1])
+    return Q, G
+def normais(T3):
+    N = np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0]); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12; c = T3.mean(1)
+    return (-N if N[(c[:, 1] > 1.5) & (c[:, 2] > 0.08), 2].mean() < 0 else N), c   # normais para fora (o rosto olha para +z)
+def preenche(img, m):   # o fundo vira a cor da borda do personagem (sem branco vazando nas bordas dos triângulos)
+    _, (iy, ix) = distance_transform_edt(~m, return_indices=True); return img[iy, ix]
+Q, G = pose(ANG)
 # nas fotos os braços são um pouco mais curtos: encolhe o braço ao longo dele (a partir do ombro) até a ponta dos dedos bater
 armw = np.zeros(nV); arms = [j for j in range(nJ) if G[j] is not None]
 for i in range(4): armw += np.isin(JI[:, i], arms) * JW[:, i]
@@ -47,9 +61,7 @@ half = (_xs.max() - _xs.min()) / 2 / ((_ys.max() - _ys.min()) / (Q[:, 1].max() -
 sh = abs(bp[names.index('LeftArm'), 0]); kA = (half - sh) / (np.abs(Q[:, 0]).max() - sh)
 Q[:, 0] = Q[:, 0] + armw * (kA - 1) * (Q[:, 0] - np.sign(Q[:, 0]) * sh)
 print('braço x', round(kA, 3))
-T3 = Q[IX]; N = np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0]); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
-cen = T3.mean(1)
-if N[(cen[:, 1] > 1.5) & (cen[:, 2] > 0.08), 2].mean() < 0: N = -N   # normais para fora (o rosto olha para +z)
+T3 = Q[IX]; N, cen = normais(T3)
 
 tex = np.full((TH, TW, 3), 255, np.uint8); score = np.zeros((nT, 2)); per = []
 for vi, f in enumerate((ffr, fbk)):
@@ -73,8 +85,36 @@ for vi, f in enumerate((ffr, fbk)):
     halfc[:, xo:xo + small.shape[1]] = small; hm[:, xo:xo + small.shape[1]] = sm
     _, (iy, ix) = distance_transform_edt(~hm, return_indices=True); tex[:, vi * (TW // 2):(vi + 1) * (TW // 2)] = halfc[iy, ix]
     per.append(np.stack([(ox + (px - cx0) * sc) / TW, (py - cy0) * sc / TH], -1))
-UV = np.where((score[:, 0] >= score[:, 1])[:, None, None], per[0], per[1])
-best = score.max(1); ok = best > OKMIN
+if VIS:   # vistas em perspectiva
+    TH = TW; t2 = np.zeros((TW, TW, 3), np.uint8); t2[:TW // 2] = tex; tex = t2; per = [q * [1, 0.5] for q in per]
+    im = np.asarray(Image.open(VIS[0]).convert('RGB')); mk = (im.min(2) < 215).astype(np.uint8); mk[int(im.shape[0] * 0.89):] = 0   # embaixo: os nomes das vistas
+    _, lab, st, _ = cv2.connectedComponentsWithStats(mk, 8); comps = sorted(np.argsort(-st[1:, 4])[:3] + 1, key=lambda i: st[i, 0]); cams = json.load(open(VIS[1]))
+    def Rm(yaw, pitch, roll):
+        cy, sy, cp, sp, cr, sr = np.cos(yaw), np.sin(yaw), np.cos(pitch), np.sin(pitch), np.cos(roll), np.sin(roll)
+        return np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+    CW = TW // 3; sc_add = np.zeros((nT, 3))
+    for k, (nm, ci) in enumerate(zip(('lado', 'baixo', 'cima'), comps)):
+        yaw, pitch, roll, s, pp, cx, cy, ang = cams[nm]; Qv, _ = pose(ang); R = Rm(yaw, pitch, roll); dist = 1 / pp
+        pc = (Qv - [0, 0.9, 0]) @ R.T; dep = dist - pc[:, 2]; uv = np.stack([cx + s * dist * pc[:, 0] / dep, cy - s * dist * pc[:, 1] / dep], 1)
+        T2 = uv[IX]; Dt = dep[IX].mean(1); Nv, cv_ = normais(Qv[IX]); cam = R.T @ [0, 0, dist] + [0, 0.9, 0]
+        idimg = np.full(im.shape[:2], -1, np.int32)
+        for t in np.argsort(-Dt): cv2.fillConvexPoly(idimg, np.round(T2[t] * 8).astype(np.int32), int(t), shift=3)
+        cnt = np.bincount(idimg.ravel() + 1, minlength=nT + 1)[1:]
+        area = np.abs((T2[:, 1, 0] - T2[:, 0, 0]) * (T2[:, 2, 1] - T2[:, 0, 1]) - (T2[:, 2, 0] - T2[:, 0, 0]) * (T2[:, 1, 1] - T2[:, 0, 1])) / 2
+        vis = np.clip(cnt / np.maximum(area, 1), 0, 1); vis[area < 0.5] = cnt[area < 0.5] > 0
+        vd = cam - cv_; vd /= np.linalg.norm(vd, axis=1, keepdims=True)
+        sc_add[:, k] = 0.85 * vis * np.maximum((Nv * vd).sum(1), 0) ** 0.5   # um pouco abaixo da frente/costas (fotos retas e mais nítidas)
+        bx, by, bw, bh = st[ci, :4]; bx -= 12; by -= 12; bw += 24; bh += 24; f = min(CW / bw, (TW // 2) / bh)
+        crop = cv2.resize(im[by:by + bh, bx:bx + bw], (int(bw * f), int(bh * f)), interpolation=cv2.INTER_AREA)
+        cm = cv2.resize((lab[by:by + bh, bx:bx + bw] == ci).astype(np.uint8), crop.shape[1::-1], interpolation=cv2.INTER_NEAREST)
+        cm = cv2.erode(cm, np.ones((3, 3), np.uint8)) > 0
+        cell = np.zeros((TW // 2, CW, 3), np.uint8); cmm = np.zeros((TW // 2, CW), bool); cell[:crop.shape[0], :crop.shape[1]] = crop; cmm[:crop.shape[0], :crop.shape[1]] = cm
+        tex[TW // 2:, k * CW:(k + 1) * CW] = preenche(cell, cmm)
+        per.append(np.stack([(k * CW + (T2[..., 0] - bx) * f) / TW, (TW // 2 + (T2[..., 1] - by) * f) / TW], -1))
+    score = np.concatenate([score, sc_add], 1)
+    print('vistas:', [(n, int((score.argmax(1) == i).sum())) for i, n in enumerate(('frente', 'costas', 'lado', 'baixo', 'cima'))])
+pick = score.argmax(1); UV = np.stack(per, 0)[pick, np.arange(nT)]
+best = score.max(1); ok = best > OKMIN * (0.7 if VIS else 1)   # com as vistas, quase tudo aparece bem em alguma
 # escondidos nas duas fotos: cor lisa do triângulo visível mais perto
 _, nn = cKDTree(cen[ok]).query(cen[~ok]); src_t = np.where(ok)[0][nn]
 UV[~ok] = UV[src_t].mean(1, keepdims=True)
