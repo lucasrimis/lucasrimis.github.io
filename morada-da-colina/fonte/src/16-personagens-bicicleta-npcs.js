@@ -242,7 +242,15 @@ function l3dParse(buf, slot) {
   };
   const dirTo = (a, b) => { const d = [0, 1, 2].map(i => bp[id(b)][i] - bp[id(a)][i]), l = Math.hypot(...d); return d.map(x => x / l); };
   for (const S of ['Left', 'Right']) {
-    const arm = rot(dirTo(S + 'Arm', S + 'ForeArm'), [0, -1, 0]), fore = rot(dirTo(S + 'ForeArm', S + 'Hand'), [0, -1, 0]);
+    let arm = rot(dirTo(S + 'Arm', S + 'ForeArm'), [0, -1, 0]), fore = rot(dirTo(S + 'ForeArm', S + 'Hand'), [0, -1, 0]);
+    // braço caído com a palma virada para a coxa (como o Lucas): modelos do Mixamo com a mão "em pé" na pose T ficavam com a palma
+    // para a frente e os dedos dobrando para a frente (tortos). Palma = normal do plano mão-indicador-mindinho, do lado do polegar.
+    const P3 = b => [0, 1, 2].map(i => bp[id(b)][i] - bp[id(S + 'Hand')][i]), pk = [S + 'HandPinky1', S + 'HandRing1', S + 'HandMiddle1'].find(b => id(b) >= 0);
+    if (id(S + 'HandIndex1') >= 0 && pk && id(S + 'HandThumb2') >= 0) {
+      const a = P3(S + 'HandIndex1'), b = P3(pk), t = P3(S + 'HandThumb2'); let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      if (n[0] * t[0] + n[1] * t[1] + n[2] * t[2] < 0) n = n.map(x => -x);
+      const pa = [0, 1, 2].map(r => fore[r * 3] * n[0] + fore[r * 3 + 1] * n[1] + fore[r * 3 + 2] * n[2]), dA = (S === 'Left' ? -Math.PI / 2 : Math.PI / 2) - Math.atan2(pa[0], pa[2]);
+      const c = Math.cos(dA), s = Math.sin(dA), Ry = [c, 0, s, 0, 1, 0, -s, 0, c]; arm = vMM(Ry, arm); fore = vMM(Ry, fore); }
     align[id(S + 'Arm')] = arm; align[id(S + 'ForeArm')] = fore; align[id(S + 'Hand')] = fore;
     align[id(S + 'UpLeg')] = rot(dirTo(S + 'UpLeg', S + 'Leg'), [0, -1, 0]); align[id(S + 'Leg')] = rot(dirTo(S + 'Leg', S + 'Foot'), [0, -1, 0]);
   }

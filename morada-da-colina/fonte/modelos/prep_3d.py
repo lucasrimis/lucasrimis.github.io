@@ -113,7 +113,11 @@ for k, n in enumerate(names):
             grp[k] = gi + (16 if n.startswith('Right') else 0)
             kids = [c for c in range(len(bones)) if par[c] == k]
             ref = bp[kids[0]] if kids else bp[k] + (bp[k] - bp[par[k]])
-            d = ref - bp[k]; d /= np.linalg.norm(d); palm = np.array([0, -1, 0.0]); ax = np.cross(d, palm); axis[k] = ax / np.linalg.norm(ax)
+            d = ref - bp[k]; d /= np.linalg.norm(d); axis[k] = d   # o eixo de verdade é calculado no fim (dedos_3d.palma), com a palma achada pelos ossos
+from dedos_3d import palma
+PALM = {S: palma(bp, list(names), S) for S in ('Left', 'Right')}
+for k in range(len(bones)):
+    if grp[k]: ax = np.cross(axis[k], PALM['Right' if names[k].startswith('Right') else 'Left']); axis[k] = ax / np.linalg.norm(ax)
 nT = len(IX); out = bytearray(b'L3D2') + struct.pack('<III', nV, nT, len(bones))
 out += P.tobytes() + JO.tobytes() + Wq.tobytes() + IX.astype(np.uint16).tobytes() + col.tobytes()
 for k in range(len(bones)): out += struct.pack('<b', par[k]) + bp[k].tobytes() + axis[k].tobytes() + struct.pack('<B', grp[k])

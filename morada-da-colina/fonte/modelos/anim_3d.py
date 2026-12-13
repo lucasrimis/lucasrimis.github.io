@@ -96,6 +96,18 @@ for nm, path in CLIPS:
     for n in BONES:   # alinhamento de repouso: osso do Lucas -> direção do mesmo osso no repouso da animação
         ch = child_for(n, have) if n in have else None
         C[n] = rot(bp[names.index(ch)] - bp[names.index(n)], P0[ch] - P0[n]) if ch and not n.startswith(('Hips', 'Spine', 'Neck', 'Head')) else np.eye(3)
+    # braço, antebraço e mão: além da direção, gira em volta do osso para a palma do Lucas ficar como a do repouso da animação
+    # (pose T do Mixamo: palma para baixo). Sem isso, modelos com a mão "em pé" ficam com a mão virada em todas as animações.
+    from dedos_3d import palma
+    for S in ('Left', 'Right'):
+        pm = palma(bp, names, S)
+        for b in ('Arm', 'ForeArm', 'Hand'):
+            n = S + b
+            if n not in C or n not in have: continue
+            ch = child_for(n, have); ad = P0[ch] - P0[n]; ad /= np.linalg.norm(ad)
+            pc = C[n] @ pm; pc -= ad * (pc @ ad); tg = np.array([0, -1.0, 0]); tg -= ad * (tg @ ad)
+            if np.linalg.norm(pc) < 1e-6 or np.linalg.norm(tg) < 1e-6: continue
+            C[n] = rot(pc, tg) @ C[n]
     for n in BONES:   # dedo do pé: acompanha o pé
         if n.endswith('ToeBase'): C[n] = C[n.replace('ToeBase', 'Foot')]
     # chão da animação: o pé mais baixo do clipe menos a altura do tornozelo no repouso; quadril de pé = altura do repouso
