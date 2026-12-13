@@ -1,6 +1,8 @@
 # Converte o personagem (modelo do Meshy com esqueleto do Mixamo, .fbx) no arquivo compacto que o jogo lê: personagens/lucas3d.bin
-#   python3 prep_lucas3d.py personagem_mixamo.fbx textura.png|.jpg|meshy.glb ../../personagens/lucas3d.bin
-# A textura pode vir de uma imagem ou do .glb original do Meshy (a do Mixamo é a mesma).
+#   python3 prep_lucas3d.py personagem_mixamo.fbx textura.png|.jpg|meshy.glb|cores.npz ../../personagens/lucas3d.bin
+# As cores vêm da textura (imagem solta ou a do .glb original do Meshy, pelas coordenadas UV) ou de um .npz com o centro e a cor
+# de cada triângulo (cores tiradas antes do modelo de alta resolução; cada triângulo pega a cor do mais próximo).
+# Aceita FBX 7 (ids numéricos) e FBX 6 (o Mixamo às vezes exporta assim: malha dentro do Model e ligações por nome).
 # O jogo desenha o modelo com faces lisas de uma cor só (estilo low poly): a cor de cada triângulo é a mediana da textura dentro dele.
 # Formato 'L3D2' (little-endian): nV u32, nT u32, nJ u32
 #   posições nV*3 f32 (metros; x = esquerda do personagem, y = cima, z = frente) | ossos nV*4 u8 | pesos nV*4 u8 (somam 255)
@@ -12,31 +14,36 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 src, texsrc, dst = sys.argv[1:4]
 R = fbx.parse(src); O = R.one('Objects')
-g = O.one('Geometry'); P = g.one('Vertices').props[0].reshape(-1, 3).astype(np.float32)
-PI = g.one('PolygonVertexIndex').props[0].astype(np.int64)
+def arr(n): return n.props[0] if isinstance(n.props[0], np.ndarray) else np.array(n.props)   # FBX 6 guarda listas como muitos valores soltos
+g = O.one('Geometry') or next(m for m in O.find('Model') if m.one('Vertices') is not None)
+P = arr(g.one('Vertices')).reshape(-1, 3).astype(np.float32)
+PI = arr(g.one('PolygonVertexIndex')).astype(np.int64)
 assert (PI < 0).sum() * 3 == len(PI), 'o modelo precisa ser só de triângulos'
 IX = np.where(PI < 0, -PI - 1, PI).reshape(-1, 3)
-uvl = g.one('LayerElementUV'); UV = uvl.one('UV').props[0].reshape(-1, 2); UVI = uvl.one('UVIndex').props[0].reshape(-1, 3)
-assert uvl.one('MappingInformationType').props[0] == 'ByPolygonVertex'
-# textura
-if texsrc.endswith('.glb'):
+if texsrc.endswith('.npz'):
+    from scipy.spatial import cKDTree
+    Z = np.load(texsrc); _, nn = cKDTree(Z['cen']).query(P[IX].mean(1)); col = Z['col'][nn]
+elif texsrc.endswith('.glb'):
     b = open(texsrc, 'rb').read(); cl = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + cl]); BIN = 20 + cl + 8
     ti = J['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']; bv = J['bufferViews'][J['images'][J['textures'][ti]['source']]['bufferView']]
     tex = Image.open(io.BytesIO(b[BIN + bv.get('byteOffset', 0): BIN + bv.get('byteOffset', 0) + bv['byteLength']]))
 else:
     tex = Image.open(texsrc)
-tex = np.asarray(tex.convert('RGB').resize((2048, 2048), Image.LANCZOS)).astype(np.float64); TS = 2048
-bary = np.array([[1/3, 1/3, 1/3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [0.45, 0.45, 0.1], [0.45, 0.1, 0.45], [0.1, 0.45, 0.45], [0.7, 0.15, 0.15], [0.15, 0.7, 0.15], [0.15, 0.15, 0.7], [0.33, 0.55, 0.12], [0.55, 0.33, 0.12]])
-uvt = UV[UVI]; pts = np.einsum('kj,tjc->tkc', bary, uvt)
-u = pts[..., 0] % 1.0; v = pts[..., 1] % 1.0
-v = 1.0 - v   # FBX conta o v de baixo para cima; a imagem (do glb ou solta), de cima para baixo
-px = np.clip(u * TS, 0, TS - 1).astype(int); py = np.clip(v * TS, 0, TS - 1).astype(int)
-col = np.median(tex[py, px], axis=1).clip(0, 255).astype(np.uint8)
+if not texsrc.endswith('.npz'):
+  uvl = g.one('LayerElementUV'); UV = uvl.one('UV').props[0].reshape(-1, 2); UVI = uvl.one('UVIndex').props[0].reshape(-1, 3)
+  assert uvl.one('MappingInformationType').props[0] == 'ByPolygonVertex'
+  tex = np.asarray(tex.convert('RGB').resize((2048, 2048), Image.LANCZOS)).astype(np.float64); TS = 2048
+  bary = np.array([[1/3, 1/3, 1/3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [0.45, 0.45, 0.1], [0.45, 0.1, 0.45], [0.1, 0.45, 0.45], [0.7, 0.15, 0.15], [0.15, 0.7, 0.15], [0.15, 0.15, 0.7], [0.33, 0.55, 0.12], [0.55, 0.33, 0.12]])
+  uvt = UV[UVI]; pts = np.einsum('kj,tjc->tkc', bary, uvt)
+  u = pts[..., 0] % 1.0; v = pts[..., 1] % 1.0
+  v = 1.0 - v   # FBX conta o v de baixo para cima; a imagem (do glb ou solta), de cima para baixo
+  px = np.clip(u * TS, 0, TS - 1).astype(int); py = np.clip(v * TS, 0, TS - 1).astype(int)
+  col = np.median(tex[py, px], axis=1).clip(0, 255).astype(np.uint8)
 # esqueleto: ossos (Model LimbNode), clusters de pele e ligações
-ids = {}
-for m in O.find('Model'): ids[m.props[0]] = (m.props[1].split('\x00')[0].replace('mixamorig:', ''), m.props[2])
+ids = {}; v6 = isinstance(O.find('Model')[0].props[0], str)   # FBX 6: o 1º campo já é o nome
+for m in O.find('Model'): ids[m.props[0]] = ((m.props[0] if v6 else m.props[1]).split('\x00')[0].replace('mixamorig:', ''), m.props[1] if v6 else m.props[2])
 par_of = {}; cl_bone = {}
-CL = {d.props[0]: d for d in O.find('Deformer') if d.props[2] == 'Cluster'}
+CL = {d.props[0]: d for d in O.find('Deformer') if d.props[-1] == 'Cluster'}
 for c in R.one('Connections').kids:
     if c.props[0] != 'OO': continue
     a, b_ = c.props[1], c.props[2]
@@ -48,7 +55,7 @@ def anc(i):
     while p is not None and p not in bones: p = par_of.get(p)
     return p
 bind = {}
-for c_id, bid in cl_bone.items(): bind[bid] = CL[c_id].one('TransformLink').props[0].reshape(4, 4).T[:3, 3]
+for c_id, bid in cl_bone.items(): bind[bid] = arr(CL[c_id].one('TransformLink')).reshape(4, 4).T[:3, 3]
 names = [ids[i][0] for i in bones]; par = [bones.index(anc(i)) if anc(i) is not None else -1 for i in bones]
 bp = np.array([bind[i] for i in bones], np.float32)
 # pele: até 4 ossos por vértice
@@ -56,7 +63,7 @@ nV = len(P); W = np.zeros((nV, len(bones)), np.float64)
 for c_id, bid in cl_bone.items():
     cl = CL[c_id]; ix = cl.one('Indexes'); w = cl.one('Weights')
     if ix is None: continue
-    W[ix.props[0], bones.index(bid)] += w.props[0]
+    W[arr(ix).astype(int), bones.index(bid)] += arr(w)
 top = np.argsort(-W, axis=1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw = tw / np.maximum(tw.sum(1, keepdims=True), 1e-9)
 Wq = np.floor(tw * 255 + 0.5).astype(np.int64); Wq[np.arange(nV), Wq.argmax(1)] += 255 - Wq.sum(1)
 JO = top.astype(np.uint8); Wq = Wq.clip(0, 255).astype(np.uint8)
