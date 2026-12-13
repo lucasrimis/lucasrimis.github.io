@@ -103,7 +103,7 @@ function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V 
 { const be = document.getElementById('btnEmo'), bar = document.getElementById('emoBar');
   if (be && bar) {
     be.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const r = be.getBoundingClientRect(); bar.style.right = Math.round(innerWidth - r.left + 8) + 'px'; bar.style.bottom = Math.round(innerHeight - r.bottom - 6) + 'px';
-      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = TO_3D[MY_CHAR] || BASE_OF_3D[MY_CHAR] ? '' : 'none'; tb.querySelector('span').textContent = BASE_OF_3D[MY_CHAR] ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só quem tem versão 3D (Lucas, Kiko, Manoel, Carlos, Bruno)
+      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = TO_3D[MY_CHAR] || BASE_OF_3D[MY_CHAR] ? '' : 'none'; tb.querySelector('span').textContent = BASE_OF_3D[MY_CHAR] ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só quem tem versão 3D (Lucas, Kiko, Manoel, Carlos, Bruno, Camila)
       bar.classList.toggle('on'); });
     bar.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('button'); if (b) doEmote(b.dataset.emo); });
     addEventListener('pointerdown', e => { if (bar.classList.contains('on') && !bar.contains(e.target) && e.target !== be) bar.classList.remove('on'); });

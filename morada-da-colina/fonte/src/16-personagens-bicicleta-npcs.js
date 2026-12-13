@@ -192,10 +192,18 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
 const M3D_V = __M3DV__;   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
-const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos', biblia3d: 'biblia' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d', biblia: 'biblia3d' };   // personagem de cubinhos <-> versão 3D
+const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos', biblia3d: 'biblia', camila3d: 'camila' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d', biblia: 'biblia3d', camila: 'camila3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
-const SKIN_TEX = [null, null, null, null, null];   // texturas das peles 3D (unidades 3 a 7; o shader usa nos vértices com F_SKIN até F_SKIN + 4)
+const SKIN_TEX = [null, null, null, null, null], SKIN_OWN = [null, null, null, null, null];   // 5 vagas de pele (unidades 3 a 7, F_SKIN até F_SKIN + 4) e de quem é cada uma
+// Cada modelo 3D tem a sua textura (M.tex); as vagas vão para quem está sendo desenhado agora (WebGL garante só 8 unidades de textura).
+// Vaga de quem não aparece há 1,5 s pode ser tomada; se as 5 estiverem em uso, o modelo sai com a cor lisa de cada triângulo.
+function skinSlot(M) {
+  if (!M.tex) return -1; const now = performance.now(); M.lastDraw = now;
+  if (M.slot >= 0 && SKIN_OWN[M.slot] === M) return M.slot;
+  let i = SKIN_OWN.indexOf(null); if (i < 0) i = SKIN_OWN.findIndex(o => now - o.lastDraw > 1500); if (i < 0) return -1;
+  if (SKIN_OWN[i]) SKIN_OWN[i].slot = -1; SKIN_OWN[i] = M; SKIN_TEX[i] = M.tex; M.slot = i; return i;
+}
 function m3dGet(k) {
   return M3D[k] || (M3D[k] = { ok: false, st: 0, PT: null,
     load() {
@@ -205,8 +213,7 @@ function m3dGet(k) {
         .then(buf => { const f = new TextDecoder().decode(new Uint8Array(buf, 0, 4)); if (f !== 'L3D2' && f !== 'L3D3') throw new Error('formato'); l3dParse(buf, this);
           if (f === 'L3D2') return;
           return fetch('personagens/' + k + '.jpg' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(img => {   // L3D3: pele com textura
-            const sl = SKIN_TEX.indexOf(null); if (sl < 0) throw new Error('sem lugar para mais uma textura de pele'); const tx = gl.createTexture();
-            gl.activeTexture(gl.TEXTURE3 + sl); SKIN_TEX[sl] = tx; gl.bindTexture(gl.TEXTURE_2D, tx); this.M.skin = sl;
+            const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tx); this.M.tex = tx; this.M.slot = -1;   // a unidade é religada a cada quadro
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -405,7 +412,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     S[v * 3] = o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f; S[v * 3 + 1] = o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f; S[v * 3 + 2] = o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f;
   }
   // triângulos com a cor lisa de cada um, escritos direto no buffer do Builder (sem criar arrays por triângulo)
-  const { nT, IX, COL } = M, UV = M.UV && M.skin !== undefined ? M.UV : null, FS_ = F_SKIN + (M.skin || 0); while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
+  const { nT, IX, COL } = M, sl = M.UV ? skinSlot(M) : -1, UV = sl >= 0 ? M.UV : null, FS_ = F_SKIN + sl; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
   const F = B.f, Bb = B.b, U = B.u;
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;
