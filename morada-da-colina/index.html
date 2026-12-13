@@ -7881,6 +7881,23 @@ function rMix(A, B_, k) {   // meio-termo entre duas rotações (para a coluna d
   const a = q3(A), b = q3(B_); if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0) for (let i = 0; i < 4; i++) b[i] = -b[i];
   const q = a.map((v, i) => v + (b[i] - v) * k), l = Math.hypot(...q); return m3(q.map(v => v / l));
 }
+function l3dBike(p, M, k) {   // em metros no frame da bicicleta; devolve o quadril (no espaço do modelo) e as rotações de pernas e braços
+  const S = BIKES[bikeKind(p)], b = n => M.bp[M.id(n)], d3 = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
+  const Lt = d3(b('LeftUpLeg'), b('LeftLeg')) * k, Ls = d3(b('LeftLeg'), b('LeftFoot')) * k, La = d3(b('LeftArm'), b('LeftForeArm')) * k, Lf = d3(b('LeftForeArm'), b('LeftHand')) * k * 1.12;
+  const upY = (b('Hips')[1] - b('LeftUpLeg')[1]) * k, shY = (b('LeftArm')[1] - b('LeftUpLeg')[1]) * k;
+  const FB = 0.09, ANK = 0.075, lean = S.lean, ped = p.ped || 0;   // FB: do tornozelo até a bola do pé; ANK: altura do tornozelo acima do pedal
+  const ankAt = a => { const ph = 0.12 + 0.38 * Math.max(0, Math.sin(a)), c = Math.cos(ph), s = Math.sin(ph), pz = S.ped[0] + Math.cos(a) * S.pr, py = S.ped[1] - Math.sin(a) * S.pr;
+    return [pz - (FB * c - ANK * s), py + (FB * s + ANK * c), ph]; };
+  // junta do quadril em cima do selim; se a perna não alcança o pedal lá embaixo, desce o necessário
+  const seatTop = 1.06 * BIKE_PSC, hz = -0.2 * BIKE_PSC; let hy = seatTop + 0.07;
+  if (S.l3dY === undefined) { for (let it = 0; it < 60; it++) { let mx = 0; for (let q = 0; q < 24; q++) { const [z, y] = ankAt(q / 24 * Math.PI * 2); mx = Math.max(mx, Math.hypot(z - hz, y - hy)); } if (mx <= (Lt + Ls) * 0.985) break; hy -= 0.01; } S.l3dY = hy; }
+  hy = S.l3dY;
+  const legs = [-1, 1].map(sd => { const a = ped + (sd > 0 ? Math.PI : 0), [az, ay, ph] = ankAt(a), [th, al, kb] = ik2(Lt, Ls, az - hz, ay - hy), h = th + al, an = kb - h - ph;
+    const Rt = vRx(h), Rs = vMM(Rt, vRx(-kb)); return [Rt, Rs, vMM(Rs, vRx(an))]; });
+  const Rtor = vRx(-lean), sy = hy + shY * Math.cos(lean), sz = hz + shY * Math.sin(lean), [ath, aal, akb] = ik2(La, Lf, S.bar[0] - sz, S.bar[1] - sy), sw = ath - aal + lean;
+  const arms = [-1, 1].map(sd => { const Ru = vMM(Rtor, vMM(vRx(sw), vRz(sd * 0.1))); return [Ru, vMM(Ru, vRx(akb))]; });
+  return { hipY: (hy + upY) / k, hipZ: hz / k, legs, arms };
+}
 const L3D_K = 33 * VX * PSC / 1.75;   // mesma altura do Lucas de cubinhos (33 cubinhos do pé ao topo da cabeça = 1,74 m); o modelo tem 1,75 m
 function l3dDraw(B, T, out, p, bike, M) {
   const R = {}; let nLeg = 0, nArm = 0, root = null;   // 1ª perna/braço que aparece é o lado direito (sd = -1)
@@ -7895,16 +7912,20 @@ function l3dDraw(B, T, out, p, bike, M) {
     else if (pt.k === 'fArmL') R.LfArm = X.R; else if (pt.k === 'fArmR') R.RfArm = X.R;
   }
   const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], g = k => R[k] || I3;
+  const k = L3D_K, sc = VX * PSC;   // tamanho de 1 cubinho em metros
+  const hip = M.bp[M.id('Hips')].slice();
+  if (root) { hip[1] += (root[1] - 12) * sc / k; hip[2] += root[2] * sc / k; }
+  if (p.sit) hip[1] = (0.755 * PSC + 0.07) / k;   // sentado: quadril no assento
+  if (bike && !p.sit) {   // na bicicleta: pernas e braços refeitos com o tamanho do próprio modelo (o boneco de cubinhos tem pernas mais curtas)
+    const L = l3dBike(p, M, k); hip[1] = L.hipY; hip[2] = L.hipZ;
+    R.Rthigh = L.legs[0][0]; R.Rshin = L.legs[0][1]; R.Rfoot = L.legs[0][2]; R.Lthigh = L.legs[1][0]; R.Lshin = L.legs[1][1]; R.Lfoot = L.legs[1][2];
+    R.RuArm = L.arms[0][0]; R.RfArm = L.arms[0][1]; R.LuArm = L.arms[1][0]; R.LfArm = L.arms[1][1];
+  }
   const drive = {
     Hips: g('pelvis'), Spine: rMix(g('pelvis'), g('torso'), 0.35), Spine1: rMix(g('pelvis'), g('torso'), 0.7), Spine2: g('torso'),
     Neck: rMix(g('torso'), g('head'), 0.5), Head: g('head'), LeftShoulder: g('torso'), RightShoulder: g('torso'),
     LeftArm: g('LuArm'), LeftForeArm: g('LfArm'), LeftHand: g('LfArm'), RightArm: g('RuArm'), RightForeArm: g('RfArm'), RightHand: g('RfArm'),
     LeftUpLeg: g('Lthigh'), LeftLeg: g('Lshin'), LeftFoot: g('Lfoot'), LeftToeBase: g('Lfoot'), RightUpLeg: g('Rthigh'), RightLeg: g('Rshin'), RightFoot: g('Rfoot'), RightToeBase: g('Rfoot') };
-  const k = L3D_K, sc = VX * PSC;   // tamanho de 1 cubinho em metros
-  const hip = M.bp[M.id('Hips')].slice();
-  if (root) { hip[1] += (root[1] - 12) * sc / k; hip[2] += root[2] * sc / k; }
-  if (p.sit) hip[1] = (0.755 * PSC + 0.07) / k;   // sentado: quadril no assento
-  else if (bike && root) hip[1] = root[1] * sc / k + 0.05;   // na bicicleta: quadril no selim
   // mãos: dedos meio dobrados (relaxados); no gesto "salve" a mão direita fecha e só o dedo do meio fica em pé, com as costas da mão para a frente
   const EM = p.car || p.sit ? null : emoteOf(p), salve = EM && EM.k === 'salve' ? EM.f : 0, grip = bike ? 1 : 0;
   const curl = (gr, sg) => { const right = gr >= 16, f = gr & 15;
@@ -8050,7 +8071,7 @@ function rigVox(B, p, Pt, shX) {
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
-  if (Pt.pose3d) return Pt.pose3d(B, T, out, p, !!BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
+  if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }
 
@@ -8139,9 +8160,11 @@ function bikeMesh(B, p, look) {
   const wheel = cu => { for (let q = 0; q < 12; q++) { const a0 = q / 12 * Math.PI * 2, a1 = (q + 1) / 12 * Math.PI * 2; beam(B, P(K, cu + Math.cos(a0) * rr, rr + Math.sin(a0) * rr, 0), P(K, cu + Math.cos(a1) * rr, rr + Math.sin(a1) * rr, 0), 0.055, tire); }
     for (let q = 0; q < 4; q++) { const b = q / 4 * Math.PI - wr; beam(B, P(K, cu - Math.cos(b) * rr * 0.92, rr - Math.sin(b) * rr * 0.92, 0), P(K, cu + Math.cos(b) * rr * 0.92, rr + Math.sin(b) * rr * 0.92, 0), 0.012, steel); } };
   wheel(-0.52 * k); wheel(0.52 * k);
-  const rear = P(K, -0.52 * k, rr, 0), crank = P(K, S.ped[0], S.ped[1], 0), seatP = P(K, -0.18 * k, 0.92 * k, 0), head = P(K, 0.42 * k, 0.95 * k, 0), front = P(K, 0.52 * k, rr, 0);
+  // selim na altura de quem pedala: o boneco de cubinhos tem pernas curtas e senta mais baixo (o selim não pode ficar dentro da barriga)
+  const sTop = charOf(p) === 'lucas3d' && L3D.ok ? 1.06 * k : Math.min(1.06 * k, bikeRig(p).y * VX * PSC + 0.01), sDy = sTop - 1.06 * k;
+  const rear = P(K, -0.52 * k, rr, 0), crank = P(K, S.ped[0], S.ped[1], 0), seatP = P(K, -0.18 * k, 0.92 * k + sDy, 0), head = P(K, 0.42 * k, 0.95 * k, 0), front = P(K, 0.52 * k, rr, 0);
   beam(B, rear, crank, 0.04, fr); beam(B, rear, seatP, 0.04, fr); beam(B, crank, seatP, 0.045, fr); beam(B, crank, head, 0.05, fr); beam(B, seatP, head, 0.045, fr); beam(B, head, front, 0.04, fr);
-  box(B, K, -0.32 * k, -0.08 * k, 1.0 * k, 1.06 * k, -0.07, 0.07, tire, tire);
+  box(B, K, -0.32 * k, -0.08 * k, sTop - 0.06 * k, sTop, -0.07, 0.07, tire, tire);
   beam(B, P(K, 0.42 * k, 0.95 * k, 0), P(K, S.bar[0], S.bar[1], 0), 0.03, steel);
   beam(B, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.03, steel);
   for (const sv of [-S.bar[2], S.bar[2]]) beam(B, P(K, S.bar[0], S.bar[1], sv), P(K, S.bar[0] - 0.06, S.bar[1], sv), 0.045, tire);
@@ -12285,7 +12308,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261213114118";
+  const BUILD = "v20261213115527";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
