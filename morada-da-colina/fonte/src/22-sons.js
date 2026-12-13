@@ -501,6 +501,7 @@ function ambFrame(dt, S) {
 }
 window.__snd = { stepLayers, roadSurf, traffic, ambCars, ambSteps, bikeBell, play, BIRDS, sndDog, sndCigarra, sndGrilo, sndSino, sndSapo, birdFlock, ambRand };
 function doEmote(k) {
+  if (k === 'transformar') { tfToggle(); const bar = document.getElementById('emoBar'); if (bar) bar.classList.remove('on'); return; }
   if (!EMOTES[k] || player.sit) return;
   const N = window.__net; if (N && N.hunt && N.hunt.myProp) return;   // escondido no esconde-esconde: nada de se entregar
   if (player.car) toggleCar();

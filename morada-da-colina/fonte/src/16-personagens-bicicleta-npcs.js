@@ -294,7 +294,8 @@ function l3dDraw(B, T, out, p, bike, M) {
       M.J[j] = [Jp[0] + Dp[0] * d0 + Dp[1] * d1 + Dp[2] * d2, Jp[1] + Dp[3] * d0 + Dp[4] * d1 + Dp[5] * d2, Jp[2] + Dp[6] * d0 + Dp[7] * d1 + Dp[8] * d2]; }
   }
   // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
-  const { nV, P, JI, JW, S } = M, f = k / PSC, ax = T.ax, ay = T.ay, az = T.az, o = T.o;
+  const { nV, P, JI, JW, S } = M, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
+    ax = T.ax, ay = T.ay, az = T.az, o = T.o;
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
     for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;
@@ -418,7 +419,7 @@ function rigVox(B, p, Pt, shX) {
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
   }
-  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
+  const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, !!BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }
@@ -532,11 +533,57 @@ function bikeRig(p) {   // em cubinhos (escala PSC): quadril no selim, bola do p
   const sy = hipY + 3 + 6 * Math.cos(lean), sz = hipZ + 6 * Math.sin(lean), [ath, aal, akb] = ik2(4.5, 5, S.bar[0] * u - sz, S.bar[1] * u - sy);
   return { y: hipY, z: hipZ, lean, legs, sw: ath - aal + lean, el: akb };
 }
+// ---- transformação Lucas <-> Lucas 3D (tecla T ou botão ✨ nos emotes): gira, encolhe numa nuvem de faíscas, clarão e o outro surge ----
+const TF_D = 1.6, TF_MID = 0.8;
+function tfToggle() {
+  if (MY_CHAR !== 'lucas' && MY_CHAR !== 'lucas3d') return false;
+  if (player.tf || player.car || player.sit) return true;
+  if (!L3D.ok) { L3D.load(); const t0 = performance.now(), w = () => { if (L3D.ok) tfToggle(); else if (performance.now() - t0 < 15000) setTimeout(w, 200); }; setTimeout(w, 200); return true; }   // espera o modelo baixar
+  MY_CHAR = MY_CHAR === 'lucas' ? 'lucas3d' : 'lucas';
+  const N = window.__net; if (N) { N.char = MY_CHAR; try { const s = JSON.parse(localStorage.getItem('mdc_profile') || '{}'); s.k = MY_CHAR; localStorage.setItem('mdc_profile', JSON.stringify(s)); } catch (e) {} }
+  tfSound(); return true;
+}
+function tfSound() {   // subida brilhante + estalo no clarão
+  if (typeof AMB === 'undefined' || !AMB.ac || !AMB.on) return; const t = AMB.ac.currentTime + 0.01;
+  tone(t, TF_MID, [220, 1700], 0.22, AMB.bus, { type: 'triangle', vib: [9, 40], at: 0.05 });
+  for (let k = 0; k < 6; k++) tone(t + 0.1 + k * 0.1, 0.25, [1200 + k * 260, 1500 + k * 300], 0.08, AMB.bus, { at: 0.004 });
+  for (const [m, a] of [[1, 0.3], [1.5, 0.18], [2, 0.14], [3, 0.08]]) tone(t + TF_MID, 1.1, [523 * m, 520 * m], a, AMB.bus, { at: 0.003 });
+}
+function tfBegin(B, p) {   // devolve o personagem a desenhar durante a transformação (ou null) e ajusta giro/escala/altura
+  const k = charOf(p), now = performance.now();
+  if (p.tfK !== undefined && p.tfK !== k && (k === 'lucas3d' || p.tfK === 'lucas3d') && (k === 'lucas' || k === 'lucas3d') && (p.tfK === 'lucas' || p.tfK === 'lucas3d')) { p.tf = { t0: now, from: p.tfK, to: k }; if (k === 'lucas3d') L3D.load(); }
+  p.tfK = k;
+  if (!p.tf) return null;
+  const t = (now - p.tf.t0) / 1000; if (t >= TF_D || p.car || p.sit) { p.tf = null; p.tfS = undefined; return null; }
+  const u = t / TF_D, ease = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2;
+  const o = { sk: t < TF_MID ? p.tf.from : p.tf.to, a: p.a, by: p.by };
+  if (t < TF_MID) p.tfS = Math.max(0.02, 1 - (t / TF_MID) ** 2.2);   // encolhe girando
+  else { const v = (t - TF_MID) / (TF_D - TF_MID) - 1; p.tfS = Math.max(0.02, 1 + 2.7 * v ** 3 + 1.7 * v ** 2); }   // cresce passando um pouco do tamanho e volta
+  p.a = o.a + ease * Math.PI * 4; p.by = (p.by || 0) + Math.sin(u * Math.PI) * 0.45;
+  // faíscas: espiral de cubinhos dourados, brancos e azuis subindo em volta
+  const y0 = floorAt(p.x, p.z), gl = [hex('#ffd34d'), hex('#fff6d8'), hex('#8fd3ff'), hex('#ffb13b')];
+  for (let i = 0; i < 64; i++) {
+    const h = ((i * 0.618 + t * 0.85) % 1), r = (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 1.15))) * (0.7 + 0.5 * ((i * 37) % 10) / 10), an = i * 2.4 + t * (5 + (i % 5));
+    const sz = 0.018 + 0.03 * Math.sin(Math.PI * h) * Math.sin(Math.PI * u), c = gl[i % 4], T = frame(p.x + Math.cos(an) * r, y0 + 0.05 + h * 2.1, p.z + Math.sin(an) * r, an);
+    box(B, T, -sz, sz, -sz, sz, -sz, sz, c, c, F_GLOW);
+  }
+  // clarão: anel no chão que se abre e coluna de luz no meio da troca
+  const fl = Math.max(0, 1 - Math.abs(t - TF_MID) / 0.2);
+  if (fl > 0) {
+    const R = 0.3 + (t - TF_MID + 0.2) * 3.5, n = 28, c = hex('#fff2b0');
+    for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2, T = frame(p.x + Math.cos(an) * R, y0 + 0.04, p.z + Math.sin(an) * R, an + Math.PI / 2), w = R * Math.PI / n;
+      box(B, T, -w, w, 0, 0.04 * fl, -0.05 * fl, 0.05 * fl, c, c, F_GLOW); }
+    const T = frame(p.x, y0, p.z, 0), w = 0.07 * fl; box(B, T, -w, w, 0, 3.2 * fl, -w, w, hex('#fffbe8'), hex('#fff1c2'), F_GLOW);
+  }
+  return o;
+}
+function tfEnd(p, o) { p.a = o.a; p.by = o.by; }
 function buildPlayer(B, p, look) {
   p = p || player; look = look || { shirt: SHIRT, car: PCAR };
   let SHIRT_ = look.shirt; const CAR_ = look.car;
   if (p.car) bikeMesh(B, p, look);   // de bicicleta: desenha a bike e o personagem pedalando
-  const sk = charOf(p), SKN = sk === 'miguel' ? hex('#c99878') : sk === 'kiko' ? hex('#d6a17c') : sk === 'carlos' ? hex('#d9a684') : sk === 'manoel' ? hex('#d8ab92') : sk === 'biblia' ? hex('#b98563') : sk === 'lucas' ? hex('#cf9c78') : sk === 'camila' ? hex('#d9a587') : SKIN;
+  const tfo = tfBegin(B, p); let sk = tfo ? tfo.sk : charOf(p); const SKN = sk === 'miguel' ? hex('#c99878') : sk === 'kiko' ? hex('#d6a17c') : sk === 'carlos' ? hex('#d9a684') : sk === 'manoel' ? hex('#d8ab92') : sk === 'biblia' ? hex('#b98563') : sk === 'lucas' ? hex('#cf9c78') : sk === 'camila' ? hex('#d9a587') : SKIN;
+  if (tfo) { buildPlayerVox(B, p, look, sk, SKN); tfEnd(p, tfo); return; }
   if (p === player || Math.hypot(p.x - player.x, p.z - player.z) < 45) { buildPlayerVox(B, p, look, sk, SKN); return; }   // perto: modelo detalhado; longe: o simples
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.75 * PSC : floorAt(p.x, p.z) + 0.02 + (p.jy || 0) + (p.climbY || 0) + (p.by || 0), p.z, p.a), PSC);
   const sw = p.sit ? 0 : Math.sin(p.walk) * 0.7 * Math.min(1, p.speed / 3);

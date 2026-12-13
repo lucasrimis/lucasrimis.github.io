@@ -23,6 +23,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') { pixel = pixel === 2 ? 3 : pixel === 3 ? 4 : 2; try { localStorage.setItem('mdc_px', String(pixel)); } catch (er) {} resize(); }
   if (e.code === 'KeyM') document.getElementById('mini').classList.toggle('big');
   if (e.code === 'KeyH') document.getElementById('help').classList.toggle('hide');
+  if (e.code === 'KeyT' && !e.repeat && tfToggle()) return;   // Lucas <-> Lucas 3D
   if (e.code === 'KeyL') shadowsOn = !shadowsOn && shadowOK && !LITE;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
 });
@@ -101,7 +102,9 @@ function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V 
 { const bb = document.getElementById('btnBell'); if (bb) bb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ambInit(); bikeBell(); }); }
 { const be = document.getElementById('btnEmo'), bar = document.getElementById('emoBar');
   if (be && bar) {
-    be.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const r = be.getBoundingClientRect(); bar.style.right = Math.round(innerWidth - r.left + 8) + 'px'; bar.style.bottom = Math.round(innerHeight - r.bottom - 6) + 'px'; bar.classList.toggle('on'); });
+    be.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const r = be.getBoundingClientRect(); bar.style.right = Math.round(innerWidth - r.left + 8) + 'px'; bar.style.bottom = Math.round(innerHeight - r.bottom - 6) + 'px';
+      const tb = document.getElementById('emoTf'); if (tb) { tb.style.display = MY_CHAR === 'lucas' || MY_CHAR === 'lucas3d' ? '' : 'none'; tb.querySelector('span').textContent = MY_CHAR === 'lucas3d' ? 'VOLTAR' : 'VIRAR 3D'; }   // transformação: só com o Lucas
+      bar.classList.toggle('on'); });
     bar.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('button'); if (b) doEmote(b.dataset.emo); });
     addEventListener('pointerdown', e => { if (bar.classList.contains('on') && !bar.contains(e.target) && e.target !== be) bar.classList.remove('on'); });
   }
