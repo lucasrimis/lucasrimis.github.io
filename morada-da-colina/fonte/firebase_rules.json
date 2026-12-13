@@ -4,7 +4,10 @@
       ".read": "auth != null",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['n','x','z'])"
+        ".validate": "newData.hasChildren(['n','x','z'])",
+        "k": {
+          ".validate": "!(newData.val() === 'lucas' || newData.val() === 'lucas3d') || (auth.token.email === 'lucasrimis@gmail.com' && auth.token.email_verified === true)"
+        }
       }
     },
     "chat": {
@@ -23,7 +26,10 @@
         "players": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.hasChildren(['n','x','z'])"
+            ".validate": "newData.hasChildren(['n','x','z'])",
+            "k": {
+              ".validate": "!(newData.val() === 'lucas' || newData.val() === 'lucas3d') || (auth.token.email === 'lucasrimis@gmail.com' && auth.token.email_verified === true)"
+            }
           }
         },
         "caught": {

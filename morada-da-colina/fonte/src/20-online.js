@@ -14,17 +14,18 @@ window.__net = (function () {
   const chatBox = $('chatBox'), chatIn = $('chatIn'), chatLog = $('chatLog'), onl = $('online'), onlTxt = $('onlineTxt');
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('mdc_profile') || '{}'); } catch (e) {}
   nameIn.value = saved.n || ''; N.look = saved.c || 0;
-  N.char = saved.k ? (charOk(saved.k) || 'morador') : (skinOf(saved.n) || 'morador');   // quem já jogava com o nome de um personagem continua com ele
+  N.char = saved.k ? (charMeu(saved.k) || 'morador') : (skinOf(saved.n) || 'morador');   // quem já jogava com o nome de um personagem continua com ele
   { const cp = $('charPick'), sw2 = $('shirtWrap');
     const mark = () => { [...cp.children].forEach(x => x.classList.toggle('on', x.dataset.k === (BASE_OF_3D[N.char] || N.char)));   // a versão 3D aparece como o personagem de base (vira 3D pela transformação)
     const c = CHARS.find(c => c.k === N.char); if (sw2) sw2.style.display = c && c.shirt ? '' : 'none'; };
-    for (const c of CHARS) { if (c.hide) continue; const b = document.createElement('button'); b.className = 'ch'; b.dataset.k = c.k; b.innerHTML = '<div class="spr" style="background-image:url(personagens/' + c.k + '.png)"></div><span>' + c.n + '</span>';
+    N.refreshPick = () => { [...cp.children].forEach(x => { x.style.display = podeUsar(x.dataset.k) ? '' : 'none'; }); if (!podeUsar(N.char)) N.char = 'morador'; mark(); };
+    for (const c of CHARS) { if (c.hide) continue; const b = document.createElement('button'); if (!podeUsar(c.k)) b.style.display = 'none'; b.className = 'ch'; b.dataset.k = c.k; b.innerHTML = '<div class="spr" style="background-image:url(personagens/' + c.k + '.png)"></div><span>' + c.n + '</span>';
       b.onclick = () => { N.char = c.k; mark(); }; cp.appendChild(b); }
     mark(); }
   LOOK_CSS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'sw' + (i === N.look ? ' on' : ''); b.style.background = c; b.onclick = () => { N.look = i; [...sw.children].forEach((x, k) => x.classList.toggle('on', k === i)); }; sw.appendChild(b); });
   const CFG = window.FIREBASE_CONFIG;
   if (!CFG) { $('btnOnline').disabled = true; msgEl.textContent = 'O modo online ainda não foi configurado.'; }
-  const start = n => { MY_LOOK = LOOKS[N.look]; MY_CHAR = charOk(N.char); player.n = n; lobby.style.display = 'none';
+  const start = n => { MY_LOOK = LOOKS[N.look]; MY_CHAR = charMeu(N.char); player.n = n; lobby.style.display = 'none';
     try { const p = { n: N.nick && N.nick.isAcc() ? n : '', c: N.look, k: N.char }; saved = p; localStorage.setItem('mdc_profile', JSON.stringify(p)); } catch (e) {} };
   // nome de quem vai jogar: com conta Google é o apelido fixo (reserva na primeira vez); sem conta é o nome digitado (visitante)
   N.lobbyName = async need => {
@@ -36,6 +37,10 @@ window.__net = (function () {
     if (NK && NK.isAcc() && NK.n) return NK.n;
     return '';   // visitante: o nome é dado na hora de entrar (Morador N)
   };
+  N.donoCheck = () => {   // a conta que entrou é a do dono do Lucas? (e-mail confirmado pelo Google)
+    const u = window.firebase && firebase.auth().currentUser, e = u && !u.isAnonymous && u.emailVerified ? String(u.email || '').toLowerCase() : '';
+    DONO_OK = Object.values(DONO).includes(e); try { localStorage.setItem('mdc_dono', DONO_OK ? '1' : '0'); } catch (x) {}
+    if (N.refreshPick) N.refreshPick(); if (!podeUsar(MY_CHAR)) MY_CHAR = null; };
   const offPill = () => { onlTxt.textContent = '○ offline'; $('btnLeave').textContent = 'ENTRAR'; $('btnLeave').classList.add('join'); onl.style.display = 'flex'; };
   $('btnSolo').onclick = async () => { const n = await N.lobbyName(false); if (n === null) return; if (N.sess && !(await N.sess.claim())) return; start(n || 'Morador'); if (CFG && !N.online) offPill(); };
   $('btnOnline').onclick = async () => {
@@ -52,11 +57,12 @@ window.__net = (function () {
     if (!N.uid) {   // reaproveita quem já entrou (conta Google ou anônima); só cria anônimo se não houver ninguém
       const A = firebase.auth(), cur = await new Promise(ok => { const off = A.onAuthStateChanged(u => { off(); ok(u); }); });
       N.uid = cur ? cur.uid : (await A.signInAnonymously()).user.uid; }
+    N.donoCheck();
     if (!N.db) { N.db = firebase.database(); N.db.ref('.info/serverTimeOffset').on('value', s => { N.offset = s.val() || 0; if (N.online && window.__world) window.__world.setClock(N.offset); }); }
   };
   async function connect(name, base) {
-    MY_LOOK = LOOKS[N.look]; MY_CHAR = charOk(N.char);   // antes de publicar o jogador: os outros precisam receber o personagem escolhido
-    await N.ready();
+    MY_LOOK = LOOKS[N.look]; MY_CHAR = charMeu(N.char);   // antes de publicar o jogador: os outros precisam receber o personagem escolhido
+    await N.ready(); if (!podeUsar(MY_CHAR)) MY_CHAR = null;
     if (name && N.badName(name)) throw { message: 'Esse nome é reservado. Escolha outro.' };
     if (!name) {   // visitante (sem conta Google): recebe "Morador N", o menor número livre entre quem está jogando agora
       const used = new Set(); try { (await N.db.ref((base || '') + 'players').once('value')).forEach(c => { const v = c.val() || {}, m = /^Morador (\d+)$/.exec(String(v.n || '')); if (m && c.key !== N.uid) used.add(+m[1]); }); } catch (e) {}
@@ -699,7 +705,7 @@ window.__net = (function () {
       try { await A.currentUser.linkWithPopup(prov); }   // mesma pessoa de antes, agora com conta
       catch (e) { if (e.code === 'auth/credential-already-in-use' && e.credential) await A.signInWithCredential(e.credential);   // já entrou com essa conta em outro aparelho
                   else if (e.code === 'auth/provider-already-linked') {} else throw e; }
-      N.uid = A.currentUser.uid; CL.mode = 'google'; CL.code = ''; clSave(); CL.busy = false; await sync(); await NK.load();
+      N.uid = A.currentUser.uid; N.donoCheck(); CL.mode = 'google'; CL.code = ''; clSave(); CL.busy = false; await sync(); await NK.load();
       clUi('Pronto! Seu progresso agora fica salvo na sua conta Google.');
       if (N.online && before !== N.uid) setTimeout(() => location.reload(), 1500);   // trocou de identidade no meio do online: recarrega para entrar com a nova
     } catch (e) { CL.busy = false; console.error(e);

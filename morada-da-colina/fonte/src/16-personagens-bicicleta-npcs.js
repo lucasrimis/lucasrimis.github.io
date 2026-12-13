@@ -633,7 +633,7 @@ function bikeRig(p) {   // em cubinhos (escala PSC): quadril no selim, bola do p
 // ---- transformação Lucas <-> Lucas 3D (tecla T ou botão ✨ nos emotes): gira, encolhe numa nuvem de faíscas, clarão e o outro surge ----
 const TF_D = 1.6, TF_MID = 0.8;
 function tfToggle() {
-  const base = BASE_OF_3D[MY_CHAR] || MY_CHAR, k3 = TO_3D[base]; if (!k3) return false;   // só quem tem versão 3D
+  const base = BASE_OF_3D[MY_CHAR] || MY_CHAR, k3 = TO_3D[base]; if (!k3 || !podeUsar(k3)) return false;   // só quem tem versão 3D
   if (player.tf || player.car || player.sit) return true;
   const m = m3dGet(k3); if (!m.ok) { m.load(); const t0 = performance.now(), w = () => { if (m.ok) tfToggle(); else if (performance.now() - t0 < 15000) setTimeout(w, 200); }; setTimeout(w, 200); return true; }   // espera o modelo baixar
   MY_CHAR = MY_CHAR === k3 ? base : k3;

@@ -4,7 +4,6 @@ const SKIN = hex('#c98d62'), HAIR = hex('#2a1d14'), SHIRT = hex('#f2c230'), SHIR
 function skinOf(name) {
   const f = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().split(/\s+/)[0];
   if (f === 'bruno' || f === 'mendes') return 'biblia';
-  if (f === 'lucas' || f === 'rimis') return 'lucas';
   if (f === 'camila') return 'camila';
   return ['carlos', 'kiko', 'miguel', 'manoel'].includes(f) ? f : null;
 }
@@ -13,8 +12,13 @@ const CHARS = [{ k: 'morador', n: 'Morador', shirt: true }, { k: 'lucas', n: 'Lu
   { k: 'carlos', n: 'Carlos', shirt: true }, { k: 'kiko', n: 'Kiko', shirt: true }, { k: 'miguel', n: 'Miguel', shirt: true }, { k: 'manoel', n: 'Manoel' }];
 let MY_CHAR = null;   // null = morador
 const charOk = k => CHARS.some(c => c.k === k) ? (k === 'morador' ? null : k) : null;
+// personagens de dono: só a conta Google do dono usa (no online quem garante são as regras do Firebase, campo k dos jogadores)
+const DONO = { lucas: 'lucasrimis@gmail.com', lucas3d: 'lucasrimis@gmail.com' };
+let DONO_OK = (() => { try { return localStorage.getItem('mdc_dono') === '1'; } catch (e) { return false; } })();   // confirmado na última vez que a conta foi lida
+const podeUsar = k => !k || !DONO[k] || DONO_OK;
+const charMeu = k => podeUsar(charOk(k)) ? charOk(k) : null;   // escolha do próprio jogador (personagem de dono vira morador)
 function charOf(p) { return p === player ? MY_CHAR : p.k !== undefined ? p.k : skinOf(p.n); }   // jogadores antigos (sem o campo k) continuam pelo nome
-window.__setChar = k => { MY_CHAR = charOk(k); };
+window.__setChar = k => { MY_CHAR = charMeu(k); };
 const PSC = 0.84;   // escala das pessoas (~1,70 m), proporcional às casas e portas
 function scaleT(T, k) { T.ax = T.ax.map(x => x * k); T.ay = T.ay.map(x => x * k); T.az = T.az.map(x => x * k); return T; }
 // ================= personagem em voxels articulado (cubinhos de ~6 cm; partes com quadril, joelho, tornozelo, ombro, cotovelo e pescoço) =================
