@@ -118,6 +118,10 @@ from dedos_3d import palma
 def _mao(S):   # vértices presos principalmente à mão ou aos dedos desse lado
     ks = [k for k, n_ in enumerate(names) if n_.startswith(S + 'Hand')]; return P[np.isin(JO[:, 0], ks) & (Wq[:, 0] > 128)]
 PALM = {S: palma(bp, list(names), S, _mao(S)) for S in ('Left', 'Right')}
+_nL, _nR = len(_mao('Left')), len(_mao('Right'))
+if not any(n_.startswith('LeftHandThumb') for n_ in names) and max(_nL, _nR) > 2 * min(_nL, _nR):   # uma mão segura algo (livro...): usa a outra, espelhada
+    a_, b_ = ('Left', 'Right') if _nL > _nR else ('Right', 'Left'); PALM[a_] = PALM[b_] * [-1, 1, 1]
+    print('mão', a_, 'segura um objeto: palma espelhada da', b_)
 for k in range(len(bones)):
     if grp[k]: ax = np.cross(axis[k], PALM['Right' if names[k].startswith('Right') else 'Left']); axis[k] = ax / np.linalg.norm(ax)
 nT = len(IX); out = bytearray(b'L3D2') + struct.pack('<III', nV, nT, len(bones))

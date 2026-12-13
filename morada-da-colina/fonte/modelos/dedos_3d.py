@@ -10,7 +10,10 @@ def palma(bp, names, S, pts=None):
     if outro: n = np.cross(g(S + 'HandIndex1') - h, g(outro[0]) - h)
     elif pts is not None and len(pts) > 10: q = pts - pts.mean(0); n = np.linalg.svd(q, full_matrices=False)[2][2]
     else: n = np.array([0, 1.0, 0])   # sem como saber: pose T do Mixamo, palma para baixo
-    n = n / np.linalg.norm(n); t = g(S + 'HandThumb2' if S + 'HandThumb2' in names else S + 'HandThumb1') - h
+    n = n / np.linalg.norm(n); th = [b for b in (S + 'HandThumb2', S + 'HandThumb1') if b in names]
+    if not th:   # sem polegar no esqueleto: palma para baixo se a mão está deitada, para a frente se está em pé (como o Mixamo costuma deixar)
+        return n * (-1 if n[1] > 0 else 1) if abs(n[1]) >= abs(n[2]) else n * (1 if n[2] > 0 else -1)
+    t = g(th[0]) - h
     return n if t @ n > 0 else -n
 def corrige(path):
     d = bytearray(open(path, 'rb').read()); nV, nT, nJ = struct.unpack('<III', d[4:16])

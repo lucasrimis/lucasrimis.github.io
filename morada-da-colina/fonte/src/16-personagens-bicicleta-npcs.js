@@ -192,10 +192,10 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
 const M3D_V = __M3DV__;   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
-const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d' };   // personagem de cubinhos <-> versão 3D
+const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos', biblia3d: 'biblia' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d', biblia: 'biblia3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
-const SKIN_TEX = [null, null, null, null];   // texturas das peles 3D (unidades 3 a 6; o shader usa nos vértices com F_SKIN até F_SKIN + 3)
+const SKIN_TEX = [null, null, null, null, null];   // texturas das peles 3D (unidades 3 a 7; o shader usa nos vértices com F_SKIN até F_SKIN + 4)
 function m3dGet(k) {
   return M3D[k] || (M3D[k] = { ok: false, st: 0, PT: null,
     load() {
@@ -244,11 +244,11 @@ function l3dParse(buf, slot) {
   for (const S of ['Left', 'Right']) {
     let arm = rot(dirTo(S + 'Arm', S + 'ForeArm'), [0, -1, 0]), fore = rot(dirTo(S + 'ForeArm', S + 'Hand'), [0, -1, 0]);
     // braço caído com a palma virada para a coxa (como o Lucas): modelos do Mixamo com a mão "em pé" na pose T ficavam com a palma
-    // para a frente e os dedos dobrando para a frente (tortos). Palma = normal do plano mão-indicador-mindinho, do lado do polegar.
-    const P3 = b => [0, 1, 2].map(i => bp[id(b)][i] - bp[id(S + 'Hand')][i]), pk = [S + 'HandPinky1', S + 'HandRing1', S + 'HandMiddle1'].find(b => id(b) >= 0);
-    if (id(S + 'HandIndex1') >= 0 && pk && id(S + 'HandThumb2') >= 0) {
-      const a = P3(S + 'HandIndex1'), b = P3(pk), t = P3(S + 'HandThumb2'); let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-      if (n[0] * t[0] + n[1] * t[1] + n[2] * t[2] < 0) n = n.map(x => -x);
+    // para a frente e os dedos dobrando para a frente (tortos). A palma vem do eixo de dobrar do indicador (feito pelo dedos_3d.py):
+    // eixo = dedo x palma, então palma = eixo x dedo.
+    const ji = id(S + 'HandIndex1'), ji2 = id(S + 'HandIndex2');
+    if (ji >= 0 && ji2 >= 0) {
+      const a = fax[ji], d = dirTo(S + 'HandIndex1', S + 'HandIndex2'), n = [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]];
       const pa = [0, 1, 2].map(r => fore[r * 3] * n[0] + fore[r * 3 + 1] * n[1] + fore[r * 3 + 2] * n[2]), dA = (S === 'Left' ? -Math.PI / 2 : Math.PI / 2) - Math.atan2(pa[0], pa[2]);
       const c = Math.cos(dA), s = Math.sin(dA), Ry = [c, 0, s, 0, 1, 0, -s, 0, c]; arm = vMM(Ry, arm); fore = vMM(Ry, fore); }
     align[id(S + 'Arm')] = arm; align[id(S + 'ForeArm')] = fore; align[id(S + 'Hand')] = fore;
@@ -585,7 +585,7 @@ const BIKES = {
   bmx: { seat: [-0.22, 0.72], hip: [-0.22, 0.72 + 0.6 * VX * PSC], ped: [-0.05, 0.27], pr: 0.1, bar: [0.26, 0.98, 0.3], lean: 0.32, ank: 3.1, wr: 0.25 },
   city: { hip: [-0.2 * BIKE_PSC, 0.86 * BIKE_PSC], ped: [-0.05 * BIKE_PSC, 0.33 * BIKE_PSC], pr: 0.17 * BIKE_PSC, bar: [0.38 * BIKE_PSC, 1.12 * BIKE_PSC, 0.28 * BIKE_PSC], lean: 0.42, ank: 3.1, wr: 0.33 * BIKE_PSC }
 };
-function bikeKind(p) { return charOf(p) === 'biblia' ? 'bmx' : 'city'; }
+function bikeKind(p) { return (BASE_OF_3D[charOf(p)] || charOf(p)) === 'biblia' ? 'bmx' : 'city'; }
 function bikeColor(p, look) {   // cor da camisa que aparece no personagem
   const sk = BASE_OF_3D[charOf(p)] || charOf(p);
   return sk === 'lucas' ? hex('#3d4148') : sk === 'camila' ? hex('#f7f7f4') : sk === 'manoel' ? hex('#141416') : (look && look.shirt) || SHIRT;
