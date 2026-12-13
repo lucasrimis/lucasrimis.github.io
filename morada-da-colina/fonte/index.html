@@ -6127,7 +6127,7 @@ void main(){
  vec3 N=normalize(vN);vec3 base=vC.rgb;float fl=vC.a;float emit=0.0;vec3 ec=vec3(0.0);
  if(fl<0.012&&bayer(gl_FragCoord.xy)>=uFade)discard;
  float pid=floor(fl*255.0+0.5);
- if(pid>241.5&&pid<242.5)base=texture2D(uSkin,vUV).rgb;
+ bool skin=pid>241.5&&pid<242.5;if(skin)base=texture2D(uSkin,vUV).rgb;
  if(pid>230.5&&pid<241.5){
   vec2 t2=vec2(-N.z,N.x);float tl=length(t2);t2=tl>0.01?t2/tl:vec2(1.0,0.0);
   float pu=dot(vW.xz,t2),pv=vW.y;if(abs(N.y)>0.92){pu=vW.x;pv=vW.z;}
@@ -6152,7 +6152,7 @@ void main(){
  float sh=1.0;
  if(uShadowOn>0.5){vec3 s=vS.xyz/vS.w*0.5+0.5;
   if(s.x>0.0&&s.x<1.0&&s.y>0.0&&s.y<1.0&&s.z<1.0){vec2 o=vec2(0.55,0.3)/2048.0;sh=0.5*(shBil(s.xy+o,s.z)+shBil(s.xy-o,s.z));}}   // sombra filtrada: a borda desliza suave em vez de pular de pixel em pixel
- float dif=max(dot(N,uL),0.0)*sh;
+ float dif=max(dot(N,uL),0.0)*sh;float difR=dif;
  vec3 amb,col;vec3 V=normalize(uEye-vW);
  if(uGfx>0.5){   // gráfico novo: luz do céu azulada na sombra, rebatida quente do chão, 4 faixas de luz e brilho de contorno no fim da tarde
   dif=floor(dif*4.0+0.55)/4.0;
@@ -6161,6 +6161,7 @@ void main(){
   col=base*(amb*0.9*uAmbC+uSunC*vec3(1.07,1.0,0.88)*dif*1.06);
   float rim=pow(1.0-max(dot(N,V),0.0),3.0)*max(dot(-V,uL)*0.6+0.4,0.0)*sh;col+=base*uSunC*rim*0.32;
   float lum=dot(col,vec3(0.299,0.587,0.114));col=max(mix(vec3(lum),col,1.2),0.0);
+  if(skin){vec3 Ls=uSunC*vec3(1.07,1.0,0.88)*1.06;col=base*mix(amb*0.9*uAmbC+Ls*0.56,amb*0.9*uAmbC+Ls*difR,0.35)+base*uSunC*rim*0.18;}   // pele com textura: a foto já tem luz e sombra; aqui só um toque da luz do jogo, sem faixas
  } else {
   dif=floor(dif*3.0+0.6)/3.0;
   amb=mix(vec3(0.40,0.38,0.40),vec3(0.56,0.63,0.78),N.y*0.5+0.5);
@@ -6188,7 +6189,7 @@ void main(){
  else if(fl<0.3){fog=0.45+0.1*N.y;}
  vec3 fogC=uFog;if(uGfx>0.5)fogC=mix(uFog,uFog*0.55+uSunC*0.5,pow(max(dot(-V,uL),0.0),6.0)*0.45);   // neblina mais clara e quente na direção do sol
  col=mix(col,fogC,fog);
- col=floor(col*uLv+bayer(gl_FragCoord.xy))/uLv;
+ if(!skin)col=floor(col*uLv+bayer(gl_FragCoord.xy))/uLv;   // pele com textura sem redução de cores (mantém os detalhes da foto)
  gl_FragColor=vec4(col,1.0);}`;
 const SVS = `attribute vec3 aP;uniform mat4 uSVP;varying float vD;void main(){vec4 p=uSVP*vec4(aP,1.0);vD=p.z/p.w*0.5+0.5;gl_Position=p;}`;
 const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=fract(d*vec4(1.0,255.0,65025.0,16581375.0));e-=e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);return e;}void main(){gl_FragColor=pk(vD);}`;
@@ -12384,7 +12385,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261213152128";
+  const BUILD = "v20261213152927";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
