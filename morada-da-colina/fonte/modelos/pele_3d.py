@@ -1,8 +1,10 @@
-# Pele com textura para o Lucas 3D: projeta uma imagem de frente e uma de costas (pose T, fundo branco, feitas a partir do
+# Pele com textura para um personagem 3D (feito para o Lucas 3D, serve para qualquer um): projeta uma imagem de frente e uma de costas (pose T, fundo branco, feitas a partir do
 # próprio modelo) sobre a malha e grava:
 #   - personagens/lucas3d.bin no formato L3D3 (o L3D2 + coordenada de textura de cada canto de cada triângulo)
 #   - personagens/lucas3d.jpg (textura 2048x1024: frente na metade da esquerda, costas na da direita)
-# uso: python3 pele_lucas3d.py ../../personagens/lucas3d.bin frente.jpg costas.jpg ../../personagens/lucas3d.bin ../../personagens/lucas3d.jpg [--vistas vistas.jpg vistas_lucas3d.json]
+# uso: python3 pele_3d.py ../../personagens/lucas3d.bin frente.jpg costas.jpg ../../personagens/lucas3d.bin ../../personagens/lucas3d.jpg [--ajuste] [--vistas vistas.jpg vistas_lucas3d.json]
+# --ajuste: acha sozinho, para cada foto, o ângulo e o comprimento dos braços, a escala e a posição que melhor encaixam o
+# contorno do modelo no da foto (use para personagens novos; o Lucas foi feito com os números fixos abaixo).
 # --vistas: imagem com 3 vistas em perspectiva (lado, de baixo, de cima; da esquerda para a direita) e as câmeras de cada uma,
 # achadas encaixando o contorno do modelo no da imagem (vistas_lucas3d.json: giro, inclinação, rolagem, escala, 1/distância,
 # centro x, centro y, ângulo dos braços). Elas cobrem o que frente e costas não mostram (lados, debaixo do queixo e dos braços,
@@ -13,7 +15,8 @@ import sys, struct, json, numpy as np, cv2
 from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
 from scipy.ndimage import distance_transform_edt
-args = sys.argv[1:]; VIS = None
+args = sys.argv[1:]; VIS = None; AJ = '--ajuste' in args
+if AJ: args.remove('--ajuste')
 if '--vistas' in args: i = args.index('--vistas'); VIS = args[i + 1:i + 3]; del args[i:i + 3]
 src, ffr, fbk, dst, dtex = args[:5]
 ANG = 0.04          # nas fotos os braços estão quase na horizontal (0,04 rad abaixo); o modelo está em pose A: gira os braços para encaixar
@@ -52,6 +55,23 @@ def normais(T3):
     return (-N if N[(c[:, 1] > 1.5) & (c[:, 2] > 0.08), 2].mean() < 0 else N), c   # normais para fora (o rosto olha para +z)
 def preenche(img, m):   # o fundo vira a cor da borda do personagem (sem branco vazando nas bordas dos triângulos)
     _, (iy, ix) = distance_transform_edt(~m, return_indices=True); return img[iy, ix]
+def pose_k(ang, kA):   # pose + braço encolhido/esticado ao longo dele (a partir do ombro)
+    Q, G = pose(ang); armw = np.zeros(nV); arms = [j for j in range(nJ) if G[j] is not None]
+    for i in range(4): armw += np.isin(JI[:, i], arms) * JW[:, i]
+    sh = abs(bp[names.index('LeftArm'), 0]); Q[:, 0] = Q[:, 0] + armw * (kA - 1) * (Q[:, 0] - np.sign(Q[:, 0]) * sh); return Q
+def ajusta(mk, sg):   # parâmetros (ângulo dos braços, comprimento, escala, centro x, pé y) que encaixam o contorno
+    from scipy.optimize import minimize
+    SC = 600 / max(mk.shape); tg = cv2.resize(mk.astype(np.uint8), None, fx=SC, fy=SC, interpolation=cv2.INTER_AREA) > 0
+    ys, xs = np.where(mk); Q0 = pose_k(0.04, 1)
+    p0 = [0.04, 1.0, (ys.max() - ys.min()) / np.ptp(Q0[:, 1]), (xs.max() + xs.min()) / 2, ys.max()]
+    def sil(p):
+        Q = pose_k(p[0], p[1]); b0 = Q[:, 1].min(); px = (p[3] + sg * Q[:, 0] * p[2]) * SC; py = (p[4] - (Q[:, 1] - b0) * p[2]) * SC
+        img = np.zeros(tg.shape, np.uint8); T = np.round(np.stack([px, py], 1)[IX] * 8).astype(np.int32)
+        for t in T: cv2.fillConvexPoly(img, t, 1, shift=3)
+        return img > 0
+    loss = lambda p: 1 - (sil(p) & tg).sum() / max(1, (sil(p) | tg).sum())
+    r = minimize(loss, p0, method='Nelder-Mead', options={'maxiter': 300, 'xatol': 1e-3, 'fatol': 1e-5})
+    print('encaixe', round(1 - r.fun, 3), np.round(r.x, 3)); return r.x
 Q, G = pose(ANG)
 # nas fotos os braços são um pouco mais curtos: encolhe o braço ao longo dele (a partir do ombro) até a ponta dos dedos bater
 armw = np.zeros(nV); arms = [j for j in range(nJ) if G[j] is not None]
@@ -68,7 +88,11 @@ for vi, f in enumerate((ffr, fbk)):
     im = np.asarray(Image.open(f).convert('RGB')); mk = im.min(2) < 215; ys, xs = np.where(mk)
     x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max(); b0, b1 = Q[:, 1].min(), Q[:, 1].max(); s = (y1 - y0) / (b1 - b0)
     sg = 1 if vi == 0 else -1   # de frente a esquerda dele (x+) fica à direita da foto; de costas, à esquerda
-    px = (x1 + x0) / 2 + sg * T3[..., 0] * s; py = y1 + DY[vi] - (T3[..., 1] - b0) * s
+    if AJ:
+        ang, kA, s, cxp, byp = ajusta(mk, sg); Qv = pose_k(ang, kA); T3 = Qv[IX]; N, _ = normais(T3); b0 = Qv[:, 1].min()
+        px = cxp + sg * T3[..., 0] * s; py = byp - (T3[..., 1] - b0) * s
+    else:
+        px = (x1 + x0) / 2 + sg * T3[..., 0] * s; py = y1 + DY[vi] - (T3[..., 1] - b0) * s
     # quem aparece: desenha os triângulos do mais longe para o mais perto, cada um com o seu número
     ordr = np.argsort(T3[..., 2].mean(1) * sg); idimg = Image.new('I', (im.shape[1], im.shape[0]), -1); dr = ImageDraw.Draw(idimg)
     for t in ordr: dr.polygon([(px[t, k], py[t, k]) for k in range(3)], fill=int(t))
@@ -77,12 +101,14 @@ for vi, f in enumerate((ffr, fbk)):
     vis = np.clip(cnt / np.maximum(area, 1), 0, 1); vis[area < 0.5] = (cnt[area < 0.5] > 0)
     score[:, vi] = vis * np.maximum(sg * N[:, 2], 0) ** 0.5
     # recorte do personagem (mesmo enquadramento nas duas fotos) para a metade da textura; o fundo branco vira a cor da borda
-    cx0, cy0 = 380, 90; sc = TH / 1590.0; ox = vi * (TW // 2) + (TW // 2 - 1544 * sc) / 2
-    crop = im[cy0:cy0 + 1590, cx0:cx0 + 1544]; cm = mk[cy0:cy0 + 1590, cx0:cx0 + 1544]
-    small = cv2.resize(crop, (round(1544 * sc), TH), interpolation=cv2.INTER_AREA); sm = cv2.resize(cm.astype(np.uint8), small.shape[1::-1], interpolation=cv2.INTER_NEAREST) > 0
+    if AJ: cx0, cy0 = max(0, x0 - 20), max(0, y0 - 20); cw, ch = min(im.shape[1], x1 + 21) - cx0, min(im.shape[0], y1 + 21) - cy0
+    else: cx0, cy0, cw, ch = 380, 90, 1544, 1590   # enquadramento das fotos do Lucas
+    sc = min(TH / ch, (TW // 2) / cw); ox = vi * (TW // 2) + (TW // 2 - cw * sc) / 2
+    crop = im[cy0:cy0 + ch, cx0:cx0 + cw]; cm = mk[cy0:cy0 + ch, cx0:cx0 + cw]
+    small = cv2.resize(crop, (round(cw * sc), round(ch * sc)), interpolation=cv2.INTER_AREA); sm = cv2.resize(cm.astype(np.uint8), small.shape[1::-1], interpolation=cv2.INTER_NEAREST) > 0
     sm = cv2.erode(sm.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0   # tira a franja clara do contorno
     halfc = np.zeros((TH, TW // 2, 3), np.uint8); hm = np.zeros((TH, TW // 2), bool); xo = round(ox) - vi * (TW // 2)
-    halfc[:, xo:xo + small.shape[1]] = small; hm[:, xo:xo + small.shape[1]] = sm
+    halfc[:small.shape[0], xo:xo + small.shape[1]] = small; hm[:small.shape[0], xo:xo + small.shape[1]] = sm
     _, (iy, ix) = distance_transform_edt(~hm, return_indices=True); tex[:, vi * (TW // 2):(vi + 1) * (TW // 2)] = halfc[iy, ix]
     per.append(np.stack([(ox + (px - cx0) * sc) / TW, (py - cy0) * sc / TH], -1))
 if VIS:   # vistas em perspectiva

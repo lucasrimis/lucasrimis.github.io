@@ -1,5 +1,5 @@
 # Animações do Mixamo (.fbx, "Without Skin") para o Lucas 3D: grava personagens/lucas3d_anim.bin com todas juntas.
-# uso: python3 anim_lucas3d.py ../../personagens/lucas3d.bin ../../personagens/lucas3d_anim.bin andar=caminhando.fbx correr=correndo.fbx rir=Laughing.fbx@50:185 ...
+# uso: python3 anim_3d.py ../../personagens/lucas3d.bin ../../personagens/lucas3d_anim.bin andar=caminhando.fbx correr=correndo.fbx rir=Laughing.fbx@50:185 ...
 # (@a:b = usa só os quadros de a até b, para cortar o parado do começo e do fim; +abre=15 = abre 15 graus o braço que sobe acima do ombro)
 #
 # Cada animação vira, a 30 quadros por segundo, a rotação de cada osso do Lucas (fora os dedos, que o jogo dobra sozinho)

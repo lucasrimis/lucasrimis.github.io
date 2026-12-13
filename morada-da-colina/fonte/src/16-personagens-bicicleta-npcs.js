@@ -195,7 +195,7 @@ const M3D_V = __M3DV__;   // versão (hash) de cada arquivo personagens/<nome>.b
 const BASE_OF_3D = { lucas3d: 'lucas' }, TO_3D = { lucas: 'lucas3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
-let SKIN_TEX = null;   // textura da pele do Lucas 3D (unidade 3; o shader usa nos vértices com F_SKIN)
+const SKIN_TEX = [null, null];   // texturas das peles 3D (unidades 3 e 4; o shader usa nos vértices com F_SKIN e F_SKIN + 1)
 function m3dGet(k) {
   return M3D[k] || (M3D[k] = { ok: false, st: 0, PT: null,
     load() {
@@ -205,7 +205,8 @@ function m3dGet(k) {
         .then(buf => { const f = new TextDecoder().decode(new Uint8Array(buf, 0, 4)); if (f !== 'L3D2' && f !== 'L3D3') throw new Error('formato'); l3dParse(buf, this);
           if (f === 'L3D2') return;
           return fetch('personagens/' + k + '.jpg' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(img => {   // L3D3: pele com textura
-            gl.activeTexture(gl.TEXTURE3); SKIN_TEX = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX);
+            const sl = SKIN_TEX.indexOf(null); if (sl < 0) throw new Error('sem lugar para mais uma textura de pele'); const tx = gl.createTexture();
+            gl.activeTexture(gl.TEXTURE3 + sl); SKIN_TEX[sl] = tx; gl.bindTexture(gl.TEXTURE_2D, tx); this.M.skin = sl;
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -396,7 +397,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     S[v * 3] = o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f; S[v * 3 + 1] = o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f; S[v * 3 + 2] = o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f;
   }
   // triângulos com a cor lisa de cada um, escritos direto no buffer do Builder (sem criar arrays por triângulo)
-  const { nT, IX, COL } = M, UV = M.UV && SKIN_TEX ? M.UV : null; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
+  const { nT, IX, COL } = M, UV = M.UV && M.skin !== undefined ? M.UV : null, FS_ = F_SKIN + (M.skin || 0); while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
   const F = B.f, Bb = B.b, U = B.u;
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;
@@ -406,7 +407,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     for (let r = 0; r < 3; r++) { const q = r === 0 ? a : r === 1 ? b : c, n = B.n, oo = n * 5, bo = n * 20 + 12;
       F[oo] = S[q]; F[oo + 1] = S[q + 1]; F[oo + 2] = S[q + 2];
       Bb[bo] = Math.round(nx * 127); Bb[bo + 1] = Math.round(ny * 127); Bb[bo + 2] = Math.round(nz * 127);
-      if (UV) { const uu = UV[t * 6 + r * 2], vv = UV[t * 6 + r * 2 + 1]; U[bo + 3] = uu & 255; U[bo + 4] = uu >> 8; U[bo + 5] = vv >> 8; U[bo + 6] = vv & 255; U[bo + 7] = F_SKIN; }
+      if (UV) { const uu = UV[t * 6 + r * 2], vv = UV[t * 6 + r * 2 + 1]; U[bo + 3] = uu & 255; U[bo + 4] = uu >> 8; U[bo + 5] = vv >> 8; U[bo + 6] = vv & 255; U[bo + 7] = FS_; }
       else { U[bo + 4] = COL[t * 3]; U[bo + 5] = COL[t * 3 + 1]; U[bo + 6] = COL[t * 3 + 2]; U[bo + 7] = F_PLAIN; }
       B.n++; }
   }
