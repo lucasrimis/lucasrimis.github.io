@@ -34,7 +34,11 @@ UVc = UVc.reshape(-1, 3, 2); UVc[..., 1] = 1 - UVc[..., 1]   # v do FBX cresce p
 # encaixa a malha nova na antiga (altura, pé no chão, centro)
 s = np.ptp(P[:, 1]) / np.ptp(V[:, 1]); c = lambda A: np.array([(A[:, 0].max() + A[:, 0].min()) / 2, A[:, 1].min(), (A[:, 2].max() + A[:, 2].min()) / 2])
 V = (V - c(V)) * s + c(P)
-dist, nn = cKDTree(P).query(V); print('distância até a malha montada: mediana %.1f mm, 95%% %.1f mm, máx %.1f mm' % (np.median(dist) * 1e3, np.percentile(dist, 95) * 1e3, dist.max() * 1e3))
+kd = cKDTree(P)
+for it in range(30):   # ajuste fino (ICP): giro + escala + deslocamento que mais aproximam as duas malhas
+    _, j = kd.query(V); A, Bm = V - V.mean(0), P[j] - P[j].mean(0); U_, S_, Vt = np.linalg.svd(Bm.T @ A); Dg = np.eye(3); Dg[2, 2] = np.sign(np.linalg.det(U_ @ Vt))
+    Rr = U_ @ Dg @ Vt; sc = (S_ * np.diag(Dg)).sum() / (A ** 2).sum(); V = (A @ Rr.T) * sc + P[j].mean(0)
+dist, nn = kd.query(V); print('distância até a malha montada: mediana %.1f mm, 95%% %.1f mm, máx %.1f mm' % (np.median(dist) * 1e3, np.percentile(dist, 95) * 1e3, dist.max() * 1e3))
 # normais para fora: o rosto olha para +z
 T3 = V[IX]; N = np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0]); cen = T3.mean(1)
 if N[(cen[:, 1] > cen[:, 1].max() * 0.86) & (cen[:, 2] > np.percentile(cen[:, 2], 90)), 2].mean() < 0: IX = IX[:, ::-1]; UVc = UVc[:, ::-1]
