@@ -50,7 +50,9 @@ for S in LADOS:
     wR, wD = peso_mao(R_, S), peso_mao(D_, S)
     trR = (wR[R_['IX']] > 0.5).all(1); tirar |= trR
     trD = np.where((wD[D_['IX']] > 0.5).all(1))[0]
-    hR, FR, LR = quadro(R_, S); hD, FD, LD = quadro(D_, S); Rm = FR @ FD.T; s = LR / LD
+    hR, FR, LR = quadro(R_, S); hD, FD, LD = quadro(D_, S); Rm = FR @ FD.T
+    # escala pelo comprimento da mão inteira (pulso até a ponta do dedo mais comprido): o lugar do osso do dedo médio varia de um esqueleto para outro
+    cR = ((R_['P'][wR > 0.5] - hR) @ FR[:, 0]).max(); cD = ((D_['P'][wD > 0.5] - hD) @ FD[:, 0]).max(); s = cR / cD
     vD = np.unique(D_['IX'][trD]); V = hR + (D_['P'][vD] - hD) @ Rm.T * s
     # borda do buraco no pulso de quem recebe e borda da mão doadora: a doadora é colada na outra
     def borda(IX, sel):
