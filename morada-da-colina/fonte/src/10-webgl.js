@@ -10,7 +10,7 @@ uniform float uT;uniform vec3 uPl;uniform float uGR;
 void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
 vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
-const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;
+const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;uniform vec4 uSkA;uniform float uSkB;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
 uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;
@@ -59,7 +59,7 @@ void main(){
   col=base*(amb*0.9*uAmbC+uSunC*vec3(1.07,1.0,0.88)*dif*1.06);
   float rim=pow(1.0-max(dot(N,V),0.0),3.0)*max(dot(-V,uL)*0.6+0.4,0.0)*sh;col+=base*uSunC*rim*0.32;
   float lum=dot(col,vec3(0.299,0.587,0.114));col=max(mix(vec3(lum),col,1.2),0.0);
-  if(skin){vec3 Ls=uSunC*vec3(1.07,1.0,0.88)*1.06;col=base*mix(amb*0.9*uAmbC+Ls*0.56,amb*0.9*uAmbC+Ls*difR,0.35)+base*uSunC*rim*0.18;}   // pele com textura: a foto já tem luz e sombra; aqui só um toque da luz do jogo, sem faixas
+  if(skin){float lit=pid<242.5?uSkA.x:pid<243.5?uSkA.y:pid<244.5?uSkA.z:pid<245.5?uSkA.w:uSkB;vec3 Ls=uSunC*vec3(1.07,1.0,0.88)*1.06;col=base*mix(amb*0.9*uAmbC+Ls*0.56,amb*0.9*uAmbC+Ls*difR,lit)+base*uSunC*rim*0.18;}   // pele com textura: foto (já tem luz e sombra) leva só um toque da luz do jogo (lit 0,35); textura só de cor (L3D4) leva a luz inteira, sem faixas
  } else {
   dif=floor(dif*3.0+0.6)/3.0;
   amb=mix(vec3(0.40,0.38,0.40),vec3(0.56,0.63,0.78),N.y*0.5+0.5);
@@ -94,7 +94,7 @@ const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=frac
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
 const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC'), aX: gl.getAttribLocation(PM, 'aX') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
-const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
+const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5', 'uSkA', 'uSkB'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
 function upload(B, dyn) {

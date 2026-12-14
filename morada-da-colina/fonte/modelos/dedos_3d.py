@@ -17,7 +17,7 @@ def palma(bp, names, S, pts=None):
     return n if t @ n > 0 else -n
 def corrige(path):
     d = bytearray(open(path, 'rb').read()); nV, nT, nJ = struct.unpack('<III', d[4:16])
-    o = 16 + nV * 20 + nT * 6 + nT * 3 + (nT * 12 if d[:4] == b'L3D3' else 0); o0 = o
+    o = 16 + nV * 20 + nT * 6 + nT * 3 + (nT * 12 if d[:4] in (b'L3D3', b'L3D4') else 0); o0 = o
     par, bp, grp = [], [], []
     for j in range(nJ): par.append(struct.unpack('<b', d[o:o + 1])[0]); bp.append(np.frombuffer(bytes(d[o + 1:o + 13]), np.float32).astype(float)); grp.append(d[o + 25]); o += 26
     names = json.loads(bytes(d[o:]).decode()); bp = np.array(bp); PALM = {S: palma(bp, names, S) for S in ('Left', 'Right')}

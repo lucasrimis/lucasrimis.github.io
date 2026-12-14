@@ -6112,7 +6112,7 @@ uniform float uT;uniform vec3 uPl;uniform float uGR;
 void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
 vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
-const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;
+const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;uniform vec4 uSkA;uniform float uSkB;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
 uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;
@@ -6161,7 +6161,7 @@ void main(){
   col=base*(amb*0.9*uAmbC+uSunC*vec3(1.07,1.0,0.88)*dif*1.06);
   float rim=pow(1.0-max(dot(N,V),0.0),3.0)*max(dot(-V,uL)*0.6+0.4,0.0)*sh;col+=base*uSunC*rim*0.32;
   float lum=dot(col,vec3(0.299,0.587,0.114));col=max(mix(vec3(lum),col,1.2),0.0);
-  if(skin){vec3 Ls=uSunC*vec3(1.07,1.0,0.88)*1.06;col=base*mix(amb*0.9*uAmbC+Ls*0.56,amb*0.9*uAmbC+Ls*difR,0.35)+base*uSunC*rim*0.18;}   // pele com textura: a foto já tem luz e sombra; aqui só um toque da luz do jogo, sem faixas
+  if(skin){float lit=pid<242.5?uSkA.x:pid<243.5?uSkA.y:pid<244.5?uSkA.z:pid<245.5?uSkA.w:uSkB;vec3 Ls=uSunC*vec3(1.07,1.0,0.88)*1.06;col=base*mix(amb*0.9*uAmbC+Ls*0.56,amb*0.9*uAmbC+Ls*difR,lit)+base*uSunC*rim*0.18;}   // pele com textura: foto (já tem luz e sombra) leva só um toque da luz do jogo (lit 0,35); textura só de cor (L3D4) leva a luz inteira, sem faixas
  } else {
   dif=floor(dif*3.0+0.6)/3.0;
   amb=mix(vec3(0.40,0.38,0.40),vec3(0.56,0.63,0.78),N.y*0.5+0.5);
@@ -6196,7 +6196,7 @@ const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=frac
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
 const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC'), aX: gl.getAttribLocation(PM, 'aX') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
-const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
+const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5', 'uSkA', 'uSkB'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
 function upload(B, dyn) {
@@ -7828,7 +7828,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
-const M3D_V = {"biblia3d": "72a08cf0a6", "camila3d": "a6476e844e", "carlos3d": "5a709fa416", "kiko3d": "d06d73e3c0", "lucas3d": "49204891d9", "manoel3d": "8ec2954e56", "miguel3d": "e7a6f34a21"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
+const M3D_V = {"biblia3d": "72a08cf0a6", "camila3d": "a6476e844e", "carlos3d": "5a709fa416", "kiko3d": "d06d73e3c0", "lucas3d": "57a309cf96", "manoel3d": "8ec2954e56", "miguel3d": "e7a6f34a21"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
 const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos', biblia3d: 'biblia', camila3d: 'camila', miguel3d: 'miguel' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d', biblia: 'biblia3d', camila: 'camila3d', miguel: 'miguel3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
@@ -7847,7 +7847,7 @@ function m3dGet(k) {
       if (this.st) return; this.st = 1;
       const v = '?v=' + (M3D_V[k] || '0');
       fetch('personagens/' + k + '.bin' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-        .then(buf => { const f = new TextDecoder().decode(new Uint8Array(buf, 0, 4)); if (f !== 'L3D2' && f !== 'L3D3') throw new Error('formato'); l3dParse(buf, this);
+        .then(buf => { const f = new TextDecoder().decode(new Uint8Array(buf, 0, 4)); if (f !== 'L3D2' && f !== 'L3D3' && f !== 'L3D4') throw new Error('formato'); l3dParse(buf, this);
           if (f === 'L3D2') return;
           return fetch('personagens/' + k + '.jpg' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(img => {   // L3D3: pele com textura
             const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tx); this.M.tex = tx; this.M.slot = -1;   // a unidade é religada a cada quadro
@@ -7868,7 +7868,7 @@ function l3dParse(buf, slot) {
   const JW = new Uint8Array(buf, o, nV * 4).slice(); o += nV * 4;
   const IX = new Uint16Array(buf.slice(o, o + nT * 6)); o += nT * 6;
   const COL = new Uint8Array(buf, o, nT * 3).slice(); o += nT * 3;
-  const UV = dv.getUint8(3) === 51 ? new Uint16Array(buf.slice(o, o + nT * 12)) : null; if (UV) o += nT * 12;   // L3D3: coordenada de textura de cada canto (16 bits)
+  const UV = dv.getUint8(3) >= 51 ? new Uint16Array(buf.slice(o, o + nT * 12)) : null; if (UV) o += nT * 12; slot.albedo = dv.getUint8(3) === 52;   // L3D4: textura só de cor (do próprio modelo), leva a luz inteira   // L3D3: coordenada de textura de cada canto (16 bits)
   const par = [], bp = [];
   const fax = [], fgr = [];   // dedos: eixo de dobrar (no espaço da pose T) e grupo (1 polegar 2 indicador 3 médio 4 anelar; +16 = mão direita)
   for (let j = 0; j < nJ; j++) { par.push(dv.getInt8(o)); bp.push([dv.getFloat32(o + 1, true), dv.getFloat32(o + 5, true), dv.getFloat32(o + 9, true)]);
@@ -7905,7 +7905,7 @@ function l3dParse(buf, slot) {
   const mk = k => ({ k });
   const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
     pose3d: (B, T, out, p, bike) => l3dDraw(B, T, out, p, bike, M) };
-  slot.PT = PT; slot.M = M;
+  slot.PT = PT; slot.M = M; M.albedo = !!slot.albedo;
 }
 function rotAA(a, ang) {   // rotação de ang radianos em volta do eixo a (matriz 3x3 por linhas)
   const [x, y, z] = a, c = Math.cos(ang), s = Math.sin(ang), C = 1 - c;
@@ -12342,7 +12342,8 @@ function frame_() {
   gl.uniform1f(U.uRef, REF && HM_TEX ? 1 : 0); if (REF && HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[0]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[1]); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[2]); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[3]); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[4]); gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1i(U.uSkin, 3); gl.uniform1i(U.uSkin2, 4); gl.uniform1i(U.uSkin3, 5); gl.uniform1i(U.uSkin4, 6); gl.uniform1i(U.uSkin5, 7);   // peles dos personagens 3D
+  gl.uniform1i(U.uSkin, 3); gl.uniform1i(U.uSkin2, 4); gl.uniform1i(U.uSkin3, 5); gl.uniform1i(U.uSkin4, 6); gl.uniform1i(U.uSkin5, 7);
+  { const L = i => SKIN_OWN[i] && SKIN_OWN[i].albedo ? 1 : 0.35; gl.uniform4f(U.uSkA, L(0), L(1), L(2), L(3)); gl.uniform1f(U.uSkB, L(4)); }   // quanto da luz do jogo cada pele leva   // peles dos personagens 3D
   gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC); gl.enableVertexAttribArray(LOC.aX);
   const SER = inSerrinha(player.x, player.z);   // na Serrinha não se desenha o chão grande nem as montanhas do bairro
   const F2B = !window.__noSort;   // de perto para longe: o que fica escondido atrás nem chega a ser pintado (economiza a placa de vídeo)
@@ -12419,7 +12420,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261214121419";
+  const BUILD = "v20261214123554";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

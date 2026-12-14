@@ -12,7 +12,7 @@ d = open(src, 'rb').read(); nV, nT, nJ = struct.unpack('<III', d[4:16]); o = 16
 P = np.frombuffer(d, np.float32, nV * 3, o).reshape(-1, 3).astype(float); o += nV * 12
 JI = np.frombuffer(d, np.uint8, nV * 4, o).reshape(-1, 4).astype(int); o += nV * 4
 JW = np.frombuffer(d, np.uint8, nV * 4, o).reshape(-1, 4) / 255.0; o += nV * 4
-IX = np.frombuffer(d, np.uint16, nT * 3, o).reshape(-1, 3).astype(int); o += nT * 6 + nT * 3 + (nT * 12 if d[:4] == b'L3D3' else 0)
+IX = np.frombuffer(d, np.uint16, nT * 3, o).reshape(-1, 3).astype(int); o += nT * 6 + nT * 3 + (nT * 12 if d[:4] in (b'L3D3', b'L3D4') else 0)
 par, bp = [], []
 for j in range(nJ): par.append(struct.unpack('<b', d[o:o + 1])[0]); bp.append(np.frombuffer(d, np.float32, 3, o + 1).astype(float)); o += 26
 names = json.loads(d[o:].decode()); bp = np.array(bp)

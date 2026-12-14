@@ -16,7 +16,7 @@ LOOP = {'andar', 'trotar', 'correr', 'dancar'}
 FPS = 30; KT = 46186158000
 
 # ---- esqueleto do Lucas (repouso) ----
-d = open(src, 'rb').read(); nV, nT, nJ = struct.unpack('<III', d[4:16]); o = 16 + nV * 20 + nT * 6 + nT * 3 + (nT * 12 if d[:4] == b'L3D3' else 0)
+d = open(src, 'rb').read(); nV, nT, nJ = struct.unpack('<III', d[4:16]); o = 16 + nV * 20 + nT * 6 + nT * 3 + (nT * 12 if d[:4] in (b'L3D3', b'L3D4') else 0)
 par, bp, grp = [], [], []
 for j in range(nJ): par.append(struct.unpack('<b', d[o:o + 1])[0]); bp.append(np.frombuffer(d, np.float32, 3, o + 1).astype(float)); grp.append(d[o + 25]); o += 26
 names = json.loads(d[o:].decode()); bp = np.array(bp)

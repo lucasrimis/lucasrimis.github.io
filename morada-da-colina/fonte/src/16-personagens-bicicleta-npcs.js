@@ -210,7 +210,7 @@ function m3dGet(k) {
       if (this.st) return; this.st = 1;
       const v = '?v=' + (M3D_V[k] || '0');
       fetch('personagens/' + k + '.bin' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-        .then(buf => { const f = new TextDecoder().decode(new Uint8Array(buf, 0, 4)); if (f !== 'L3D2' && f !== 'L3D3') throw new Error('formato'); l3dParse(buf, this);
+        .then(buf => { const f = new TextDecoder().decode(new Uint8Array(buf, 0, 4)); if (f !== 'L3D2' && f !== 'L3D3' && f !== 'L3D4') throw new Error('formato'); l3dParse(buf, this);
           if (f === 'L3D2') return;
           return fetch('personagens/' + k + '.jpg' + v).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(img => {   // L3D3: pele com textura
             const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tx); this.M.tex = tx; this.M.slot = -1;   // a unidade é religada a cada quadro
@@ -231,7 +231,7 @@ function l3dParse(buf, slot) {
   const JW = new Uint8Array(buf, o, nV * 4).slice(); o += nV * 4;
   const IX = new Uint16Array(buf.slice(o, o + nT * 6)); o += nT * 6;
   const COL = new Uint8Array(buf, o, nT * 3).slice(); o += nT * 3;
-  const UV = dv.getUint8(3) === 51 ? new Uint16Array(buf.slice(o, o + nT * 12)) : null; if (UV) o += nT * 12;   // L3D3: coordenada de textura de cada canto (16 bits)
+  const UV = dv.getUint8(3) >= 51 ? new Uint16Array(buf.slice(o, o + nT * 12)) : null; if (UV) o += nT * 12; slot.albedo = dv.getUint8(3) === 52;   // L3D4: textura só de cor (do próprio modelo), leva a luz inteira   // L3D3: coordenada de textura de cada canto (16 bits)
   const par = [], bp = [];
   const fax = [], fgr = [];   // dedos: eixo de dobrar (no espaço da pose T) e grupo (1 polegar 2 indicador 3 médio 4 anelar; +16 = mão direita)
   for (let j = 0; j < nJ; j++) { par.push(dv.getInt8(o)); bp.push([dv.getFloat32(o + 1, true), dv.getFloat32(o + 5, true), dv.getFloat32(o + 9, true)]);
@@ -268,7 +268,7 @@ function l3dParse(buf, slot) {
   const mk = k => ({ k });
   const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
     pose3d: (B, T, out, p, bike) => l3dDraw(B, T, out, p, bike, M) };
-  slot.PT = PT; slot.M = M;
+  slot.PT = PT; slot.M = M; M.albedo = !!slot.albedo;
 }
 function rotAA(a, ang) {   // rotação de ang radianos em volta do eixo a (matriz 3x3 por linhas)
   const [x, y, z] = a, c = Math.cos(ang), s = Math.sin(ang), C = 1 - c;

@@ -154,7 +154,8 @@ function frame_() {
   gl.uniform1f(U.uRef, REF && HM_TEX ? 1 : 0); if (REF && HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[0]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[1]); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[2]); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[3]); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[4]); gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1i(U.uSkin, 3); gl.uniform1i(U.uSkin2, 4); gl.uniform1i(U.uSkin3, 5); gl.uniform1i(U.uSkin4, 6); gl.uniform1i(U.uSkin5, 7);   // peles dos personagens 3D
+  gl.uniform1i(U.uSkin, 3); gl.uniform1i(U.uSkin2, 4); gl.uniform1i(U.uSkin3, 5); gl.uniform1i(U.uSkin4, 6); gl.uniform1i(U.uSkin5, 7);
+  { const L = i => SKIN_OWN[i] && SKIN_OWN[i].albedo ? 1 : 0.35; gl.uniform4f(U.uSkA, L(0), L(1), L(2), L(3)); gl.uniform1f(U.uSkB, L(4)); }   // quanto da luz do jogo cada pele leva   // peles dos personagens 3D
   gl.enableVertexAttribArray(LOC.aP); gl.enableVertexAttribArray(LOC.aN); gl.enableVertexAttribArray(LOC.aC); gl.enableVertexAttribArray(LOC.aX);
   const SER = inSerrinha(player.x, player.z);   // na Serrinha não se desenha o chão grande nem as montanhas do bairro
   const F2B = !window.__noSort;   // de perto para longe: o que fica escondido atrás nem chega a ser pintado (economiza a placa de vídeo)
