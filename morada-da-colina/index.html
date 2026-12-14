@@ -8916,10 +8916,16 @@ const VHS = { open: false, near: false, vis: false, cur: null, tapes: [
   { video: 'eOd-EM8J2TE', pos: [SITIO_C[0] - 0.5 + Math.cos(0.75) * 6.3, SITIO_C[1] - 15.2 + Math.sin(0.75) * 6.3, 0] },    // Serrinha: perto das barracas, por fora da roda (lado da casa)
   { video: 'AtPTA7naqmg', pos: [SITIO_C[0] - 0.5 + Math.cos(-2.4) * 6.3, SITIO_C[1] - 15.2 + Math.sin(-2.4) * 6.3, 0] },   // Serrinha: perto das barracas, do outro lado (lado da piscina e da entrada)   // lista: toca um depois do outro    // no muro do fundo, do lado de dentro, junto da hera
   { video: 'muw1bvAnaeo', pos: [SITIO_C[0] + 2.62, SITIO_C[1] + 1.65, 0] },   // Serrinha: flutuando em cima do sofá de concreto da sala
+  // quintal da casa 116 (pedido do Lucas, 12/2026): três fitas espalhadas pelo gramado, longe dos pés de manga e do coqueiro
+  { video: 'HuP8LlTS3aA', u: 9.5, v: 12.5 },    // gramado, perto do muro da frente
+  { video: 'pA-MgJYPhEg', u: 22.5, v: 13.5 },   // gramado, junto do muro do lado do terreno de mato
+  { video: 'TTDyUocvb5s', u: 15.5, v: 24 },     // gramado do fundo
+  { video: 'Nar-Da-umU8', u: 3.3, v: 17.6, floor: true },   // varanda de baixo, junto das fotos (flutua em cima do piso da varanda)
 ].map(o => Object.assign(o, { pos: o.pos || null, sx: -1e4, sy: -1e4, vis: false, near: false })) };
 ['na calçada em frente ao terreno vazio, ao lado da casa 116', 'no fundo do quintal da casa 116', 'no meio da colina do sul, entre as árvores', 'na calçada da Av. Darcy Ribeiro, na entrada oeste do bairro',
  'no terreno baldio', 'ao lado do banco da praça da rotatória', 'no terreno do sobrado da Layca, junto ao muro', 'colada na outra fita, no mesmo muro da Layca', 'no muro do fundo da casa 116, junto da hera',
- 'na Serrinha, perto das barracas, do lado da casa', 'na Serrinha, perto das barracas, do lado da piscina', 'na Serrinha, em cima do sofá de concreto da sala']
+ 'na Serrinha, perto das barracas, do lado da casa', 'na Serrinha, perto das barracas, do lado da piscina', 'na Serrinha, em cima do sofá de concreto da sala',
+ 'no gramado do quintal da casa 116, perto do muro da frente', 'no gramado do quintal da casa 116, junto do muro do lado do mato', 'no gramado do fundo da casa 116', 'na varanda de baixo da casa 116, perto das fotos']
   .forEach((h, i) => { if (VHS.tapes[i]) VHS.tapes[i].hint = h; });
 function vhsPos(o = VHS.tapes[0]) {
   if (o.pos) return o.pos;
@@ -8935,7 +8941,7 @@ function vhsFrame(B, t) {
 }
 function vhsTape(B, t, o) {
   const p = vhsPos(o); if (!p) return;
-  const [x, z] = p, g = surfAt(x, z), y = g + 1.25 + Math.sin(t * 2) * 0.1, a = t * 0.9;
+  const [x, z] = p, g = o.floor && H116_FL !== null ? H116_FL : surfAt(x, z), y = g + 1.25 + Math.sin(t * 2) * 0.1, a = t * 0.9;   // floor: em cima do piso da varanda da casa 116
   if (Math.abs(x - player.x) > 200 || Math.abs(z - player.z) > 200) return;
   const T = frame(x, y, z, a), BLK = hex('#1b1b1e'), BLK2 = hex('#2a2a2e'), WIN = hex('#5a5f66'), SC = 1.45;
   // em pé, deitada na horizontal: comprimento na horizontal, a etiqueta virada para os lados, girando em volta do eixo vertical
@@ -12413,7 +12419,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261213185934";
+  const BUILD = "v20261214121419";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
