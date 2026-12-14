@@ -25,11 +25,13 @@ pr = {p.props[0]: np.array(p.props[4:], float) for p in mdl.one('Properties70').
 rx, ry, rz = np.radians(pr.get('Lcl Rotation', np.zeros(3)))
 Rx = np.array([[1, 0, 0], [0, np.cos(rx), -np.sin(rx)], [0, np.sin(rx), np.cos(rx)]]); Ry = np.array([[np.cos(ry), 0, np.sin(ry)], [0, 1, 0], [-np.sin(ry), 0, np.cos(ry)]])
 Rz = np.array([[np.cos(rz), -np.sin(rz), 0], [np.sin(rz), np.cos(rz), 0], [0, 0, 1]]); V = V @ (Rz @ Ry @ Rx).T
-PI = np.array(g.one('PolygonVertexIndex').props[0], np.int64); assert (PI < 0).sum() * 3 == len(PI), 'a malha precisa vir em triângulos (Meshy: "tri")'
-IX = np.where(PI < 0, -PI - 1, PI).reshape(-1, 3)
+PI = np.array(g.one('PolygonVertexIndex').props[0], np.int64); VI = np.where(PI < 0, -PI - 1, PI)
 L = g.one('LayerElementUV'); UVa = np.array(L.one('UV').props[0], float).reshape(-1, 2)
-UVc = UVa[np.array(L.one('UVIndex').props[0])] if L.one('UVIndex') else UVa   # um UV por canto de triângulo
-UVc = UVc.reshape(-1, 3, 2); UVc[..., 1] = 1 - UVc[..., 1]   # v do FBX cresce para cima; na imagem, para baixo
+UVp = UVa[np.array(L.one('UVIndex').props[0])] if L.one('UVIndex') else UVa   # um UV por canto de polígono
+tri, k0 = [], 0   # quadrados e polígonos maiores viram triângulos em leque (o UV acompanha cada canto)
+for k in np.where(PI < 0)[0]:
+    tri += [(k0, k0 + i, k0 + i + 1) for i in range(1, k - k0)]; k0 = k + 1
+tri = np.array(tri); IX = VI[tri]; UVc = UVp[tri].copy(); UVc[..., 1] = 1 - UVc[..., 1]   # v do FBX cresce para cima; na imagem, para baixo
 
 # encaixa a malha nova na antiga (altura, pé no chão, centro)
 s = np.ptp(P[:, 1]) / np.ptp(V[:, 1]); c = lambda A: np.array([(A[:, 0].max() + A[:, 0].min()) / 2, A[:, 1].min(), (A[:, 2].max() + A[:, 2].min()) / 2])
