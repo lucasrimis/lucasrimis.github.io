@@ -1,10 +1,12 @@
 // ---- emotes rápidos: acenar, rir, dançar ----
-const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2, d3: 3.0, a3: 'comemorar' }, cesta3: { ic: '🏀 +3!', d: 2.6, d3: 3.0, a3: 'comemorar' }, gol: { ic: '⚽ GOOOL!', d: 2.8, d3: 3.0, a3: 'comemorar' } };   // a3: animação do 3D com outro nome
+const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2, d3: 3.0, a3: 'comemorar' }, cesta3: { ic: '🏀 +3!', d: 2.6, d3: 3.0, a3: 'comemorar' }, gol: { ic: '⚽ GOOOL!', d: 2.8, d3: 3.0, a3: 'comemorar' },
+  chute: { ic: '', d: 0.6, mov: 1, s3: 1 } };   // chute: só a animação do 3D (sem balão), vale andando/correndo   // a3: animação do 3D com outro nome
 function emoteOf(p) {
   if (p.bp && !p.car && !p.sit && !(p.em && EMOTES[p.em] && performance.now() - (p.emT || 0) < EMOTES[p.em].d * 1000)) return { k: 'bp_' + p.bp, t: performance.now() / 1000, f: 1, ph: p.bph };   // segurando a bola de basquete
   if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;
   const t = (performance.now() - (p.emT || 0)) / 1000, d = (BASE_OF_3D[charOf(p)] && EMOTES[p.em].d3) || EMOTES[p.em].d;   // d3: o 3D tem animação mais longa
-  if (t < 0 || t > d || (p.speed || 0) > 1.2) return null;
+  if (EMOTES[p.em].s3 && !BASE_OF_3D[charOf(p)]) return null;
+  if (t < 0 || t > d || ((p.speed || 0) > 1.2 && !EMOTES[p.em].mov)) return null;
   return { k: p.em, t, f: Math.max(0, Math.min(1, t * 5, (d - t) * 4)) };
 }
 function emoteRoot(E, root) {
@@ -309,14 +311,15 @@ function l3aParse(buf, M) {
   const dv = new DataView(buf), hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl)));
   let o = 8 + hl + (hl % 2); const nb = H.bones.length, per = 3 + nb * 4, C = {};
   for (const c of H.clips) { C[c.n] = Object.assign({}, c, { d: new Int16Array(buf, o, per * c.f) }); o += per * c.f * 2; }
-  M.anim = { C, nb, per, idx: M.names.map(n => H.bones.indexOf(n)), Q: new Float32Array(nb * 4), off: [0, 0, 0] };
+  M.anim = { C, nb, per, idx: M.names.map(n => H.bones.indexOf(n)), Q: new Float32Array(nb * 4), off: [0, 0, 0], up: Uint8Array.from(H.bones, n => /Spine|Neck|Head|Shoulder|Arm|Hand/.test(n) ? 1 : 0) };
 }
-function l3aAdd(A, c, fr, w) {   // soma o quadro fr (com fração) do clipe c, com peso w, no acumulado A.Q / A.off
+function l3aAdd(A, c, fr, w, up) {   // soma o quadro fr (com fração) do clipe c, com peso w, no acumulado A.Q / A.off (up: só tronco, cabeça e braços)
   const n = c.f, d = c.d, per = A.per, Q = A.Q; let f0 = Math.floor(fr), t = fr - f0, f1;
   if (c.loop) { f0 = ((f0 % n) + n) % n; f1 = (f0 + 1) % n; } else { if (f0 < 0) { f0 = 0; t = 0; } if (f0 >= n - 1) { f0 = n - 1; t = 0; } f1 = Math.min(n - 1, f0 + 1); }
   const a = f0 * per, b = f1 * per;
-  for (let i = 0; i < 3; i++) A.off[i] += w * (d[a + i] * (1 - t) + d[b + i] * t) / 1000;
+  if (!up) for (let i = 0; i < 3; i++) A.off[i] += w * (d[a + i] * (1 - t) + d[b + i] * t) / 1000;
   for (let k = 0; k < A.nb; k++) {
+    if (up && !A.up[k]) continue;
     const qa = a + 3 + k * 4, qb = b + 3 + k * 4, o = k * 4, sg = d[qa] * d[qb] + d[qa + 1] * d[qb + 1] + d[qa + 2] * d[qb + 2] + d[qa + 3] * d[qb + 3] < 0 ? -t : t;
     const q0 = d[qa] * (1 - t) + d[qb] * sg, q1 = d[qa + 1] * (1 - t) + d[qb + 1] * sg, q2 = d[qa + 2] * (1 - t) + d[qb + 2] * sg, q3_ = d[qa + 3] * (1 - t) + d[qb + 3] * sg;
     const ww = (Q[o] * q0 + Q[o + 1] * q1 + Q[o + 2] * q2 + Q[o + 3] * q3_ < 0 ? -w : w) / 32767;   // mesmo lado do que já foi somado
@@ -343,6 +346,10 @@ function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devol
   const E = emoteOf(p), ek = E && (C[E.k] ? E.k : EMOTES[E.k] && EMOTES[E.k].a3), ce = ek && C[ek] && !C[ek].air && !C[ek].ph0 ? C[ek] : null, wd = ce ? E.f * (1 - wj) : 0; if (ce) add(ce, E.t * 30, wd);   // emote com animação (dançar, rir)
   // andar / trotar / correr, no passo do jogo (p.walk: uma volta = dois passos); a fase do pé direito na frente bate em todos
   const wl = sm01((sp - 0.25) / 1.0) * (1 - wj) * (1 - wd);
+  // quicando a bola de basquete: parado, o corpo todo; andando, as pernas andam e o tronco e os braços quicam (no ritmo do clipe, um pouco mais rápido correndo)
+  const cq = p.bp === 'd' ? C.quicar : null; p.l3q = null;
+  if (cq) { const wq = (1 - wj) * (1 - wd), mv = Math.min(1, sp / 4); p.l3qT = (p.l3qT || 0) + 30 * (1 + 0.35 * mv) * Math.max(0, Math.min(0.1, now - (p.l3qN || now))); p.l3qN = now;
+    const fr = p.l3qT % cq.f; p.l3q = { c: cq, fr }; add(cq, fr, wq * (1 - wl)); if (wl > 0.001 && wq > 0.001) l3aAdd(A, cq, fr, wq * wl * 3, 1); }
   if (wl > 0.001) { const ph = (p.walk || 0) / (2 * Math.PI), a = sm01((sp - 4.6) / 2.9), b = sm01((sp - 7.5) / 3);
     const fr = c => ((((ph - 0.25 + (c.ph0 || 0)) % 1) + 1) % 1) * c.f;
     if (C.andar) add(C.andar, fr(C.andar), wl * (1 - a)); if (C.trotar) add(C.trotar, fr(C.trotar), wl * a * (1 - b)); if (C.correr) add(C.correr, fr(C.correr), wl * a * b); }
@@ -405,6 +412,8 @@ function l3dDraw(B, T, out, p, bike, M) {
   // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
   const { nV, P, JI, JW, S } = M, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
     ax = T.ax, ay = T.ay, az = T.az, o = T.o;
+  if (p.l3q && AW) { const q = p.l3q, J = M.J[M.id(q.c.mao + 'HandMiddle1') >= 0 ? M.id(q.c.mao + 'HandMiddle1') : M.id(q.c.mao + 'Hand')], x = J[0], y = J[1], z = J[2];   // onde está a mão que quica (a bola segue)
+    p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
     for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;

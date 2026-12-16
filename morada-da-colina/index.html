@@ -7636,12 +7636,14 @@ function ratsFrame(B, t, h) {
 }
 window.__bx = BX; window.__marit = MARIT; window.__maritAt = (F, m) => maritAt(F, m, bxNow() / 1000); window.__bxNoise = bxNoise; window.__traffic = traffic;
 // ---- emotes rápidos: acenar, rir, dançar ----
-const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2, d3: 3.0, a3: 'comemorar' }, cesta3: { ic: '🏀 +3!', d: 2.6, d3: 3.0, a3: 'comemorar' }, gol: { ic: '⚽ GOOOL!', d: 2.8, d3: 3.0, a3: 'comemorar' } };   // a3: animação do 3D com outro nome
+const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2, d3: 3.0, a3: 'comemorar' }, cesta3: { ic: '🏀 +3!', d: 2.6, d3: 3.0, a3: 'comemorar' }, gol: { ic: '⚽ GOOOL!', d: 2.8, d3: 3.0, a3: 'comemorar' },
+  chute: { ic: '', d: 0.6, mov: 1, s3: 1 } };   // chute: só a animação do 3D (sem balão), vale andando/correndo   // a3: animação do 3D com outro nome
 function emoteOf(p) {
   if (p.bp && !p.car && !p.sit && !(p.em && EMOTES[p.em] && performance.now() - (p.emT || 0) < EMOTES[p.em].d * 1000)) return { k: 'bp_' + p.bp, t: performance.now() / 1000, f: 1, ph: p.bph };   // segurando a bola de basquete
   if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;
   const t = (performance.now() - (p.emT || 0)) / 1000, d = (BASE_OF_3D[charOf(p)] && EMOTES[p.em].d3) || EMOTES[p.em].d;   // d3: o 3D tem animação mais longa
-  if (t < 0 || t > d || (p.speed || 0) > 1.2) return null;
+  if (EMOTES[p.em].s3 && !BASE_OF_3D[charOf(p)]) return null;
+  if (t < 0 || t > d || ((p.speed || 0) > 1.2 && !EMOTES[p.em].mov)) return null;
   return { k: p.em, t, f: Math.max(0, Math.min(1, t * 5, (d - t) * 4)) };
 }
 function emoteRoot(E, root) {
@@ -7828,7 +7830,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
-const M3D_V = {"biblia3d": "8da4db58e9", "camila3d": "e679b7c808", "carlos3d": "63c26e2d79", "kiko3d": "c314f3c57a", "lucas3d": "251941c436", "manoel3d": "87250b51ef", "miguel3d": "f482da5bf7"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
+const M3D_V = {"biblia3d": "3dc8b4650f", "camila3d": "3b90fd3e68", "carlos3d": "45d95e0bff", "kiko3d": "d7a8f49ea8", "lucas3d": "3b37ff3464", "manoel3d": "ae5dd5cc7f", "miguel3d": "7b6f4ebc94"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
 const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos', biblia3d: 'biblia', camila3d: 'camila', miguel3d: 'miguel' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d', biblia: 'biblia3d', camila: 'camila3d', miguel: 'miguel3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {};
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
@@ -7946,14 +7948,15 @@ function l3aParse(buf, M) {
   const dv = new DataView(buf), hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl)));
   let o = 8 + hl + (hl % 2); const nb = H.bones.length, per = 3 + nb * 4, C = {};
   for (const c of H.clips) { C[c.n] = Object.assign({}, c, { d: new Int16Array(buf, o, per * c.f) }); o += per * c.f * 2; }
-  M.anim = { C, nb, per, idx: M.names.map(n => H.bones.indexOf(n)), Q: new Float32Array(nb * 4), off: [0, 0, 0] };
+  M.anim = { C, nb, per, idx: M.names.map(n => H.bones.indexOf(n)), Q: new Float32Array(nb * 4), off: [0, 0, 0], up: Uint8Array.from(H.bones, n => /Spine|Neck|Head|Shoulder|Arm|Hand/.test(n) ? 1 : 0) };
 }
-function l3aAdd(A, c, fr, w) {   // soma o quadro fr (com fração) do clipe c, com peso w, no acumulado A.Q / A.off
+function l3aAdd(A, c, fr, w, up) {   // soma o quadro fr (com fração) do clipe c, com peso w, no acumulado A.Q / A.off (up: só tronco, cabeça e braços)
   const n = c.f, d = c.d, per = A.per, Q = A.Q; let f0 = Math.floor(fr), t = fr - f0, f1;
   if (c.loop) { f0 = ((f0 % n) + n) % n; f1 = (f0 + 1) % n; } else { if (f0 < 0) { f0 = 0; t = 0; } if (f0 >= n - 1) { f0 = n - 1; t = 0; } f1 = Math.min(n - 1, f0 + 1); }
   const a = f0 * per, b = f1 * per;
-  for (let i = 0; i < 3; i++) A.off[i] += w * (d[a + i] * (1 - t) + d[b + i] * t) / 1000;
+  if (!up) for (let i = 0; i < 3; i++) A.off[i] += w * (d[a + i] * (1 - t) + d[b + i] * t) / 1000;
   for (let k = 0; k < A.nb; k++) {
+    if (up && !A.up[k]) continue;
     const qa = a + 3 + k * 4, qb = b + 3 + k * 4, o = k * 4, sg = d[qa] * d[qb] + d[qa + 1] * d[qb + 1] + d[qa + 2] * d[qb + 2] + d[qa + 3] * d[qb + 3] < 0 ? -t : t;
     const q0 = d[qa] * (1 - t) + d[qb] * sg, q1 = d[qa + 1] * (1 - t) + d[qb + 1] * sg, q2 = d[qa + 2] * (1 - t) + d[qb + 2] * sg, q3_ = d[qa + 3] * (1 - t) + d[qb + 3] * sg;
     const ww = (Q[o] * q0 + Q[o + 1] * q1 + Q[o + 2] * q2 + Q[o + 3] * q3_ < 0 ? -w : w) / 32767;   // mesmo lado do que já foi somado
@@ -7980,6 +7983,10 @@ function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devol
   const E = emoteOf(p), ek = E && (C[E.k] ? E.k : EMOTES[E.k] && EMOTES[E.k].a3), ce = ek && C[ek] && !C[ek].air && !C[ek].ph0 ? C[ek] : null, wd = ce ? E.f * (1 - wj) : 0; if (ce) add(ce, E.t * 30, wd);   // emote com animação (dançar, rir)
   // andar / trotar / correr, no passo do jogo (p.walk: uma volta = dois passos); a fase do pé direito na frente bate em todos
   const wl = sm01((sp - 0.25) / 1.0) * (1 - wj) * (1 - wd);
+  // quicando a bola de basquete: parado, o corpo todo; andando, as pernas andam e o tronco e os braços quicam (no ritmo do clipe, um pouco mais rápido correndo)
+  const cq = p.bp === 'd' ? C.quicar : null; p.l3q = null;
+  if (cq) { const wq = (1 - wj) * (1 - wd), mv = Math.min(1, sp / 4); p.l3qT = (p.l3qT || 0) + 30 * (1 + 0.35 * mv) * Math.max(0, Math.min(0.1, now - (p.l3qN || now))); p.l3qN = now;
+    const fr = p.l3qT % cq.f; p.l3q = { c: cq, fr }; add(cq, fr, wq * (1 - wl)); if (wl > 0.001 && wq > 0.001) l3aAdd(A, cq, fr, wq * wl * 3, 1); }
   if (wl > 0.001) { const ph = (p.walk || 0) / (2 * Math.PI), a = sm01((sp - 4.6) / 2.9), b = sm01((sp - 7.5) / 3);
     const fr = c => ((((ph - 0.25 + (c.ph0 || 0)) % 1) + 1) % 1) * c.f;
     if (C.andar) add(C.andar, fr(C.andar), wl * (1 - a)); if (C.trotar) add(C.trotar, fr(C.trotar), wl * a * (1 - b)); if (C.correr) add(C.correr, fr(C.correr), wl * a * b); }
@@ -8042,6 +8049,8 @@ function l3dDraw(B, T, out, p, bike, M) {
   // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
   const { nV, P, JI, JW, S } = M, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
     ax = T.ax, ay = T.ay, az = T.az, o = T.o;
+  if (p.l3q && AW) { const q = p.l3q, J = M.J[M.id(q.c.mao + 'HandMiddle1') >= 0 ? M.id(q.c.mao + 'HandMiddle1') : M.id(q.c.mao + 'Hand')], x = J[0], y = J[1], z = J[2];   // onde está a mão que quica (a bola segue)
+    p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
     for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;
@@ -11441,7 +11450,7 @@ function doEmote(k) {
 }
 function emoteLabels(VP) {
   const put = (p, y) => {
-    const E0 = emoteOf(p), E = E0 && EMOTES[E0.k] ? E0 : null;   // a pose de segurar a bola não tem balão
+    const E0 = emoteOf(p), E = E0 && EMOTES[E0.k] && EMOTES[E0.k].ic ? E0 : null;   // a pose de segurar a bola não tem balão
     if (!E) { if (p.emEl) p.emEl.style.display = 'none'; return; }
     if (!p.emEl) { p.emEl = document.createElement('div'); p.emEl.className = 'lbl emo'; document.getElementById('labels').appendChild(p.emEl); }
     const ic = EMOTES[E.k].ic; if (p.emEl.textContent !== ic) p.emEl.textContent = ic;
@@ -11459,7 +11468,7 @@ function emoteLabels(VP) {
 }
 // ---------------- bolas na AEDB: basquete (arremessar na cesta) e futsal/futebol (chutar no gol) ----------------
 // física simples no referencial local da AEDB (u ao longo da estrada, b para dentro do terreno, y altura). Mira automática; o jogador controla a força.
-const BOLA = { balls: [], held: null, charge: -1, chT: 0, streak: 0, gstreak: 0, rec: (() => { try { return JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) { return {}; } })(), fx: [], last: 0 };
+const BOLA = { balls: [], held: null, kick: /** @type {any} */ (null), charge: -1, chT: 0, streak: 0, gstreak: 0, rec: (() => { try { return JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) { return {}; } })(), fx: [], last: 0 };
 function bolaInit() {
   if (BOLA.balls.length) return;
   for (const S of BOLA_SITES) for (const [k, u, b] of S.balls) { const o = { S, k, home: [u, b], u, b, y: 0, vu: 0, vb: 0, vy: 0, r: k === 'bb' ? 0.12 : 0.11, spin: 0, idle: 0, shot: false }; o.y = bolaFloor(o); BOLA.balls.push(o); }
@@ -11589,8 +11598,12 @@ function bolaPick() { const o = bolaNear(); if (!o || player.car || player.sit) 
   BOLA.held = o; o.vu = o.vb = o.vy = 0; o.shot = false; o.mine = true; bolaClaim(o); o.rh = null; }
 function bolaDrop() { const o = BOLA.held; if (!o) return; BOLA.held = null; BOLA.charge = -1; const f = [Math.cos(player.a), Math.sin(player.a)], fl = o.S.dir(f); o.vu = fl[0] * 1.5; o.vb = fl[1] * 1.5; o.vy = 0.5; bolaSend(o); }
 const aedbDir = v => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [v[0] * c + v[1] * s, -v[0] * s + v[1] * c]; };   // direção do mundo → local
-function bolaShoot(p) {
-  const o = BOLA.held; if (!o) return; const S = o.S; BOLA.held = null; BOLA.charge = -1;
+function bolaShoot(p, jaChutou) {
+  const o = BOLA.held; if (!o) return;
+  if (o.k !== 'bb' && !jaChutou) {   // 3D com animação de chute: começa o chute e a bola só sai quando o pé bate nela
+    const Mk = M3D[charOf(player)], ck = Mk && Mk.M && Mk.M.anim && Mk.M.anim.C.chute;
+    if (ck) { BOLA.charge = -1; if (BOLA.kick) return; player.em = 'chute'; player.emT = performance.now(); player.emN = (player.emN || 0) + 1; BOLA.kick = { p, o, t: player.emT + (ck.toque || 0) / 30 * 1000 }; return; } }
+  const S = o.S; BOLA.held = null; BOLA.charge = -1;
   const [pu, pb] = S.loc(player.x, player.z), fw = S.dir([Math.cos(player.a), Math.sin(player.a)]), g = 9.8, sweet = 1 - Math.min(1, Math.abs(p - 0.72) / 0.28);
   o.shot = true; o.mine = true; o.shotT = performance.now();
   if (o.k === 'bb') {
@@ -11621,10 +11634,18 @@ function bolaFrame(B, dt) {
   const now = performance.now(), shared = bolaShared(), N0 = window.__net;
   for (const o of BOLA.balls) if (o.rh && !bolaAlive(o.rh)) { const h = N0 && N0.others.get(o.rh); if (h && h.bl) { const q = o.S.loc(h.bl[0], h.bl[2]); o.u = q[0]; o.b = q[1]; o.y = h.bl[1]; } o.rh = null; o.vu = o.vb = 0; o.vy = 0; }   // quem estava com ela sumiu: fica onde estava
   if (BOLA.held) { const S = BOLA.held.S, [pu, pb] = S.loc(player.x, player.z), nb = S.near; if (player.car || player.sit || pu < nb[0] || pu > nb[1] || pb < nb[2] || pb > nb[3]) bolaDrop(); }
+  if (BOLA.kick && (BOLA.held !== BOLA.kick.o || now >= BOLA.kick.t)) { const K = BOLA.kick; BOLA.kick = null; if (BOLA.held === K.o) bolaShoot(K.p, true); }   // o pé chegou na bola
   const H = BOLA.held;
   if (H) {   // na mão (basquete, quicando) ou nos pés (futsal/futebol, conduzindo)
     const [pu, pb] = H.S.loc(player.x, player.z), fw = H.S.dir([Math.cos(player.a), Math.sin(player.a)]), sd = [-fw[1], fw[0]], t = now / 1000, mv = Math.min(1, (player.speed || 0) / 4);
     if (H.k === 'bb') { if (BOLA.charge >= 0) { const cb = (BASE_OF_3D[charOf(player)] || charOf(player)) === 'carlos', f = cb ? 0.62 : 0.25; H.u = pu + fw[0] * f; H.b = pb + fw[1] * f; H.y = bolaFloor(H) + (cb ? 1.02 : 2.05); }
+      else if (player.l3h && now - player.l3h.t < 250) {   // 3D quicando: a bola acompanha a mão da animação (encosta na palma de cima até embaixo, solta, bate no chão e volta para a mão)
+        const L = player.l3h, c = L.c, f = L.fr, [hu, hb] = H.S.loc(L.x, L.z), top = L.y - 0.03 - H.r, fl = bolaFloor(H);
+        let s = -1, e = 0; for (const x of c.solta) { const d = (f - x + c.f) % c.f; if (s < 0 || d < (f - s + c.f) % c.f) s = x; }
+        e = c.pega.reduce((m, x) => { const d = (x - s + c.f) % c.f || c.f; return d < m.d ? { x, d } : m; }, { x: s, d: c.f }).d;
+        const u = ((f - s + c.f) % c.f) / e; let y = top;
+        if (u < 1) { y = fl + (Math.max(fl, top) - fl) * Math.abs(1 - 2 * u) ** 0.8; if (u > 0.5 && !H.dq) { H.dq = 1; bolaSnd('quica', H, 0.35); } if (u < 0.5) H.dq = 0; }
+        H.u = hu; H.b = hb; H.y = y; player.bph = 1 - Math.abs(1 - 2 * Math.min(1, u)); }
       else { const ph = Math.abs(Math.sin(t * (6 + 3 * mv))); player.bph = ph; H.u = pu + fw[0] * (0.35 + 0.2 * mv) + sd[0] * 0.28; H.b = pb + fw[1] * (0.35 + 0.2 * mv) + sd[1] * 0.28; const ny = bolaFloor(H) + ph * 0.85;
         if (ny < H.y - 0.3 && ph < 0.15 && !H.dq) { H.dq = 1; bolaSnd('quica', H, 0.35); } if (ph > 0.5) H.dq = 0; H.y = ny; } }
     else { const lead = 0.5 + 0.25 * mv * (0.5 + 0.5 * Math.sin(t * 5)); H.u = pu + fw[0] * lead; H.b = pb + fw[1] * lead; H.y = bolaFloor(H); H.spin += (player.speed || 0) * dt / H.r; }
@@ -12420,7 +12441,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261216180150";
+  const BUILD = "v20261216234835";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

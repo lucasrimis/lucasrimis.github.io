@@ -134,7 +134,14 @@ for nm, path in CLIPS:
                 if k <= 0: continue
                 Ro = rz(-sg * abre * k); sub = [n for n in BONES if n.startswith(S) and n.replace(S, '') in ('Arm', 'ForeArm', 'Hand')]
                 for n in sub: DS[f][n] = Ro @ DS[f][n]
-    FT = [feet(f) for f in range(nF)]; info = {'n': nm, 'f': nF, 'loop': nm in LOOP}
+    FT = [feet(f) for f in range(nF)]; info = {'n': nm, 'f': nF, 'loop': nm in LOOP or nm.startswith('quicar')}
+    if nm.startswith('quicar'):   # quicar a bola: a mão que quica (a que mais sobe e desce), quadros em que ela solta (mais baixa) e pega (mais alta) a bola
+        hs = {S: np.array([J[S + 'Hand'][1] for J in FT]) for S in ('Left', 'Right')}; S = max(hs, key=lambda k: np.ptp(hs[k])); h = hs[S]
+        ext = lambda sg: [f for f in range(nF) if sg * h[f] >= sg * h[(f - 1) % nF] and sg * h[f] > sg * h[(f + 1) % nF] and sg * (h[f] - h.mean()) > 0]
+        info.update(mao=S, solta=ext(-1), pega=ext(1))
+    if nm.startswith('chute'):   # chute: o pé que chuta (o que mais vai para a frente) e o quadro em que ele bate na bola (mais à frente)
+        fw = {S: np.array([J[S + 'Foot'][2] - J['Hips'][2] for J in FT]) for S in ('Left', 'Right')}; S = max(fw, key=lambda k: fw[k].max())
+        info.update(pe=S, toque=int(np.argmax(fw[S])))
     if nm in ('andar', 'trotar', 'correr', 'comecar'):   # quadro em que o pé direito está mais à frente (= fase 1/4 do passo no jogo)
         info['ph0'] = int(np.argmax([J['RightFoot'][2] - J['Hips'][2] for J in FT])) / nF
     fl = np.array([J['LeftFoot'][1] for J in FT]); fr = np.array([J['RightFoot'][1] for J in FT]); g0 = min(fl.min(), fr.min())
@@ -146,6 +153,6 @@ for nm, path in CLIPS:
         data += struct.pack('<3h', *np.clip(np.round(OFF[f] * 1000), -32767, 32767).astype(int))
         for n in BONES: data += struct.pack('<4h', *np.round(quat(DS[f][n]) * 32767).astype(int))
     hdr['clips'].append(info)
-    print(nm, nF, 'quadros', round(nF / FPS, 2), 's', {k: v for k, v in info.items() if k in ('ph0', 'air')})
+    print(nm, nF, 'quadros', round(nF / FPS, 2), 's', {k: v for k, v in info.items() if k in ('ph0', 'air', 'mao', 'solta', 'pega', 'pe', 'toque')})
 h = json.dumps(hdr).encode(); out = b'L3DA' + struct.pack('<I', len(h)) + h + bytes((-len(h)) % 2) + data
 open(dst, 'wb').write(out); print(len(out) // 1024, 'KB')

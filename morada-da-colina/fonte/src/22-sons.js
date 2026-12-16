@@ -510,7 +510,7 @@ function doEmote(k) {
 }
 function emoteLabels(VP) {
   const put = (p, y) => {
-    const E0 = emoteOf(p), E = E0 && EMOTES[E0.k] ? E0 : null;   // a pose de segurar a bola não tem balão
+    const E0 = emoteOf(p), E = E0 && EMOTES[E0.k] && EMOTES[E0.k].ic ? E0 : null;   // a pose de segurar a bola não tem balão
     if (!E) { if (p.emEl) p.emEl.style.display = 'none'; return; }
     if (!p.emEl) { p.emEl = document.createElement('div'); p.emEl.className = 'lbl emo'; document.getElementById('labels').appendChild(p.emEl); }
     const ic = EMOTES[E.k].ic; if (p.emEl.textContent !== ic) p.emEl.textContent = ic;

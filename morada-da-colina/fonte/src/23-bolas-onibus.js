@@ -1,6 +1,6 @@
 // ---------------- bolas na AEDB: basquete (arremessar na cesta) e futsal/futebol (chutar no gol) ----------------
 // física simples no referencial local da AEDB (u ao longo da estrada, b para dentro do terreno, y altura). Mira automática; o jogador controla a força.
-const BOLA = { balls: [], held: null, charge: -1, chT: 0, streak: 0, gstreak: 0, rec: (() => { try { return JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) { return {}; } })(), fx: [], last: 0 };
+const BOLA = { balls: [], held: null, kick: /** @type {any} */ (null), charge: -1, chT: 0, streak: 0, gstreak: 0, rec: (() => { try { return JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) { return {}; } })(), fx: [], last: 0 };
 function bolaInit() {
   if (BOLA.balls.length) return;
   for (const S of BOLA_SITES) for (const [k, u, b] of S.balls) { const o = { S, k, home: [u, b], u, b, y: 0, vu: 0, vb: 0, vy: 0, r: k === 'bb' ? 0.12 : 0.11, spin: 0, idle: 0, shot: false }; o.y = bolaFloor(o); BOLA.balls.push(o); }
@@ -130,8 +130,12 @@ function bolaPick() { const o = bolaNear(); if (!o || player.car || player.sit) 
   BOLA.held = o; o.vu = o.vb = o.vy = 0; o.shot = false; o.mine = true; bolaClaim(o); o.rh = null; }
 function bolaDrop() { const o = BOLA.held; if (!o) return; BOLA.held = null; BOLA.charge = -1; const f = [Math.cos(player.a), Math.sin(player.a)], fl = o.S.dir(f); o.vu = fl[0] * 1.5; o.vb = fl[1] * 1.5; o.vy = 0.5; bolaSend(o); }
 const aedbDir = v => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [v[0] * c + v[1] * s, -v[0] * s + v[1] * c]; };   // direção do mundo → local
-function bolaShoot(p) {
-  const o = BOLA.held; if (!o) return; const S = o.S; BOLA.held = null; BOLA.charge = -1;
+function bolaShoot(p, jaChutou) {
+  const o = BOLA.held; if (!o) return;
+  if (o.k !== 'bb' && !jaChutou) {   // 3D com animação de chute: começa o chute e a bola só sai quando o pé bate nela
+    const Mk = M3D[charOf(player)], ck = Mk && Mk.M && Mk.M.anim && Mk.M.anim.C.chute;
+    if (ck) { BOLA.charge = -1; if (BOLA.kick) return; player.em = 'chute'; player.emT = performance.now(); player.emN = (player.emN || 0) + 1; BOLA.kick = { p, o, t: player.emT + (ck.toque || 0) / 30 * 1000 }; return; } }
+  const S = o.S; BOLA.held = null; BOLA.charge = -1;
   const [pu, pb] = S.loc(player.x, player.z), fw = S.dir([Math.cos(player.a), Math.sin(player.a)]), g = 9.8, sweet = 1 - Math.min(1, Math.abs(p - 0.72) / 0.28);
   o.shot = true; o.mine = true; o.shotT = performance.now();
   if (o.k === 'bb') {
@@ -162,10 +166,18 @@ function bolaFrame(B, dt) {
   const now = performance.now(), shared = bolaShared(), N0 = window.__net;
   for (const o of BOLA.balls) if (o.rh && !bolaAlive(o.rh)) { const h = N0 && N0.others.get(o.rh); if (h && h.bl) { const q = o.S.loc(h.bl[0], h.bl[2]); o.u = q[0]; o.b = q[1]; o.y = h.bl[1]; } o.rh = null; o.vu = o.vb = 0; o.vy = 0; }   // quem estava com ela sumiu: fica onde estava
   if (BOLA.held) { const S = BOLA.held.S, [pu, pb] = S.loc(player.x, player.z), nb = S.near; if (player.car || player.sit || pu < nb[0] || pu > nb[1] || pb < nb[2] || pb > nb[3]) bolaDrop(); }
+  if (BOLA.kick && (BOLA.held !== BOLA.kick.o || now >= BOLA.kick.t)) { const K = BOLA.kick; BOLA.kick = null; if (BOLA.held === K.o) bolaShoot(K.p, true); }   // o pé chegou na bola
   const H = BOLA.held;
   if (H) {   // na mão (basquete, quicando) ou nos pés (futsal/futebol, conduzindo)
     const [pu, pb] = H.S.loc(player.x, player.z), fw = H.S.dir([Math.cos(player.a), Math.sin(player.a)]), sd = [-fw[1], fw[0]], t = now / 1000, mv = Math.min(1, (player.speed || 0) / 4);
     if (H.k === 'bb') { if (BOLA.charge >= 0) { const cb = (BASE_OF_3D[charOf(player)] || charOf(player)) === 'carlos', f = cb ? 0.62 : 0.25; H.u = pu + fw[0] * f; H.b = pb + fw[1] * f; H.y = bolaFloor(H) + (cb ? 1.02 : 2.05); }
+      else if (player.l3h && now - player.l3h.t < 250) {   // 3D quicando: a bola acompanha a mão da animação (encosta na palma de cima até embaixo, solta, bate no chão e volta para a mão)
+        const L = player.l3h, c = L.c, f = L.fr, [hu, hb] = H.S.loc(L.x, L.z), top = L.y - 0.03 - H.r, fl = bolaFloor(H);
+        let s = -1, e = 0; for (const x of c.solta) { const d = (f - x + c.f) % c.f; if (s < 0 || d < (f - s + c.f) % c.f) s = x; }
+        e = c.pega.reduce((m, x) => { const d = (x - s + c.f) % c.f || c.f; return d < m.d ? { x, d } : m; }, { x: s, d: c.f }).d;
+        const u = ((f - s + c.f) % c.f) / e; let y = top;
+        if (u < 1) { y = fl + (Math.max(fl, top) - fl) * Math.abs(1 - 2 * u) ** 0.8; if (u > 0.5 && !H.dq) { H.dq = 1; bolaSnd('quica', H, 0.35); } if (u < 0.5) H.dq = 0; }
+        H.u = hu; H.b = hb; H.y = y; player.bph = 1 - Math.abs(1 - 2 * Math.min(1, u)); }
       else { const ph = Math.abs(Math.sin(t * (6 + 3 * mv))); player.bph = ph; H.u = pu + fw[0] * (0.35 + 0.2 * mv) + sd[0] * 0.28; H.b = pb + fw[1] * (0.35 + 0.2 * mv) + sd[1] * 0.28; const ny = bolaFloor(H) + ph * 0.85;
         if (ny < H.y - 0.3 && ph < 0.15 && !H.dq) { H.dq = 1; bolaSnd('quica', H, 0.35); } if (ph > 0.5) H.dq = 0; H.y = ny; } }
     else { const lead = 0.5 + 0.25 * mv * (0.5 + 0.5 * Math.sin(t * 5)); H.u = pu + fw[0] * lead; H.b = pb + fw[1] * lead; H.y = bolaFloor(H); H.spin += (player.speed || 0) * dt / H.r; }
