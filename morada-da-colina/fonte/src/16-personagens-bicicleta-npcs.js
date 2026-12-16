@@ -1,5 +1,5 @@
 // ---- emotes rápidos: acenar, rir, dançar ----
-const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2 }, cesta3: { ic: '🏀 +3!', d: 2.6 }, gol: { ic: '⚽ GOOOL!', d: 2.8 } };
+const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2, d3: 3.0, a3: 'comemorar' }, cesta3: { ic: '🏀 +3!', d: 2.6, d3: 3.0, a3: 'comemorar' }, gol: { ic: '⚽ GOOOL!', d: 2.8, d3: 3.0, a3: 'comemorar' } };   // a3: animação do 3D com outro nome
 function emoteOf(p) {
   if (p.bp && !p.car && !p.sit && !(p.em && EMOTES[p.em] && performance.now() - (p.emT || 0) < EMOTES[p.em].d * 1000)) return { k: 'bp_' + p.bp, t: performance.now() / 1000, f: 1, ph: p.bph };   // segurando a bola de basquete
   if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;
@@ -340,7 +340,7 @@ function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devol
     else { const L = J.run ? Math.min(9, c.f - 1 - c.air[1]) : 16, fr = (now - J.land) * 30; wj = 1 - sm01((fr - L * 0.4) / (L * 0.6));
       if (fr > L) p.l3j = null; else add(c, c.air[1] + fr, wj); } }
   // dança (emote)
-  const E = emoteOf(p), ce = E && C[E.k] && !C[E.k].air && !C[E.k].ph0 ? C[E.k] : null, wd = ce ? E.f * (1 - wj) : 0; if (ce) add(ce, E.t * 30, wd);   // emote com animação (dançar, rir)
+  const E = emoteOf(p), ek = E && (C[E.k] ? E.k : EMOTES[E.k] && EMOTES[E.k].a3), ce = ek && C[ek] && !C[ek].air && !C[ek].ph0 ? C[ek] : null, wd = ce ? E.f * (1 - wj) : 0; if (ce) add(ce, E.t * 30, wd);   // emote com animação (dançar, rir)
   // andar / trotar / correr, no passo do jogo (p.walk: uma volta = dois passos); a fase do pé direito na frente bate em todos
   const wl = sm01((sp - 0.25) / 1.0) * (1 - wj) * (1 - wd);
   if (wl > 0.001) { const ph = (p.walk || 0) / (2 * Math.PI), a = sm01((sp - 4.6) / 2.9), b = sm01((sp - 7.5) / 3);
