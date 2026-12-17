@@ -76,6 +76,39 @@ def clip(path):
     G0, P0 = globals_(None)
     return nF, G0, P0, [globals_(f) for f in range(nF)]
 
+BVH_NOME = {'LowerBack': 'Spine', 'Spine': 'Spine1', 'Spine1': 'Spine2'}   # coluna do CMU (LowerBack, Spine, Spine1) -> do Mixamo (Spine, Spine1, Spine2)
+def clip_bvh(path):   # .bvh (ex.: banco de captura do CMU, conversão "Motionbuilder-friendly"): o 1º quadro é a pose T, que vira o repouso
+    tx = open(path).read().split('MOTION'); toks = tx[0].split(); J = []; st = []; i = 0
+    while i < len(toks):
+        t = toks[i]
+        if t in ('ROOT', 'JOINT'): J.append(dict(n=toks[i + 1], p=st[-1] if st else -1)); i += 2
+        elif t == 'End': J.append(dict(n=None, p=st[-1])); i += 2
+        elif t == '{': st.append(len(J) - 1); i += 1
+        elif t == '}': st.pop(); i += 1
+        elif t == 'OFFSET': J[-1]['o'] = np.array(toks[i + 1:i + 4], float); i += 4
+        elif t == 'CHANNELS': k = int(toks[i + 1]); J[-1]['c'] = toks[i + 2:i + 2 + k]; i += 2 + k
+        else: i += 1
+    ln = tx[1].strip().split('\n'); dt = float(ln[1].split(':')[1]); V = np.array([l.split() for l in ln[2:] if l.strip()], float)
+    col = 0
+    for j in J:
+        j['k'] = col; col += len(j.get('c', []))
+    R1 = {'X': rx, 'Y': ry, 'Z': rz}
+    def glob(v):
+        G, P = {}, {}
+        for q, j in enumerate(J):
+            if j['n'] is None: continue
+            R = np.eye(3); T = j['o'].copy(); c = j.get('c', [])
+            for m, ch in enumerate(c):
+                x = v[j['k'] + m]
+                if ch.endswith('rotation'): R = R @ R1[ch[0]](np.radians(x))
+                else: T['XYZ'.index(ch[0])] = x
+            if j['p'] < 0: G[q] = R; P[q] = T
+            else: G[q] = G[j['p']] @ R; P[q] = P[j['p']] + G[j['p']] @ T
+        nm = lambda q: BVH_NOME.get(J[q]['n'], J[q]['n'])
+        return {nm(q): G[q] for q in G}, {nm(q): P[q] for q in P}
+    G0, P0 = glob(V[0]); step = max(1, int(round(1 / FPS / dt))); FR = [glob(v) for v in V[1::step]]
+    return len(FR), G0, P0, FR
+
 def child_for(n, have):   # osso que dá a direção do osso n (no Lucas e na animação)
     for c in {'Hand': ['HandMiddle1', 'HandIndex1'], 'Foot': ['ToeBase']}.get(n.replace('Left', '').replace('Right', ''), []):
         side = 'Left' if n.startswith('Left') else 'Right'
@@ -88,8 +121,13 @@ for nm, path in CLIPS:
     cut = None; abre = 0
     if '+abre=' in path: path, abre = path.split('+abre='); abre = np.radians(float(abre))
     if '@' in path: path, cut = path.rsplit('@', 1); cut = [int(x) for x in cut.split(':')]
-    nF, G0, P0, FR = clip(path)
+    nF, G0, P0, FR = (clip_bvh if path.lower().endswith('.bvh') else clip)(path)
     if cut: FR = FR[cut[0]:cut[1] + 1]; nF = len(FR)
+    if path.lower().endswith('.bvh'):   # captura de verdade: a pessoa vira para qualquer lado (e gira durante o movimento); quem vira é o jogo,
+        # então cada quadro é girado para o quadril ficar de frente (giro do quadril suavizado; o tronco continua torcendo em relação a ele)
+        yw = lambda P: np.arctan2(-(P['LeftUpLeg'] - P['RightUpLeg'])[2], (P['LeftUpLeg'] - P['RightUpLeg'])[0])
+        a = np.unwrap([yw(P) for _, P in FR]); k = np.exp(-0.5 * (np.arange(-6, 7) / 3) ** 2); a = np.convolve(np.pad(a, 6, mode='edge'), k / k.sum(), 'valid')
+        FR = [(lambda Ry: ({k_: Ry @ g for k_, g in G.items()}, {k_: Ry @ (q - P['Hips']) + P['Hips'] for k_, q in P.items()}))(ry(yw(P0) - a[f])) for f, (G, P) in enumerate(FR)]
     have = set(G0) & set(names)
     hy = P0['Hips'][1] - min(p[1] for p in P0.values()); sc = bp[names.index('Hips'), 1] / hy   # tamanho da animação -> tamanho do Lucas (pela altura do quadril)
     C = {}
@@ -139,6 +177,9 @@ for nm, path in CLIPS:
         hs = {S: np.array([J[S + 'Hand'][1] for J in FT]) for S in ('Left', 'Right')}; S = max(hs, key=lambda k: np.ptp(hs[k])); h = hs[S]
         ext = lambda sg: [f for f in range(nF) if sg * h[f] >= sg * h[(f - 1) % nF] and sg * h[f] > sg * h[(f + 1) % nF] and sg * (h[f] - h.mean()) > 0]
         info.update(mao=S, solta=ext(-1), pega=ext(1))
+    if nm.startswith('arremesso'):   # arremesso: a mão que arremessa (a que mais sobe) e o quadro em que a bola sai (2 quadros antes de a mão chegar no alto)
+        hs = {S: np.array([J[S + 'Hand'][1] for J in FT]) for S in ('Left', 'Right')}; S = max(hs, key=lambda k: hs[k].max()); h = hs[S]
+        top = int(np.argmax(h)); info.update(mao=S, solta=max(0, top - 2))
     if nm.startswith('chute'):   # chute: o pé que chuta (o que mais vai para a frente) e o quadro em que ele bate na bola (mais à frente)
         fw = {S: np.array([J[S + 'Foot'][2] - J['Hips'][2] for J in FT]) for S in ('Left', 'Right')}; S = max(fw, key=lambda k: fw[k].max())
         info.update(pe=S, toque=int(np.argmax(fw[S])))

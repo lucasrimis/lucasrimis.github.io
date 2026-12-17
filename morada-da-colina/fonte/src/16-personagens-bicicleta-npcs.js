@@ -1,6 +1,6 @@
 // ---- emotes rápidos: acenar, rir, dançar ----
 const EMOTES = { acenar: { ic: '👋', d: 3.2, d3: 3.6 }, salve: { ic: '🖕', d: 3.0 }, rir: { ic: '😂 kkkk', d: 2.8, d3: 4.4 }, dancar: { ic: '💃🎶', d: 5.5 }, cesta2: { ic: '🏀 +2', d: 2.2, d3: 3.0, a3: 'comemorar' }, cesta3: { ic: '🏀 +3!', d: 2.6, d3: 3.0, a3: 'comemorar' }, gol: { ic: '⚽ GOOOL!', d: 2.8, d3: 3.0, a3: 'comemorar' },
-  chute: { ic: '', d: 0.6, mov: 1, s3: 1 } };   // chute: só a animação do 3D (sem balão), vale andando/correndo   // a3: animação do 3D com outro nome
+  chute: { ic: '', d: 0.6, mov: 1, s3: 1 }, arremesso: { ic: '', d: 2.2, mov: 1, s3: 1 } };   // chute: só a animação do 3D (sem balão), vale andando/correndo   // a3: animação do 3D com outro nome
 function emoteOf(p) {
   if (p.bp && !p.car && !p.sit && !(p.em && EMOTES[p.em] && performance.now() - (p.emT || 0) < EMOTES[p.em].d * 1000)) return { k: 'bp_' + p.bp, t: performance.now() / 1000, f: 1, ph: p.bph };   // segurando a bola de basquete
   if (!p.em || !EMOTES[p.em] || p.car || p.sit) return null;
@@ -347,9 +347,10 @@ function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devol
   // andar / trotar / correr, no passo do jogo (p.walk: uma volta = dois passos); a fase do pé direito na frente bate em todos
   const wl = sm01((sp - 0.25) / 1.0) * (1 - wj) * (1 - wd);
   // quicando a bola de basquete: parado, o corpo todo; andando, as pernas andam e o tronco e os braços quicam (no ritmo do clipe, um pouco mais rápido correndo)
-  const cq = p.bp === 'd' ? C.quicar : null; p.l3q = null;
+  const cq = p.bp === 'd' && !(ce && ce === C.arremesso) ? C.quicar : null; p.l3q = null;
   if (cq) { const wq = (1 - wj) * (1 - wd), mv = Math.min(1, sp / 4); p.l3qT = (p.l3qT || 0) + 30 * (1 + 0.35 * mv) * Math.max(0, Math.min(0.1, now - (p.l3qN || now))); p.l3qN = now;
     const fr = p.l3qT % cq.f; p.l3q = { c: cq, fr }; add(cq, fr, wq * (1 - wl)); if (wl > 0.001 && wq > 0.001) l3aAdd(A, cq, fr, wq * wl * 3, 1); }
+  if (ce && ce === C.arremesso) p.l3q = { c: ce, fr: E.t * 30, both: 1 };   // arremesso: a bola fica entre as duas mãos até sair
   if (wl > 0.001) { const ph = (p.walk || 0) / (2 * Math.PI), a = sm01((sp - 4.6) / 2.9), b = sm01((sp - 7.5) / 3);
     const fr = c => ((((ph - 0.25 + (c.ph0 || 0)) % 1) + 1) % 1) * c.f;
     if (C.andar) add(C.andar, fr(C.andar), wl * (1 - a)); if (C.trotar) add(C.trotar, fr(C.trotar), wl * a * (1 - b)); if (C.correr) add(C.correr, fr(C.correr), wl * a * b); }
@@ -412,7 +413,8 @@ function l3dDraw(B, T, out, p, bike, M) {
   // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
   const { nV, P, JI, JW, S } = M, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
     ax = T.ax, ay = T.ay, az = T.az, o = T.o;
-  if (p.l3q && AW) { const q = p.l3q, J = M.J[M.id(q.c.mao + 'HandMiddle1') >= 0 ? M.id(q.c.mao + 'HandMiddle1') : M.id(q.c.mao + 'Hand')], x = J[0], y = J[1], z = J[2];   // onde está a mão que quica (a bola segue)
+  if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
+    x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;

@@ -132,15 +132,15 @@ function bolaDrop() { const o = BOLA.held; if (!o) return; BOLA.held = null; BOL
 const aedbDir = v => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [v[0] * c + v[1] * s, -v[0] * s + v[1] * c]; };   // direção do mundo → local
 function bolaShoot(p, jaChutou) {
   const o = BOLA.held; if (!o) return;
-  if (o.k !== 'bb' && !jaChutou) {   // 3D com animação de chute: começa o chute e a bola só sai quando o pé bate nela
-    const Mk = M3D[charOf(player)], ck = Mk && Mk.M && Mk.M.anim && Mk.M.anim.C.chute;
-    if (ck) { BOLA.charge = -1; if (BOLA.kick) return; player.em = 'chute'; player.emT = performance.now(); player.emN = (player.emN || 0) + 1; BOLA.kick = { p, o, t: player.emT + (ck.toque || 0) / 30 * 1000 }; return; } }
+  if (!jaChutou) {   // 3D com animação de chute/arremesso: começa a animação e a bola só sai quando o pé bate nela / a mão solta
+    const Mk = M3D[charOf(player)], em = o.k === 'bb' ? 'arremesso' : 'chute', ck = Mk && Mk.M && Mk.M.anim && Mk.M.anim.C[em];
+    if (ck) { BOLA.charge = -1; if (BOLA.kick) return; player.em = em; player.emT = performance.now(); player.emN = (player.emN || 0) + 1; BOLA.kick = { p, o, t: player.emT + (ck.toque || ck.solta || 0) / 30 * 1000 }; return; } }
   const S = o.S; BOLA.held = null; BOLA.charge = -1;
   const [pu, pb] = S.loc(player.x, player.z), fw = S.dir([Math.cos(player.a), Math.sin(player.a)]), g = 9.8, sweet = 1 - Math.min(1, Math.abs(p - 0.72) / 0.28);
   o.shot = true; o.mine = true; o.shotT = performance.now();
   if (o.k === 'bb') {
     let H = null, hd = 14; for (const h of S.hoops) { const d = Math.hypot(h.u - pu, h.b - pb); if (d < hd) { hd = d; H = h; } }
-    o.u = pu + fw[0] * 0.3; o.b = pb + fw[1] * 0.3; o.y = bolaFloor(o) + 1.95;
+    if (!(jaChutou && o.l3)) { o.u = pu + fw[0] * 0.3; o.b = pb + fw[1] * 0.3; o.y = bolaFloor(o) + 1.95; } o.l3 = 0;   // 3D: sai de onde estão as mãos
     if (!H) { o.vu = fw[0] * (4 + 5 * p); o.vb = fw[1] * (4 + 5 * p); o.vy = 3 + 3 * p; o.shot = false; bolaSend(o); return; }   // sem cesta perto: só passa a bola
     const du = H.u - o.u, db = H.b - o.b, d = Math.hypot(du, db), h = H.y + 0.05 - o.y; let th = 1.02 + 0.1 * Math.max(0, 1 - d / 4); while (d * Math.tan(th) - h <= 0.1) th += 0.05;   // arco alto: a bola entra mais de cima no aro
     let v = Math.sqrt(g * d * d / (2 * Math.cos(th) ** 2 * (d * Math.tan(th) - h)));
@@ -171,7 +171,9 @@ function bolaFrame(B, dt) {
   if (H) {   // na mão (basquete, quicando) ou nos pés (futsal/futebol, conduzindo)
     const [pu, pb] = H.S.loc(player.x, player.z), fw = H.S.dir([Math.cos(player.a), Math.sin(player.a)]), sd = [-fw[1], fw[0]], t = now / 1000, mv = Math.min(1, (player.speed || 0) / 4);
     if (H.k === 'bb') { if (BOLA.charge >= 0) { const cb = (BASE_OF_3D[charOf(player)] || charOf(player)) === 'carlos', f = cb ? 0.62 : 0.25; H.u = pu + fw[0] * f; H.b = pb + fw[1] * f; H.y = bolaFloor(H) + (cb ? 1.02 : 2.05); }
-      else if (player.l3h && now - player.l3h.t < 250) {   // 3D quicando: a bola acompanha a mão da animação (encosta na palma de cima até embaixo, solta, bate no chão e volta para a mão)
+      else if (BOLA.kick && BOLA.kick.o === H && player.l3h && player.l3h.c.n === 'arremesso' && now - player.l3h.t < 250) {   // arremesso do 3D: a bola entre as mãos (um pouco à frente)
+        const L = player.l3h, [hu, hb] = H.S.loc(L.x + Math.cos(player.a) * H.r * 0.8, L.z + Math.sin(player.a) * H.r * 0.8); H.u = hu; H.b = hb; H.y = L.y; H.l3 = 1; }
+      else if (player.l3h && now - player.l3h.t < 250 && player.l3h.c.n !== 'arremesso') {   // 3D quicando: a bola acompanha a mão da animação (encosta na palma de cima até embaixo, solta, bate no chão e volta para a mão)
         const L = player.l3h, c = L.c, f = L.fr, [hu, hb] = H.S.loc(L.x, L.z), top = L.y - 0.03 - H.r, fl = bolaFloor(H);
         let s = -1, e = 0; for (const x of c.solta) { const d = (f - x + c.f) % c.f; if (s < 0 || d < (f - s + c.f) % c.f) s = x; }
         e = c.pega.reduce((m, x) => { const d = (x - s + c.f) % c.f || c.f; return d < m.d ? { x, d } : m; }, { x: s, d: c.f }).d;
