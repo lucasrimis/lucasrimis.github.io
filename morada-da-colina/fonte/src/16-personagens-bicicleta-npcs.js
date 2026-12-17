@@ -167,7 +167,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
         const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
         hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
     const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
-    out.push([thigh, th], [shin, shn], [foot, ft]);
+    out.push([thigh, th], [shin, shn], [foot, ft]); (p.ftV || (p.ftV = []))[sd < 0 ? 0 : 1] = ft;
     const armed = p.gun !== undefined && sd < 0, bib = sk === 'biblia' && sd > 0;
     let sw = -w * ls * 0.5 + br * 0.03 * sd, el = 0.18 + w * (0.25 + 0.3 * Math.max(0, -ls));
     if (rn > 0) { sw = sw * (1 - rn) + (-ls * 0.95 + 0.15) * rn; el = el * (1 - rn) + (1.35 + 0.25 * Math.max(0, ls)) * rn; }   // correndo: braços dobrados, balançando forte
@@ -187,6 +187,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
+  vxFeet(p, T, !!BK);
   vxDraw(B, T, out);
 }
 // ================= Lucas 3D (low poly, gerado no Meshy a partir da imagem do Lucas) =================
@@ -327,6 +328,14 @@ function l3aAdd(A, c, fr, w, up) {   // soma o quadro fr (com fração) do clipe
   }
 }
 const sm01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// sombra de contato: chão escurecido embaixo de cada pé (até 12 pés por quadro, o jogador primeiro); some quando o pé sobe
+const FEET = []; window.__feet = FEET;
+function vxFeet(p, T, bk) {   // pés do boneco de cubinhos (p.ftV = frames dos pés guardados pelo rig): sola embaixo do tornozelo
+  if (bk || p.sit || !p.ftV) return; const g = floorAt(p.x, p.z);
+  for (const ft of p.ftV) { const l = vMV(ft.R, [0, -2.5, 1]).map((v, i) => (v + ft.t[i]) * VX), x = l[0], y = l[1], z = l[2];
+    footMark(T.o[0] + T.ax[0] * z + T.ay[0] * y - T.az[0] * x, T.o[1] + T.ax[1] * z + T.ay[1] * y - T.az[1] * x, T.o[2] + T.ax[2] * z + T.ay[2] * y - T.az[2] * x, g); }
+}
+function footMark(x, y, z, g) { if (FEET.length < 12 && y - g < 0.35) FEET.push([x, g, z, 1 - sm01((y - g - 0.04) / 0.3)]); }
 function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devolve o peso delas (0 = só o boneco de cubinhos)
   const A = M.anim; if (!A) return 0;
   if (p.car || p.sit || (p.climbY || 0) < -0.05) { p.l3j = null; return 0; }
@@ -413,6 +422,10 @@ function l3dDraw(B, T, out, p, bike, M) {
   // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
   const { nV, P, JI, JW, S } = M, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
     ax = T.ax, ay = T.ay, az = T.az, o = T.o;
+  if (!p.car) { const g = p.sit ? null : floorAt(p.x, p.z);   // pés do 3D (meio do pé, entre o tornozelo e os dedos)
+    if (g !== null) for (const S_ of ['Left', 'Right']) { const a = M.J[M.id(S_ + 'Foot')], b = M.J[M.id(S_ + 'ToeBase') >= 0 ? M.id(S_ + 'ToeBase') : M.id(S_ + 'Foot')];
+      const x = (a[0] + b[0]) / 2, y = Math.min(a[1], b[1]), z = (a[2] + b[2]) / 2;
+      footMark(o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, g); } }
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
@@ -526,7 +539,7 @@ function rigVox(B, p, Pt, shX) {
       if (rn > 0) { const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
         hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
     const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
-    out.push([thigh, th], [shin, shn], [foot, ft]); if (Pt.coat) out.push([Pt.coat, th]);
+    out.push([thigh, th], [shin, shn], [foot, ft]); if (Pt.coat) out.push([Pt.coat, th]); if (!BK && !p.sit) (p.ftV || (p.ftV = []))[sd < 0 ? 0 : 1] = ft;
     const armed = p.gun !== undefined && sd < 0;
     let sw = -w * ls * 0.5 + br * 0.03 * sd, el = 0.22 + w * (0.25 + 0.3 * Math.max(0, -ls));
     if (rn > 0) { sw = sw * (1 - rn) + (-ls * 0.95 + 0.15) * rn; el = el * (1 - rn) + (1.35 + 0.25 * Math.max(0, ls)) * rn; }   // braços dobrados, balançando forte
@@ -542,6 +555,7 @@ function rigVox(B, p, Pt, shX) {
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
+  if (!Pt.pose3d) vxFeet(p, T, !!BK);
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }

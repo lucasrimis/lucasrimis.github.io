@@ -6106,19 +6106,19 @@ const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: tru
 if (!gl) { document.getElementById('load').textContent = 'Seu navegador não suporta WebGL.'; return; }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
-const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute float aX;uniform mat4 uVP;uniform mat4 uSVP;
+const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute float aX;uniform mat4 uVP;uniform mat4 uSVP;uniform float uSNo;
 varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;
 uniform float uT;uniform vec3 uPl;uniform float uGR;
 void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
-vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
+vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p+aN*uSNo,1.0);gl_Position=uVP*vec4(p,1.0);}`;
 const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;uniform vec4 uSkA;uniform float uSkB;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
-uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;
+uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;uniform vec4 uFt[12];
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float unpack(vec4 c){return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}
-float shTap(vec2 uv,float z){return z-0.0012>unpack(texture2D(uSM,uv))?0.0:1.0;}
+float shTap(vec2 uv,float z){return z-0.00035>unpack(texture2D(uSM,uv))?0.0:1.0;}   // desconto pequeno (o resto vem do empurrão pela normal, uSNo): a sombra encosta nos pés
 float shBil(vec2 p,float z){vec2 t=p*2048.0-0.5;vec2 f=fract(t);vec2 b=(floor(t)+0.5)/2048.0;float k=1.0/2048.0;
  return mix(mix(shTap(b,z),shTap(b+vec2(k,0.0),z),f.x),mix(shTap(b+vec2(0.0,k),z),shTap(b+vec2(k,k),z),f.x),f.y);}
 float b2(vec2 q){return mod(q.x*2.0+q.y*3.0,4.0);}
@@ -6180,6 +6180,9 @@ void main(){
   col=mix(col,col*vec3(1.06,1.0,0.9),smoothstep(0.45,0.95,lm)*0.7);
   col=mix(col,col*vec3(0.97,0.97,1.02),(1.0-smoothstep(0.08,0.42,lm))*0.5);
   col=max(mix(vec3(lm),col,1.08),0.0);}
+ if(N.y>0.6){float ao=0.0;for(int k=0;k<12;k++){vec4 F=uFt[k];if(F.w<=0.0)continue;float dy=vW.y-F.y;   // sombra de contato: chão escurecido bem embaixo de cada pé (liga o personagem ao chão)
+  ao=max(ao,F.w*(1.0-smoothstep(0.04,0.2,length(vW.xz-F.xz)))*(1.0-smoothstep(0.02,0.1,dy))*step(-0.35,dy));}
+  col*=1.0-0.5*ao;}
  float dist=length(vW-uEye);
  float fog=smoothstep(uFogR.x,uFogR.y,dist);
  if(emit>0.0){col=mix(col,ec,emit);fog*=1.0-0.6*emit;}
@@ -6196,7 +6199,7 @@ const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=frac
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
 const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC'), aX: gl.getAttribLocation(PM, 'aX') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
-const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5', 'uSkA', 'uSkB'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
+const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uFt', 'uSNo', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5', 'uSkA', 'uSkB'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
 function upload(B, dyn) {
@@ -7804,7 +7807,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
         const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
         hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
     const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
-    out.push([thigh, th], [shin, shn], [foot, ft]);
+    out.push([thigh, th], [shin, shn], [foot, ft]); (p.ftV || (p.ftV = []))[sd < 0 ? 0 : 1] = ft;
     const armed = p.gun !== undefined && sd < 0, bib = sk === 'biblia' && sd > 0;
     let sw = -w * ls * 0.5 + br * 0.03 * sd, el = 0.18 + w * (0.25 + 0.3 * Math.max(0, -ls));
     if (rn > 0) { sw = sw * (1 - rn) + (-ls * 0.95 + 0.15) * rn; el = el * (1 - rn) + (1.35 + 0.25 * Math.max(0, ls)) * rn; }   // correndo: braços dobrados, balançando forte
@@ -7824,6 +7827,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
+  vxFeet(p, T, !!BK);
   vxDraw(B, T, out);
 }
 // ================= Lucas 3D (low poly, gerado no Meshy a partir da imagem do Lucas) =================
@@ -7964,6 +7968,14 @@ function l3aAdd(A, c, fr, w, up) {   // soma o quadro fr (com fração) do clipe
   }
 }
 const sm01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// sombra de contato: chão escurecido embaixo de cada pé (até 12 pés por quadro, o jogador primeiro); some quando o pé sobe
+const FEET = []; window.__feet = FEET;
+function vxFeet(p, T, bk) {   // pés do boneco de cubinhos (p.ftV = frames dos pés guardados pelo rig): sola embaixo do tornozelo
+  if (bk || p.sit || !p.ftV) return; const g = floorAt(p.x, p.z);
+  for (const ft of p.ftV) { const l = vMV(ft.R, [0, -2.5, 1]).map((v, i) => (v + ft.t[i]) * VX), x = l[0], y = l[1], z = l[2];
+    footMark(T.o[0] + T.ax[0] * z + T.ay[0] * y - T.az[0] * x, T.o[1] + T.ax[1] * z + T.ay[1] * y - T.az[1] * x, T.o[2] + T.ax[2] * z + T.ay[2] * y - T.az[2] * x, g); }
+}
+function footMark(x, y, z, g) { if (FEET.length < 12 && y - g < 0.35) FEET.push([x, g, z, 1 - sm01((y - g - 0.04) / 0.3)]); }
 function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devolve o peso delas (0 = só o boneco de cubinhos)
   const A = M.anim; if (!A) return 0;
   if (p.car || p.sit || (p.climbY || 0) < -0.05) { p.l3j = null; return 0; }
@@ -8050,6 +8062,10 @@ function l3dDraw(B, T, out, p, bike, M) {
   // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
   const { nV, P, JI, JW, S } = M, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
     ax = T.ax, ay = T.ay, az = T.az, o = T.o;
+  if (!p.car) { const g = p.sit ? null : floorAt(p.x, p.z);   // pés do 3D (meio do pé, entre o tornozelo e os dedos)
+    if (g !== null) for (const S_ of ['Left', 'Right']) { const a = M.J[M.id(S_ + 'Foot')], b = M.J[M.id(S_ + 'ToeBase') >= 0 ? M.id(S_ + 'ToeBase') : M.id(S_ + 'Foot')];
+      const x = (a[0] + b[0]) / 2, y = Math.min(a[1], b[1]), z = (a[2] + b[2]) / 2;
+      footMark(o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, g); } }
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
@@ -8163,7 +8179,7 @@ function rigVox(B, p, Pt, shX) {
       if (rn > 0) { const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
         hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
     const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
-    out.push([thigh, th], [shin, shn], [foot, ft]); if (Pt.coat) out.push([Pt.coat, th]);
+    out.push([thigh, th], [shin, shn], [foot, ft]); if (Pt.coat) out.push([Pt.coat, th]); if (!BK && !p.sit) (p.ftV || (p.ftV = []))[sd < 0 ? 0 : 1] = ft;
     const armed = p.gun !== undefined && sd < 0;
     let sw = -w * ls * 0.5 + br * 0.03 * sd, el = 0.22 + w * (0.25 + 0.3 * Math.max(0, -ls));
     if (rn > 0) { sw = sw * (1 - rn) + (-ls * 0.95 + 0.15) * rn; el = el * (1 - rn) + (1.35 + 0.25 * Math.max(0, ls)) * rn; }   // braços dobrados, balançando forte
@@ -8179,6 +8195,7 @@ function rigVox(B, p, Pt, shX) {
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
+  if (!Pt.pose3d) vxFeet(p, T, !!BK);
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }
@@ -9813,6 +9830,7 @@ function buildNPC(B, n, t) {
   if (n.style === 'botico') return buildBotico(B, n, t);
   if (n.style === 'note') return;
   const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC), br = Math.sin(t * 1.6), g = Math.sin(t * 0.7) * 0.15;
+  if (Math.hypot(n.x - player.x, n.z - player.z) < 40) for (const v of [-0.17, 0.17]) { const q = P(T, 0.05, 0, v); footMark(q[0], n.y, q[2], n.y); }
   // Portela parado na guarita: uma mão na cintura, a outra gesticulando devagar; a cabeça vira para quem chega
   if (n.walking) {   // andando: passadas (fase pela distância percorrida), braços balançando, corpo sobe e desce
     const q = (n.wdist || 0) / 0.62 * Math.PI, sw = Math.sin(q), bob = Math.abs(Math.cos(q)) * 0.35;
@@ -12219,7 +12237,7 @@ function frame_() {
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
-  dynB.reset();
+  dynB.reset(); FEET.length = 0;
   if (!cam.fp && !player.onBus && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
   if (cam.fp && player.car) { const K = frame(player.x, floorAt(player.x, player.z) + 0.02, player.z, player.a), c = hex('#e3e6ea');   // guidão em primeira pessoa
     const S = BIKES[bikeKind(player)]; beam(dynB, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.035, c); }
@@ -12365,6 +12383,8 @@ function frame_() {
   gl.uniform1f(U.uGfx, GFX_NOVO ? 1 : 0); gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, grassR()); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
   gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night); gl.uniform1f(U.uWin, winFrac(SKY.h != null ? SKY.h : 12));
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
+  gl.uniform1f(U.uSNo, 2 * SR / SMS * 1.5);   // empurrão da sombra pela normal: 1,5 pixel do mapa de sombra
+  { const a = new Float32Array(48); FEET.forEach((F, i) => a.set(F, i * 4)); gl.uniform4fv(U.uFt, a); }
   gl.uniform1f(U.uRef, REF && HM_TEX ? 1 : 0); if (REF && HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[0]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[1]); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[2]); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[3]); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[4]); gl.activeTexture(gl.TEXTURE0);
@@ -12446,7 +12466,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261217014141";
+  const BUILD = "v20261217113818";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

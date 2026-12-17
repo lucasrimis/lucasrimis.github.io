@@ -4,19 +4,19 @@ const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: tru
 if (!gl) { document.getElementById('load').textContent = 'Seu navegador não suporta WebGL.'; return; }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
-const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute float aX;uniform mat4 uVP;uniform mat4 uSVP;
+const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute float aX;uniform mat4 uVP;uniform mat4 uSVP;uniform float uSNo;
 varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;
 uniform float uT;uniform vec3 uPl;uniform float uGR;
 void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
-vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p,1.0);gl_Position=uVP*vec4(p,1.0);}`;
+vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p+aN*uSNo,1.0);gl_Position=uVP*vec4(p,1.0);}`;
 const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;uniform vec4 uSkA;uniform float uSkB;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
-uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;
+uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;uniform vec4 uFt[12];
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float unpack(vec4 c){return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}
-float shTap(vec2 uv,float z){return z-0.0012>unpack(texture2D(uSM,uv))?0.0:1.0;}
+float shTap(vec2 uv,float z){return z-0.00035>unpack(texture2D(uSM,uv))?0.0:1.0;}   // desconto pequeno (o resto vem do empurrão pela normal, uSNo): a sombra encosta nos pés
 float shBil(vec2 p,float z){vec2 t=p*2048.0-0.5;vec2 f=fract(t);vec2 b=(floor(t)+0.5)/2048.0;float k=1.0/2048.0;
  return mix(mix(shTap(b,z),shTap(b+vec2(k,0.0),z),f.x),mix(shTap(b+vec2(0.0,k),z),shTap(b+vec2(k,k),z),f.x),f.y);}
 float b2(vec2 q){return mod(q.x*2.0+q.y*3.0,4.0);}
@@ -78,6 +78,9 @@ void main(){
   col=mix(col,col*vec3(1.06,1.0,0.9),smoothstep(0.45,0.95,lm)*0.7);
   col=mix(col,col*vec3(0.97,0.97,1.02),(1.0-smoothstep(0.08,0.42,lm))*0.5);
   col=max(mix(vec3(lm),col,1.08),0.0);}
+ if(N.y>0.6){float ao=0.0;for(int k=0;k<12;k++){vec4 F=uFt[k];if(F.w<=0.0)continue;float dy=vW.y-F.y;   // sombra de contato: chão escurecido bem embaixo de cada pé (liga o personagem ao chão)
+  ao=max(ao,F.w*(1.0-smoothstep(0.04,0.2,length(vW.xz-F.xz)))*(1.0-smoothstep(0.02,0.1,dy))*step(-0.35,dy));}
+  col*=1.0-0.5*ao;}
  float dist=length(vW-uEye);
  float fog=smoothstep(uFogR.x,uFogR.y,dist);
  if(emit>0.0){col=mix(col,ec,emit);fog*=1.0-0.6*emit;}
@@ -94,7 +97,7 @@ const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=frac
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
 const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC'), aX: gl.getAttribLocation(PM, 'aX') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
-const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5', 'uSkA', 'uSkB'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
+const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uFt', 'uSNo', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5', 'uSkA', 'uSkB'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
 function upload(B, dyn) {

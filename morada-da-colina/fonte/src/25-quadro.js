@@ -5,7 +5,7 @@ function frame_() {
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
-  dynB.reset();
+  dynB.reset(); FEET.length = 0;
   if (!cam.fp && !player.onBus && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
   if (cam.fp && player.car) { const K = frame(player.x, floorAt(player.x, player.z) + 0.02, player.z, player.a), c = hex('#e3e6ea');   // guidão em primeira pessoa
     const S = BIKES[bikeKind(player)]; beam(dynB, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.035, c); }
@@ -151,6 +151,8 @@ function frame_() {
   gl.uniform1f(U.uGfx, GFX_NOVO ? 1 : 0); gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, grassR()); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
   gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night); gl.uniform1f(U.uWin, winFrac(SKY.h != null ? SKY.h : 12));
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
+  gl.uniform1f(U.uSNo, 2 * SR / SMS * 1.5);   // empurrão da sombra pela normal: 1,5 pixel do mapa de sombra
+  { const a = new Float32Array(48); FEET.forEach((F, i) => a.set(F, i * 4)); gl.uniform4fv(U.uFt, a); }
   gl.uniform1f(U.uRef, REF && HM_TEX ? 1 : 0); if (REF && HM_TEX) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, HM_TEX); gl.uniform1i(U.uHM, 2); gl.uniform4fv(U.uHMO, HM_O); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[0]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[1]); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[2]); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[3]); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, SKIN_TEX[4]); gl.activeTexture(gl.TEXTURE0);

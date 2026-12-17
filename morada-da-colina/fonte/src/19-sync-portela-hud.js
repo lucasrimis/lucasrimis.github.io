@@ -258,6 +258,7 @@ function buildNPC(B, n, t) {
   if (n.style === 'botico') return buildBotico(B, n, t);
   if (n.style === 'note') return;
   const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC), br = Math.sin(t * 1.6), g = Math.sin(t * 0.7) * 0.15;
+  if (Math.hypot(n.x - player.x, n.z - player.z) < 40) for (const v of [-0.17, 0.17]) { const q = P(T, 0.05, 0, v); footMark(q[0], n.y, q[2], n.y); }
   // Portela parado na guarita: uma mão na cintura, a outra gesticulando devagar; a cabeça vira para quem chega
   if (n.walking) {   // andando: passadas (fase pela distância percorrida), braços balançando, corpo sobe e desce
     const q = (n.wdist || 0) / 0.62 * Math.PI, sw = Math.sin(q), bob = Math.abs(Math.cos(q)) * 0.35;
