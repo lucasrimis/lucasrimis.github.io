@@ -316,7 +316,7 @@ function busSerrinhaRoute() { const R = SITIO_DATA.road, P_ = busPath([[R.a[0], 
 function busGo() {   // começa a viagem a partir do ponto em que o jogador está
   const st = BUS.near; if (!st || BUS.trip || player.car || player.sit) return; if (BOLA.held) bolaDrop();
   const toSer = st.kind === 'bairro', P_ = toSer ? busRoute(st) : busSerrinhaRoute(); if (!P_) return;
-  const bai = BUS_STOPS.filter(s => s.kind === 'bairro'), dest = toSer ? BUS_STOPS.find(s => s.kind === 'serrinha') : bai[bai.length - 1] || bai[0];   // volta para o ponto em frente à entrada da AEDB
+  const bai = BUS_STOPS.filter(s => s.kind === 'bairro'), dest = toSer ? BUS_STOPS.find(s => s.kind === 'serrinha') : bai.find(s => s.main) || bai[0];   // volta para o ponto em frente à entrada da AEDB
   BUS.trip = { ph: 'vem', P: P_, s: Math.max(0, P_.stop - 70), toSer, dest, t: 0, sign: toSer ? 'SERRINHA' : 'BAIRRO', camDist: cam.dist };
   const sk = document.getElementById('busSkip'); if (sk) sk.style.display = 'none';
 }

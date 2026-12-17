@@ -100,6 +100,32 @@ function faceN(a, b, c, up) {
   return [nx, ny, nz];
 }
 // local frame: world = o + u*ax + y*ay + v*az
+// ponto de ônibus (abrigo): u ao longo da rua, v para longe dela (v = 0 é a beira do abrigo do lado da rua); cobertura laranja como os da cidade
+function busShelter(x, y, z, ax, az, kind, main) {
+  const T = { o: [x, y, z], ax: [ax[0], 0, ax[2]], ay: [0, 1, 0], az: [az[0], 0, az[2]] }, Bk = chunkB(x, z);
+  const OR = hex('#d9682a'), OR2 = hex('#b8551f'), MT = hex('#3b4048'), MT2 = hex('#2c3036'), GL = hex('#a9cdd6'), GL2 = hex('#93bcc7'), WD = hex('#9a6436'), WD2 = hex('#7d4f2a');
+  const BL = hex('#1f5fae'), WH = hex('#f4f2ea'), CO = hex('#c9c3b6');
+  box(Bk, T, -2.3, 2.3, 0, 0.04, -0.1, 1.45, CO, CO);                                            // piso de concreto
+  for (const u of [-1.85, 1.85]) box(Bk, T, u - 0.05, u + 0.05, 0, 2.5, 1.12, 1.22, MT, MT2);     // colunas de trás
+  box(Bk, T, -2.25, 2.25, 2.5, 2.6, -0.3, 1.4, OR, OR2);                                          // cobertura
+  box(Bk, T, -2.25, 2.25, 2.38, 2.5, -0.3, -0.22, OR2, OR2);                                       // aba da frente
+  box(Bk, T, -2.3, 2.3, 2.6, 2.64, -0.34, 1.44, MT, MT);                                          // borda de metal em cima
+  for (const [y0, y1] of [[0.32, 0.38], [2.22, 2.28]]) box(Bk, T, -1.8, 1.8, y0, y1, 1.15, 1.2, MT, MT);   // trilhos do vidro de trás
+  box(Bk, T, -1.8, 1.8, 0.38, 2.22, 1.16, 1.18, GL, GL2);                                          // vidro de trás
+  for (const [u, w] of [[-0.55, 0.16], [-0.25, 0.06], [0.9, 0.12]]) box(Bk, T, u, u + w, 0.5, 2.1, 1.155, 1.16, hex('#e4f2f4'), hex('#e4f2f4'));   // reflexos no vidro
+  box(Bk, T, -1.78, -0.95, 0.95, 2.05, 1.12, 1.16, WH, MT);                                        // quadro com as linhas (cores inventadas)
+  [hex('#e0a630'), hex('#3d8a4a'), hex('#c84a3a'), hex('#4a6fb5')].forEach((c, i) => box(Bk, T, -1.7, -1.03, 1.85 - i * 0.24, 1.95 - i * 0.24, 1.11, 1.12, c, c));
+  box(Bk, T, 1.8, 1.9, 0.38, 2.22, 0.25, 1.15, GL, GL2); box(Bk, T, 1.79, 1.91, 0.32, 0.38, 0.2, 1.15, MT, MT);   // vidro do lado
+  box(Bk, T, -1.35, 1.35, 0.44, 0.5, 0.72, 1.1, WD, WD2);                                         // banco
+  box(Bk, T, -1.35, 1.35, 0.55, 0.85, 1.08, 1.13, WD, WD2);                                       // encosto
+  for (const u of [-1.15, 1.15]) box(Bk, T, u - 0.04, u + 0.04, 0, 0.44, 0.85, 1.0, MT, MT2);   // pés do banco
+  box(Bk, T, 2.62, 2.68, 0, 2.95, 0.12, 0.18, MT, MT2);                                            // poste da placa
+  box(Bk, T, 2.35, 2.95, 2.35, 2.92, 0.13, 0.17, BL, BL);                                          // placa azul
+  box(Bk, T, 2.45, 2.85, 2.48, 2.72, 0.12, 0.18, WH, WH); box(Bk, T, 2.48, 2.82, 2.6, 2.68, 0.115, 0.185, BL, BL);   // ônibus branco (janelas azuis)
+  for (const u of [2.52, 2.78]) box(Bk, T, u - 0.03, u + 0.03, 2.43, 2.49, 0.115, 0.185, MT2, MT2);   // rodas
+  const q = P(T, 0, 2.45, 0.6); XLIGHTS.push({ x: q[0], z: q[2], q });                             // luz embaixo da cobertura à noite
+  const s = P(T, 0, 0, -0.1); BUS_STOPS.push({ x: s[0], z: s[2], kind, main: !!main });
+}
 function frame(x, y, z, ang) { const c = Math.cos(ang), s = Math.sin(ang); return { o: [x, y, z], ax: [c, 0, s], ay: [0, 1, 0], az: [-s, 0, c] }; }
 // objetos do cenário que podem ser copiados no esconde-esconde (tipo, posição, ângulo, extras)
 const PROPS = [];

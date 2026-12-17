@@ -149,9 +149,17 @@
   AEDB_GATES.push({ a: W2(5.4, 19.6), b: W2(5.4, 13.6), y: G(5.4, 16.6), open: 0, segs: [] });                      // ligação com o bairro (R. Cel. José Fernando Bruno)
   AEDB_GATES.push({ a: W2(73.6, 0), b: W2(82.0, 0), y: G(77.8, 0), open: 0, segs: [] });                            // portão de carros, ao lado das catracas
   // pontos de ônibus com cobertura laranja na calçada da estrada (Street View 09/2011)
-  for (const u of [18, 44]) { const Bk = CB(u, -2), T = TT(0, 0), y = G(u, -2.2), OR = hex('#d9682a'); { const p = W2(u, -3.4); BUS_STOPS.push({ x: p[0], z: p[1], kind: 'bairro' }); }
-    for (const du of [-1.6, 1.6]) box(Bk, T, u + du - 0.06, u + du + 0.06, y, y + 2.4, -2.6, -2.48, OR, OR);
-    box(Bk, T, u - 2.1, u + 2.1, y + 2.4, y + 2.55, -3.3, -1.7, OR, OR); box(Bk, T, u - 1.4, u + 1.4, y + 0.45, y + 0.52, -2.9, -2.5, hex('#8a5a32'), hex('#8a5a32')); }
+  // (na vida real só tem um em frente à AEDB: o mais perto do bairro)
+  { const p = W2(18, -3.3); busShelter(p[0], G(18, -2.2), p[1], T0.ax, T0.az, 'bairro', true); }
+  // ponto na direção da igreja: na Av. Prof. Darcy Ribeiro (a avenida por onde o ônibus passa), na calçada do lado da igreja
+  { const C = [139, -394], IN = [155, -340]; let best = null;
+    for (const r of W.roads) { if (!/Darcy Ribeiro/.test(r.n || '')) continue;
+      for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((C[0] - a[0]) * dx + (C[1] - a[1]) * dz) / l2));
+        const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(C[0] - px, C[1] - pz); if (!best || d < best.d) best = { d, px, pz, ux: dx / Math.sqrt(l2), uz: dz / Math.sqrt(l2) }; } }
+    if (best) { let nx = -best.uz, nz = best.ux; if ((IN[0] - best.px) * nx + (IN[1] - best.pz) * nz < 0) { nx = -nx; nz = -nz; }
+      let v0 = -1, v1 = -1; for (let v = 1; v < 12; v += 0.05) { if (isWalk(best.px + nx * v, best.pz + nz * v)) { if (v0 < 0) v0 = v; v1 = v; } else if (v0 > 0) break; }
+      if (v0 > 0) { const v = Math.max(v0 + 0.3, Math.min(v0 + 0.6, v1 - 1.5)), x = best.px + nx * v, z = best.pz + nz * v;
+        busShelter(x, swLevel(x, z), z, [best.ux, 0, best.uz], [nx, 0, nz], 'bairro'); } } }
 
   // ---- Colégio de Aplicação: casinha azul + parquinho atrás da grade (Street View 09–10/2011) ----
   building(7, 13.5, 3, 10, 1, 3.4, ['n', 'e', 's'], { wall: hex('#9fc6dc'), bay: 2.4, sill: 1.2, head: 0.9 });
