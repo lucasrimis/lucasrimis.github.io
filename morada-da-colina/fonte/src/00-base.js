@@ -205,7 +205,7 @@ function flatPoly(B, pts, y, col, fl) {
 function inPoly(x, z, poly) {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    const P_ = poly[i], Q_ = poly[j], xi = P_[0], zi = P_[1], xj = Q_[0], zj = Q_[1];   // sem desestruturar: esta função roda milhões de vezes na abertura
     if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
   }
   return c;

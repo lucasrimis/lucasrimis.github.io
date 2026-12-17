@@ -429,6 +429,18 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
+  // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
+  // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
+  const sl0 = M.UV ? skinSlot(M) : -1;
+  if (GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB) {
+    if (!M.gpu) M.gpu = skinUpload(M);
+    const G = p.gB || (p.gB = new Float32Array(SKB * 12)), c0 = [-az[0] * f, -az[1] * f, -az[2] * f], c1 = [ay[0] * f, ay[1] * f, ay[2] * f], c2 = [ax[0] * f, ax[1] * f, ax[2] * f];
+    for (let j = 0; j < M.names.length; j++) { const D = M.D[j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[j] || M.bp[j], b = M.bp[j];
+      const t0 = J[0] - (D[0] * b[0] + D[1] * b[1] + D[2] * b[2]), t1 = J[1] - (D[3] * b[0] + D[4] * b[1] + D[5] * b[2]), t2 = J[2] - (D[6] * b[0] + D[7] * b[1] + D[8] * b[2]);
+      for (let r = 0; r < 3; r++) { const o4 = j * 12 + r * 4;
+        G[o4] = c0[r] * D[0] + c1[r] * D[3] + c2[r] * D[6]; G[o4 + 1] = c0[r] * D[1] + c1[r] * D[4] + c2[r] * D[7]; G[o4 + 2] = c0[r] * D[2] + c1[r] * D[5] + c2[r] * D[8];
+        G[o4 + 3] = o[r] + c0[r] * t0 + c1[r] * t1 + c2[r] * t2; } }
+    SKINQ.push({ M, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0 }); return; }
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
     for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;
@@ -436,7 +448,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     S[v * 3] = o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f; S[v * 3 + 1] = o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f; S[v * 3 + 2] = o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f;
   }
   // triângulos com a cor lisa de cada um, escritos direto no buffer do Builder (sem criar arrays por triângulo)
-  const { nT, IX, COL } = M, sl = M.UV ? skinSlot(M) : -1, UV = sl >= 0 ? M.UV : null, FS_ = F_SKIN + sl; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
+  const { nT, IX, COL } = M, sl = sl0, UV = sl >= 0 ? M.UV : null, FS_ = F_SKIN + sl; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
   const F = B.f, Bb = B.b, U = B.u;
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;

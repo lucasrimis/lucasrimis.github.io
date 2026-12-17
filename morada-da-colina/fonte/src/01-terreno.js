@@ -58,10 +58,15 @@ function demFar(x, z) { // outside the playable extent: fade towards the mean
 }
 function segDistT(x, z, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
-  const t = L ? clampN(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0;
-  return [Math.hypot(x - (ax + t * dx), z - (az + t * dz)), ax + t * dx, az + t * dz];
+  const t = L ? clampN(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0, ex = x - (ax + t * dx), ez = z - (az + t * dz);
+  return [Math.sqrt(ex * ex + ez * ez), ax + t * dx, az + t * dz];
 }
-function polyEdgeDist(x, z, pts) { let b = 1e9; for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; b = Math.min(b, segDistT(x, z, a[0], a[1], c[0], c[1])[0]); } return b; }
+// só a distância (sem criar array): para os laços quentes da abertura
+function segD(x, z, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; let t = L ? ((x - ax) * dx + (z - az) * dz) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = x - (ax + t * dx), ez = z - (az + t * dz); return Math.sqrt(ex * ex + ez * ez);
+}
+function polyEdgeDist(x, z, pts) { let b = 1e9; for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; b = Math.min(b, segD(x, z, a[0], a[1], c[0], c[1])); } return b; }
 function centroid(pts) { let x = 0, z = 0; for (const p of pts) { x += p[0]; z += p[1]; } return [x / pts.length, z / pts.length]; }
 
 // road segments grid (for flattening the road beds)
@@ -84,7 +89,7 @@ function roadSurf(x, z) {
   let be = 1e9, bd = 0, bh = 0, bpx = 0, bpz = 0, bf = false, any = false;
   for (let k = 0; k < L.length; k++) { const sg = L[k], a = sg[0], b = sg[1], dx = b[0] - a[0], dz = b[1] - a[1], LL = dx * dx + dz * dz;
     let t = LL ? ((x - a[0]) * dx + (z - a[1]) * dz) / LL : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const px = a[0] + t * dx, pz = a[1] + t * dz, d = Math.hypot(x - px, z - pz), e = d - sg[2];
+    const px = a[0] + t * dx, pz = a[1] + t * dz, ex = x - px, ez = z - pz, d = Math.sqrt(ex * ex + ez * ez), e = d - sg[2];
     if (!any || e < be) { any = true; be = e; bd = d; bh = sg[3]; bpx = px; bpz = pz; bf = sg[4]; } }
   return any ? new RSurf(be, bd - bh, bpx, bpz, bf, x, z) : null;   // altura (cara) só quando alguém pede
 }
@@ -125,7 +130,7 @@ const MATO116 = [[[-130.7, -149.7], [-124.1, -133.5], [-144.1, -124], [-151.7, -
   [[-135.5, -110.9], [-134.5, -103.2], [-141, -87.7], [-151, -98.9]], [[-142.2, -125], [-135.5, -110.9], [-151, -98.9], [-157.2, -115]]];
 const MATO116_OUT = [[-130.3, -126], [-135.3, -133.4]];   // as duas casas que o mapa punha aqui
 const CREEK3 = [[-130.1, -142.4], [-130.9, -140.2], [-131.4, -138.2], [-133.6, -134.5], [-134.9, -130.1], [-137.3, -126.4], [-138.6, -121.8], [-141.2, -117.9], [-142.3, -113.4], [-144.6, -109.5], [-145.3, -105], [-146.6, -100.6]];
-const creekD = (x, z, C) => { let d = 1e9; for (let k = 0; k < C.length - 1; k++) d = Math.min(d, segDistT(x, z, C[k][0], C[k][1], C[k + 1][0], C[k + 1][1])[0]); return d; };
+const creekD = (x, z, C) => { let d = 1e9; for (let k = 0; k < C.length - 1; k++) d = Math.min(d, segD(x, z, C[k][0], C[k][1], C[k + 1][0], C[k + 1][1])); return d; };
 
 const TS = 2.5; // terrain lattice spacing (m) — malha fina; perto do jogador desenha nela, longe desenha a cada 2 nós (5 m)
 const LW = Math.ceil((EX1 - EX0) / TS) + 1, LH = Math.ceil((EZ1 - EZ0) / TS) + 1;
@@ -309,7 +314,7 @@ for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
     else h = Math.max(h, LAKE_LEVEL + 0.25 - Math.max(0, d - 2) * 0.35) + 0 * (h);
   }
   if (CREEK && x > BBX.creek[0] && x < BBX.creek[2] && z > BBX.creek[1] && z < BBX.creek[3]) {
-    let d = 1e9; for (let k = 0; k < CREEK.length - 1; k++) d = Math.min(d, segDistT(x, z, CREEK[k][0], CREEK[k][1], CREEK[k + 1][0], CREEK[k + 1][1])[0]);
+    let d = 1e9; for (let k = 0; k < CREEK.length - 1; k++) d = Math.min(d, segD(x, z, CREEK[k][0], CREEK[k][1], CREEK[k + 1][0], CREEK[k + 1][1]));
     if (d < 6) h -= 1.5 * sstep(6, 1.5, d);
   }
   if (CREEK2 && x > BBX.creek2[0] && x < BBX.creek2[2] && z > BBX.creek2[1] && z < BBX.creek2[3]) { const d = creekD(x, z, CREEK2); if (d < 4.5) h -= 1.1 * sstep(4.5, 1.2, d); }   // valinha da continuação do riacho
@@ -404,7 +409,7 @@ async function buildTerrainMesh() {
   function cellCol(x, z, slope, inner) {
     if (inner) {
       if (LAKE && (inPoly(x, z, LAKE.pts) || polyEdgeDist(x, z, LAKE.pts) < 3)) return [SAND, F_TEX];
-      if (CREEK) { let d = 1e9; for (let k = 0; k < CREEK.length - 1; k++) d = Math.min(d, segDistT(x, z, CREEK[k][0], CREEK[k][1], CREEK[k + 1][0], CREEK[k + 1][1])[0]); if (d < 3.2) return [MUD, F_TEX]; }
+      if (CREEK) { let d = 1e9; for (let k = 0; k < CREEK.length - 1; k++) d = Math.min(d, segD(x, z, CREEK[k][0], CREEK[k][1], CREEK[k + 1][0], CREEK[k + 1][1])); if (d < 3.2) return [MUD, F_TEX]; }
       if (CREEK2 && creekD(x, z, CREEK2) < 1.3) return [MUD, F_TEX];
       if (creekD(x, z, CREEK3) < 1.3) return [MUD, F_TEX];
       if (PITCH && inPoly(x, z, PITCH.pts)) return [C.pitch, F_TEX];

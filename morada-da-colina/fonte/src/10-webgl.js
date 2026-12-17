@@ -4,12 +4,19 @@ const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: tru
 if (!gl) { document.getElementById('load').textContent = 'Seu navegador não suporta WebGL.'; return; }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
+// personagens 3D com a pele calculada na placa de vídeo: cada vértice segue até 4 ossos (uB = 3 linhas de uma matriz 3x4 por osso, já levando ao mundo).
+// Só liga se a placa aceita uniforms suficientes (52 ossos = 156 vec4); senão a pele continua no processador (l3dDraw).
+const SKB = 52, GPU_SKIN = gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) >= SKB * 3 + 40 && !/[?&]pele=cpu/.test(location.search);
+const SKD = GPU_SKIN ? `attribute vec4 aJ;attribute vec4 aWt;uniform float uSk;uniform float uSkF;uniform vec4 uB[${SKB * 3}];
+vec3 skP(vec4 q,vec3 n,out vec3 on){vec3 sp=vec3(0.0),sn=vec3(0.0);for(int i=0;i<4;i++){float w=i==0?aWt.x:i==1?aWt.y:i==2?aWt.z:aWt.w;if(w<=0.0)continue;
+ int j=int((i==0?aJ.x:i==1?aJ.y:i==2?aJ.z:aJ.w)+0.5)*3;vec4 r0=uB[j],r1=uB[j+1],r2=uB[j+2];sp+=w*vec3(dot(r0,q),dot(r1,q),dot(r2,q));sn+=w*vec3(dot(r0.xyz,n),dot(r1.xyz,n),dot(r2.xyz,n));}
+ on=normalize(sn);return sp;}` : '';
 const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute float aX;uniform mat4 uVP;uniform mat4 uSVP;uniform float uSNo;
 varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;
-uniform float uT;uniform vec3 uPl;uniform float uGR;
-void main(){vec3 p=aP;if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
+uniform float uT;uniform vec3 uPl;uniform float uGR;${SKD}
+void main(){vec3 p=aP;vec3 nn=aN;vec4 cc=aC;${GPU_SKIN ? 'if(uSk>0.5){p=skP(vec4(aP,1.0),aN,nn);if(uSkF>0.0)cc.a=uSkF/255.0;}else ' : ''}if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
-vN=aN;vC=aC;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p+aN*uSNo,1.0);gl_Position=uVP*vec4(p,1.0);}`;
+vN=nn;vC=cc;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p+nn*uSNo,1.0);gl_Position=uVP*vec4(p,1.0);}`;
 const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;uniform vec4 uSkA;uniform float uSkB;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
@@ -92,11 +99,43 @@ void main(){
  col=mix(col,fogC,fog);
  if(!skin)col=floor(col*uLv+bayer(gl_FragCoord.xy))/uLv;   // pele com textura sem redução de cores (mantém os detalhes da foto)
  gl_FragColor=vec4(col,1.0);}`;
-const SVS = `attribute vec3 aP;uniform mat4 uSVP;varying float vD;void main(){vec4 p=uSVP*vec4(aP,1.0);vD=p.z/p.w*0.5+0.5;gl_Position=p;}`;
+const SVS = `attribute vec3 aP;attribute vec3 aN;uniform mat4 uSVP;varying float vD;${SKD}void main(){vec3 q=aP;${GPU_SKIN ? 'if(uSk>0.5){vec3 n;q=skP(vec4(aP,1.0),aN,n);}' : ''}vec4 p=uSVP*vec4(q,1.0);vD=p.z/p.w*0.5+0.5;gl_Position=p;}`;
 const SFS = `precision highp float;varying float vD;vec4 pk(float d){vec4 e=fract(d*vec4(1.0,255.0,65025.0,16581375.0));e-=e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);return e;}void main(){gl_FragColor=pk(vD);}`;
 const PM = prog(VS, FS), PS = prog(SVS, SFS);
 const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, 'aN'), aC: gl.getAttribLocation(PM, 'aC'), aX: gl.getAttribLocation(PM, 'aX') };
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
+const SKL = GPU_SKIN ? { M: { aJ: gl.getAttribLocation(PM, 'aJ'), aWt: gl.getAttribLocation(PM, 'aWt'), uSk: gl.getUniformLocation(PM, 'uSk'), uSkF: gl.getUniformLocation(PM, 'uSkF'), uB: gl.getUniformLocation(PM, 'uB') },
+  S: { aN: gl.getAttribLocation(PS, 'aN'), aJ: gl.getAttribLocation(PS, 'aJ'), aWt: gl.getAttribLocation(PS, 'aWt'), uSk: gl.getUniformLocation(PS, 'uSk'), uB: gl.getUniformLocation(PS, 'uB') } } : null;
+const SKINQ = [];   // personagens 3D deste quadro para desenhar com a pele na placa: { M, B (ossos), f (vaga da textura) }
+// desenha os personagens da fila: main = passe principal (senão, sombra). Malha de repouso de cada modelo fica na placa (M.gpu), só os ossos mudam
+function drawSkinQ(main) {
+  if (!SKL || !SKINQ.length) return; const L = main ? SKL.M : SKL.S, aP = main ? LOC.aP : SLOC.aP;
+  if (L.aJ >= 0) gl.enableVertexAttribArray(L.aJ); if (L.aWt >= 0) gl.enableVertexAttribArray(L.aWt); if (!main && L.aN >= 0) gl.enableVertexAttribArray(L.aN);
+  gl.uniform1f(L.uSk, 1);
+  for (const q of SKINQ) { const G = q.M.gpu;
+    gl.bindBuffer(gl.ARRAY_BUFFER, G.vbo); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 20, 0);
+    if (main) { gl.vertexAttribPointer(LOC.aN, 3, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(LOC.aC, 4, gl.UNSIGNED_BYTE, true, 20, 16); gl.vertexAttribPointer(LOC.aX, 1, gl.UNSIGNED_BYTE, false, 20, 15); gl.uniform1f(L.uSkF, q.f); }
+    else if (L.aN >= 0) gl.vertexAttribPointer(L.aN, 3, gl.BYTE, true, 20, 12);
+    gl.bindBuffer(gl.ARRAY_BUFFER, G.jvbo); if (L.aJ >= 0) gl.vertexAttribPointer(L.aJ, 4, gl.UNSIGNED_BYTE, false, 8, 0); if (L.aWt >= 0) gl.vertexAttribPointer(L.aWt, 4, gl.UNSIGNED_BYTE, true, 8, 4);
+    gl.uniform4fv(L.uB, q.B); gl.drawArrays(gl.TRIANGLES, 0, G.n); if (main) { PERF.tri += G.n / 3; PERF.calls++; } }
+  gl.uniform1f(L.uSk, 0);
+  if (L.aJ >= 0) gl.disableVertexAttribArray(L.aJ); if (L.aWt >= 0) gl.disableVertexAttribArray(L.aWt); if (!main && L.aN >= 0) gl.disableVertexAttribArray(L.aN);
+}
+// malha de repouso do modelo na placa (uma vez): mesmos 20 bytes por vértice do resto do jogo + 8 bytes de ossos/pesos (outro buffer)
+function skinUpload(M) {
+  const { nT, IX, P, JI, JW, COL, UV } = M, n = nT * 3, buf = new ArrayBuffer(n * 20), F = new Float32Array(buf), Bb = new Int8Array(buf), U8 = new Uint8Array(buf), J = new Uint8Array(n * 8);
+  for (let t = 0; t < nT; t++) {
+    const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (let r = 0; r < 3; r++) { const vi = IX[t * 3 + r], q = vi * 3, k = t * 3 + r, oo = k * 5, bo = k * 20 + 12;
+      F[oo] = P[q]; F[oo + 1] = P[q + 1]; F[oo + 2] = P[q + 2]; Bb[bo] = Math.round(nx * 127); Bb[bo + 1] = Math.round(ny * 127); Bb[bo + 2] = Math.round(nz * 127);
+      if (UV) { const uu = UV[t * 6 + r * 2], vv = UV[t * 6 + r * 2 + 1]; U8[bo + 3] = uu & 255; U8[bo + 4] = uu >> 8; U8[bo + 5] = vv >> 8; U8[bo + 6] = vv & 255; U8[bo + 7] = F_SKIN; }
+      else { U8[bo + 3] = 0; U8[bo + 4] = COL[t * 3]; U8[bo + 5] = COL[t * 3 + 1]; U8[bo + 6] = COL[t * 3 + 2]; U8[bo + 7] = F_PLAIN; }
+      for (let i = 0; i < 4; i++) { J[k * 8 + i] = JI[vi * 4 + i]; J[k * 8 + 4 + i] = JW[vi * 4 + i]; } } }
+  const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, U8, gl.STATIC_DRAW);
+  const jvbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jvbo); gl.bufferData(gl.ARRAY_BUFFER, J, gl.STATIC_DRAW);
+  return { vbo, jvbo, n };
+}
 const U = {}; ['uGfx', 'uVP', 'uSVP', 'uSM', 'uL', 'uEye', 'uFog', 'uFogR', 'uT', 'uPl', 'uGR', 'uLv', 'uShadowOn', 'uSunC', 'uAmbC', 'uTint', 'uNight', 'uLamp', 'uFade', 'uWin', 'uFt', 'uSNo', 'uRef', 'uHM', 'uHMO', 'uSkin', 'uSkin2', 'uSkin3', 'uSkin4', 'uSkin5', 'uSkA', 'uSkB'].forEach(k => U[k] = gl.getUniformLocation(PM, k));
 const SU = { uSVP: gl.getUniformLocation(PS, 'uSVP') };
 
@@ -116,11 +155,15 @@ function weldUpload(B) {
     let h = (Math.imul(a, 0x9E3779B1) ^ Math.imul(b, 0x85EBCA77) ^ Math.imul(c, 0xC2B2AE3D) ^ Math.imul(d, 0x27D4EB2F) ^ Math.imul(e, 0x165667B1)) >>> 0; h = (h ^ (h >>> 15)) & (cap - 1);
     for (;;) { const j = tab[h]; if (j < 0) { tab[h] = nv; const q = nv * 5; out[q] = a; out[q + 1] = b; out[q + 2] = c; out[q + 3] = d; out[q + 4] = e; idx[i] = nv++; break; }
       const q = j * 5; if (out[q] === a && out[q + 1] === b && out[q + 2] === c && out[q + 3] === d && out[q + 4] === e) { idx[i] = j; break; } h = (h + 1) & (cap - 1); } }
+  { const F = new Float32Array(out.buffer, 0, nv * 5); let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;   // caixa da malha (vértices únicos, sem laço extra)
+    for (let i = 0; i < nv; i++) { const o = i * 5, x = F[o], y = F[o + 1], z = F[o + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    B.bb = [x0, y0, z0, x1, y1, z1]; }
   if (nv > 65535 && !EXT_U32) return upload(B);
   const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(out.buffer, 0, nv * 20), gl.STATIC_DRAW);
   const big = nv > 65535, ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? idx : Uint16Array.from(idx), gl.STATIC_DRAW);
   return { vbo, ibo, n, it: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, nv, n0: n, simp: { idx, pos: new Float32Array(out.buffer, 0, nv * 5) } };
 }
+function bbOf(B) { const f = B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } } return bb; }
 function drawM(m) { if (m.ibo) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo); gl.drawElements(gl.TRIANGLES, m.n, m.it, 0); } else gl.drawArrays(gl.TRIANGLES, 0, m.n); }
 const SIMP = window.__simp = { done: 0, tri0: 0, tri1: 0 };
 function simplifyLater() {   // depois de abrir, o meshoptimizer roda num Web Worker (outra linha de execução): a tela não trava nem um pouco
@@ -148,18 +191,13 @@ let totalV = 0;
 const LOD_R = () => LITE ? 120 : 180;   // até essa distância o chão usa a malha fina
 await LOADY(84, 'Acendendo os postes');   // tela de carregamento: atualiza e deixa a tela respirar
 for (const c of chunks.values()) {
-  const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
-  for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
-  meshes.push({ m: weldUpload(c.B), cx: c.cx, cz: c.cz, bb }); totalV += c.B.n; c.B = null;
+  const m = weldUpload(c.B); meshes.push({ m, cx: c.cx, cz: c.cz, bb: c.B.bb || bbOf(c.B) }); totalV += c.B.n; c.B = null;
 }
-for (const c of TERRAIN_CH) { if (!c.B.n) continue; const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];   // chão do bairro: fino (lod 1) ou grosso (lod 2)
-  for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
-  meshes.push({ m: weldUpload(c.B), cx: c.cx, cz: c.cz, bb, lod: c.lod }); if (c.lod === 1) totalV += c.B.n; c.B = null; }
+for (const c of TERRAIN_CH) { if (!c.B.n) continue;   // chão do bairro: fino (lod 1) ou grosso (lod 2)
+  const m = weldUpload(c.B); meshes.push({ m, cx: c.cx, cz: c.cz, bb: c.B.bb || bbOf(c.B), lod: c.lod }); if (c.lod === 1) totalV += c.B.n; c.B = null; }
 for (const c of chunksD.values()) {   // detalhes das casas: só perto (DET_R) e fora da sombra
   if (!c.B.n) continue;
-  const f = c.B.f, bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
-  for (let i = 0; i < c.B.n; i++) { const o = i * 5; for (let k = 0; k < 3; k++) { const v = f[o + k]; if (v < bb[k]) bb[k] = v; if (v > bb[3 + k]) bb[3 + k] = v; } }
-  meshes.push({ m: weldUpload(c.B), cx: c.cx, cz: c.cz, bb, det: true }); totalV += c.B.n; c.B = null;
+  const m = weldUpload(c.B); meshes.push({ m, cx: c.cx, cz: c.cz, bb: c.B.bb || bbOf(c.B), det: true }); totalV += c.B.n; c.B = null;
 }
 // estilo refinado: mapa de alturas do chão (a cada 1 m) para escurecer o pé das paredes; azul = perto de muro/parede
 let HM_TEX = null, HM_O = [0, 0, 0, 0];

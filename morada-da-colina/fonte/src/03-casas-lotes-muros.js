@@ -866,7 +866,7 @@ if (CASAS2 && HOUSE_WALLS.length) {
     for (let k = 1; k < P_.length - 1; k++) { const d = L < 1e-6 ? Math.hypot(P_[k][0] - a[0], P_[k][1] - a[1]) : Math.abs((b[0] - a[0]) * (a[1] - P_[k][1]) - (a[0] - P_[k][0]) * (b[1] - a[1])) / L; if (d > md) { md = d; mi = k; } }
     if (md <= tol) return [a, b]; return dpS(P_.slice(0, mi + 1), tol).slice(0, -1).concat(dpS(P_.slice(mi), tol)); };
   const inHouseAny = (x, z) => { for (const hw of HOUSE_WALLS) { const h = hw.h; if (Math.abs(x - h[0]) > 14 || Math.abs(z - h[1]) > 14) continue;
-      const c = Math.cos(h[4]), s_ = Math.sin(h[4]), dx = x - h[0], dz = z - h[1], u = dx * c + dz * s_, v = -dx * s_ + dz * c; if (Math.abs(u) < h[2] / 2 + 0.12 && Math.abs(v) < h[3] / 2 + 0.12) return true; } return false; };
+      if (hw.cs === undefined) { hw.cs = Math.cos(h[4]); hw.sn = Math.sin(h[4]); } const c = hw.cs, s_ = hw.sn, dx = x - h[0], dz = z - h[1], u = dx * c + dz * s_, v = -dx * s_ + dz * c; if (Math.abs(u) < h[2] / 2 + 0.12 && Math.abs(v) < h[3] / 2 + 0.12) return true; } return false; };
   const lvAt = (x, z) => fieldE(x, z) <= 0 ? roadY(x, z) + SW_Y : groundAt(x, z);
   let nWall = 0;
   for (const ln of lines) { const la = Math.floor(ln.key / 65536) - 2, lb = (ln.key % 65536) - 2;

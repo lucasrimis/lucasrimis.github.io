@@ -460,7 +460,7 @@ const GRASS_CELL = 4;
 function noGrass(x, z) {
   for (const q of NOGRASS) {
     if (q.t === 'c') { if ((x - q.x) ** 2 + (z - q.z) ** 2 < q.r * q.r) return true; }
-    else if (q.t === 's') { if (segDistT(x, z, q.a[0], q.a[1], q.b[0], q.b[1])[0] < q.r) return true; }
+    else if (q.t === 's') { if (segD(x, z, q.a[0], q.a[1], q.b[0], q.b[1]) < q.r) return true; }
     else if (q.t === 'r') { const dx = x - q.T.o[0], dz = z - q.T.o[2], u = dx * q.T.ax[0] + dz * q.T.ax[2], v = dx * q.T.az[0] + dz * q.T.az[2]; if (u > q.u0 && u < q.u1 && v > q.v0 && v < q.v1) return true; }
   }
   return false;

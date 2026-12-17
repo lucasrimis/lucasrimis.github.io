@@ -288,7 +288,7 @@ const FG_NX = SWNX + 1, FG_NZ = SWNZ + 1, FG_TX = (FG_NX >> 5) + 1, FG_TZ = (FG_
     for (const r of G) for (let s_ = 0; s_ < r.pts.length - 1; s_++) { const a = r.pts[s_], b = r.pts[s_ + 1], dx = b[0] - a[0], dz = b[1] - a[1], LL = dx * dx + dz * dz || 1;
       const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - m - SWX0) / SWG)), i1 = Math.min(FG_NX - 1, Math.ceil((Math.max(a[0], b[0]) + m - SWX0) / SWG)), j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - m - SWZ0) / SWG)), j1 = Math.min(FG_NZ - 1, Math.ceil((Math.max(a[1], b[1]) + m - SWZ0) / SWG));
       for (let i = i0; i <= i1; i++) { const x = SWX0 + i * SWG; for (let j = j0; j <= j1; j++) { const z = SWZ0 + j * SWG; let t = ((x - a[0]) * dx + (z - a[1]) * dz) / LL; t = t < 0 ? 0 : t > 1 ? 1 : t;
-        const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), e = Math.max(-32000, Math.min(32000, Math.round((d - reach) * FQ))), c = Math.max(-32000, Math.min(32000, Math.round((d - r.h) * FQ))), k = i * FG_NZ + j;
+        const ex_ = x - a[0] - dx * t, ez_ = z - a[1] - dz * t, d = Math.sqrt(ex_ * ex_ + ez_ * ez_), e = Math.max(-32000, Math.min(32000, Math.round((d - reach) * FQ))), c = Math.max(-32000, Math.min(32000, Math.round((d - r.h) * FQ))), k = i * FG_NZ + j;
         if (STAMP[k] !== rid) { STAMP[k] = rid; TE[k] = e; TC[k] = c; if (nl >= LST.length) { const L2 = new Int32Array(LST.length * 2); L2.set(LST); LST = L2; } LST[nl++] = k; }
         else { if (e < TE[k]) TE[k] = e; if (c < TC[k]) TC[k] = c; } } } }
     for (let q = 0; q < nl; q++) { const k = LST[q], e = TE[k], c = TC[k], i = (k / FG_NZ) | 0, j = k - i * FG_NZ;

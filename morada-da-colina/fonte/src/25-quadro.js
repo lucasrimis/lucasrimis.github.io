@@ -5,7 +5,7 @@ function frame_() {
   step(dt);
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
-  dynB.reset(); FEET.length = 0;
+  dynB.reset(); FEET.length = 0; SKINQ.length = 0;
   if (!cam.fp && !player.onBus && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
   if (cam.fp && player.car) { const K = frame(player.x, floorAt(player.x, player.z) + 0.02, player.z, player.a), c = hex('#e3e6ea');   // guidão em primeira pessoa
     const S = BIKES[bikeKind(player)]; beam(dynB, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.035, c); }
@@ -137,7 +137,7 @@ function frame_() {
     gl.enableVertexAttribArray(SLOC.aP);
     const lim = SR * 1.45 + 75;
     for (const c of meshes) { if (c.det || c.lod === 2 || Math.abs(c.cx - sc[0]) > lim || Math.abs(c.cz - sc[2]) > lim) continue; if (c.lod === 1 && Math.hypot(c.cx - eye[0], c.cz - eye[2]) > LOD_R()) continue; if (!boxVisible(SVP, c.bb)) continue; bindShadow(c.m); drawM(c.m); PERF.stri += c.m.n / 3; }
-    bindShadow(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n);
+    bindShadow(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); drawSkinQ(false);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   // main pass
@@ -162,7 +162,7 @@ function frame_() {
   const SER = inSerrinha(player.x, player.z);   // na Serrinha não se desenha o chão grande nem as montanhas do bairro
   const F2B = !window.__noSort;   // de perto para longe: o que fica escondido atrás nem chega a ser pintado (economiza a placa de vídeo)
   if (!F2B && !PORT && !SER) { bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n); }
-  if (F2B) { bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); }
+  if (F2B) { bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); drawSkinQ(true); }
   const vis = fogR[1] + 80, VIS = [];
   const fwx = -Math.sin(cam.yaw), fwz = -Math.cos(cam.yaw);
   if (!PORT) for (const c of meshes) {
@@ -174,7 +174,7 @@ function frame_() {
   }
   if (F2B) VIS.sort((a, b) => a.dd - b.dd);
   for (const c of VIS) { bindMain(c.m); drawM(c.m); PERF.tri += c.m.n / 3; PERF.calls++; }
-  if (!F2B) { bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); }
+  if (!F2B) { bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); drawSkinQ(true); }
   if (F2B && !PORT && !SER) { bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n); }
   if (!PORT) { const gm = grassFrame(); if (gm) { bindMain(gm); gl.drawArrays(gl.TRIANGLES, 0, gm.n); } }
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
