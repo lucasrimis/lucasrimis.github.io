@@ -7984,7 +7984,7 @@ function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devol
   // andar / trotar / correr, no passo do jogo (p.walk: uma volta = dois passos); a fase do pé direito na frente bate em todos
   const wl = sm01((sp - 0.25) / 1.0) * (1 - wj) * (1 - wd);
   // quicando a bola de basquete: parado, o corpo todo; andando, as pernas andam e o tronco e os braços quicam (no ritmo do clipe, um pouco mais rápido correndo)
-  const cq = p.bp === 'd' && !(ce && ce === C.arremesso) ? C.quicar : null; p.l3q = null;
+  const cq = p.bp === 'd' ? C.quicar : null; p.l3q = null;   // no começo do arremesso o quicar sai aos poucos (peso 1 - wd)
   if (cq) { const wq = (1 - wj) * (1 - wd), mv = Math.min(1, sp / 4); p.l3qT = (p.l3qT || 0) + 30 * (1 + 0.35 * mv) * Math.max(0, Math.min(0.1, now - (p.l3qN || now))); p.l3qN = now;
     const fr = p.l3qT % cq.f; p.l3q = { c: cq, fr }; add(cq, fr, wq * (1 - wl)); if (wl > 0.001 && wq > 0.001) l3aAdd(A, cq, fr, wq * wl * 3, 1); }
   if (ce && ce === C.arremesso) p.l3q = { c: ce, fr: E.t * 30, both: 1 };   // arremesso: a bola fica entre as duas mãos até sair
@@ -11640,7 +11640,8 @@ function bolaFrame(B, dt) {
   const H = BOLA.held;
   if (H) {   // na mão (basquete, quicando) ou nos pés (futsal/futebol, conduzindo)
     const [pu, pb] = H.S.loc(player.x, player.z), fw = H.S.dir([Math.cos(player.a), Math.sin(player.a)]), sd = [-fw[1], fw[0]], t = now / 1000, mv = Math.min(1, (player.speed || 0) / 4);
-    if (H.k === 'bb') { if (BOLA.charge >= 0) { const cb = (BASE_OF_3D[charOf(player)] || charOf(player)) === 'carlos', f = cb ? 0.62 : 0.25; H.u = pu + fw[0] * f; H.b = pb + fw[1] * f; H.y = bolaFloor(H) + (cb ? 1.02 : 2.05); }
+    const q3 = (() => { const Mk = M3D[charOf(player)]; return !!(Mk && Mk.M && Mk.M.anim && Mk.M.anim.C.quicar); })();   // 3D que quica: na barra de arremesso continua quicando (o arremesso é a animação)
+    if (H.k === 'bb') { if (BOLA.charge >= 0 && !q3) { const cb = (BASE_OF_3D[charOf(player)] || charOf(player)) === 'carlos', f = cb ? 0.62 : 0.25; H.u = pu + fw[0] * f; H.b = pb + fw[1] * f; H.y = bolaFloor(H) + (cb ? 1.02 : 2.05); }
       else if (BOLA.kick && BOLA.kick.o === H && player.l3h && player.l3h.c.n === 'arremesso' && now - player.l3h.t < 250) {   // arremesso do 3D: a bola entre as mãos (um pouco à frente)
         const L = player.l3h, [hu, hb] = H.S.loc(L.x + Math.cos(player.a) * H.r * 0.8, L.z + Math.sin(player.a) * H.r * 0.8); H.u = hu; H.b = hb; H.y = L.y; H.l3 = 1; }
       else if (player.l3h && now - player.l3h.t < 250 && player.l3h.c.n !== 'arremesso') {   // 3D quicando: a bola acompanha a mão da animação (encosta na palma de cima até embaixo, solta, bate no chão e volta para a mão)
@@ -11653,7 +11654,7 @@ function bolaFrame(B, dt) {
       else { const ph = Math.abs(Math.sin(t * (6 + 3 * mv))); player.bph = ph; H.u = pu + fw[0] * (0.35 + 0.2 * mv) + sd[0] * 0.28; H.b = pb + fw[1] * (0.35 + 0.2 * mv) + sd[1] * 0.28; const ny = bolaFloor(H) + ph * 0.85;
         if (ny < H.y - 0.3 && ph < 0.15 && !H.dq) { H.dq = 1; bolaSnd('quica', H, 0.35); } if (ph > 0.5) H.dq = 0; H.y = ny; } }
     else { const lead = 0.5 + 0.25 * mv * (0.5 + 0.5 * Math.sin(t * 5)); H.u = pu + fw[0] * lead; H.b = pb + fw[1] * lead; H.y = bolaFloor(H); H.spin += (player.speed || 0) * dt / H.r; }
-    H.vu = H.vb = H.vy = 0; player.bp = H.k === 'bb' ? (BOLA.charge >= 0 ? 'h' : 'd') : '';
+    H.vu = H.vb = H.vy = 0; player.bp = H.k === 'bb' ? (BOLA.charge >= 0 && !q3 ? 'h' : 'd') : '';
   } else player.bp = '';
   const tNow = nowMs();
   for (const o of BOLA.balls) { if (o === H || o.rh) continue;
@@ -12445,7 +12446,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261217012901";
+  const BUILD = "v20261217014141";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

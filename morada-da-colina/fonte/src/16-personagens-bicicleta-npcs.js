@@ -347,7 +347,7 @@ function l3aPose(p, M) {   // escolhe e mistura as animações do momento; devol
   // andar / trotar / correr, no passo do jogo (p.walk: uma volta = dois passos); a fase do pé direito na frente bate em todos
   const wl = sm01((sp - 0.25) / 1.0) * (1 - wj) * (1 - wd);
   // quicando a bola de basquete: parado, o corpo todo; andando, as pernas andam e o tronco e os braços quicam (no ritmo do clipe, um pouco mais rápido correndo)
-  const cq = p.bp === 'd' && !(ce && ce === C.arremesso) ? C.quicar : null; p.l3q = null;
+  const cq = p.bp === 'd' ? C.quicar : null; p.l3q = null;   // no começo do arremesso o quicar sai aos poucos (peso 1 - wd)
   if (cq) { const wq = (1 - wj) * (1 - wd), mv = Math.min(1, sp / 4); p.l3qT = (p.l3qT || 0) + 30 * (1 + 0.35 * mv) * Math.max(0, Math.min(0.1, now - (p.l3qN || now))); p.l3qN = now;
     const fr = p.l3qT % cq.f; p.l3q = { c: cq, fr }; add(cq, fr, wq * (1 - wl)); if (wl > 0.001 && wq > 0.001) l3aAdd(A, cq, fr, wq * wl * 3, 1); }
   if (ce && ce === C.arremesso) p.l3q = { c: ce, fr: E.t * 30, both: 1 };   // arremesso: a bola fica entre as duas mãos até sair
