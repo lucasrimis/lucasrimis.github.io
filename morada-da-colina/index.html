@@ -4871,18 +4871,37 @@ for (const a of W.areas) if (a.t === 'island') {
     for (const uu of [u0, u1]) for (const h of [3.1, 1.6]) { const A = W2(uu, b0), Bq = W2(uu, b1); beam(Bk, [A[0], y + h, A[1]], [Bq[0], y + h, Bq[1]], 0.03, hex('#9aa0a6')); }
     for (const bb of [b0, b1]) for (const du of [-0.8, 0.8]) box(Bk, T, um + du - 0.08, um + du + 0.08, y, y + 3.2, bb - 0.08, bb + 0.08, YE, YE);   // batentes da entrada
     grade(u0, b0, u1, b0, 3.0, GAP); grade(u0, b1, u1, b1, 3.0, GAP); grade(u0, b0, u0, b1, 3.0); grade(u1, b0, u1, b1, 3.0);
-    // tabelas de basquete em cima dos gols, nas duas pontas
+    // tabelas de basquete em cima dos gols, nas duas pontas (medidas oficiais: tabela 1,80 x 1,05 com a borda de baixo a 2,90 m, aro de 45 cm a 3,05 m,
+    // garrafão marcado na tabela 59 x 45 cm; poste de tubo com base parafusada, braço em treliça, suporte atrás da tabela, aro com chapa e rede em losangos)
     for (const [ue, sg] of [[u0, 1], [u1, -1]]) {
-      const pu = ue + sg * 0.7, bu = ue + sg * 1.6, hu = ue + sg * 2.05, GR = hex('#6b7280'), OR = hex('#e0682b');
-      box(Bk, T, pu - 0.1, pu + 0.1, y, y + 3.6, bm - 0.1, bm + 0.1, GR, GR);                                    // poste
-      box(Bk, T, Math.min(pu, bu), Math.max(pu, bu), y + 3.3, y + 3.42, bm - 0.06, bm + 0.06, GR, GR);            // braço
-      box(Bk, T, bu - 0.04, bu + 0.04, y + 2.9, y + 3.95, bm - 0.9, bm + 0.9, WHITE, WHITE);                      // tabela
-      box(Bk, T, bu + sg * 0.045 - 0.01, bu + sg * 0.045 + 0.01, y + 3.05, y + 3.5, bm - 0.3, bm + 0.3, OR, OR);  // quadradinho
-      for (let k = 0; k < 12; k++) { const a0 = k / 12 * Math.PI * 2, a1 = (k + 1) / 12 * Math.PI * 2, r = 0.23, A = W2(hu + Math.cos(a0) * r, bm + Math.sin(a0) * r), Z = W2(hu + Math.cos(a1) * r, bm + Math.sin(a1) * r);
-        beam(Bk, [A[0], y + 3.05, A[1]], [Z[0], y + 3.05, Z[1]], 0.02, OR);                                       // aro
-        const A2 = W2(hu + Math.cos(a0) * r * 0.6, bm + Math.sin(a0) * r * 0.6); if (k % 2 === 0) beam(Bk, [A[0], y + 3.05, A[1]], [A2[0], y + 2.65, A2[1]], 0.008, hex('#f2f2f2')); }   // redinha
-      { const A = W2(bu, bm), Z = W2(hu - sg * 0.23, bm); beam(Bk, [A[0], y + 3.05, A[1]], [Z[0], y + 3.05, Z[1]], 0.02, OR); }
-      maskRect(T, pu - 0.12, pu + 0.12, bm - 0.12, bm + 0.12); }
+      const pu = ue + sg * 0.7, bu = ue + sg * 1.6, hu = ue + sg * 2.05, GR = hex('#4b5563'), GR2 = hex('#3a414c'), OR = hex('#e0682b'), OR2 = hex('#c4561f'), BK = hex('#1f2328'), NET = hex('#f4f4f0');
+      const L = (u, yy, b) => { const q = W2(u, b); return [q[0], y + yy, q[1]]; }, fr = bu + sg * 0.045;   // fr = frente da tabela (lado da quadra)
+      box(Bk, T, pu - 0.25, pu + 0.25, y, y + 0.03, bm - 0.25, bm + 0.25, GR2, GR2);                                  // chapa da base
+      for (const du of [-0.19, 0.19]) for (const db of [-0.19, 0.19]) box(Bk, T, pu + du - 0.025, pu + du + 0.025, y + 0.03, y + 0.07, bm + db - 0.025, bm + db + 0.025, BK, BK);   // parafusos
+      beam(Bk, L(pu, 0.03, bm), L(pu, 3.62, bm), 0.085, GR);                                                           // poste (tubo)
+      box(Bk, T, pu - 0.1, pu + 0.1, y + 3.6, y + 3.66, bm - 0.1, bm + 0.1, GR2, GR2);                                 // tampa
+      const bk = bu - sg * 0.09;                                                                                       // suporte atrás da tabela
+      for (const yy of [3.55, 3.15]) { beam(Bk, L(pu, yy, bm - 0.07), L(bk, yy, bm - 0.35), 0.03, GR); beam(Bk, L(pu, yy, bm + 0.07), L(bk, yy, bm + 0.35), 0.03, GR); }   // braço em treliça
+      beam(Bk, L(pu, 3.15, bm), L(bk, 3.55, bm), 0.025, GR);
+      for (const db of [-0.35, 0.35]) beam(Bk, L(bk, 3.0, bm + db), L(bk, 3.85, bm + db), 0.03, GR2);                  // quadro atrás da tabela
+      for (const yy of [3.05, 3.8]) beam(Bk, L(bk, yy, bm - 0.38), L(bk, yy, bm + 0.38), 0.03, GR2);
+      box(Bk, T, bu - 0.04, bu + 0.04, y + 2.9, y + 3.95, bm - 0.9, bm + 0.9, WHITE, hex('#e6e8ea'));                  // tabela
+      for (const [a, c] of [[-0.9, -0.86], [0.86, 0.9]]) box(Bk, T, bu - 0.045, bu + 0.045, y + 2.9, y + 3.95, bm + a, bm + c, BK, BK);   // borda preta
+      for (const [y0, y1] of [[2.9, 2.94], [3.91, 3.95]]) box(Bk, T, bu - 0.045, bu + 0.045, y + y0, y + y1, bm - 0.9, bm + 0.9, BK, BK);
+      for (const [y0, y1, b0_, b1_] of [[3.05, 3.1, -0.295, 0.295], [3.45, 3.5, -0.295, 0.295], [3.05, 3.5, -0.295, -0.245], [3.05, 3.5, 0.245, 0.295]])   // quadrado do arremesso (só o contorno)
+        box(Bk, T, fr - 0.006, fr + 0.006, y + y0, y + y1, bm + b0_, bm + b1_, OR, OR);
+      box(Bk, T, Math.min(fr, fr + sg * 0.12), Math.max(fr, fr + sg * 0.12), y + 2.97, y + 3.07, bm - 0.13, bm + 0.13, OR2, OR2);   // chapa do aro
+      beam(Bk, L(fr + sg * 0.1, 3.0, bm), L(hu - sg * 0.21, 3.05, bm), 0.02, OR);                                       // mão-francesa do aro
+      const N = 16, r = 0.225, rim = [];
+      for (let k = 0; k <= N; k++) { const a = k / N * Math.PI * 2; rim.push([hu + Math.cos(a) * r, bm + Math.sin(a) * r]); }
+      for (let k = 0; k < N; k++) beam(Bk, L(rim[k][0], 3.05, rim[k][1]), L(rim[k + 1][0], 3.05, rim[k + 1][1]), 0.012, OR);   // aro
+      // rede: 12 pontos no aro, 4 fileiras de losangos, afinando até 15 cm de raio 42 cm abaixo
+      const NP = 12, rows = [[0.225, 0], [0.2, -0.12], [0.175, -0.23], [0.16, -0.33], [0.15, -0.42]];
+      const np = (ri, k) => { const [rr, yy] = rows[ri], a = (k + (ri % 2) * 0.5) / NP * Math.PI * 2; return L(hu + Math.cos(a) * rr, 3.05 + yy, bm + Math.sin(a) * rr); };
+      for (let ri = 0; ri < rows.length - 1; ri++) for (let k = 0; k < NP; k++) { const dk = ri % 2 ? 1 : 0;
+        beam(Bk, np(ri, k), np(ri + 1, k - 1 + dk), 0.006, NET); beam(Bk, np(ri, k), np(ri + 1, k + dk), 0.006, NET); }
+      for (let k = 0; k < NP; k++) beam(Bk, np(rows.length - 1, k), np(rows.length - 1, k + 1), 0.006, NET);          // barra de baixo da rede
+      maskRect(T, pu - 0.26, pu + 0.26, bm - 0.26, bm + 0.26); }
   }
   { const yC = G(168.5, 15), yF = G(116, 17);   // geometria do basquete e dos gols para a física das bolas
     window.AEDB_SPORT = { yAt: (u, b) => G(u, b),
@@ -12515,7 +12534,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261217143509";
+  const BUILD = "v20261217155149";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
