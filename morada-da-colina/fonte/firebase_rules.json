@@ -6,7 +6,40 @@
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['n','x','z'])",
         "k": {
-          ".validate": "!(newData.val() === 'lucas' || newData.val() === 'lucas3d') || (auth.token.email === 'lucasrimis@gmail.com' && auth.token.email_verified === true)"
+          ".validate": "newData.isString() && newData.val().length <= 16 && (!(newData.val() === 'lucas' || newData.val() === 'lucas3d') || (auth.token.email === 'lucasrimis@gmail.com' && auth.token.email_verified === true))"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 24"
+        },
+        "x": {
+          ".validate": "newData.isNumber()"
+        },
+        "z": {
+          ".validate": "newData.isNumber()"
+        },
+        "a": {
+          ".validate": "newData.isNumber()"
+        },
+        "vx": {
+          ".validate": "newData.isNumber()"
+        },
+        "vz": {
+          ".validate": "newData.isNumber()"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "bl": {
+          ".validate": "newData.isNumber() || newData.hasChildren(['0','1','2','3'])",
+          "$i": {
+            ".validate": "$i.matches(/^[0-3]$/) && newData.isNumber()"
+          }
+        },
+        "$outro": {
+          ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
         }
       }
     },
@@ -14,7 +47,22 @@
       ".read": "auth != null",
       "$msg": {
         ".write": "auth != null && !data.exists()",
-        ".validate": "newData.child('u').val() === auth.uid && newData.child('m').isString() && newData.child('m').val().length <= 120"
+        ".validate": "newData.child('u').val() === auth.uid && newData.child('m').isString() && newData.child('m').val().length <= 120",
+        "u": {
+          ".validate": "newData.isString()"
+        },
+        "m": {
+          ".validate": "newData.isString()"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 24"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "$outro": {
+          ".validate": "false"
+        }
       }
     },
     "rooms": {
@@ -28,7 +76,40 @@
             ".write": "auth != null && auth.uid === $uid",
             ".validate": "newData.hasChildren(['n','x','z'])",
             "k": {
-              ".validate": "!(newData.val() === 'lucas' || newData.val() === 'lucas3d') || (auth.token.email === 'lucasrimis@gmail.com' && auth.token.email_verified === true)"
+              ".validate": "newData.isString() && newData.val().length <= 16 && (!(newData.val() === 'lucas' || newData.val() === 'lucas3d') || (auth.token.email === 'lucasrimis@gmail.com' && auth.token.email_verified === true))"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "x": {
+              ".validate": "newData.isNumber()"
+            },
+            "z": {
+              ".validate": "newData.isNumber()"
+            },
+            "a": {
+              ".validate": "newData.isNumber()"
+            },
+            "vx": {
+              ".validate": "newData.isNumber()"
+            },
+            "vz": {
+              ".validate": "newData.isNumber()"
+            },
+            "ts": {
+              ".validate": "newData.isNumber()"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "bl": {
+              ".validate": "newData.isNumber() || newData.hasChildren(['0','1','2','3'])",
+              "$i": {
+                ".validate": "$i.matches(/^[0-3]$/) && newData.isNumber()"
+              }
+            },
+            "$outro": {
+              ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
             }
           }
         },
@@ -42,9 +123,25 @@
           ".write": "auth != null && data.parent().child('meta/host').val() === auth.uid",
           "$msg": {
             ".write": "auth != null && !data.exists()",
-            ".validate": "newData.child('u').val() === auth.uid && newData.child('m').isString() && newData.child('m').val().length <= 120"
+            ".validate": "newData.child('u').val() === auth.uid && newData.child('m').isString() && newData.child('m').val().length <= 120",
+            "u": {
+              ".validate": "newData.isString()"
+            },
+            "m": {
+              ".validate": "newData.isString()"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$outro": {
+              ".validate": "false"
+            }
           }
-        }
+        },
+        ".validate": "$code.matches(/^([A-Z]{6}|_mundo)$/)"
       }
     },
     "saves": {
@@ -65,7 +162,10 @@
       ".read": "auth != null",
       "$cat": {
         ".write": "auth != null && ($cat === 'c' || $cat === 'g') && root.child('nicks').child(auth.uid).exists() && (!data.exists() || newData.child('v').val() > data.child('v').val())",
-        ".validate": "newData.hasChildren(['v','n','u','t']) && newData.child('v').isNumber() && newData.child('v').val() >= 1 && newData.child('v').val() <= 300 && newData.child('n').isString() && newData.child('n').val().length <= 16 && newData.child('u').val() === auth.uid && newData.child('t').isNumber()"
+        ".validate": "newData.hasChildren(['v','n','u','t']) && newData.child('v').isNumber() && newData.child('v').val() >= 1 && newData.child('v').val() <= 300 && newData.child('n').isString() && newData.child('n').val().length <= 16 && newData.child('u').val() === auth.uid && newData.child('t').isNumber()",
+        "$outro": {
+          ".validate": "false"
+        }
       }
     },
     "nicks": {
@@ -85,26 +185,66 @@
     "dama": {
       ".read": "auth != null",
       ".write": "auth != null",
-      ".validate": "newData.hasChildren(['b','tu']) && newData.child('b').isString() && newData.child('b').val().length === 64 && newData.child('tu').isNumber()"
+      ".validate": "newData.hasChildren(['b','tu']) && newData.child('b').isString() && newData.child('b').val().length === 64 && newData.child('tu').isNumber()",
+      "p1": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "p2": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "n1": {
+        ".validate": "newData.isString() && newData.val().length <= 24"
+      },
+      "n2": {
+        ".validate": "newData.isString() && newData.val().length <= 24"
+      },
+      "why": {
+        ".validate": "newData.isString() && newData.val().length <= 80"
+      },
+      "lm": {
+        ".validate": "newData.isString() && newData.val().length <= 120"
+      },
+      "$outro": {
+        ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
+      }
     },
     "bolas": {
       ".read": "auth != null",
       "$id": {
         ".write": "auth != null",
-        ".validate": "$id.matches(/^b[0-9]$/) && newData.hasChildren(['u','b','y','s']) && newData.child('u').isNumber() && newData.child('b').isNumber() && newData.child('y').isNumber()"
+        ".validate": "$id.matches(/^b[0-9]$/) && newData.hasChildren(['u','b','y','s']) && newData.child('u').isNumber() && newData.child('b').isNumber() && newData.child('y').isNumber()",
+        "$outro": {
+          ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
+        }
       }
     },
     "sessoes": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['s','t'])",
+        "s": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "d": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "$outro": {
+          ".validate": "false"
+        }
       }
     },
     "bichos": {
       ".read": "auth != null",
       "$id": {
         ".write": "auth != null",
-        ".validate": "$id.matches(/^x[0-9]{1,3}$/) && newData.hasChildren(['s','t']) && newData.child('s').isNumber() && newData.child('t').isNumber()"
+        ".validate": "$id.matches(/^x[0-9]{1,3}$/) && newData.hasChildren(['s','t']) && newData.child('s').isNumber() && newData.child('t').isNumber()",
+        "$outro": {
+          ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
+        }
       }
     }
   }

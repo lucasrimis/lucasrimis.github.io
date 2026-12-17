@@ -35,6 +35,11 @@ export async function onRequest({ request: req, env, waitUntil }) {
 
   if (path === 'notify' && req.method === 'POST') {
     if (!owner) return J({ ok: false }, 503);
+    { // limite por aparelho (IP): no máximo 20 avisos por minuto — sem isso qualquer um poderia lotar o Telegram do criador
+      const ip = (req.headers.get('CF-Connecting-IP') || '').replace(/[^0-9a-fA-F:.]/g, '').slice(0, 45), win = Math.floor(Date.now() / 60000);
+      const RK = new Request(url.origin + '/__mdc-limite/' + encodeURIComponent(ip) + '/' + win);
+      try { const c = await caches.default.match(RK), n = c ? +(await c.text()) || 0 : 0; if (n >= 20) return J({ ok: false, error: 'devagar' }, 429);
+        await caches.default.put(RK, new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=120' } })); } catch (e) {} }
     let b; try { b = JSON.parse(await req.text()); } catch (e) { return J({ ok: false }, 400); }
     const n = String(b.n || '?').replace(/\s+/g, ' ').slice(0, 24), m = String(b.m || '').slice(0, 200), r = String(b.r || '').replace(/[^A-Z]/g, '').slice(0, 6);
     const sid = String(b.sid || '').replace(/[^a-z0-9]/g, '').slice(0, 12);
