@@ -3359,6 +3359,17 @@ if (CASAS2 && HOUSE_WALLS.length) {
 // ---------------- utility poles with wires (Rua Albert Sabin) ----------------
 {
   const PL = W.poles || [], wire = hex('#1b1b1b');
+  // postes e luminárias que caíram no asfalto (dados do mapa imprecisos): vão para o lugar mais perto fora do asfalto de TODAS as ruas
+  // (o poste fica a 70 cm do meio-fio: antes vários ficavam em cima do meio-fio, metade no asfalto), de preferência na calçada
+  { const asf = (x, z) => { const L = roadGrid.get(Math.floor(x / RG) * 100003 + Math.floor(z / RG)) || [];
+      for (const sg of L) { if (sg[4]) continue; const a = sg[0], b = sg[1], dx = b[0] - a[0], dz = b[1] - a[1], LL = dx * dx + dz * dz; let t = LL ? ((x - a[0]) * dx + (z - a[1]) * dz) / LL : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        if (Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < sg[3] + 0.7) return true; }
+      const f = fieldEC(x, z); return !!(f && f[1] <= 0.7); };
+    let n = 0; for (const L of [PL, W.lamps || []]) for (const q of L) { if (!asf(q[0], q[1])) continue; let best = null, alt = null;
+      for (let r = 0.25; r < 9 && !best; r += 0.25) for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16, x = q[0] + Math.cos(a) * r, z = q[1] + Math.sin(a) * r;
+        if (asf(x, z)) continue; if (isWalk(x, z)) { best = [x, z]; break; } if (!alt) alt = [x, z]; }
+      best = best || alt; if (best) { (window.__postesLista || (window.__postesLista = [])).push([q[0], q[1], best[0], best[1]]); q[0] = best[0]; q[1] = best[1]; n++; } }
+    window.__postesMovidos = n; window.__postesFalta = [PL, W.lamps || []].flat().filter(q => asf(q[0], q[1])).map(q => [q[0], q[1]]); }
 await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deixa a tela respirar
   const tops = PL.map(([x, z, pa]) => { const y = surfAt(x, z); const B = chunkB(x, z);
     // rua mais próxima: o braço da luminária aponta para ela
@@ -12500,7 +12511,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261217133054";
+  const BUILD = "v20261217140424";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
