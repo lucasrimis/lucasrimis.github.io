@@ -171,7 +171,7 @@ function damaUi() {
   document.getElementById('damaBot').innerHTML = dot(bot) + ' ' + nm(bot) + (me === bot ? ' (você)' : '') + (st && !st.w && st.tu === bot ? ' <b>◀ vez</b>' : '');
   let msg = '';
   if (!st || !st.b) msg = damaOnline() || DAMA.cpu ? 'Carregando…' : 'Entre no modo online para assistir.';
-  else if (st.w) msg = (st.w === 3 ? 'Empate' : (st.w === me ? 'Você venceu! 🎉' : (st['n' + st.w] || (st.w === 1 ? 'Brancas' : 'Vermelhas')) + ' venceu')) + (st.why ? ' — ' + esc(st.why) : '');
+  else if (st.w) msg = (st.w === 3 ? 'Empate' : (st.w === me ? 'Você venceu! 🎉' : esc(st['n' + st.w] || (st.w === 1 ? 'Brancas' : 'Vermelhas')) + ' venceu')) + (st.why ? ' — ' + esc(st.why) : '');
   else if (DAMA.watch || !me) msg = 'Assistindo a partida';
   else if (!DAMA.cpu && !(st['p' + (3 - me)] && damaAlive(st['p' + (3 - me)]))) msg = 'Esperando alguém sentar do outro lado…';
   else if (st.tu === me) msg = legal.length && legal[0].caps.length ? 'Sua vez — captura obrigatória (' + legal[0].caps.length + ')' : 'Sua vez';
