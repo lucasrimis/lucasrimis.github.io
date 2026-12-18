@@ -40,7 +40,9 @@ function salveHand(out, FA, SK) {
 }
 function vxHash(s) { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
 function buildPlayerVox(B, p, look, sk, SKN) {
-  if (BASE_OF_3D[sk]) { const m = m3dGet(sk); if (m.ok) return rigVox(B, p, m.PT, 5.5); m.load(); sk = BASE_OF_3D[sk]; }   // versão 3D; enquanto baixa, aparece a de cubinhos
+  if (BASE_OF_3D[sk]) { const m = m3dGet(sk); if (m.ok) return rigVox(B, p, m.PT, 5.5); m.load();   // versão 3D ainda baixando: fica invisível uns segundos
+    if (!m.err && performance.now() - (m.t0 || (m.t0 = performance.now())) < 6000) return;   // (antes aparecia o de cubinhos por um instante); sem internet, depois disso, aparece o de cubinhos
+    sk = BASE_OF_3D[sk]; }
   const SH = look.shirt, SH2 = shade(SH, 0.8), JE = SHORTS, JE2 = shade(SHORTS, 0.82), SK2 = shade(SKN, 0.85), HR = HAIR, WH = hex('#ffffff'), PU = hex('#1a1a1a'), BR = shade(HAIR, 0.8), MO = hex('#6a3424');
   const style = sk === 'carlos' || sk === 'kiko' ? 0 : vxHash(p === player ? player.n : p.n) % 3, F = sk === 'kiko' ? 4 : 0, kS = SKN.join('.') + '|' + SH.join('.');
   const LS = hex('#cf9c78'), LS2 = hex('#b9876a'), LSH = hex('#3d4148'), LSH2 = hex('#2c2f35'), INK = hex('#4a4440'), INK2 = hex('#665c55');   // Lucas: pele, short cinza-chumbo, tinta das tatuagens
@@ -224,7 +226,7 @@ function m3dGet(k) {
         .then(() => fetch('personagens/' + k + '_anim.bin' + v).then(r => r.ok ? r.arrayBuffer() : null)   // animações do Mixamo (se não vier, copia o boneco de cubinhos)
           .then(b => { if (b && this.M) l3aParse(b, this.M); }).catch(e => console.warn(k + ' anim', e)))
         .then(() => { this.ok = true; })
-        .catch(e => { console.warn(k, e); setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
+        .catch(e => { console.warn(k, e); this.err = 1; setTimeout(() => { this.st = 0; }, 15000); });   // sem internet: tenta de novo depois
     } });
 }
 function l3dParse(buf, slot) {

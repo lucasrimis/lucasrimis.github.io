@@ -15,6 +15,7 @@ window.__net = (function () {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('mdc_profile') || '{}'); } catch (e) {}
   nameIn.value = saved.n || ''; N.look = saved.c || 0;
   N.char = saved.k ? (charMeu(saved.k) || 'morador') : (skinOf(saved.n) || 'morador');   // quem já jogava com o nome de um personagem continua com ele
+  if (BASE_OF_3D[N.char]) m3dGet(N.char).load();   // personagem 3D salvo: já começa a baixar o modelo na tela de entrada
   { const cp = $('charPick'), sw2 = $('shirtWrap');
     const mark = () => { [...cp.children].forEach(x => x.classList.toggle('on', x.dataset.k === (BASE_OF_3D[N.char] || N.char)));   // a versão 3D aparece como o personagem de base (vira 3D pela transformação)
     const c = CHARS.find(c => c.k === N.char); if (sw2) sw2.style.display = c && c.shirt ? '' : 'none'; };
