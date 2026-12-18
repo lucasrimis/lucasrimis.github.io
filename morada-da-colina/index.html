@@ -1370,6 +1370,7 @@ let PORTELA_PARK = null, GUARITA_TV = null;   // GUARITA_TV: janela e porta da g
 let AEDB_GATES = [], AEDB_FB_END = 0;          // portões de correr laterais da AEDB
 let GATE116 = null, H116_FL = null;   // H116_FL: altura do piso da varanda de baixo da casa 116          // portão de correr da casa 116
 let PLATS = [];              // patamares onde dá para subir pulando (degraus do terreno baldio)
+const CASA_CAUD = {}; window.__casaCaud = CASA_CAUD;   // casa do Caudinho (perto do Parque Colina): portão e porta animados, preenchido pelo houseV2
 let GATE9 = null;            // portão grande do sobrado da esquina: duas folhas que abrem para fora
 let SOB9_TAPE = null, SOB9_TAPE_A = null, SOB9_FOTOS = null;        // fita dentro do terreno do sobrado, junto ao muro da esquerda
 let GATE489 = null, GATE389G = null;   // GATE389G: portão basculante da garagem da casa 389
@@ -2635,6 +2636,7 @@ function wallRibbon(B, pts0, pTop, pBot, o) {
 function houseV2(h) {
   let HW_GATE = null, HW_FS = null;
   const [cx, cz, w, d, ang, floors, , , pool, px, pz, pw, pd, face, seed] = h;
+  const CAUD = Math.hypot(cx - 198.4, cz + 284.6) < 1.5;   // casa do Caudinho: portãozinho e porta da frente são desenhados a cada quadro (abrem quando ele entra/sai)
   const hf = h[15] || 0, setb0 = h[16] || 3, condo = (hf & 32) !== 0;
   const r = rngFor(cx, cz, seed * 3 + 11), pick = a => a[Math.floor(r() * a.length) % a.length], ch = p => r() < p;
   const B = chunkB(cx, cz), D = chunkD(cx, cz);
@@ -2757,8 +2759,9 @@ function houseV2(h) {
   // porta da frente
   { const dy0 = plH, dy1 = plH + 2.15, dk = prof === 0 ? 0 : prof === 2 ? (ch(0.5) ? 0 : 2) : pick([0, 1, 2]);
     const dc = dk === 0 ? pick(CV2.wood) : dk === 1 ? CV2.white : accent;
-    qv(B, F0, du - 0.5, du + 0.5, dy0, dy1, 0.02, dc, dk === 0 ? F_TABUA : F_PLAIN);
-    if (dk === 1) qv(B, F0, du - 0.3, du + 0.3, dy0 + 1.2, dy1 - 0.2, 0.025, winC(), F_JANELA);
+    if (CAUD) CASA_CAUD.door = { F: F0, du, y0: dy0, y1: dy1, c: dc, fl: dk === 0 ? F_TABUA : F_PLAIN, vid: dk === 1 ? winC() : null };
+    else { qv(B, F0, du - 0.5, du + 0.5, dy0, dy1, 0.02, dc, dk === 0 ? F_TABUA : F_PLAIN);
+    if (dk === 1) qv(B, F0, du - 0.3, du + 0.3, dy0 + 1.2, dy1 - 0.2, 0.025, winC(), F_JANELA); }
     qv(D, F0, du - 0.58, du - 0.5, dy0, dy1 + 0.08, 0.05, fcol); qv(D, F0, du + 0.5, du + 0.58, dy0, dy1 + 0.08, 0.05, fcol); qv(D, F0, du - 0.58, du + 0.58, dy1, dy1 + 0.08, 0.05, fcol);
     slab(D, F0, du + 0.32, du + 0.4, dy0 + 1.0, dy0 + 1.08, 0.02, 0.09, hex('#c9b26a'));   // maçaneta
     if (!alp) slab(B, F0, du - 0.85, du + 0.85, dy1 + 0.25, dy1 + 0.37, 0, 0.85, CV2.concrete, CV2.concrete);   // marquise
@@ -2980,8 +2983,9 @@ function houseV2(h) {
         box(B, T0, u0, u1, ga + gh - 0.06, ga + gh, mv - 0.03, mv + 0.03, gc, gc); for (const u of [u0, u1]) box(B, T0, u - 0.03, u + 0.03, gb, ga + gh, mv - 0.03, mv + 0.03, gc, gc); }
       else box(B, T0, u0, u1, gb, ga + gh, mv - 0.04, mv + 0.04, gc, gc, gk === 'mad' ? F_TABUA : gk === 'lam' ? F_LAMINA : ch(0.5) ? F_LAMINA : F_PLAIN);
     };
-    leaf(gap0 + 0.02, g1);
-    if (small) { box(B, T0, g1, g1 + 0.12, gb, ga + gh + 0.05, mv - 0.14, mv + 0.14, capC, pilC); leaf(g1 + 0.12, gap1 - 0.02); }
+    if (CAUD) { CASA_CAUD.gate = { T: T0, u0: small ? g1 + 0.12 : gap0 + 0.02, u1: gap1 - 0.02, y0: gb, y1: ga + gh, mv, gk, c: gc }; CASA_CAUD.T0 = T0; CASA_CAUD.D2 = D2; }
+    if (!CAUD || small) leaf(gap0 + 0.02, g1);
+    if (small) { box(B, T0, g1, g1 + 0.12, gb, ga + gh + 0.05, mv - 0.14, mv + 0.14, capC, pilC); if (!CAUD) leaf(g1 + 0.12, gap1 - 0.02); }
     maskRect(T0, gap0, gap1, mv - 0.1, mv + 0.1);
     // relógio de luz, campainha e número no pilar do portão
     { const side = R ? 1 : -1, ub = side > 0 ? gap1 + 0.35 : gap0 - 0.85, Fm = Fg, mvF = (ms === 4 ? 0.12 : 0.12);
@@ -6999,7 +7003,7 @@ function caudinhoLines(n) {
 const isKiko = p => (BASE_OF_3D[p === player ? MY_CHAR : p.k] || (p === player ? MY_CHAR : p.k)) === 'kiko';   // o Kiko 3D também é o Kiko
 function inCampo(n, x, z, m) { const F = n.field, dx = x - F.T.o[0], dz = z - F.T.o[2], u = dx * F.T.ax[0] + dz * F.T.ax[2], v = dx * F.T.az[0] + dz * F.T.az[2]; m = m || 0; return u > F.u0 - m && u < F.u1 + m && v > F.v0 - m && v < F.v1 + m; }
 function caudinhoUpdate(n, dt) {
-  if (!n.field || !n.home) return;
+  if (!n.field || !n.home || n.casaModo !== 'campo') return;   // indo/voltando de casa: o caudCasa cuida
   const now = performance.now() / 1000, S = n.cs || (n.cs = { st: 'idle', t: 0, cool: 0 }), kikos = allPlayers().filter(p => isKiko(p) && !p.onBus);
   const say = (txt, d) => { n.forceLine = txt; n.forceT = now + (d || 2.5); };
   if (n.forceLine && now > n.forceT) n.forceLine = null;
@@ -7031,6 +7035,79 @@ function caudinhoUpdate(n, dt) {
   if (S.st === 'volta') { if (now - S.t < 1.2) { n.cspd = 0; return; } const d = step(n.home.x, n.home.z, 2.2); if (d < 0.2) { S.st = 'idle'; n.x = n.home.x; n.z = n.home.z; } return; }
   // parado: vira devagar para a posição de sempre
   let da = n.home.base - n.base; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; n.base += da * Math.min(1, dt * 2); n.cspd = 0;
+}
+// ---- Caudinho vai para casa: no pôr do sol (18h) sai do campinho, anda até a casa dele (do outro lado da rua do parque), o portão abre,
+// ele entra, o portão fecha, a porta abre, ele entra e a porta fecha; volta às 10h. Com chuva: metade dos dias de chuva ele vai para casa
+// (e volta quando a chuva passa), na outra metade fica no campinho de guarda-chuva. Tudo sai do relógio: todo mundo vê igual, sem rede.
+const CAUD_VEL = 1.35;
+function caudChuva(sec) {   // { chove, casa } neste segundo do relógio (mesma conta do tempo do jogo)
+  if (typeof window.__rain === 'number') { const ch = window.__rain > 0.15; return { chove: ch, casa: ch && window.__caudChuva === 'casa', guarda: ch && window.__caudChuva !== 'casa' }; }
+  const B = 12 * 60, blk = Math.floor(sec / B), f = sec / B - blk;
+  if (wxHash(blk) > 0.1) return { chove: false, casa: false, guarda: false };
+  const ch = f > 0.2 && f < 0.85, casa = wxHash(blk * 13 + 5) < 0.5;
+  return { chove: ch, casa: ch && casa, guarda: ch && !casa };
+}
+function caudEmCasa(sec) { const h = ((sec / 60) % 24 + 24) % 24; return h >= 18 || h < 10 || caudChuva(sec).casa; }
+function caudCaminho(n) {   // caminho (uma vez): do lugar dele no campinho até a frente do portão, desviando de cerca, poste e muro (A* numa grade de 0,5 m)
+  const C = CASA_CAUD; if (C.rota !== undefined) return C.rota; C.rota = null;
+  if (!C.gate || !C.door) return null;
+  const G = C.gate, um = (G.u0 + G.u1) / 2, T = G.T, fora = P(T, um, 0, G.mv + 1.0), dentro = P(T, um, 0, G.mv - 0.9);
+  const D = C.door, porta = P(D.F, D.du, 0, 0.75), sala = P(D.F, D.du, 0, -0.9);
+  // dentro do parque: do lugar dele até o portãozinho da esquina do campo (Rua Quatro-A), pela grama, e sai para a calçada
+  const PT = n.field.T, pq = (u, v) => { const p = P(PT, u, 0, v); return [p[0], p[2]]; };
+  const parque = [[n.home.x, n.home.z], pq(10, 51.5), pq(8.2, 54.3), pq(5.9, 54.3), pq(3.2, 54.3)];
+  const A = parque[parque.length - 1], Z = [fora[0], fora[2]], S = 0.5, x0 = Math.min(A[0], Z[0]) - 30, z0 = Math.min(A[1], Z[1]) - 30;
+  const nx = Math.ceil((Math.max(A[0], Z[0]) + 30 - x0) / S), nz = Math.ceil((Math.max(A[1], Z[1]) + 30 - z0) / S);
+  const id = (i, j) => j * nx + i, ok = new Int8Array(nx * nz).fill(-1), livre = (i, j) => { const k = id(i, j); if (ok[k] < 0) ok[k] = freeAt(x0 + i * S, z0 + j * S, 0.22) ? 1 : 0; return ok[k] === 1; };
+  const si = Math.round((A[0] - x0) / S), sj = Math.round((A[1] - z0) / S), ti = Math.round((Z[0] - x0) / S), tj = Math.round((Z[1] - z0) / S);
+  const g = new Float32Array(nx * nz).fill(1e9), de = new Int32Array(nx * nz).fill(-1), fe = new Uint8Array(nx * nz), open = [[0, id(si, sj)]]; g[id(si, sj)] = 0;
+  const hcost = k => Math.hypot(k % nx - ti, Math.floor(k / nx) - tj);
+  let achou = false, guard = 0;
+  while (open.length && guard++ < 200000) {
+    let bi = 0; for (let q = 1; q < open.length; q++) if (open[q][0] < open[bi][0]) bi = q;
+    const [, k] = open[bi]; open[bi] = open[open.length - 1]; open.pop(); if (fe[k]) continue; fe[k] = 1;
+    const i = k % nx, j = Math.floor(k / nx); if (i === ti && j === tj) { achou = true; break; }
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+      const kk = id(a, b); if (fe[kk]) continue; const perto = Math.hypot(a - si, b - sj) < 2 || Math.hypot(a - ti, b - tj) < 2; if (!perto && !livre(a, b)) continue;
+      const c = g[k] + (di && dj ? 1.414 : 1); if (c < g[kk]) { g[kk] = c; de[kk] = k; open.push([c + hcost(kk), kk]); } } }
+  if (!achou) { console.warn('Caudinho: sem caminho até a casa'); return null; }
+  let pts = []; for (let k = id(ti, tj); k >= 0; k = de[k]) pts.push([x0 + (k % nx) * S, z0 + Math.floor(k / nx) * S]); pts.reverse(); pts[0] = A; pts[pts.length - 1] = Z;
+  const vis = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let t = 0.25; t < L; t += 0.25) { const x = p[0] + (q[0] - p[0]) * t / L, z = p[1] + (q[1] - p[1]) * t / L; if (!freeAt(x, z, 0.22) && Math.hypot(x - A[0], z - A[1]) > 1 && Math.hypot(x - Z[0], z - Z[1]) > 1) return false; } return true; };
+  const sim = parque.slice(0, -1).concat([pts[0]]); let i = 0; while (i < pts.length - 1) { let j = pts.length - 1; while (j > i + 1 && !vis(pts[i], pts[j])) j--; sim.push(pts[j]); i = j; }
+  // roteiro de ida: anda até o portão, o portão abre, entra, o portão fecha, anda até a porta, a porta abre, entra, a porta fecha
+  const len = p => { let L = 0; for (let k = 1; k < p.length; k++) L += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); return L; };
+  const lote = [Z, [dentro[0], dentro[2]], [porta[0], porta[2]]];
+  C.rota = { rua: sim, lote, entra: [[porta[0], porta[2]], [sala[0], sala[2]]], tR: len(sim) / CAUD_VEL, tL: len(lote) / CAUD_VEL, tE: len([[porta[0], porta[2]], [sala[0], sala[2]]]) / CAUD_VEL };
+  const R = C.rota; R.total = R.tR + 1.2 + R.tL + 1.0 + R.tE + 0.8; return R;
+}
+function caudAt(p, d) {   // posição a d metros do começo de um caminho, e a direção
+  for (let k = 1; k < p.length; k++) { const a = p[k - 1], b = p[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= L || k === p.length - 1) { const f = L ? Math.min(1, Math.max(0, d / L)) : 1; return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; } d -= L; }
+  return { x: p[0][0], z: p[0][1], a: 0 };
+}
+// estado do Caudinho a partir do relógio: 'campo', 'casa' ou no meio da ida/volta (s = segundos desde que saiu)
+function caudCasa(n) {
+  const C = CASA_CAUD, R = caudCaminho(n); n.casaModo = 'campo'; C.gOpen = 0; C.dOpen = 0; const c = gameClock(), sec = c.sec, ch = caudChuva(sec); n.guarda = ch.guarda;
+  if (!R) return;
+  const casaAgora = caudEmCasa(sec); let troca = -1;   // quando foi a última troca (até ~ a duração da viagem para trás)
+  for (let s = 0; s <= R.total + 2; s += 0.5) if (caudEmCasa(sec - s) !== casaAgora) { troca = s; break; }
+  if (troca < 0) { if (casaAgora) { n.casaModo = 'casa'; n.hidden = true; } else n.hidden = false; return; }
+  // refina o instante da troca
+  let lo = Math.max(0, troca - 0.5), hi = troca; for (let it = 0; it < 8; it++) { const m = (lo + hi) / 2; if (caudEmCasa(sec - m) !== casaAgora) hi = m; else lo = m; }
+  let s = lo; if (!casaAgora) s = R.total - s;   // na volta o roteiro corre de trás para a frente
+  if (s >= R.total) { n.casaModo = 'casa'; n.hidden = true; return; } if (s <= 0) { n.hidden = false; return; }
+  n.casaModo = casaAgora ? 'ida' : 'volta'; n.hidden = false; const vai = casaAgora, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  let pos, anda = true; const t1 = R.tR, t2 = t1 + 1.2, t3 = t2 + R.tL, t4 = t3 + 1.0, t5 = t4 + R.tE;
+  if (s < t1) pos = caudAt(R.rua, s * CAUD_VEL);
+  else if (s < t2) { pos = caudAt(R.rua, 1e9); anda = false; C.gOpen = sm((s - t1) / 1.0); pos.a = caudAt(R.lote, 0.1).a; }
+  else if (s < t3) { pos = caudAt(R.lote, (s - t2) * CAUD_VEL); C.gOpen = 1 - sm((s - t2 - 2.2 / CAUD_VEL) / 1.0); }
+  else if (s < t4) { pos = caudAt(R.lote, 1e9); anda = false; C.dOpen = sm((s - t3) / 0.8); pos.a = caudAt(R.entra, 0.05).a; }
+  else if (s < t5) { pos = caudAt(R.entra, (s - t4) * CAUD_VEL); C.dOpen = 1; }
+  else { pos = caudAt(R.entra, 1e9); C.dOpen = 1 - sm((s - t5) / 0.8); n.hidden = true; }
+  if (s > t4 + R.tE * 0.75) n.hidden = true;
+  if (!vai) pos.a += Math.PI;   // voltando: anda de frente para o outro lado
+  const dx = pos.x - n.x, dz = pos.z - n.z; n.cph = (n.cph || 0) + Math.hypot(dx, dz) / 0.55 * Math.PI;
+  n.x = pos.x; n.z = pos.z; n.y = groundAt(n.x, n.z) + 0.02; n.base = pos.a; n.cspd = anda ? CAUD_VEL : 0;
+  if (n.cs) { n.cs.st = 'idle'; } n.forceLine = null;
 }
 // reações: o que cada gesto provoca no Portela (e no Caudinho)
 const NPC_REACT = {
@@ -9401,6 +9478,29 @@ function gate9Frame(B, dt) {   // portão grande do sobrado: abre em duas folhas
     const a = P(H, u0, 0, 0), b = P(H, u1, 0, 0); G.segs.push([a[0], a[2], b[0], b[2]]);
   }
 }
+// casa do Caudinho: portãozinho (dobradiça no pilar, abre para dentro do lote) e porta da frente (abre para dentro da casa), desenhados a cada quadro
+function casaCaudFrame(B) {
+  const C = CASA_CAUD; if (!C.gate || !C.door) return; if (farOff(C.T0.o[0], C.T0.o[2], 200)) return;
+  const G = C.gate, L = G.u1 - G.u0, ga = (C.gOpen || 0) * 1.45, H = yawChild(G.T, G.u1, 0, G.mv, ga);   // gira em volta do pilar, para dentro do lote
+  if (G.gk === 'grade') { box(B, H, -L, 0, G.y0, G.y0 + 0.6, -0.03, 0.03, G.c, G.c); box(B, H, -L, 0, G.y1 - 0.06, G.y1, -0.03, 0.03, G.c, G.c);
+    for (let u = -L; u <= 0.001; u += 0.12) box(B, H, Math.max(-L, u - 0.015), Math.min(0, u + 0.015), G.y0 + 0.6, G.y1 - 0.06, -0.015, 0.015, G.c, G.c); }
+  else box(B, H, -L, 0, G.y0, G.y1, -0.04, 0.04, G.c, G.c, G.gk === 'mad' ? F_TABUA : F_LAMINA);
+  box(B, H, -L + 0.08, -L + 0.14, G.y0 + 1.0, G.y0 + 1.15, -0.07, 0.07, hex('#2a2a2a'), hex('#2a2a2a'));   // trinco
+  const D = C.door, F = D.F, da = (C.dOpen || 0) * 1.5, Hd = yawChild(F, D.du - 0.5, 0, 0.02, -da);   // dobradiça do lado esquerdo, abre para dentro
+  if (C.dOpen > 0.01) B.quad(P(F, D.du - 0.5, D.y0, 0.01), P(F, D.du + 0.5, D.y0, 0.01), P(F, D.du + 0.5, D.y1, 0.01), P(F, D.du - 0.5, D.y1, 0.01), N(F, 0, 0, 1), hex('#1d1915'), F_PLAIN);   // vão escuro
+  box(B, Hd, 0, 1.0, D.y0, D.y1, -0.025, 0.025, D.c, D.c, D.fl);
+  if (D.vid) box(B, Hd, 0.2, 0.8, D.y0 + 1.2, D.y1 - 0.2, 0.026, 0.03, D.vid, D.vid, F_JANELA);
+  box(B, Hd, 0.82, 0.9, D.y0 + 1.0, D.y0 + 1.08, 0.025, 0.09, hex('#c9b26a'), hex('#c9b26a'));   // maçaneta
+}
+// guarda-chuva (Caudinho e Portela na chuva): cabo do meio da mão até acima da cabeça e cobertura em 8 gomos
+function guardaChuva(B, x, y, z, a, cor, k = 1) {   // guarda-chuva na mão (k = altura relativa: criança menor)
+  const F = frame(x, y, z, a), cu = 0.06, cv = -0.12, cy = 1.98 * k, top = P(F, cu, cy + 0.14, cv);
+  beam(B, P(F, 0.14, 0.92 * k, -0.3), top, 0.016, hex('#2b2b2b'));
+  box(B, F, 0.12, 0.17, 0.84 * k, 0.94 * k, -0.33, -0.27, hex('#3a2a1c'), hex('#3a2a1c'));   // cabo
+  const n = 8, r = 0.62;
+  for (let q = 0; q < n; q++) { const a0 = q / n * Math.PI * 2, a1 = (q + 1) / n * Math.PI * 2, p0 = P(F, cu + Math.cos(a0) * r, cy, cv + Math.sin(a0) * r), p1 = P(F, cu + Math.cos(a1) * r, cy, cv + Math.sin(a1) * r);
+    const c = q % 2 ? cor : shade(cor, 0.82); B.tri(top, p1, p0, faceN(top, p1, p0, true), c, F_PLAIN); B.tri(top, p0, p1, faceN(top, p0, p1, true), shade(c, 0.6), F_PLAIN); }
+}
 function aedbGatesFrame(B0, dt) {   // portões da AEDB: correm para a esquerda (de quem vem de fora) quando alguém chega perto
   for (const G of AEDB_GATES) { const B = farOff(G.a[0], G.a[1], 220) ? NULLB : B0;
     const cx = (G.a[0] + G.b[0]) / 2, cz = (G.a[1] + G.b[1]) / 2, dx = G.b[0] - G.a[0], dz = G.b[1] - G.a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
@@ -9966,7 +10066,8 @@ function buildMount(B, n, t) {
   npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y, z: hipZ * k, lean: lean + 0.15 * sw, hp: -lean * 0.8, legs, arms: [arm, arm], halo: true });
 }
 function buildNPC(B, n, t) {
-  if (n.style === 'caudinho') return buildCaudinho(B, n, t);
+  if (n.style === 'caudinho') { if (n.guarda) guardaChuva(B, n.x, n.y, n.z, n.base, hex('#1f3a6e'), 1.06); return buildCaudinho(B, n, t); }
+  if (n.name === 'Portela' && WX.rain > 0.15) guardaChuva(B, n.x, n.y, n.z, n.base, hex('#a3262a'));   // Portela na chuva: guarda-chuva vermelho
   if (n.style === 'botico') return buildBotico(B, n, t);
   if (n.style === 'note') return;
   const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC), br = Math.sin(t * 1.6), g = Math.sin(t * 0.7) * 0.15;
@@ -12421,6 +12522,7 @@ function frame_() {
     if (NPn.d < 14) { want = Math.atan2(NPn.p.z - n.z, NPn.p.x - n.x) - n.base; while (want > Math.PI) want -= 2 * Math.PI; while (want < -Math.PI) want += 2 * Math.PI; want = Math.max(-1.3, Math.min(1.3, want)); }
     if (n.walking || n.cspd > 0 || (n.cs && n.cs.st !== 'idle')) want = 0;
     n.look += (want - n.look) * Math.min(1, dt * 4);
+    if (n.style === 'caudinho') { caudCasa(n); const poi = POIS.find(p => p.n === 'Caudinho'); if (poi) { const px_ = n.hidden ? 1e6 : n.x; if (poi.x !== px_ || poi.z !== n.z) { poi.x = px_; poi.z = n.z; poi.gy = undefined; } } }
     if (n.hidden) { n.show = false; n.near = false; continue; }
     if (n.style === 'caudinho') caudinhoUpdate(n, dt);
     npcWatch(n, dd);
@@ -12440,7 +12542,7 @@ function frame_() {
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
-  gate489Frame(dynB, dt); gate9Frame(dynB, dt); gate389gFrame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000); bichosPop(dynB, dt);
+  gate489Frame(dynB, dt); gate9Frame(dynB, dt); casaCaudFrame(dynB); gate389gFrame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000); bichosPop(dynB, dt);
   beagleFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
@@ -12607,7 +12709,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261218132928";
+  const BUILD = "v20261218145937";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

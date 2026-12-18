@@ -409,6 +409,29 @@ function gate9Frame(B, dt) {   // portão grande do sobrado: abre em duas folhas
     const a = P(H, u0, 0, 0), b = P(H, u1, 0, 0); G.segs.push([a[0], a[2], b[0], b[2]]);
   }
 }
+// casa do Caudinho: portãozinho (dobradiça no pilar, abre para dentro do lote) e porta da frente (abre para dentro da casa), desenhados a cada quadro
+function casaCaudFrame(B) {
+  const C = CASA_CAUD; if (!C.gate || !C.door) return; if (farOff(C.T0.o[0], C.T0.o[2], 200)) return;
+  const G = C.gate, L = G.u1 - G.u0, ga = (C.gOpen || 0) * 1.45, H = yawChild(G.T, G.u1, 0, G.mv, ga);   // gira em volta do pilar, para dentro do lote
+  if (G.gk === 'grade') { box(B, H, -L, 0, G.y0, G.y0 + 0.6, -0.03, 0.03, G.c, G.c); box(B, H, -L, 0, G.y1 - 0.06, G.y1, -0.03, 0.03, G.c, G.c);
+    for (let u = -L; u <= 0.001; u += 0.12) box(B, H, Math.max(-L, u - 0.015), Math.min(0, u + 0.015), G.y0 + 0.6, G.y1 - 0.06, -0.015, 0.015, G.c, G.c); }
+  else box(B, H, -L, 0, G.y0, G.y1, -0.04, 0.04, G.c, G.c, G.gk === 'mad' ? F_TABUA : F_LAMINA);
+  box(B, H, -L + 0.08, -L + 0.14, G.y0 + 1.0, G.y0 + 1.15, -0.07, 0.07, hex('#2a2a2a'), hex('#2a2a2a'));   // trinco
+  const D = C.door, F = D.F, da = (C.dOpen || 0) * 1.5, Hd = yawChild(F, D.du - 0.5, 0, 0.02, -da);   // dobradiça do lado esquerdo, abre para dentro
+  if (C.dOpen > 0.01) B.quad(P(F, D.du - 0.5, D.y0, 0.01), P(F, D.du + 0.5, D.y0, 0.01), P(F, D.du + 0.5, D.y1, 0.01), P(F, D.du - 0.5, D.y1, 0.01), N(F, 0, 0, 1), hex('#1d1915'), F_PLAIN);   // vão escuro
+  box(B, Hd, 0, 1.0, D.y0, D.y1, -0.025, 0.025, D.c, D.c, D.fl);
+  if (D.vid) box(B, Hd, 0.2, 0.8, D.y0 + 1.2, D.y1 - 0.2, 0.026, 0.03, D.vid, D.vid, F_JANELA);
+  box(B, Hd, 0.82, 0.9, D.y0 + 1.0, D.y0 + 1.08, 0.025, 0.09, hex('#c9b26a'), hex('#c9b26a'));   // maçaneta
+}
+// guarda-chuva (Caudinho e Portela na chuva): cabo do meio da mão até acima da cabeça e cobertura em 8 gomos
+function guardaChuva(B, x, y, z, a, cor, k = 1) {   // guarda-chuva na mão (k = altura relativa: criança menor)
+  const F = frame(x, y, z, a), cu = 0.06, cv = -0.12, cy = 1.98 * k, top = P(F, cu, cy + 0.14, cv);
+  beam(B, P(F, 0.14, 0.92 * k, -0.3), top, 0.016, hex('#2b2b2b'));
+  box(B, F, 0.12, 0.17, 0.84 * k, 0.94 * k, -0.33, -0.27, hex('#3a2a1c'), hex('#3a2a1c'));   // cabo
+  const n = 8, r = 0.62;
+  for (let q = 0; q < n; q++) { const a0 = q / n * Math.PI * 2, a1 = (q + 1) / n * Math.PI * 2, p0 = P(F, cu + Math.cos(a0) * r, cy, cv + Math.sin(a0) * r), p1 = P(F, cu + Math.cos(a1) * r, cy, cv + Math.sin(a1) * r);
+    const c = q % 2 ? cor : shade(cor, 0.82); B.tri(top, p1, p0, faceN(top, p1, p0, true), c, F_PLAIN); B.tri(top, p0, p1, faceN(top, p0, p1, true), shade(c, 0.6), F_PLAIN); }
+}
 function aedbGatesFrame(B0, dt) {   // portões da AEDB: correm para a esquerda (de quem vem de fora) quando alguém chega perto
   for (const G of AEDB_GATES) { const B = farOff(G.a[0], G.a[1], 220) ? NULLB : B0;
     const cx = (G.a[0] + G.b[0]) / 2, cz = (G.a[1] + G.b[1]) / 2, dx = G.b[0] - G.a[0], dz = G.b[1] - G.a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;

@@ -61,7 +61,7 @@ function caudinhoLines(n) {
 const isKiko = p => (BASE_OF_3D[p === player ? MY_CHAR : p.k] || (p === player ? MY_CHAR : p.k)) === 'kiko';   // o Kiko 3D também é o Kiko
 function inCampo(n, x, z, m) { const F = n.field, dx = x - F.T.o[0], dz = z - F.T.o[2], u = dx * F.T.ax[0] + dz * F.T.ax[2], v = dx * F.T.az[0] + dz * F.T.az[2]; m = m || 0; return u > F.u0 - m && u < F.u1 + m && v > F.v0 - m && v < F.v1 + m; }
 function caudinhoUpdate(n, dt) {
-  if (!n.field || !n.home) return;
+  if (!n.field || !n.home || n.casaModo !== 'campo') return;   // indo/voltando de casa: o caudCasa cuida
   const now = performance.now() / 1000, S = n.cs || (n.cs = { st: 'idle', t: 0, cool: 0 }), kikos = allPlayers().filter(p => isKiko(p) && !p.onBus);
   const say = (txt, d) => { n.forceLine = txt; n.forceT = now + (d || 2.5); };
   if (n.forceLine && now > n.forceT) n.forceLine = null;
@@ -93,6 +93,79 @@ function caudinhoUpdate(n, dt) {
   if (S.st === 'volta') { if (now - S.t < 1.2) { n.cspd = 0; return; } const d = step(n.home.x, n.home.z, 2.2); if (d < 0.2) { S.st = 'idle'; n.x = n.home.x; n.z = n.home.z; } return; }
   // parado: vira devagar para a posição de sempre
   let da = n.home.base - n.base; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; n.base += da * Math.min(1, dt * 2); n.cspd = 0;
+}
+// ---- Caudinho vai para casa: no pôr do sol (18h) sai do campinho, anda até a casa dele (do outro lado da rua do parque), o portão abre,
+// ele entra, o portão fecha, a porta abre, ele entra e a porta fecha; volta às 10h. Com chuva: metade dos dias de chuva ele vai para casa
+// (e volta quando a chuva passa), na outra metade fica no campinho de guarda-chuva. Tudo sai do relógio: todo mundo vê igual, sem rede.
+const CAUD_VEL = 1.35;
+function caudChuva(sec) {   // { chove, casa } neste segundo do relógio (mesma conta do tempo do jogo)
+  if (typeof window.__rain === 'number') { const ch = window.__rain > 0.15; return { chove: ch, casa: ch && window.__caudChuva === 'casa', guarda: ch && window.__caudChuva !== 'casa' }; }
+  const B = 12 * 60, blk = Math.floor(sec / B), f = sec / B - blk;
+  if (wxHash(blk) > 0.1) return { chove: false, casa: false, guarda: false };
+  const ch = f > 0.2 && f < 0.85, casa = wxHash(blk * 13 + 5) < 0.5;
+  return { chove: ch, casa: ch && casa, guarda: ch && !casa };
+}
+function caudEmCasa(sec) { const h = ((sec / 60) % 24 + 24) % 24; return h >= 18 || h < 10 || caudChuva(sec).casa; }
+function caudCaminho(n) {   // caminho (uma vez): do lugar dele no campinho até a frente do portão, desviando de cerca, poste e muro (A* numa grade de 0,5 m)
+  const C = CASA_CAUD; if (C.rota !== undefined) return C.rota; C.rota = null;
+  if (!C.gate || !C.door) return null;
+  const G = C.gate, um = (G.u0 + G.u1) / 2, T = G.T, fora = P(T, um, 0, G.mv + 1.0), dentro = P(T, um, 0, G.mv - 0.9);
+  const D = C.door, porta = P(D.F, D.du, 0, 0.75), sala = P(D.F, D.du, 0, -0.9);
+  // dentro do parque: do lugar dele até o portãozinho da esquina do campo (Rua Quatro-A), pela grama, e sai para a calçada
+  const PT = n.field.T, pq = (u, v) => { const p = P(PT, u, 0, v); return [p[0], p[2]]; };
+  const parque = [[n.home.x, n.home.z], pq(10, 51.5), pq(8.2, 54.3), pq(5.9, 54.3), pq(3.2, 54.3)];
+  const A = parque[parque.length - 1], Z = [fora[0], fora[2]], S = 0.5, x0 = Math.min(A[0], Z[0]) - 30, z0 = Math.min(A[1], Z[1]) - 30;
+  const nx = Math.ceil((Math.max(A[0], Z[0]) + 30 - x0) / S), nz = Math.ceil((Math.max(A[1], Z[1]) + 30 - z0) / S);
+  const id = (i, j) => j * nx + i, ok = new Int8Array(nx * nz).fill(-1), livre = (i, j) => { const k = id(i, j); if (ok[k] < 0) ok[k] = freeAt(x0 + i * S, z0 + j * S, 0.22) ? 1 : 0; return ok[k] === 1; };
+  const si = Math.round((A[0] - x0) / S), sj = Math.round((A[1] - z0) / S), ti = Math.round((Z[0] - x0) / S), tj = Math.round((Z[1] - z0) / S);
+  const g = new Float32Array(nx * nz).fill(1e9), de = new Int32Array(nx * nz).fill(-1), fe = new Uint8Array(nx * nz), open = [[0, id(si, sj)]]; g[id(si, sj)] = 0;
+  const hcost = k => Math.hypot(k % nx - ti, Math.floor(k / nx) - tj);
+  let achou = false, guard = 0;
+  while (open.length && guard++ < 200000) {
+    let bi = 0; for (let q = 1; q < open.length; q++) if (open[q][0] < open[bi][0]) bi = q;
+    const [, k] = open[bi]; open[bi] = open[open.length - 1]; open.pop(); if (fe[k]) continue; fe[k] = 1;
+    const i = k % nx, j = Math.floor(k / nx); if (i === ti && j === tj) { achou = true; break; }
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+      const kk = id(a, b); if (fe[kk]) continue; const perto = Math.hypot(a - si, b - sj) < 2 || Math.hypot(a - ti, b - tj) < 2; if (!perto && !livre(a, b)) continue;
+      const c = g[k] + (di && dj ? 1.414 : 1); if (c < g[kk]) { g[kk] = c; de[kk] = k; open.push([c + hcost(kk), kk]); } } }
+  if (!achou) { console.warn('Caudinho: sem caminho até a casa'); return null; }
+  let pts = []; for (let k = id(ti, tj); k >= 0; k = de[k]) pts.push([x0 + (k % nx) * S, z0 + Math.floor(k / nx) * S]); pts.reverse(); pts[0] = A; pts[pts.length - 1] = Z;
+  const vis = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let t = 0.25; t < L; t += 0.25) { const x = p[0] + (q[0] - p[0]) * t / L, z = p[1] + (q[1] - p[1]) * t / L; if (!freeAt(x, z, 0.22) && Math.hypot(x - A[0], z - A[1]) > 1 && Math.hypot(x - Z[0], z - Z[1]) > 1) return false; } return true; };
+  const sim = parque.slice(0, -1).concat([pts[0]]); let i = 0; while (i < pts.length - 1) { let j = pts.length - 1; while (j > i + 1 && !vis(pts[i], pts[j])) j--; sim.push(pts[j]); i = j; }
+  // roteiro de ida: anda até o portão, o portão abre, entra, o portão fecha, anda até a porta, a porta abre, entra, a porta fecha
+  const len = p => { let L = 0; for (let k = 1; k < p.length; k++) L += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); return L; };
+  const lote = [Z, [dentro[0], dentro[2]], [porta[0], porta[2]]];
+  C.rota = { rua: sim, lote, entra: [[porta[0], porta[2]], [sala[0], sala[2]]], tR: len(sim) / CAUD_VEL, tL: len(lote) / CAUD_VEL, tE: len([[porta[0], porta[2]], [sala[0], sala[2]]]) / CAUD_VEL };
+  const R = C.rota; R.total = R.tR + 1.2 + R.tL + 1.0 + R.tE + 0.8; return R;
+}
+function caudAt(p, d) {   // posição a d metros do começo de um caminho, e a direção
+  for (let k = 1; k < p.length; k++) { const a = p[k - 1], b = p[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= L || k === p.length - 1) { const f = L ? Math.min(1, Math.max(0, d / L)) : 1; return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; } d -= L; }
+  return { x: p[0][0], z: p[0][1], a: 0 };
+}
+// estado do Caudinho a partir do relógio: 'campo', 'casa' ou no meio da ida/volta (s = segundos desde que saiu)
+function caudCasa(n) {
+  const C = CASA_CAUD, R = caudCaminho(n); n.casaModo = 'campo'; C.gOpen = 0; C.dOpen = 0; const c = gameClock(), sec = c.sec, ch = caudChuva(sec); n.guarda = ch.guarda;
+  if (!R) return;
+  const casaAgora = caudEmCasa(sec); let troca = -1;   // quando foi a última troca (até ~ a duração da viagem para trás)
+  for (let s = 0; s <= R.total + 2; s += 0.5) if (caudEmCasa(sec - s) !== casaAgora) { troca = s; break; }
+  if (troca < 0) { if (casaAgora) { n.casaModo = 'casa'; n.hidden = true; } else n.hidden = false; return; }
+  // refina o instante da troca
+  let lo = Math.max(0, troca - 0.5), hi = troca; for (let it = 0; it < 8; it++) { const m = (lo + hi) / 2; if (caudEmCasa(sec - m) !== casaAgora) hi = m; else lo = m; }
+  let s = lo; if (!casaAgora) s = R.total - s;   // na volta o roteiro corre de trás para a frente
+  if (s >= R.total) { n.casaModo = 'casa'; n.hidden = true; return; } if (s <= 0) { n.hidden = false; return; }
+  n.casaModo = casaAgora ? 'ida' : 'volta'; n.hidden = false; const vai = casaAgora, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  let pos, anda = true; const t1 = R.tR, t2 = t1 + 1.2, t3 = t2 + R.tL, t4 = t3 + 1.0, t5 = t4 + R.tE;
+  if (s < t1) pos = caudAt(R.rua, s * CAUD_VEL);
+  else if (s < t2) { pos = caudAt(R.rua, 1e9); anda = false; C.gOpen = sm((s - t1) / 1.0); pos.a = caudAt(R.lote, 0.1).a; }
+  else if (s < t3) { pos = caudAt(R.lote, (s - t2) * CAUD_VEL); C.gOpen = 1 - sm((s - t2 - 2.2 / CAUD_VEL) / 1.0); }
+  else if (s < t4) { pos = caudAt(R.lote, 1e9); anda = false; C.dOpen = sm((s - t3) / 0.8); pos.a = caudAt(R.entra, 0.05).a; }
+  else if (s < t5) { pos = caudAt(R.entra, (s - t4) * CAUD_VEL); C.dOpen = 1; }
+  else { pos = caudAt(R.entra, 1e9); C.dOpen = 1 - sm((s - t5) / 0.8); n.hidden = true; }
+  if (s > t4 + R.tE * 0.75) n.hidden = true;
+  if (!vai) pos.a += Math.PI;   // voltando: anda de frente para o outro lado
+  const dx = pos.x - n.x, dz = pos.z - n.z; n.cph = (n.cph || 0) + Math.hypot(dx, dz) / 0.55 * Math.PI;
+  n.x = pos.x; n.z = pos.z; n.y = groundAt(n.x, n.z) + 0.02; n.base = pos.a; n.cspd = anda ? CAUD_VEL : 0;
+  if (n.cs) { n.cs.st = 'idle'; } n.forceLine = null;
 }
 // reações: o que cada gesto provoca no Portela (e no Caudinho)
 const NPC_REACT = {

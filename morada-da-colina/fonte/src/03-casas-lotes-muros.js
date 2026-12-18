@@ -189,6 +189,7 @@ function wallRibbon(B, pts0, pTop, pBot, o) {
 function houseV2(h) {
   let HW_GATE = null, HW_FS = null;
   const [cx, cz, w, d, ang, floors, , , pool, px, pz, pw, pd, face, seed] = h;
+  const CAUD = Math.hypot(cx - 198.4, cz + 284.6) < 1.5;   // casa do Caudinho: portãozinho e porta da frente são desenhados a cada quadro (abrem quando ele entra/sai)
   const hf = h[15] || 0, setb0 = h[16] || 3, condo = (hf & 32) !== 0;
   const r = rngFor(cx, cz, seed * 3 + 11), pick = a => a[Math.floor(r() * a.length) % a.length], ch = p => r() < p;
   const B = chunkB(cx, cz), D = chunkD(cx, cz);
@@ -311,8 +312,9 @@ function houseV2(h) {
   // porta da frente
   { const dy0 = plH, dy1 = plH + 2.15, dk = prof === 0 ? 0 : prof === 2 ? (ch(0.5) ? 0 : 2) : pick([0, 1, 2]);
     const dc = dk === 0 ? pick(CV2.wood) : dk === 1 ? CV2.white : accent;
-    qv(B, F0, du - 0.5, du + 0.5, dy0, dy1, 0.02, dc, dk === 0 ? F_TABUA : F_PLAIN);
-    if (dk === 1) qv(B, F0, du - 0.3, du + 0.3, dy0 + 1.2, dy1 - 0.2, 0.025, winC(), F_JANELA);
+    if (CAUD) CASA_CAUD.door = { F: F0, du, y0: dy0, y1: dy1, c: dc, fl: dk === 0 ? F_TABUA : F_PLAIN, vid: dk === 1 ? winC() : null };
+    else { qv(B, F0, du - 0.5, du + 0.5, dy0, dy1, 0.02, dc, dk === 0 ? F_TABUA : F_PLAIN);
+    if (dk === 1) qv(B, F0, du - 0.3, du + 0.3, dy0 + 1.2, dy1 - 0.2, 0.025, winC(), F_JANELA); }
     qv(D, F0, du - 0.58, du - 0.5, dy0, dy1 + 0.08, 0.05, fcol); qv(D, F0, du + 0.5, du + 0.58, dy0, dy1 + 0.08, 0.05, fcol); qv(D, F0, du - 0.58, du + 0.58, dy1, dy1 + 0.08, 0.05, fcol);
     slab(D, F0, du + 0.32, du + 0.4, dy0 + 1.0, dy0 + 1.08, 0.02, 0.09, hex('#c9b26a'));   // maçaneta
     if (!alp) slab(B, F0, du - 0.85, du + 0.85, dy1 + 0.25, dy1 + 0.37, 0, 0.85, CV2.concrete, CV2.concrete);   // marquise
@@ -534,8 +536,9 @@ function houseV2(h) {
         box(B, T0, u0, u1, ga + gh - 0.06, ga + gh, mv - 0.03, mv + 0.03, gc, gc); for (const u of [u0, u1]) box(B, T0, u - 0.03, u + 0.03, gb, ga + gh, mv - 0.03, mv + 0.03, gc, gc); }
       else box(B, T0, u0, u1, gb, ga + gh, mv - 0.04, mv + 0.04, gc, gc, gk === 'mad' ? F_TABUA : gk === 'lam' ? F_LAMINA : ch(0.5) ? F_LAMINA : F_PLAIN);
     };
-    leaf(gap0 + 0.02, g1);
-    if (small) { box(B, T0, g1, g1 + 0.12, gb, ga + gh + 0.05, mv - 0.14, mv + 0.14, capC, pilC); leaf(g1 + 0.12, gap1 - 0.02); }
+    if (CAUD) { CASA_CAUD.gate = { T: T0, u0: small ? g1 + 0.12 : gap0 + 0.02, u1: gap1 - 0.02, y0: gb, y1: ga + gh, mv, gk, c: gc }; CASA_CAUD.T0 = T0; CASA_CAUD.D2 = D2; }
+    if (!CAUD || small) leaf(gap0 + 0.02, g1);
+    if (small) { box(B, T0, g1, g1 + 0.12, gb, ga + gh + 0.05, mv - 0.14, mv + 0.14, capC, pilC); if (!CAUD) leaf(g1 + 0.12, gap1 - 0.02); }
     maskRect(T0, gap0, gap1, mv - 0.1, mv + 0.1);
     // relógio de luz, campainha e número no pilar do portão
     { const side = R ? 1 : -1, ub = side > 0 ? gap1 + 0.35 : gap0 - 0.85, Fm = Fg, mvF = (ms === 4 ? 0.12 : 0.12);

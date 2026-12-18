@@ -148,6 +148,7 @@ let PORTELA_PARK = null, GUARITA_TV = null;   // GUARITA_TV: janela e porta da g
 let AEDB_GATES = [], AEDB_FB_END = 0;          // portões de correr laterais da AEDB
 let GATE116 = null, H116_FL = null;   // H116_FL: altura do piso da varanda de baixo da casa 116          // portão de correr da casa 116
 let PLATS = [];              // patamares onde dá para subir pulando (degraus do terreno baldio)
+const CASA_CAUD = {}; window.__casaCaud = CASA_CAUD;   // casa do Caudinho (perto do Parque Colina): portão e porta animados, preenchido pelo houseV2
 let GATE9 = null;            // portão grande do sobrado da esquina: duas folhas que abrem para fora
 let SOB9_TAPE = null, SOB9_TAPE_A = null, SOB9_FOTOS = null;        // fita dentro do terreno do sobrado, junto ao muro da esquerda
 let GATE489 = null, GATE389G = null;   // GATE389G: portão basculante da garagem da casa 389

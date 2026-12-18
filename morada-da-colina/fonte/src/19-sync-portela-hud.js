@@ -254,7 +254,8 @@ function buildMount(B, n, t) {
   npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y, z: hipZ * k, lean: lean + 0.15 * sw, hp: -lean * 0.8, legs, arms: [arm, arm], halo: true });
 }
 function buildNPC(B, n, t) {
-  if (n.style === 'caudinho') return buildCaudinho(B, n, t);
+  if (n.style === 'caudinho') { if (n.guarda) guardaChuva(B, n.x, n.y, n.z, n.base, hex('#1f3a6e'), 1.06); return buildCaudinho(B, n, t); }
+  if (n.name === 'Portela' && WX.rain > 0.15) guardaChuva(B, n.x, n.y, n.z, n.base, hex('#a3262a'));   // Portela na chuva: guarda-chuva vermelho
   if (n.style === 'botico') return buildBotico(B, n, t);
   if (n.style === 'note') return;
   const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC), br = Math.sin(t * 1.6), g = Math.sin(t * 0.7) * 0.15;

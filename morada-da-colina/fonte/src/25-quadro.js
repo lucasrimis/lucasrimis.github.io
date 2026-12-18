@@ -48,6 +48,7 @@ function frame_() {
     if (NPn.d < 14) { want = Math.atan2(NPn.p.z - n.z, NPn.p.x - n.x) - n.base; while (want > Math.PI) want -= 2 * Math.PI; while (want < -Math.PI) want += 2 * Math.PI; want = Math.max(-1.3, Math.min(1.3, want)); }
     if (n.walking || n.cspd > 0 || (n.cs && n.cs.st !== 'idle')) want = 0;
     n.look += (want - n.look) * Math.min(1, dt * 4);
+    if (n.style === 'caudinho') { caudCasa(n); const poi = POIS.find(p => p.n === 'Caudinho'); if (poi) { const px_ = n.hidden ? 1e6 : n.x; if (poi.x !== px_ || poi.z !== n.z) { poi.x = px_; poi.z = n.z; poi.gy = undefined; } } }
     if (n.hidden) { n.show = false; n.near = false; continue; }
     if (n.style === 'caudinho') caudinhoUpdate(n, dt);
     npcWatch(n, dd);
@@ -67,7 +68,7 @@ function frame_() {
   if (WORLD_PUPPET) worldPuppetApply(dt);
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
-  gate489Frame(dynB, dt); gate9Frame(dynB, dt); gate389gFrame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000); bichosPop(dynB, dt);
+  gate489Frame(dynB, dt); gate9Frame(dynB, dt); casaCaudFrame(dynB); gate389gFrame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000); bichosPop(dynB, dt);
   beagleFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
