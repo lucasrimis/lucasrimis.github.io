@@ -11,6 +11,12 @@ const DOGDEF = {
 };
 // cães em cubinhos (~3,5 cm), no mesmo estilo dos personagens: as partes são montadas em metros e viram voxels
 const DS = 0.035;
+// olhos dos cães: o desenho da cabeça guarda onde ficaram os olhos (EYEPOS); o brilho branco é um quadradinho de 40% de cubinho no canto de cima
+// da frente do olho, do mesmo lado nos dois olhos (fica fofo sem aumentar o olho nem tapar o preto)
+let EYEPOS = null;
+const eyeShine = (k) => { const E = EYE_CACHE[k]; if (!E) return null; const S = [253, 252, 247], f = [];
+  for (const x0 of E.xs) f.push([E.ub + 0.5, E.ub + 0.56, E.yi + 0.5, E.yi + 0.9, -x0 + 0.05, -x0 + 0.45, S]); return f; };
+const EYE_CACHE = {};
 function dogVox(key, fill) {   // fill(m, put): m(u0,u1,y0,y1,v0,v1,cor) em metros (u frente, y cima, v lado) → cubinhos
   return vxPart('dog' + key, (b, put) => {
     const r = (a, c) => { let i0 = Math.round(a / DS), i1 = Math.round(c / DS) - 1; if (i1 < i0) i0 = i1 = Math.floor((a + c) / 2 / DS); return [i0, i1]; };
@@ -66,12 +72,13 @@ function buildDog(B, d, t) {
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2, p0 = [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], p1 = [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R];
       beam(B, p0, p1, 0.016, GOLD, F_GLOW); }
   }
-  const eyes = (m, u, y, vs) => {   // olho fofo: 2x2 cubinhos escuros saindo um cubinho da cara, com o brilho branco no canto de cima — sempre do mesmo lado nos dois olhos
+  const eyes = (m, u, y, vs) => {   // olho: 1 cubinho escuro saindo da cara (os dois espelhados); o brilho, menor que um cubinho, vem depois (olhoBrilho)
     const mv = (u0, u1, y0, y1, x0, x1, c) => m(u0 * DS, (u1 + 1) * DS, y0 * DS, (y1 + 1) * DS, -(x1 + 1) * DS, -x0 * DS, c);
-    const ua = Math.round((u - 0.03) / DS), ub = Math.max(ua, Math.round((u + 0.035) / DS) - 1), yi = Math.round(y / DS), k = Math.max(0, Math.round(vs / DS) - 1);
-    for (const x0 of [k, -2 - k]) { mv(ua, ub, yi, yi + 1, x0, x0 + 1, EYE); mv(ub, ub, yi + 1, yi + 1, x0, x0, SHINE); } };
+    const ua = Math.round((u - 0.03) / DS), ub = Math.max(ua, Math.round((u + 0.035) / DS) - 1), yi = Math.round(y / DS), k = Math.max(0, Math.floor(vs / DS));
+    for (const x0 of [k, -1 - k]) mv(ua, ub, yi, yi, x0, x0, EYE); EYEPOS = { ub, yi, xs: [k, -1 - k] }; };
   const smile = k === 'yorkieRoupa' && d.smile;
-  const head = dogVox(k + 'head' + (smile ? 'S' : ''), m => {
+  const HK1 = k + 'head' + (smile ? 'S' : ''); EYEPOS = null;
+  const head = dogVox(HK1, m => {
     if (k === 'beagle') {
       const CAR = hex('#c98a4a');
       m(-0.01, 0.17, 0.02, 0.22, -0.1, 0.1, CAR);                      // cabeça caramelo
@@ -127,7 +134,7 @@ function buildDog(B, d, t) {
       } else if (k === 'yorkieRoupa') m(0.2, 0.31, -0.03, 0.06, -0.06, 0.06, hex('#3fae5f'));   // brinquedo verde na boca
     }
   });
-  out.push([head, at(hu, hy, 0, vRy(-(d.look || 0)))]);
+  if (EYEPOS) EYE_CACHE[HK1] = EYEPOS; { const F = at(hu, hy, 0, vRy(-(d.look || 0))); F.fino = eyeShine(HK1); out.push([head, F]); }
   vxDraw(B, Tv, out);
 }
 // ---------------- cães detalhados (padrão; ?caes=antigos mostra os de antes) ----------------
@@ -248,11 +255,12 @@ function buildDog2(B, d, t) {
     const c = P(H, small ? 0.06 : 0.1, up + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2; beam(B, [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R], 0.016, GOLD, F_GLOW); } }
   const hp = -sn * 0.6, HR = vMM(vRy(-look), vRx(hp)), pant = !walk && !d.sniff && !sit ? 0 : 0;
-  const eyes = (m, u, y, vs) => {   // olho fofo: 2x2 cubinhos escuros saindo um cubinho da cara, com o brilho branco no canto de cima — sempre do mesmo lado nos dois olhos
+  const eyes = (m, u, y, vs) => {   // olho: 1 cubinho escuro saindo da cara (os dois espelhados); o brilho, menor que um cubinho, vem depois (olhoBrilho)
     const mv = (u0, u1, y0, y1, x0, x1, c) => m(u0 * DS, (u1 + 1) * DS, y0 * DS, (y1 + 1) * DS, -(x1 + 1) * DS, -x0 * DS, c);
-    const ua = Math.round((u - 0.03) / DS), ub = Math.max(ua, Math.round((u + 0.035) / DS) - 1), yi = Math.round(y / DS), k = Math.max(0, Math.round(vs / DS) - 1);
-    for (const x0 of [k, -2 - k]) { mv(ua, ub, yi, yi + 1, x0, x0 + 1, EYE); mv(ub, ub, yi + 1, yi + 1, x0, x0, SHINE); } };
-  out.push([dogVox(k + 'head2' + (k === 'yorkieRoupa' && d.smile ? 'S' : ''), m => {   // mesma cara dos cães de hoje, com testa (stop) e bochecha; orelhas caídas saem à parte para balançar
+    const ua = Math.round((u - 0.03) / DS), ub = Math.max(ua, Math.round((u + 0.035) / DS) - 1), yi = Math.round(y / DS), k = Math.max(0, Math.floor(vs / DS));
+    for (const x0 of [k, -1 - k]) mv(ua, ub, yi, yi, x0, x0, EYE); EYEPOS = { ub, yi, xs: [k, -1 - k] }; };
+  const HK = k + 'head2' + (k === 'yorkieRoupa' && d.smile ? 'S' : ''); EYEPOS = null;
+  const headRuns = dogVox(HK, m => {   // mesma cara dos cães de hoje, com testa (stop) e bochecha; orelhas caídas saem à parte para balançar
     if (k === 'beagle') { const CAR = hex('#c98a4a'); m(-0.01, 0.17, 0.02, 0.22, -0.1, 0.1, CAR); m(0.03, 0.15, 0.2, 0.24, -0.07, 0.07, CAR); m(0.17, 0.3, 0.02, 0.12, -0.065, 0.065, WHITE); m(0.1, 0.18, 0.1, 0.24, -0.02, 0.02, WHITE); m(0.28, 0.315, 0.08, 0.125, -0.03, 0.03, NOSE); m(0.18, 0.28, -0.01, 0.03, -0.055, 0.055, WHITE); eyes(m, 0.18, 0.13, 0.055); }
     else if (k === 'labrador' || k === 'golden') { m(-0.01, 0.2, 0.02, 0.26, -0.12, 0.12, BODY); m(0.03, 0.17, 0.24, 0.28, -0.09, 0.09, BODY); m(0.2, 0.36, 0.02, 0.16, -0.085, 0.085, BODY); m(0.34, 0.385, 0.1, 0.16, -0.045, 0.045, hex('#5a3d2b')); m(0.24, 0.34, 0.0, 0.04, -0.06, 0.06, PINK); eyes(m, 0.21, 0.16, 0.065); }
     else if (k === 'pastor') { m(-0.01, 0.18, 0.03, 0.25, -0.1, 0.1, BODY); m(0.18, 0.4, 0.03, 0.15, -0.07, 0.07, BLK); m(0.39, 0.425, 0.09, 0.15, -0.035, 0.035, NOSE); m(0.08, 0.19, 0.2, 0.26, -0.06, 0.06, BLK); eyes(m, 0.19, 0.16, 0.06);
@@ -264,7 +272,7 @@ function buildDog2(B, d, t) {
       for (const sv of [-1, 1]) m(0.0, 0.05, 0.22, 0.31, sv * 0.06 - 0.025, sv * 0.06 + 0.025, HC);
       if (k === 'yorkieRoupa' && d.smile) { const MTH = hex('#3a1e1e'), TNG = hex('#f07a8a'); m(0.21, 0.245, 0.0, 0.035, -0.035, 0.07, MTH); m(0.21, 0.245, 0.035, 0.07, 0.035, 0.07, MTH); m(0.21, 0.245, 0.035, 0.07, -0.035, 0.0, MTH); m(0.21, 0.28, -0.035, 0.0, 0.0, 0.035, TNG); }
       else if (k === 'yorkieRoupa') m(0.2, 0.31, -0.03, 0.06, -0.06, 0.06, hex('#3fae5f')); }
-  }), at(hu, hy, 0, HR)]);
+  }); if (EYEPOS) EYE_CACHE[HK] = EYEPOS; { const F = at(hu, hy, 0, HR); F.fino = eyeShine(HK); out.push([headRuns, F]); }
   if (M2.ear === 'drop' || M2.ear === 'fold') {   // orelhas soltas: balançam com o passo e com a cabeça virando
     const EC = k === 'beagle' ? hex('#8a5229') : k === 'pitbull' ? hex('#9a6534') : DARK, flop = Math.sin((d.ph || 0) * 2 + 0.6) * 0.18 * walk + Math.sin(t * 3 + d.x) * 0.03;
     for (const sv of [-1, 1]) {

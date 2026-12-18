@@ -53,5 +53,6 @@ function vxDraw(B, Tb, parts) {   // espaço do modelo: x = esquerda do personag
     const cx = [M.R[0], M.R[3], M.R[6]], cy = [M.R[1], M.R[4], M.R[7]], cz = [M.R[2], M.R[5], M.R[8]], o = W(...M.t.map(v => v * VX));
     const T = { o: [Tb.o[0] + o[0], Tb.o[1] + o[1], Tb.o[2] + o[2]], ax: W(...cz).map(v => v * VX), ay: W(...cy).map(v => v * VX), az: W(...cx).map(v => -v * VX) };
     for (const q of runs) box(B, T, q.z0 - 0.5, q.z1 + 0.5, q.y0, q.y1 + 1, -q.x1 - 0.5, -q.x0 + 0.5, q.c, q.c);
+    if (M.fino) for (const f of M.fino) box(B, T, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[6]);   // detalhes menores que um cubinho (u0,u1,y0,y1,v0,v1 em cubinhos, no mesmo frame da peça)
   }
 }
