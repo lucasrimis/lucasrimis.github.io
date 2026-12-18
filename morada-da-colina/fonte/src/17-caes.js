@@ -22,7 +22,7 @@ function buildDog(B, d, t) {
   const D = DOGDEF[d.kind], y0 = floorAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
   const { L, W, lh, bh } = D, BODY = hex(D.body), DARK = hex(D.dark), k = d.kind;
   const walk = Math.min(1, d.spd / 0.6), sw = Math.sin(d.ph) * 0.55 * walk;
-  const TAN = hex('#b5702c'), TAN2 = hex('#a3612a'), WHITE = hex('#f3efe8'), PINK = hex('#e8a2a8'), NOSE = hex('#151313'), EYE = hex('#1a1414'), SHINE = hex('#f6f2ea');
+  const TAN = hex('#b5702c'), TAN2 = hex('#a3612a'), WHITE = hex('#f3efe8'), PINK = hex('#e8a2a8'), NOSE = hex('#151313'), EYE = hex('#24150f'), SHINE = hex('#fdfcf7');
   const yb = lh + (d.sit ? -lh * 0.4 : 0);
   const at = (u, y, v, R) => ({ R, t: vMV(R, [0.5, 0, 0.5]).map((x, i) => x + [-v / DS, y / DS, u / DS][i]) });   // posição em metros → transformação da parte
   const out = [];
@@ -66,7 +66,10 @@ function buildDog(B, d, t) {
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2, p0 = [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], p1 = [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R];
       beam(B, p0, p1, 0.016, GOLD, F_GLOW); }
   }
-  const eyes = (m, u, y, vs) => { for (const sv of [-1, 1]) m(u - 0.03, u, y, y + 0.035, sv * vs - 0.018, sv * vs + 0.018, EYE); };   // olhos iguais, escuros (o brilho branco de 1 cubinho tapava um dos olhos)
+  const eyes = (m, u, y, vs) => {   // olho fofo: 2x2 cubinhos escuros saindo um cubinho da cara, com o brilho branco no canto de cima — sempre do mesmo lado nos dois olhos
+    const mv = (u0, u1, y0, y1, x0, x1, c) => m(u0 * DS, (u1 + 1) * DS, y0 * DS, (y1 + 1) * DS, -(x1 + 1) * DS, -x0 * DS, c);
+    const ua = Math.round((u - 0.03) / DS), ub = Math.max(ua, Math.round((u + 0.035) / DS) - 1), yi = Math.round(y / DS), k = Math.max(0, Math.round(vs / DS) - 1);
+    for (const x0 of [k, -2 - k]) { mv(ua, ub, yi, yi + 1, x0, x0 + 1, EYE); mv(ub, ub, yi + 1, yi + 1, x0, x0, SHINE); } };
   const smile = k === 'yorkieRoupa' && d.smile;
   const head = dogVox(k + 'head' + (smile ? 'S' : ''), m => {
     if (k === 'beagle') {
@@ -153,7 +156,7 @@ function ikDog(bu, by, tu, ty, a, b, bend) {   // 2 ossos no plano (u, y): devol
 function buildDog2(B, d, t) {
   const D = DOGDEF[d.kind], M2 = DOG2[d.kind], k = d.kind, y0 = floorAt(d.x, d.z) + 0.02, T = frame(d.x, y0, d.z, d.a), Tv = scaleT(frame(d.x, y0, d.z, d.a), DS / VX);
   const { L, W, lh, bh } = D, BODY = hex(D.body), DARK = hex(D.dark);
-  const TAN = hex('#b5702c'), TAN2 = hex('#a3612a'), WHITE = hex('#f3efe8'), PINK = hex('#e8a2a8'), NOSE = hex('#151313'), EYE = hex('#1a1414'), SHINE = hex('#f6f2ea'), BLK = hex('#1e1b19');
+  const TAN = hex('#b5702c'), TAN2 = hex('#a3612a'), WHITE = hex('#f3efe8'), PINK = hex('#e8a2a8'), NOSE = hex('#151313'), EYE = hex('#24150f'), SHINE = hex('#fdfcf7'), BLK = hex('#1e1b19');
   const at = (u, y, v, R) => ({ R, t: vMV(R, [0.5, 0, 0.5]).map((x, i) => x + [-v / DS, y / DS, u / DS][i]) });
   const out = [], walk = Math.min(1, (d.spd || 0) / 0.6), trot = Math.max(0, Math.min(1, ((d.spd || 0) - 0.9) / 0.6)), sit = d.sit ? 1 : 0;
   const lw = W * 0.17, mus = M2.mus;
@@ -245,7 +248,10 @@ function buildDog2(B, d, t) {
     const c = P(H, small ? 0.06 : 0.1, up + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2; beam(B, [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R], 0.016, GOLD, F_GLOW); } }
   const hp = -sn * 0.6, HR = vMM(vRy(-look), vRx(hp)), pant = !walk && !d.sniff && !sit ? 0 : 0;
-  const eyes = (m, u, y, vs) => { for (const sv of [-1, 1]) m(u - 0.03, u + 0.035, y, y + 0.035, sv * vs - 0.018, sv * vs + 0.018, EYE); };   // olho sai um cubinho para a frente (aparece também de perfil); os dois iguais e escuros: o brilho branco de 1 cubinho caía em cima de um dos olhos e ele virava um ponto branco
+  const eyes = (m, u, y, vs) => {   // olho fofo: 2x2 cubinhos escuros saindo um cubinho da cara, com o brilho branco no canto de cima — sempre do mesmo lado nos dois olhos
+    const mv = (u0, u1, y0, y1, x0, x1, c) => m(u0 * DS, (u1 + 1) * DS, y0 * DS, (y1 + 1) * DS, -(x1 + 1) * DS, -x0 * DS, c);
+    const ua = Math.round((u - 0.03) / DS), ub = Math.max(ua, Math.round((u + 0.035) / DS) - 1), yi = Math.round(y / DS), k = Math.max(0, Math.round(vs / DS) - 1);
+    for (const x0 of [k, -2 - k]) { mv(ua, ub, yi, yi + 1, x0, x0 + 1, EYE); mv(ub, ub, yi + 1, yi + 1, x0, x0, SHINE); } };
   out.push([dogVox(k + 'head2' + (k === 'yorkieRoupa' && d.smile ? 'S' : ''), m => {   // mesma cara dos cães de hoje, com testa (stop) e bochecha; orelhas caídas saem à parte para balançar
     if (k === 'beagle') { const CAR = hex('#c98a4a'); m(-0.01, 0.17, 0.02, 0.22, -0.1, 0.1, CAR); m(0.03, 0.15, 0.2, 0.24, -0.07, 0.07, CAR); m(0.17, 0.3, 0.02, 0.12, -0.065, 0.065, WHITE); m(0.1, 0.18, 0.1, 0.24, -0.02, 0.02, WHITE); m(0.28, 0.315, 0.08, 0.125, -0.03, 0.03, NOSE); m(0.18, 0.28, -0.01, 0.03, -0.055, 0.055, WHITE); eyes(m, 0.18, 0.13, 0.055); }
     else if (k === 'labrador' || k === 'golden') { m(-0.01, 0.2, 0.02, 0.26, -0.12, 0.12, BODY); m(0.03, 0.17, 0.24, 0.28, -0.09, 0.09, BODY); m(0.2, 0.36, 0.02, 0.16, -0.085, 0.085, BODY); m(0.34, 0.385, 0.1, 0.16, -0.045, 0.045, hex('#5a3d2b')); m(0.24, 0.34, 0.0, 0.04, -0.06, 0.06, PINK); eyes(m, 0.21, 0.16, 0.065); }
