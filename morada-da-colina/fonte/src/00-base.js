@@ -32,6 +32,21 @@ function placaAdd(S, u, b, f, cats, yb) { const W = 4.6, a = S.ang + (f > 0 ? 0 
   const inLot = (u, v) => u > 0.326 * v + 3 && u < 42 && v > 3 && v < 48;
   W.houses = W.houses.filter(h => !inLot(...loc(h[0], h[1])));
   W.trees = (W.trees || []).filter(t => !inLot(...loc(t[0], t[1]))); }
+// Parque de Exposições (Exapicor), do outro lado da Av. Darcy Ribeiro: medido no satélite e no Street View (2026). Eixos próprios:
+// u ao longo dos galpões (para leste, subindo um pouco para o norte), v para o sul. [x, z, comprimento u, largura v, tipo]
+const EXPO_A = -0.288, EXPO_C = Math.cos(EXPO_A), EXPO_S = Math.sin(EXPO_A);
+const EXPO_R = [
+  [-144, -695, 48, 12, 'baia'], [-136, -671, 58, 22, 'baia'], [-135, -640, 75, 15, 'baia'], [-130, -610, 95, 16, 'baia'], [-120, -580, 110, 18, 'baia'], [-112.5, -550, 105, 20, 'baia'],
+  [-112.5, -517.5, 90, 16, 'cobertura'], [-40, -625, 55, 16, 'secretaria'], [45, -615, 66, 34, 'galpao'], [92.5, -630, 10, 36, 'estreito'], [50, -568, 20, 9, 'lua'], [-111, -759, 28, 14, 'casinha'],
+  [-70, -699, 54, 92, 'arena'],
+];
+const EXPO_LOTE = [[-55, -790], [85, -790], [85, -640], [-22, -640]];   // pátio de cascalho ao norte (onde param os ônibus)
+const EXPO_RUA = [[-56, -800], [-30, -700], [-14, -600], [-3, -540], [-5, -494]];   // rua de dentro (do portão da Av. Prof. Cel. Antônio Esteves até o pátio)
+function expoLoc(r, x, z) { const dx = x - r[0], dz = z - r[1]; return [dx * EXPO_C + dz * EXPO_S, -dx * EXPO_S + dz * EXPO_C]; }
+function expoIn(x, z, m) { for (const r of EXPO_R) { const [u, v] = expoLoc(r, x, z); if (Math.abs(u) < r[2] / 2 + m && Math.abs(v) < r[3] / 2 + m) return r; } return null; }
+function expoRuaD(x, z) { let d = 1e9; for (let i = 0; i < EXPO_RUA.length - 1; i++) { const [ax, az] = EXPO_RUA[i], [bx, bz] = EXPO_RUA[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz)); } return d; }
+W.trees = (W.trees || []).filter(t => !expoIn(t[0], t[1], 2.5) && !inPoly(t[0], t[1], EXPO_LOTE) && expoRuaD(t[0], t[1]) > 6);
+W.roads = W.roads.filter(r => !(r.t === 'service' && Math.hypot(r.pts[0][0] - 82, r.pts[0][1] + 634) < 2));   // a volta do OSM passava por dentro da arena: a rua de dentro é a EXPO_RUA
 const [BX0, BZ0, BX1, BZ1] = W.bounds;
 // ruas que terminam na beira do mapa continuam reto por mais 150 m: dá a ilusão de que a rua segue (sem a calçada fechando a ponta).
 // A parede invisível do limite continua no mesmo lugar.
@@ -45,7 +60,7 @@ const [BX0, BZ0, BX1, BZ1] = W.bounds;
       for (let k = 1; k <= 6; k++) ext.push([e[0] + dx / l * 25 * k, e[1] + dz / l * 25 * k]);
       if (end) P_.push(...ext); else P_.unshift(...ext.reverse()); } } }
 const EM = 80; // extra margin of the playable extent
-const EX0 = BX0 - EM, EZ0 = BZ0 - EM, EX1 = BX1 + EM + 70, EZ1 = BZ1 + EM;   // +70 m a leste: o terreno da AEDB vai até a R. Um
+const EX0 = BX0 - EM, EZ0 = BZ0 - EM - 230, EX1 = BX1 + EM + 70, EZ1 = BZ1 + EM;   // +70 m a leste: o terreno da AEDB vai até a R. Um; +230 m ao norte: o Parque de Exposições
 
 const SUN = (() => { const v = [-0.5, 0.78, -0.38], l = Math.hypot(...v); return v.map(x => x / l); })();
 // ---------------- utils ----------------
