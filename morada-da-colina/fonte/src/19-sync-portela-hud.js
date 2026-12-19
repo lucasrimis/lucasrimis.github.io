@@ -162,8 +162,39 @@ function portelaMount(n, on, off) {
 }
 window.__gameH = () => gameClock().h;
 window.__rideEnd = k => { const c = gameClock(), id = c.day * 2 + k; if (!RIDES.has(id)) RIDES.set(id, rideRoute(id)); const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; };
+// capa de chuva do Portela: quando a chuva começa ele entra na guarita e sai de capa; quando para, entra e volta à roupa normal.
+// Tudo pelo relógio (mesmos blocos de 12 min do wxTarget). Troca perto da volta de bicicleta: veste antes de montar; se a chuva
+// começar/parar durante a volta, troca quando voltar. À noite (dentro da guarita) troca sem aparecer.
+const CAPA_D = 14, CAPA_EV = new Map();
+function rideEndAt(id) { if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 6) RIDES.delete(RIDES.keys().next().value); } const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; }
+function capaAdj(t, on) {
+  const day = Math.floor(t / DAY_SEC), ds = day * DAY_SEC;
+  for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = ds + RIDE_TIMES[k] * 60, a = t0 - MOUNT_ON, b = t0 + rideEndAt(day * 2 + k) + MOUNT_OFF + 1;
+    if (on && t >= a - CAPA_D && t < a) { t = a - CAPA_D; break; }
+    if (t >= a - CAPA_D && t < b) { t = b; break; } }
+  for (const d of [ds - DAY_SEC, ds]) if (t >= d + 22 * 60 - CAPA_D && t < d + DAY_SEC + 7.38 * 60) return { t, on, mudo: true };
+  return { t, on };
+}
+function capaEventos(blk) {
+  let E = CAPA_EV.get(blk); if (E) return E;
+  const B = 12 * 60; E = wxHash(blk) > 0.1 ? [] : [capaAdj(blk * B + 0.17 * B, true), capaAdj(blk * B + 0.86 * B, false)];
+  CAPA_EV.set(blk, E); if (CAPA_EV.size > 24) CAPA_EV.delete(CAPA_EV.keys().next().value); return E;
+}
+function portelaCapa(sec) {   // { capa: está de capa, troca: { s: 0..1, on } durante a troca }
+  if (typeof window.__rain === 'number') return { capa: window.__rain > 0.15, troca: null };
+  const blk = Math.floor(sec / 720), L = [];
+  for (let b = blk - 2; b <= blk + 1; b++) for (const e of capaEventos(b)) L.push(e);
+  L.sort((a, b) => a.t - b.t);
+  for (let i = 0; i < L.length - 1; i++) if (L[i].on !== L[i + 1].on && L[i + 1].t - L[i].t < CAPA_D) { L.splice(i, 2); i--; }   // começou e parou durante a volta: nem troca
+  let capa = false, troca = null;
+  for (const e of L) { if (e.t > sec) break;
+    if (e.mudo || sec >= e.t + CAPA_D) { capa = e.on; troca = null; }
+    else { const s_ = (sec - e.t) / CAPA_D; troca = { s: s_, on: e.on }; capa = s_ < 0.6 ? !e.on : e.on; } }
+  return { capa, troca };
+}
+window.__portelaCapa = (blk0, n) => { const o = []; for (let b = blk0; b < blk0 + n; b++) for (const e of capaEventos(b)) o.push(e); return o; };
 function portelaUpdate(n) {
-  const c = gameClock(); let ride = null;
+  const c = gameClock(); let ride = null; const CP = portelaCapa(c.sec); n.capa = CP.capa;
   for (let k = 0; k < RIDE_TIMES.length; k++) {
     const t0 = c.dayStart + RIDE_TIMES[k] * 60, id = c.day * 2 + k;
     if (c.sec < t0) continue;
@@ -200,6 +231,16 @@ function portelaUpdate(n) {
         else if (s_ < 0.75) { const k = sm((s_ - 0.42) / 0.33); go(O, H, k); n.base = aTo(O, H); n.wdist = 2 + Math.hypot(H.x - O.x, H.z - O.z) * k; }
         else { at(H); n.base = lerpA(aTo(O, H), H.base, sm((s_ - 0.75) / 0.2)); }
         G.open = s_ < 0.02 ? 0 : s_ < 0.2 ? sm((s_ - 0.02) / 0.18) : s_ < 0.5 ? 1 : 1 - sm((s_ - 0.5) / 0.2); }
+      else if (CP.troca) { const s_ = CP.troca.s, aOut = aTo(I, O);   // troca de roupa: vai até a porta, a porta sobe, entra, troca, sai
+        if (s_ < 0.08) { at(H); n.base = lerpA(H.base, aTo(H, O), sm(s_ / 0.08)); }
+        else if (s_ < 0.28) { const k = sm((s_ - 0.08) / 0.2); go(H, O, k); n.base = aTo(H, O); n.wdist = Math.hypot(O.x - H.x, O.z - H.z) * k; }
+        else if (s_ < 0.36) { at(O); n.base = lerpA(aTo(H, O), aIn, sm((s_ - 0.28) / 0.08)); }
+        else if (s_ < 0.46) { const k = (s_ - 0.36) / 0.1; go(O, I, k); n.base = aIn; n.wdist = 3 + Math.hypot(I.x - O.x, I.z - O.z) * k; if (k > 0.75) n.hidden = true; }
+        else if (s_ < 0.68) { at(I); n.hidden = true; n.base = aOut; }
+        else if (s_ < 0.78) { const k = (s_ - 0.68) / 0.1; go(I, O, k); n.base = aOut; n.hidden = k < 0.25; n.wdist = Math.hypot(I.x - O.x, I.z - O.z) * k; }
+        else if (s_ < 0.94) { const k = sm((s_ - 0.78) / 0.16); go(O, H, k); n.base = aTo(O, H); n.wdist = 2 + Math.hypot(H.x - O.x, H.z - O.z) * k; }
+        else { at(H); n.base = lerpA(aTo(O, H), H.base, sm((s_ - 0.94) / 0.06)); }
+        G.open = s_ < 0.24 ? 0 : s_ < 0.34 ? sm((s_ - 0.24) / 0.1) : s_ < 0.48 ? 1 : s_ < 0.54 ? 1 - sm((s_ - 0.48) / 0.06) : s_ < 0.62 ? 0 : s_ < 0.68 ? sm((s_ - 0.62) / 0.06) : s_ < 0.8 ? 1 : 1 - sm((s_ - 0.8) / 0.08); }
       else if (n.x !== H.x || n.z !== H.z) { at(H); n.base = H.base; }
     }
     return; }
@@ -210,8 +251,8 @@ function portelaUpdate(n) {
   n.hd = (n.hd === undefined ? hd : n.hd) + dh * 0.15; n.ped = sd / 0.9; n.mountK = undefined; n.riding = true; n.says = RIDE_SAYS;
 }
 const PORTELA_O = { skin: P_SKIN, shirt: P_SHIRT, sleeve: P_SHIRT, pants: P_PANTS, belt: hex('#2a2a2a'), buckle: hex('#c9b46a'), shoe: P_SHOE, pocket: true };
-function portelaHead() {   // cabelo grisalho, bigode grisalho, boné azul-marinho com botão amarelo
-  return vxPart('hdPortela2', (b, put) => {
+function portelaHead(capa) {   // cabelo grisalho, bigode grisalho, boné azul-marinho com botão amarelo (com a capa: capuz por cima)
+  return vxPart(capa ? 'hdPortelaC' : 'hdPortela2', (b, put) => {
     const S = P_SKIN, S2 = shade(P_SKIN, 0.85), G = P_HAIR, C = P_CAP;
     b(-3, 3, 0, 7, -3, 3, S); b(-4, -4, 2, 4, -1, 0, S2); b(4, 4, 2, 4, -1, 0, S2);
     b(-4, -4, 3, 6, -3, 0, G); b(4, 4, 3, 6, -3, 0, G); b(-3, 3, 2, 6, -4, -4, G);   // grisalho dos lados e na nuca
@@ -221,6 +262,20 @@ function portelaHead() {   // cabelo grisalho, bigode grisalho, boné azul-marin
     b(-1, 1, 1, 1, 3, 3, hex('#7a4a3a'));
     b(-4, 4, 7, 8, -4, 3, C); b(-3, 3, 9, 9, -3, 2, C); b(-3, 3, 7, 7, 4, 6, C); put(0, 10, 0, hex('#f2c230'));   // boné, aba e botão
     b(-1, 1, 8, 8, 4, 4, hex('#f2c230'));   // escudo na frente
+    if (capa) { const C = CAPA_C, C2 = shade(C, 0.8); b(-5, -5, 1, 9, -4, 2, C); b(5, 5, 1, 9, -4, 2, C); b(-5, 5, 1, 9, -5, -5, C); b(-5, 5, 10, 10, -5, 2, C); b(-5, 5, 10, 10, 3, 3, C2); b(-5, -5, 1, 9, 3, 3, C2); b(5, 5, 1, 9, 3, 3, C2); }   // capuz da capa
+  });
+}
+const CAPA_C = hex('#e6b91e'), PORTELA_CAPA = { skin: P_SKIN, shirt: CAPA_C, sleeve: CAPA_C, pants: P_PANTS, belt: CAPA_C, shoe: P_SHOE };
+function portelaParts(n) {   // roupa normal ou capa de chuva amarela (até o meio da coxa, manga comprida, botões)
+  if (!n.capa) return npcParts('portela', PORTELA_O);
+  const C = CAPA_C, C2 = shade(C, 0.82), C3 = shade(C, 0.68), SK = P_SKIN, SK2 = shade(P_SKIN, 0.86), BT = hex('#3b3326');
+  return Object.assign({}, npcParts('portelaC', PORTELA_CAPA), {
+    pelvis: vxPart('npelPC', (b, put) => { b(-3, 3, 0, 2, -1, 1, C); put(0, 1, 2, C2); }),
+    torso: vxPart('ntorPC', (b, put) => { b(-3, 3, 0, 6, -1, 1, (x, y) => y === 0 ? C2 : C); b(0, 0, 0, 6, 2, 2, C2); for (const y of [1, 3, 5]) put(1, y, 2, BT);
+      b(-2, -2, 6, 7, -1, 1, C3); b(2, 2, 6, 7, -1, 1, C3); b(-1, 1, 7, 7, -2, -2, C3); b(-1, 1, 7, 7, -1, 1, SK); }),   // gola levantada
+    uArm: vxPart('nuaPC', b => b(-1, 0, -4, 0, -1, 1, C)),
+    fArm: vxPart('nfaPC', b => { b(-1, 0, -3, -1, -1, 0, C); b(-1, 0, -3, -3, -1, 0, C2); b(-1, 0, -4, -4, -1, 0, SK); b(-1, 0, -5, -5, -1, 0, SK2); }),
+    thigh: vxPart('nthPC', b => { b(-1, 1, -3, -1, -1, 1, C); b(-1, 1, -4, -4, -1, 1, C2); b(-1, 1, -6, -5, -1, 1, P_PANTS); }),
   });
 }
 function buildRider(B, n, t) {   // Portela pedalando, de boné
@@ -235,7 +290,7 @@ function buildRider(B, n, t) {   // Portela pedalando, de boné
   const sy = hipY + 3 + 6 * Math.cos(lean), sz = hipZ + 6 * Math.sin(lean), hy = 1.12 * u, hz = 0.38 * u;   // ombro → guidão
   const [ath, aal, akb] = ik2(4.5, 5, hz - sz, hy - sy);
   const arm = [ath - aal + lean, akb, 0.02, 0];
-  npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y: hipY - 3 * 0, z: hipZ, lean, hp: -lean * 0.8, legs, arms: [arm, arm], halo: true });
+  npcPose(B, T, portelaParts(n), portelaHead(n.capa), { y: hipY - 3 * 0, z: hipZ, lean, hp: -lean * 0.8, legs, arms: [arm, arm], halo: true });
 }
 function buildMount(B, n, t) {
   const K = PORTELA_PARK; buildProp(B, 'bike', K.x, K.z, K.a, { y: K.y });
@@ -251,11 +306,10 @@ function buildMount(B, n, t) {
   const sy = hipY + 3 + 6 * Math.cos(0.42), sz = hipZ + 6 * Math.sin(0.42), hy = 1.12 * u, hz = 0.38 * u, [ath, aal, akb] = ik2(4.5, 5, hz - sz, hy - sy), armR = [ath - aal + 0.42, akb, 0.02, 0];
   const idle = [0.1, 0.35, 0.06, 0], arm = idle.map((v, j) => v + (armR[j] - v) * gr);
   const y = 12 * PSC / SC + (hipY - 12 * PSC / SC) * k + sw * 0.8;
-  npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y, z: hipZ * k, lean: lean + 0.15 * sw, hp: -lean * 0.8, legs, arms: [arm, arm], halo: true });
+  npcPose(B, T, portelaParts(n), portelaHead(n.capa), { y, z: hipZ * k, lean: lean + 0.15 * sw, hp: -lean * 0.8, legs, arms: [arm, arm], halo: true });
 }
 function buildNPC(B, n, t) {
   if (n.style === 'caudinho') { if (n.guarda) guardaChuva(B, n.x, n.y, n.z, n.base, hex('#1f3a6e'), 1.06); return buildCaudinho(B, n, t); }
-  if (n.name === 'Portela' && WX.rain > 0.15) guardaChuva(B, n.x, n.y, n.z, n.base, hex('#a3262a'));   // Portela na chuva: guarda-chuva vermelho
   if (n.style === 'botico') return buildBotico(B, n, t);
   if (n.style === 'note') return;
   const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC), br = Math.sin(t * 1.6), g = Math.sin(t * 0.7) * 0.15;
@@ -263,13 +317,13 @@ function buildNPC(B, n, t) {
   // Portela parado na guarita: uma mão na cintura, a outra gesticulando devagar; a cabeça vira para quem chega
   if (n.walking) {   // andando: passadas (fase pela distância percorrida), braços balançando, corpo sobe e desce
     const q = (n.wdist || 0) / 0.62 * Math.PI, sw = Math.sin(q), bob = Math.abs(Math.cos(q)) * 0.35;
-    npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y: 12 + bob, lean: 0.06, hy: 0,
+    npcPose(B, T, portelaParts(n), portelaHead(n.capa), { y: 12 + bob, lean: 0.06, hy: 0,
       legs: [[sw * 0.45, 0.1 + Math.max(0, -sw) * 0.7, 0.1], [-sw * 0.45, 0.1 + Math.max(0, sw) * 0.7, 0.1]],
       arms: [[-sw * 0.4, 0.3, 0.06], [sw * 0.4, 0.3, 0.06]], halo: true });
     return; }
   const R = n.react, re = R ? performance.now() / 1000 - R.t0 : -1, act = R && R.pose && re > 0 && re < R.d;
   const dz = act && R.pose === 'dancar' ? Math.sin(re * 8) * 0.25 : 0, lau = act && R.pose === 'rir' ? Math.abs(Math.sin(re * 14)) * 0.12 : 0;
-  npcPose(B, T, npcParts('portela', PORTELA_O), portelaHead(), { y: 12 + br * 0.08 + Math.abs(dz) * 0.6, hy: -(n.look || 0), lean: -lau, twist: dz, legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]],
+  npcPose(B, T, portelaParts(n), portelaHead(n.capa), { y: 12 + br * 0.08 + Math.abs(dz) * 0.6, hy: -(n.look || 0), lean: -lau, twist: dz, legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]],
     arms: npcReactArms(n, [[0.15 + g, 0.5 + g, 0.06], [-0.15, 1.9, 0.7, 1.2]]), halo: true, salve: act && R.pose === 'salve' && re > 0.2 ? PORTELA_O.skin : null });
 }
 // ---------------- resize ----------------
