@@ -89,6 +89,14 @@ Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101',
     } else if (tipo === 'arena') {
       const a2 = L2 - 4, b2 = W2 - 4;   // areia por dentro da faixa de grama
       chao(T, -a2, a2, -b2, b2, 0.025, [AREIA, AREIA2, AREIA, AREIA]);
+      // 5 cavalos soltos na arena, com dois montes de capim e um cocho de água perto da cerca
+      { const CAP = [hex('#9bb04a'), hex('#b9b45a'), hex('#8aa040'), hex('#c9b765')], hays = [[-10, -18], [8, 22]], agua = [-a2 + 1.2, 6];
+        for (const [hx, hz] of hays) { box(B, T, hx - 0.7, hx + 0.7, 0, 0.14, hz - 0.6, hz + 0.6, CAP[2], CAP[0]);
+          for (let q = 0; q < 30; q++) { const a = srand(q * 5 + hx, hz) * 6.283, rr = Math.sqrt(srand(q + 11, hx + hz)) * 0.8, x0 = hx + Math.cos(a) * rr, z0 = hz + Math.sin(a) * rr, l = 0.25 + srand(q, 7) * 0.3, b2_ = srand(q * 3, 9) * 3.14;
+            beam(chunkD(x, z), P(T, x0, 0.05 + srand(q, 2) * 0.2, z0), P(T, x0 + Math.cos(b2_) * l, 0.06 + srand(q, 3) * 0.24, z0 + Math.sin(b2_) * l), 0.025, CAP[q % 4]); } }
+        box(B, T, agua[0] - 0.3, agua[0] + 0.3, 0, 0.6, agua[1] - 1.1, agua[1] + 1.1, hex('#a9a59c'), hex('#97938a')); box(B, T, agua[0] - 0.22, agua[0] + 0.22, 0.45, 0.55, agua[1] - 1.0, agua[1] + 1.0, hex('#4a86b5'), hex('#4a86b5'));
+        maskRect(T, agua[0] - 0.32, agua[0] + 0.32, agua[1] - 1.12, agua[1] + 1.12);
+        for (let k = 0; k < 5; k++) EXPO_BICHOS.push({ Ts: T, hu: a2 - 1.5, hv: b2 - 1.5, hays, agua: [agua[0] + 0.9, agua[1]], sp: 'cavalo', solto: true, seed: 900 + k * 37, x: P(T, 0, 0, 0)[0], z: P(T, 0, 0, 0)[2], pu0: (k - 2) * 7, pv0: (k % 2 ? -1 : 1) * (6 + k * 3) }); }
       for (const [cu, cv] of [[-8, -20], [10, 14], [-4, 28]]) chao(yawChild(T, cu, 0, cv, 0.3), -2.2, 2.2, -2.2, 2.2, 0.03, [AREIA2]);   // marcas de casco
       const gate = (u, v) => u > a2 - 0.5 && Math.abs(v) < 2.2;   // porteira do lado da rua de dentro
       const fence = (u0, v0, u1, v1) => { const l = Math.hypot(u1 - u0, v1 - v0), n = Math.ceil(l / 2.5);
