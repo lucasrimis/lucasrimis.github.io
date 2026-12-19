@@ -7166,7 +7166,8 @@ function floatTxt(x, y, z, txt, dur, cls) { FLOATS.push({ x, y, z, txt, t0: perf
 const SAYS = ['Opa! Boa tarde! Tudo tranquilo por aqui.', 'Bem-vindo ao Morada da Colina!', 'Cuidado ao atravessar a avenida, hein!', 'Essa bicicleta aí é minha, viu?', 'O cachorro tá dormindo na casinha, não acorda ele não.', 'Vai dar uma volta no bairro? Bom passeio!'];
 const bubble = document.createElement('div'); bubble.className = 'bubble'; document.getElementById('labels').appendChild(bubble);
 const lblLayer = document.getElementById('labels');
-for (const p of POIS) { p.el = document.createElement('div'); p.el.className = 'lbl' + (p.big ? ' big' : ''); p.el.textContent = p.n; lblLayer.appendChild(p.el); }
+for (const p of POIS) { if (!p.npc) continue;   // nomes de lugares não flutuam mais (pedido do Lucas); só os dos moradores
+  p.el = document.createElement('div'); p.el.className = 'lbl' + (p.big ? ' big' : ''); p.el.textContent = p.n; lblLayer.appendChild(p.el); }
 
 // ---------------- player mesh ----------------
 const SKIN = hex('#c98d62'), HAIR = hex('#2a1d14'), SHIRT = hex('#f2c230'), SHIRT2 = hex('#1f8a4c'), SHORTS = hex('#2a4d8f'), SHOE = hex('#f4f4f4'), PCAR = hex('#e04a2b');
@@ -12658,7 +12659,7 @@ function frame_() {
 
 
   // labels
-  for (const p of POIS) {
+  for (const p of POIS) { if (!p.el) continue;
     const d = Math.hypot(p.x - player.x, p.z - player.z);
     if (p.gy === undefined) p.gy = groundAt(p.x, p.z);
     const q = xform(VP, [p.x, p.y + p.gy, p.z]);
@@ -12709,7 +12710,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261218145937";
+  const BUILD = "v20261219002629";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

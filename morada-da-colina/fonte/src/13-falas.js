@@ -224,5 +224,6 @@ function floatTxt(x, y, z, txt, dur, cls) { FLOATS.push({ x, y, z, txt, t0: perf
 const SAYS = ['Opa! Boa tarde! Tudo tranquilo por aqui.', 'Bem-vindo ao Morada da Colina!', 'Cuidado ao atravessar a avenida, hein!', 'Essa bicicleta aí é minha, viu?', 'O cachorro tá dormindo na casinha, não acorda ele não.', 'Vai dar uma volta no bairro? Bom passeio!'];
 const bubble = document.createElement('div'); bubble.className = 'bubble'; document.getElementById('labels').appendChild(bubble);
 const lblLayer = document.getElementById('labels');
-for (const p of POIS) { p.el = document.createElement('div'); p.el.className = 'lbl' + (p.big ? ' big' : ''); p.el.textContent = p.n; lblLayer.appendChild(p.el); }
+for (const p of POIS) { if (!p.npc) continue;   // nomes de lugares não flutuam mais (pedido do Lucas); só os dos moradores
+  p.el = document.createElement('div'); p.el.className = 'lbl' + (p.big ? ' big' : ''); p.el.textContent = p.n; lblLayer.appendChild(p.el); }
 

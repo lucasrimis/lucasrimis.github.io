@@ -184,7 +184,7 @@ function frame_() {
 
 
   // labels
-  for (const p of POIS) {
+  for (const p of POIS) { if (!p.el) continue;
     const d = Math.hypot(p.x - player.x, p.z - player.z);
     if (p.gy === undefined) p.gy = groundAt(p.x, p.z);
     const q = xform(VP, [p.x, p.y + p.gy, p.z]);
