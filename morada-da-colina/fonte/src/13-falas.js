@@ -164,7 +164,7 @@ function caudCasa(n) {
   if (s > t4 + R.tE * 0.75) n.hidden = true;
   if (!vai) pos.a += Math.PI;   // voltando: anda de frente para o outro lado
   const dx = pos.x - n.x, dz = pos.z - n.z; n.cph = (n.cph || 0) + Math.hypot(dx, dz) / 0.55 * Math.PI;
-  n.x = pos.x; n.z = pos.z; n.y = groundAt(n.x, n.z) + 0.02; n.base = pos.a; n.cspd = anda ? CAUD_VEL : 0;
+  n.x = pos.x; n.z = pos.z; n.y = floorAt(n.x, n.z) + 0.02; n.base = pos.a; n.cspd = anda ? CAUD_VEL : 0;
   if (n.cs) { n.cs.st = 'idle'; } n.forceLine = null;
 }
 // reações: o que cada gesto provoca no Portela (e no Caudinho)
