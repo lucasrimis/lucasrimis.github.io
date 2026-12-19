@@ -40,12 +40,18 @@ const EXPO_R = [
   [-112.5, -517.5, 90, 16, 'cobertura'], [-40, -625, 55, 16, 'secretaria'], [45, -615, 66, 34, 'galpao'], [92.5, -630, 10, 36, 'estreito'], [50, -568, 20, 9, 'lua'], [-111, -759, 28, 14, 'casinha'],
   [-70, -699, 54, 92, 'arena'],
 ];
+const BUSG = { L: 6.0, W: 1.27, Y0: 0.36, FA: 3.55, RA: -3.15, WR: 0.52, AR: 0.68, D1: [4.35, 5.5], D2: [-0.95, 0.3], DT: 2.7, S1: 0.4, S2: 0.68, FLR: 0.96 };   // medidas do ônibus (u: para a frente, v: para a direita, y: altura); aqui porque o parque de exposições desenha ônibus antes do 23
+// muro branco em volta do terreno do parque (Street View): na frente acompanha a Av. Prof. Cel. Antônio Esteves 6 m para dentro; portão onde entra a EXPO_RUA
+const EXPO_MURO = (() => { const R = [[-190, -439], [-127, -455], [-107, -458], [-81, -467], [-15, -491], [-5, -494], [54, -519], [74, -526], [84, -530], [88, -531], [112, -540]];
+  const S = R.map((p, i) => { const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); return [p[0] + dz / l * 6, p[1] - dx / l * 6]; });
+  return [...S, [112, -805], [-190, -805]]; })();
+let EXPO_H = null;   // altura do terreno nivelado do parque (média do relevo lá dentro)
 const EXPO_LOTE = [[-55, -790], [85, -790], [85, -640], [-22, -640]];   // pátio de cascalho ao norte (onde param os ônibus)
 const EXPO_RUA = [[-56, -800], [-30, -700], [-14, -600], [-3, -540], [-5, -494]];   // rua de dentro (do portão da Av. Prof. Cel. Antônio Esteves até o pátio)
 function expoLoc(r, x, z) { const dx = x - r[0], dz = z - r[1]; return [dx * EXPO_C + dz * EXPO_S, -dx * EXPO_S + dz * EXPO_C]; }
 function expoIn(x, z, m) { for (const r of EXPO_R) { const [u, v] = expoLoc(r, x, z); if (Math.abs(u) < r[2] / 2 + m && Math.abs(v) < r[3] / 2 + m) return r; } return null; }
 function expoRuaD(x, z) { let d = 1e9; for (let i = 0; i < EXPO_RUA.length - 1; i++) { const [ax, az] = EXPO_RUA[i], [bx, bz] = EXPO_RUA[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz)); } return d; }
-W.trees = (W.trees || []).filter(t => !expoIn(t[0], t[1], 2.5) && !inPoly(t[0], t[1], EXPO_LOTE) && expoRuaD(t[0], t[1]) > 6);
+W.trees = (W.trees || []).filter(t => !expoIn(t[0], t[1], 2.5) && !inPoly(t[0], t[1], EXPO_LOTE) && expoRuaD(t[0], t[1]) > 6 && polyEdgeDist(t[0], t[1], EXPO_MURO) > 2.5);
 W.roads = W.roads.filter(r => !(r.t === 'service' && Math.hypot(r.pts[0][0] - 82, r.pts[0][1] + 634) < 2));   // a volta do OSM passava por dentro da arena: a rua de dentro é a EXPO_RUA
 const [BX0, BZ0, BX1, BZ1] = W.bounds;
 // ruas que terminam na beira do mapa continuam reto por mais 150 m: dá a ilusão de que a rua segue (sem a calçada fechando a ponta).

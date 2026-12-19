@@ -17,7 +17,15 @@ function demRaw(x, z) {
   const h = demRaw0(x, z), [u, b] = aedbLoc(x, z);   // AEDB: terreno plano, com uma rampa suave de 22 m em volta
   const du = Math.max(5.4 - u, 0, u - (b < 30 ? 186 : aedbWallU(Math.min(b, 114)))), db = Math.max(-b - 16, 0, b - 114), d = Math.hypot(du, db);   // na frente, o plano vai até depois da avenida (16 m): a avenida e a calçada ficam na mesma altura do terreno
   const h1 = d >= 22 ? h : h + (AEDB_H - h) * (1 - sstep(0, 22, d));
-  return islFlat(x, z, pqFlat(x, z, h1));
+  return expoFlat(x, z, islFlat(x, z, pqFlat(x, z, h1)));
+}
+// Parque de Exposições: terreno plano dentro do muro (e até o outro lado da rua da frente), rampa suave de 22 m até o relevo de fora
+function expoFlat(x, z, h) {
+  if (x < -222 || x > 144 || z < -837 || z > -400) return h;
+  if (EXPO_H === null) { let t = 0, n = 0; for (let a = -180; a <= 100; a += 20) for (let b = -790; b <= -520; b += 20) if (inPoly(a, b, EXPO_MURO)) { t += demRaw0(a, b); n++; } EXPO_H = n ? t / n : h; }
+  if (inPoly(x, z, EXPO_MURO)) return EXPO_H;
+  const d = polyEdgeDist(x, z, EXPO_MURO); if (d >= 30) return h;
+  return h + (EXPO_H - h) * (1 - sstep(8, 30, d));
 }
 // quadra do Parque Colina + igreja e as ruas em volta: na vida real é tudo plano. Nivela na altura média do parque,
 // com uma rampa suave de 35 m até o terreno original

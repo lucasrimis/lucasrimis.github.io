@@ -63,7 +63,7 @@ html = html.replace('__FIREBASE__', fb)
 html = html.replace('__MESHOPT__', (d / 'vendor' / 'meshopt_simplifier.js').read_text())   # meshoptimizer (MIT, Arseny Kapoulkine): roda num Web Worker e simplifica as malhas depois de abrir
 html = html.replace('__WORLD__', (d / 'world.json').read_text()).replace('__ENGINE__', eng)
 build = 'v' + time.strftime('%Y%m%d%H%M%S')
-html = html.replace('__WORLDHASH__', hashlib.sha1(((d / 'world.json').read_text() + 'rhg5').encode()).hexdigest()[:12])
+html = html.replace('__WORLDHASH__', hashlib.sha1(((d / 'world.json').read_text() + 'rhg6').encode()).hexdigest()[:12])
 html = html.replace('__BUILD__', build)
 # versão dos arquivos do Lucas 3D (o service worker guarda personagens/ para sempre; o ?v novo força baixar de novo)
 html = html.replace('__M3DV__', json.dumps({f.stem: hashlib.sha1(f.read_bytes() + b''.join(g.read_bytes() for g in (f.with_suffix('.jpg'), f.with_name(f.stem + '_anim.bin')) if g.exists())).hexdigest()[:10] for f in sorted((d.parent / 'personagens').glob('*3d.bin'))}))

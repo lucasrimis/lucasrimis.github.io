@@ -212,11 +212,10 @@ function bolaFrame(B, dt) {
 // e você chega pela estradinha de terra no ponto em frente ao sítio. No ponto da Serrinha: "Voltar para o bairro" (o caminho inverso)
 const BUS = { trip: null, near: null };
 // medidas do ônibus (u: para a frente, v: para a direita = lado da calçada e das portas, y: altura)
-const BUSG = { L: 6.0, W: 1.27, Y0: 0.36, FA: 3.55, RA: -3.15, WR: 0.52, AR: 0.68, D1: [4.35, 5.5], D2: [-0.95, 0.3], DT: 2.7, S1: 0.4, S2: 0.68, FLR: 0.96 };
 function busMesh(B, x, z, a, sign, st) {   // ônibus urbano (12 m), piso alto, porta da frente para embarcar e porta do meio para descer
   st = st || {};
   const G = BUSG, L = G.L, W = G.W, Y0 = G.Y0, YB = 1.2, YT = 2.66, YR = 3.08, y = floorAt(x, z), T = frame(x, y, z, a);
-  const WH = hex('#f3f3ee'), WH2 = hex('#dadbd4'), BL = hex('#1d5aa6'), BL2 = hex('#174a8a'), OR = hex('#f08a24'), GL = hex('#1b2833'), GL2 = hex('#33495a'), TY = hex('#151515'), TY2 = hex('#222222'),
+  const LV = st.liv || {}, WH = LV.wh || hex('#f3f3ee'), WH2 = LV.wh2 || hex('#dadbd4'), BL = LV.bl || hex('#1d5aa6'), BL2 = LV.bl2 || hex('#174a8a'), OR = LV.or || hex('#f08a24'), GL = hex('#1b2833'), GL2 = hex('#33495a'), TY = hex('#151515'), TY2 = hex('#222222'),
     RIM = hex('#c8ccd1'), RIM2 = hex('#9ea3a9'), DK = hex('#2a2c2f'), IN = hex('#cfd2cc'), FLc = hex('#4c5257'), SEAT = hex('#2b4d86'), POLE = hex('#f2c230'), RED = hex('#d1261e'), AMB = hex('#ffa21f');
   // corta [u0,u1] tirando os buracos (caixas de roda e portas)
   const cut = (u0, u1, holes) => { let segs = [[u0, u1]]; for (const [h0, h1] of holes) { const nx = []; for (const [s0, s1] of segs) { if (h1 <= s0 || h0 >= s1) { nx.push([s0, s1]); continue; } if (h0 > s0) nx.push([s0, h0]); if (h1 < s1) nx.push([h1, s1]); } segs = nx; } return segs.filter(s => s[1] - s[0] > 0.01); };

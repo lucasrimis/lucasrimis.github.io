@@ -2,7 +2,7 @@
 // Do outro lado da Av. Prof. Darcy Ribeiro. Posições do satélite (EXPO_R em 00-base), cores e jeitos do Street View 2026:
 // galpões de baias (telha cinza, pilar de ferro, mureta branca), estacionamento coberto com frades brancos, galpão grande branco
 // com portões azuis, casinha azul com a lua pintada, arena de areia com cerca de madeira, pátio de cascalho com ônibus escolares.
-Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101', '010', '101', '101'] });
+Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101', '010', '101', '101'], T: ['111', '010', '010', '010', '010'], V: ['101', '101', '101', '101', '010'] });
 {
   const CONC = hex('#bdb8ad'), CONC2 = hex('#aaa59a'), TEL = hex('#a7abae'), TEL2 = hex('#8e9295'), TELB = hex('#6f7275'), FERRO = hex('#5f6368'), FERRO2 = hex('#4e5156');
   const BR = hex('#eeede8'), BR2 = hex('#d9d8d2'), AZ = hex('#3d7ee6'), AZ2 = hex('#346fd0'), AZC = hex('#86b2f0'), BEGE = hex('#e3dccb'), BEGE2 = hex('#cfc7b4');
@@ -46,8 +46,8 @@ Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101',
       } else {
         for (let k = 0; k <= Math.round(L / 2.5); k++) { const u = -L2 + k * 2.5, v = W2 + 0.7; box(B, T, u - 0.12, u + 0.12, -0.4, 1.15, v - 0.12, v + 0.12, BR, BR2); maskRect(T, u - 0.13, u + 0.13, v - 0.13, v + 0.13); }   // frades brancos
         box(B, T, -L2, L2, -0.4, 0.12, W2 + 0.4, W2 + 0.55, BR, BR2);   // meio-fio
-        for (const [k, col] of [[2, '#8a1f2a'], [5, '#3a3f47'], [6, '#c9ccd0'], [9, '#2f4d7a'], [13, '#d8d8d4']]) if (k < n) { const u = -L2 + (k + 0.5) * bw, v = W2 - 3;   // carros parados
-          box(B, T, u - 0.9, u + 0.9, 0.3, 1.0, v - 2.1, v + 2.1, hex(col), hex(col)); box(B, T, u - 0.8, u + 0.8, 1.0, 1.45, v - 1.1, v + 1.0, VID, VID); maskRect(T, u - 0.95, u + 0.95, v - 2.15, v + 2.15); }
+        for (const [k, col, kd] of [[2, '#8a1f2a', 1], [5, '#3a3f47', 2], [6, '#c9ccd0', 0], [9, '#2f4d7a', 3], [13, '#d8d8d4', 1], [15, '#5b6b4a', 0]]) if (k < n) { const u = -L2 + (k + 0.5) * bw, v = W2 - 3.2, p = P(T, u, 0, v);   // carros parados de frente para a baia
+          carMesh(B, frame(p[0], groundAt(p[0], p[2]), p[2], EXPO_A + Math.PI / 2 * (k % 2 ? 1 : -1)), hex(col), { kind: kd }); maskRect(T, u - 1.0, u + 1.0, v - 2.3, v + 2.3); }
       }
       telhado(B, T, L, Wd, E, Math.max(0.6, W2 * 0.16), TEL, TEL2, TELB);
     } else if (tipo === 'secretaria' || tipo === 'casinha' || tipo === 'estreito') {
@@ -94,12 +94,57 @@ Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101',
       chao(TR, -2, l + 2, -4, 4, 0.05, [ASF, hex('#646569'), ASF]); }
     for (let k = 0; k < 6; k++) { const ra = EXPO_R[k], rb = EXPO_R[k + 1], m = [(ra[0] + rb[0]) / 2, (ra[1] + rb[1]) / 2], gap = expoLoc(ra, rb[0], rb[1])[1] - (ra[3] + rb[3]) / 2;
       if (gap < 3) continue; const L = Math.min(ra[2], rb[2]); chao(FR([m[0], m[1]], 0, 0), -L / 2, L / 2, -gap / 2 + 0.6, gap / 2 - 0.6, 0.015, [TERRA, hex('#a8957a'), TERRA]); } }
-  // ônibus escolares amarelos parados no pátio (Street View); sem nome de empresa
-  for (let k = 0; k < 6; k++) { const x = 18 + k * 4.2 + (k > 2 ? 6 : 0), z = -657 + (k % 2) * 1.5, B = chunkB(x, z), T = frame(x, groundAt(x, z), z, EXPO_A + Math.PI / 2);
-    box(B, T, -5.2, 5.2, 0.55, 3.0, -1.25, 1.25, hex('#f4e9c8'), AMA); box(B, T, -5.25, 5.25, 0.5, 0.95, -1.27, 1.27, PNEU, PNEU);
-    box(B, T, -4.2, 4.6, 1.75, 2.5, -1.28, 1.28, VID, VID); box(B, T, 4.95, 5.25, 1.45, 2.55, -1.1, 1.1, VID, VID); box(B, T, -5.22, 5.22, 1.3, 1.42, -1.27, 1.27, AMA2, AMA2);
-    for (const u of [-3.4, 3.2]) for (const sd of [-1, 1]) box(B, T, u - 0.55, u + 0.55, 0, 1.0, sd * 1.25 - 0.18, sd * 1.25 + 0.18, PNEU, PNEU);
-    maskRect(T, -5.3, 5.3, -1.3, 1.3); }
+  // ônibus escolares amarelos parados no pátio (Street View): o mesmo modelo do ônibus da Serrinha, amarelo com "ESCOLAR"; sem nome de empresa
+  { const LIV = { wh: hex('#f2b824'), wh2: hex('#d9a116'), bl: hex('#f2b824'), bl2: hex('#d9a116'), or: hex('#1b1b1b') }, ESC = hex('#1b1b1b');
+    for (let k = 0; k < 6; k++) { const x = 16 + k * 4.4 + (k > 2 ? 5 : 0), z = -656 + (k % 2) * 1.8, a = EXPO_A - Math.PI / 2 + (k === 4 ? 0.06 : 0), B = chunkB(x, z);
+      busMesh(B, x, z, a, '', { liv: LIV });
+      const T = frame(x, floorAt(x, z), z, a), px = 0.075, w = 7 * 4 * px;
+      pixelText(B, T, 'ESCOLAR', -w / 2 - 0.6, 0.96, BUSG.W + 0.02, px, ESC); pixelText(B, yawChild(T, 0, 0, 0, Math.PI), 'ESCOLAR', -w / 2 + 0.6, 0.96, BUSG.W + 0.02, px, ESC);
+      pixelText(B, yawChild(T, -BUSG.L - 0.03, 0, 0, Math.PI / 2), 'ESCOLAR', -w / 2 * 0.8, 1.62, 0, px * 0.8, ESC);
+      maskRect(T, -BUSG.L - 0.1, BUSG.L + 0.5, -BUSG.W - 0.1, BUSG.W + 0.1); } }
+  // muro branco em volta do terreno (Street View), em pedaços de até 3,2 m com junta; portão de grade onde entra a rua de dentro, com a guarita do lado de dentro
+  { const MB = hex('#f1f0ea'), MB2 = hex('#dcdad2'), MC = hex('#e4e2da'), AZM = hex('#2457b8'), H = 2.3, Q = EXPO_MURO, n = Q.length, [ex, ez] = EXPO_RUA[EXPO_RUA.length - 1];
+    let gi = -1, gt = 0, gd = 1e9;   // trecho do muro onde a rua de dentro passa
+    for (let i = 0; i < n; i++) { const [ax, az] = Q[i], [bx, bz] = Q[(i + 1) % n], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((ex - ax) * dx + (ez - az) * dz) / l2)), d = Math.hypot(ex - ax - t * dx, ez - az - t * dz); if (d < gd) { gd = d; gi = i; gt = t; } }
+    const GW = 3.6;   // meia largura do vão do portão
+    for (let i = 0; i < n; i++) { const [ax, az] = Q[i], [bx, bz] = Q[(i + 1) % n], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), a = Math.atan2(dz, dx);
+      const cut = i === gi ? [[0, gt * l - GW], [gt * l + GW, l]] : [[0, l]];
+      for (const [s0, s1] of cut) { const m = Math.max(1, Math.ceil((s1 - s0) / 3.2));
+        for (let k = 0; k < m; k++) { const t0 = s0 + (s1 - s0) * k / m, t1 = s0 + (s1 - s0) * (k + 1) / m, xa = ax + dx * t0 / l, za = az + dz * t0 / l, xb = ax + dx * t1 / l, zb = az + dz * t1 / l;
+          const g = Math.min(groundAt(xa, za), groundAt(xb, zb)), gm = (groundAt(xa, za) + groundAt(xb, zb)) / 2, T = frame(xa, g, za, a), B = chunkB(xa, za), L = t1 - t0;
+          box(B, T, 0, L, -0.5, gm - g + H, -0.1, 0.1, MB, MB2); box(B, T, -0.02, L + 0.02, gm - g + H, gm - g + H + 0.08, -0.14, 0.14, MC, MC);   // muro e rufo
+          box(B, T, -0.06, 0.06, -0.5, gm - g + H + 0.04, -0.125, 0.125, MB2, MB2);   // junta entre as placas
+          maskRect(T, -0.05, L + 0.05, -0.14, 0.14); } } }
+    // portão: dois pilares brancos e duas folhas de grade abertas para dentro (o lado de dentro é o do norte, -v)
+    { const [ax, az] = Q[gi], [bx, bz] = Q[(gi + 1) % n], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), a = Math.atan2(dz, dx), cx = ax + dx * gt, cz = az + dz * gt, g = groundAt(cx, cz), T = frame(cx, g, cz, a), B = chunkB(cx, cz);
+      const GR = hex('#5d6166'), GR2 = hex('#4a4e53');
+      for (const sd of [-1, 1]) { const u = sd * (GW - 0.2); box(B, T, u - 0.22, u + 0.22, -0.5, H + 0.35, -0.22, 0.22, MB, MB2); box(B, T, u - 0.27, u + 0.27, H + 0.35, H + 0.45, -0.27, 0.27, MC, MC); maskRect(T, u - 0.24, u + 0.24, -0.24, 0.24);
+        const F = yawChild(T, u - sd * 0.22, 0, -0.1, sd > 0 ? Math.PI / 2 - 0.12 : -Math.PI / 2 + 0.12), w = GW - 0.45, dir = -sd;   // folha aberta, encostada no muro por dentro
+        box(B, F, 0, dir * w, 0.08, 0.16, -0.03, 0.03, GR, GR2); box(B, F, 0, dir * w, 2.05, 2.13, -0.03, 0.03, GR, GR2); box(B, F, 0, dir * w, 1.0, 1.06, -0.025, 0.025, GR, GR2);
+        for (let k = 0; k <= Math.round(w / 0.13); k++) { const uu = dir * k * w / Math.round(w / 0.13); box(B, F, uu - 0.012, uu + 0.012, 0.08, 2.2, -0.012, 0.012, GR, GR2); }   // barras da grade
+        for (const uu of [0, dir * w]) box(B, F, uu - 0.04, uu + 0.04, 0.05, 2.22, -0.04, 0.04, GR2, GR2);
+        const p0 = P(F, 0, 0, 0), p1 = P(F, dir * w, 0, 0); mx.lineWidth = 0.3; mx.strokeStyle = '#000'; mx.beginPath(); mx.moveTo(p0[0], p0[2]); mx.lineTo(p1[0], p1[2]); mx.stroke(); }
+      // retângulo azul pintado no muro, do lado de fora, logo depois do pilar (como no print) e a faixa azul mais adiante
+      const D = yawChild(T, 0, 0, 0, 0);
+      for (const [u0, u1, y0, y1] of [[GW + 0.4, GW + 2.6, 0.9, 1.0], [GW + 0.4, GW + 2.6, 2.0, 2.1], [GW + 0.4, GW + 0.5, 0.9, 2.1], [GW + 2.5, GW + 2.6, 0.9, 2.1]]) box(B, D, u0, u1, y0, y1, 0.1, 0.115, AZM, AZM);
+      for (const [u0, u1, y0, y1, c] of [[GW + 13, GW + 16, 0, 2.3, AZM], [GW + 13, GW + 16, 1.25, 1.45, MB]]) box(B, D, u0, u1, y0, y1, 0.1, 0.12 + (c === MB ? 0.01 : 0), c, c);
+      // guarita "CENTRAL DE MONITORAMENTO" do lado de dentro, à direita do portão: mureta verde, janelas com caixilho azul, telhado de quatro águas cinza
+      const G = yawChild(T, GW + 3.6, 0, -3.4, 0), Bg = chunkB(...[P(G, 0, 0, 0)].map(p => [p[0], p[2]])[0]), w2 = 1.5, d2 = 1.3, VE = hex('#2f9a52'), VE2 = hex('#26834a'), CX = hex('#2350a8'), VD = hex('#1e2a33'), H2 = 2.75;
+      box(Bg, G, -w2, w2, -0.3, 0.05, -d2, d2, hex('#c9c5bb'), hex('#b9b5ab')); maskRect(G, -w2 - 0.05, w2 + 0.05, -d2 - 0.05, d2 + 0.05);
+      box(Bg, G, -w2, w2, 0.05, 1.1, -d2, d2, VE, VE2);   // parte de baixo verde
+      box(Bg, G, -w2 + 0.06, w2 - 0.06, 1.1, H2, -d2 + 0.06, d2 - 0.06, VD, VD);   // vidro
+      for (const [u, v] of [[-w2, -d2], [w2, -d2], [w2, d2], [-w2, d2]]) box(Bg, G, u - 0.07, u + 0.07, 0.05, H2, v - 0.07, v + 0.07, CX, CX);   // cantos
+      for (const k of [-0.5, 0.5]) { box(Bg, G, k - 0.04, k + 0.04, 1.1, H2, d2 - 0.08, d2 + 0.01, CX, CX); box(Bg, G, k - 0.04, k + 0.04, 1.1, H2, -d2 - 0.01, -d2 + 0.08, CX, CX); }   // caixilhos da frente e de trás
+      for (const v of [0]) for (const su of [-1, 1]) box(Bg, G, su * w2 - 0.08, su * w2 + 0.01 * su, 1.1, H2, v - 0.04, v + 0.04, CX, CX);
+      for (const y of [1.1, 1.95, H2 - 0.08]) box(Bg, G, -w2 - 0.01, w2 + 0.01, y, y + 0.08, -d2 - 0.01, d2 + 0.01, CX, CX);   // faixas dos caixilhos
+      box(Bg, G, -w2 - 0.02, -w2 + 0.02, 0.05, 2.15, -0.5, 0.35, CX, CX); box(Bg, G, -w2 - 0.04, -w2 + 0.01, 0.1, 1.05, -0.45, 0.3, hex('#2f9a52'), hex('#2f9a52'));   // porta do lado da rua de dentro
+      box(Bg, G, w2, w2 + 0.4, 1.7, 2.2, -0.35, 0.35, hex('#e7e6e1'), hex('#cfcdc6')); for (let k = 0; k < 4; k++) box(Bg, G, w2 + 0.4, w2 + 0.41, 1.75 + k * 0.11, 1.79 + k * 0.11, -0.3, 0.3, hex('#8d9196'), hex('#8d9196'));   // ar-condicionado
+      const RF = hex('#8f9396'), RF2 = hex('#7a7e81'), FA = hex('#cfccc4'), o = 0.35, yE = H2 + 0.3, pk = P(G, 0, yE + 0.95, 0);
+      box(Bg, G, -w2 - o, w2 + o, H2, yE, -d2 - o, d2 + o, FA, FA);   // testeira (onde fica o letreiro)
+      const c4 = [[-w2 - o, -d2 - o], [w2 + o, -d2 - o], [w2 + o, d2 + o], [-w2 - o, d2 + o]].map(([u, v]) => P(G, u, yE, v));
+      for (let k = 0; k < 4; k++) { const a1 = c4[k], b1 = c4[(k + 1) % 4], nn = faceN(a1, b1, pk, true); Bg.tri(a1, b1, pk, nn, k % 2 ? RF : RF2, F_PLAIN); Bg.tri(a1, pk, b1, [-nn[0], -nn[1], -nn[2]], RF2, F_PLAIN); }
+      const txt = 'CENTRAL DE MONITORAMENTO', px = 0.034, tw = txt.length * 4 * px;
+      pixelText(Bg, G, txt, -tw / 2, yE - 0.06, d2 + o + 0.01, px, hex('#6f6c64')); } }
   // cerca branca de ripas na beira da avenida, com placa de entrada (Street View: gramado com árvores e palmeiras)
   { const av = W.roads.filter(r => r.n === 'Avenida Professor Darcy Ribeiro');
     for (const r of av) for (let i = 0; i < r.pts.length - 1; i++) { const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1]; if (Math.max(ax, bx) < -70 || Math.min(ax, bx) > 165) continue;
