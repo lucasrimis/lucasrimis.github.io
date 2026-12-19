@@ -1259,7 +1259,7 @@ function placaAdd(S, u, b, f, cats, yb) { const W = 4.6, a = S.ang + (f > 0 ? 0 
 const EXPO_A = -0.288, EXPO_C = Math.cos(EXPO_A), EXPO_S = Math.sin(EXPO_A);
 const EXPO_R = [
   [-144, -695, 48, 12, 'baia'], [-136, -671, 58, 22, 'baia'], [-135, -640, 75, 15, 'baia'], [-130, -610, 95, 16, 'baia'], [-120, -580, 110, 18, 'baia'], [-112.5, -550, 105, 20, 'baia'],
-  [-112.5, -517.5, 90, 16, 'cobertura'], [-40, -625, 55, 16, 'secretaria'], [45, -615, 66, 34, 'galpao'], [92.5, -630, 10, 36, 'estreito'], [50, -568, 20, 9, 'lua'], [-111, -759, 28, 14, 'casinha'],
+  [-112.5, -517.5, 90, 16, 'cobertura'], [-47.4, -622.8, 40, 16, 'secretaria'], [45, -615, 66, 34, 'galpao'], [92.5, -630, 10, 36, 'estreito'], [50, -568, 20, 9, 'lua'], [-111, -759, 28, 14, 'casinha'],
   [-70, -699, 54, 92, 'arena'],
 ];
 const BUSG = { L: 6.0, W: 1.27, Y0: 0.36, FA: 3.55, RA: -3.15, WR: 0.52, AR: 0.68, D1: [4.35, 5.5], D2: [-0.95, 0.3], DT: 2.7, S1: 0.4, S2: 0.68, FLR: 0.96 };   // medidas do ônibus (u: para a frente, v: para a direita, y: altura); aqui porque o parque de exposições desenha ônibus antes do 23
@@ -13000,7 +13000,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261219131707";
+  const BUILD = "v20261219132801";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
