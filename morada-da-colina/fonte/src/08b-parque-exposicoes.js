@@ -41,8 +41,23 @@ Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101',
         for (const su of [-1, 1]) { const u = su * L2; wall(B, T, u - 0.09, u + 0.09, -0.5, 1.1, -W2 + 0.2, -1.6, BR, BR2); wall(B, T, u - 0.09, u + 0.09, -0.5, 1.1, 1.6, W2 - 0.2, BR, BR2); }
         const fundo = Math.min(3.6, W2 - 2.2);   // baias dos dois lados, corredor no meio
         if (fundo > 1.2) for (let k = 1; k < n; k++) for (const sd of [-1, 1]) { const u = -L2 + k * bw, v0 = sd > 0 ? W2 - 0.25 - fundo : -W2 + 0.25, v1 = v0 + fundo;
-          box(B, T, u - 0.05, u + 0.05, 0, 1.15, v0, v1, BR, BR2); maskRect(T, u - 0.07, u + 0.07, v0, v1);
-          if (r === EXPO_R[3] && k % 4 === 2) box(B, T, u + 0.6, u + 1.6, 0.03, 0.55, sd * (W2 - 1.2) - 0.5, sd * (W2 - 1.2) + 0.5, hex('#d9c36a'), hex('#c4ad55')); }   // fardo de feno
+          box(B, T, u - 0.05, u + 0.05, 0, 1.15, v0, v1, BR, BR2); maskRect(T, u - 0.07, u + 0.07, v0, v1); }
+        // bichos: nos galpões 1, 3 e 5 cavalos; nos 2, 4 e 6 bois e vacas. Em cada baia ocupada: capim no chão, cocho de água e uma porteira na frente
+        const si = EXPO_R.indexOf(r);
+        if (fundo > 2.4) for (let k = 0; k < n; k++) for (const sd of [-1, 1]) { if (srand(k * 7 + si * 131, sd * 17 + 3) > 0.42 || k % 3 === 1 && srand(k, si) < 0.5) continue;
+          const uc = -L2 + (k + 0.5) * bw, vb = sd > 0 ? W2 - 0.25 : -W2 + 0.25, vf = vb - sd * fundo, vc = (vb + vf) / 2, Ts = yawChild(T, uc, 0, vc, 0), hu = bw / 2 - 0.15, hv = fundo / 2 - 0.1;
+          const lado = srand(k * 3 + si, sd + 9) < 0.5 ? -1 : 1, hay = [lado * (hu - 0.55), sd * (hv - 0.5)], agua = [-lado * (hu - 0.5), sd * (hv - 0.32)];
+          const CAP = [hex('#9bb04a'), hex('#b9b45a'), hex('#8aa040'), hex('#c9b765')], D_ = chunkD(...[P(Ts, 0, 0, 0)].map(p => [p[0], p[2]])[0]);
+          for (let q = 0; q < 26; q++) { const a = srand(q * 5 + k, si * 3 + sd) * 6.283, rr = Math.sqrt(srand(q + 11 * k, si + sd * 5)) * 0.5, x0 = hay[0] + Math.cos(a) * rr, z0 = hay[1] + Math.sin(a) * rr * 0.8, l = 0.25 + srand(q, k) * 0.3, b2 = srand(q * 3, k + 1) * 3.14;   // capim solto em monte
+            beam(D_, P(Ts, x0, 0.04 + srand(q, 2) * 0.18, z0), P(Ts, x0 + Math.cos(b2) * l, 0.05 + srand(q, 3) * 0.22, z0 + Math.sin(b2) * l), 0.025, CAP[q % 4]); }
+          box(B, Ts, hay[0] - 0.45, hay[0] + 0.45, 0, 0.12, hay[1] - 0.35, hay[1] + 0.35, CAP[2], CAP[0]);
+          box(B, Ts, agua[0] - 0.45, agua[0] + 0.45, 0, 0.55, agua[1] - 0.25, agua[1] + 0.25, hex('#a9a59c'), hex('#97938a')); box(B, Ts, agua[0] - 0.38, agua[0] + 0.38, 0.4, 0.5, agua[1] - 0.18, agua[1] + 0.18, hex('#4a86b5'), hex('#4a86b5'));   // cocho com água
+          maskRect(Ts, agua[0] - 0.46, agua[0] + 0.46, agua[1] - 0.26, agua[1] + 0.26);
+          for (const y of [0.45, 0.85, 1.25]) box(B, Ts, -bw / 2 + 0.1, bw / 2 - 0.1, y, y + 0.07, -sd * (fundo / 2) - 0.04, -sd * (fundo / 2) + 0.04, FERRO, FERRO2);   // porteira de ferro na frente da baia
+          for (const u of [-bw / 2 + 0.12, 0, bw / 2 - 0.12]) box(B, Ts, u - 0.04, u + 0.04, 0, 1.32, -sd * (fundo / 2) - 0.05, -sd * (fundo / 2) + 0.05, FERRO2, FERRO2);
+          maskRect(Ts, -bw / 2, bw / 2, -sd * (fundo / 2) - 0.08, -sd * (fundo / 2) + 0.08);
+          const cav = si % 2 === 0, sp = cav ? 'cavalo' : srand(k + si, sd * 7) < 0.55 ? 'vaca' : 'boi';
+          EXPO_BICHOS.push({ Ts, hu, hv, hay, agua, sp, fv: -sd, seed: k * 31 + si * 7 + (sd > 0 ? 3 : 0), x: P(Ts, 0, 0, 0)[0], z: P(Ts, 0, 0, 0)[2] }); }
       } else {
         for (let k = 0; k <= Math.round(L / 2.5); k++) { const u = -L2 + k * 2.5, v = W2 + 0.7; box(B, T, u - 0.12, u + 0.12, -0.4, 1.15, v - 0.12, v + 0.12, BR, BR2); maskRect(T, u - 0.13, u + 0.13, v - 0.13, v + 0.13); }   // frades brancos
         box(B, T, -L2, L2, -0.4, 0.12, W2 + 0.4, W2 + 0.55, BR, BR2);   // meio-fio

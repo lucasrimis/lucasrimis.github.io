@@ -45,7 +45,8 @@ const BUSG = { L: 6.0, W: 1.27, Y0: 0.36, FA: 3.55, RA: -3.15, WR: 0.52, AR: 0.6
 const EXPO_MURO = (() => { const R = [[-190, -439], [-127, -455], [-107, -458], [-81, -467], [-15, -491], [-5, -494], [54, -519], [74, -526], [84, -530], [88, -531], [112, -540]];
   const S = R.map((p, i) => { const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); return [p[0] + dz / l * 6, p[1] - dx / l * 6]; });
   return [...S, [112, -805], [-190, -805]]; })();
-let EXPO_H = null;   // altura do terreno nivelado do parque (média do relevo lá dentro)
+let EXPO_H = null;
+const EXPO_BICHOS = [];   // cavalos, bois e vacas nas baias do parque (desenhados a cada quadro em 17b)   // altura do terreno nivelado do parque (média do relevo lá dentro)
 const EXPO_LOTE = [[-55, -790], [85, -790], [85, -640], [-22, -640]];   // pátio de cascalho ao norte (onde param os ônibus)
 const EXPO_RUA = [[-56, -800], [-30, -700], [-14, -600], [-15.5, -540], [-17.6, -505], [-15, -491]];   // rua de dentro: continua reto a rua que vem da avenida (chega em -15, -491 na Av. Prof. Cel. Antônio Esteves), passa pelo portão e vai até o pátio
 function expoLoc(r, x, z) { const dx = x - r[0], dz = z - r[1]; return [dx * EXPO_C + dz * EXPO_S, -dx * EXPO_S + dz * EXPO_C]; }
