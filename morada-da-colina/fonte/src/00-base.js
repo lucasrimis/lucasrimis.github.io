@@ -47,7 +47,7 @@ const EXPO_MURO = (() => { const R = [[-190, -439], [-127, -455], [-107, -458], 
   return [...S, [112, -805], [-190, -805]]; })();
 let EXPO_H = null;   // altura do terreno nivelado do parque (média do relevo lá dentro)
 const EXPO_LOTE = [[-55, -790], [85, -790], [85, -640], [-22, -640]];   // pátio de cascalho ao norte (onde param os ônibus)
-const EXPO_RUA = [[-56, -800], [-30, -700], [-14, -600], [-3, -540], [-5, -494]];   // rua de dentro (do portão da Av. Prof. Cel. Antônio Esteves até o pátio)
+const EXPO_RUA = [[-56, -800], [-30, -700], [-14, -600], [-15.5, -540], [-17.6, -505], [-15, -491]];   // rua de dentro: continua reto a rua que vem da avenida (chega em -15, -491 na Av. Prof. Cel. Antônio Esteves), passa pelo portão e vai até o pátio
 function expoLoc(r, x, z) { const dx = x - r[0], dz = z - r[1]; return [dx * EXPO_C + dz * EXPO_S, -dx * EXPO_S + dz * EXPO_C]; }
 function expoIn(x, z, m) { for (const r of EXPO_R) { const [u, v] = expoLoc(r, x, z); if (Math.abs(u) < r[2] / 2 + m && Math.abs(v) < r[3] / 2 + m) return r; } return null; }
 function expoRuaD(x, z) { let d = 1e9; for (let i = 0; i < EXPO_RUA.length - 1; i++) { const [ax, az] = EXPO_RUA[i], [bx, bz] = EXPO_RUA[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz)); } return d; }

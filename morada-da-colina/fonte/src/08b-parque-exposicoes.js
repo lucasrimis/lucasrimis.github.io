@@ -145,6 +145,52 @@ Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101',
       for (let k = 0; k < 4; k++) { const a1 = c4[k], b1 = c4[(k + 1) % 4], nn = faceN(a1, b1, pk, true); Bg.tri(a1, b1, pk, nn, k % 2 ? RF : RF2, F_PLAIN); Bg.tri(a1, pk, b1, [-nn[0], -nn[1], -nn[2]], RF2, F_PLAIN); }
       const txt = 'CENTRAL DE MONITORAMENTO', px = 0.034, tw = txt.length * 4 * px;
       pixelText(Bg, G, txt, -tw / 2, yE - 0.06, d2 + o + 0.01, px, hex('#6f6c64')); } }
+  // palco de shows no fundo do pátio, de costas para o muro e de frente para dentro do terreno (fotos do Lucas): tablado com saia preta,
+  // concha branca em meia cúpula com treliça prateada, torres de treliça com as caixas de som penduradas dos dois lados (viradas para o público),
+  // graves no chão, holofotes na base mirando o palco e grade de metal em volta, no nível do chão
+  { const sx = 15, sz = -776, g = groundAt(sx, sz), S = frame(sx, g, sz, 0), B = chunkB(sx, sz), D = chunkD(sx, sz);
+    const PR = hex('#151617'), PR2 = hex('#202224'), TAB = hex('#3b3530'), BC = hex('#f2f2ef'), BC2 = hex('#dcdcd8'), DENT = hex('#3a3d42'), TR = hex('#c3c8cd'), TR2 = hex('#9ea4aa'), GRD = hex('#a9aeb3'), GRD2 = hex('#8c9196');
+    const R = 9, HT = 1.6, HD = 8.6, VF = 5;   // raio da concha, altura do tablado, altura da concha, frente do palco (v)
+    box(B, S, -R, R, -0.5, HT, -R + VF, VF, TAB, PR); maskRect(S, -R - 0.1, R + 0.1, -R + VF - 0.1, VF + 0.1);
+    for (const [u0, u1] of [[-2.2, -0.6], [0.6, 2.2]]) box(B, S, u0, u1, HT, HT + 1.1, -1.5, -0.4, PR2, PR);   // amplificadores no palco
+    box(B, S, -4.5, -2.6, HT, HT + 0.9, -2.2, -0.6, hex('#2b2d31'), PR); box(B, S, 2.8, 4.6, HT, HT + 0.7, -2.6, -1.0, hex('#2b2d31'), PR);   // bateria e teclado (caixas)
+    // concha: um quarto de esfera aberto para a frente (+v); branca por fora, escura por dentro
+    const q = (al, be) => P(S, R * Math.cos(be) * Math.cos(al), HT + HD * Math.sin(be), VF - R * Math.cos(be) * Math.sin(al)), C = P(S, 0, HT, VF), NA = 14, NB = 7;
+    for (let i = 0; i < NA; i++) for (let j = 0; j < NB; j++) { const a0 = Math.PI * i / NA, a1 = Math.PI * (i + 1) / NA, b0 = Math.PI / 2 * j / NB, b1 = Math.PI / 2 * (j + 1) / NB;
+      const p0 = q(a0, b0), p1 = q(a1, b0), p2 = q(a1, b1), p3 = q(a0, b1), m = [(p0[0] + p2[0]) / 2 - C[0], (p0[1] + p2[1]) / 2 - C[1], (p0[2] + p2[2]) / 2 - C[2]];
+      let n = faceN(p0, p1, p2); if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) n = n.map(v => -v);
+      const ord = faceN(p0, p1, p2)[0] === n[0] ? [p0, p1, p2, p3] : [p0, p3, p2, p1], ord2 = ord === undefined ? null : [ord[0], ord[3], ord[2], ord[1]];
+      B.quad(...ord2, n, (i + j) % 2 ? BC : BC2, F_PLAIN);   // (o jogo usa a volta contrária à normal, como no box)
+      const sh = p => [C[0] + (p[0] - C[0]) * 0.985, C[1] + (p[1] - C[1]) * 0.985, C[2] + (p[2] - C[2]) * 0.985]; B.quad(...ord.map(sh), n.map(v => -v), DENT, F_PLAIN); }
+    for (let i = 1; i < 6; i++) { const al = Math.PI * i / 6; for (let j = 0; j < NB; j++) beam(D, q(al, Math.PI / 2 * j / NB), q(al, Math.PI / 2 * (j + 1) / NB), 0.07, TR); }   // nervuras de treliça
+    { const NS = 18; for (let k = 0; k < NS; k++) { const t0 = Math.PI * k / NS, t1 = Math.PI * (k + 1) / NS, f = (t, dv) => P(S, (R + 0.15) * Math.cos(t), HT + (HD + 0.15) * Math.sin(t), VF + dv);   // treliça do arco da frente
+        beam(B, f(t0, 0.05), f(t1, 0.05), 0.09, TR); beam(B, f(t0, -0.7), f(t1, -0.7), 0.09, TR); beam(D, f(t0, 0.05), f(t1, -0.7), 0.04, TR2); } }
+    // torres de treliça com as caixas de som (line array) penduradas, viradas para o público
+    for (const sd of [-1, 1]) { const u = sd * 13, v = VF - 1.5, h = 12.5, s2 = 0.55;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(B, S, u + a * s2 - 0.05, u + a * s2 + 0.05, -0.3, h, v + b * s2 - 0.05, v + b * s2 + 0.05, TR, TR2);
+      for (let y = 1.2; y < h; y += 1.2) { for (const b of [-1, 1]) beam(D, P(S, u - s2, y, v + b * s2), P(S, u + s2, y + 1.2, v + b * s2), 0.03, TR2); box(D, S, u - s2, u + s2, y - 0.03, y + 0.03, v - s2, v + s2, TR, TR); }
+      box(B, S, u - 0.7, u + 0.7, h - 0.15, h + 0.15, v - 0.7, v + 0.7, TR, TR2); box(B, S, u - 3.2 * (sd < 0 ? 0 : 1) - 0.1 * sd, u + 3.2 * (sd > 0 ? 0 : 1), h - 0.15, h + 0.15, v - 0.08, v + 0.08, TR, TR2);   // braço de cima
+      const ua = u - sd * 1.8;   // caixas penduradas (seis módulos, a de baixo mais inclinada)
+      for (let k = 0; k < 6; k++) { const y1 = h - 0.6 - k * 0.62, y0 = y1 - 0.55, tilt = k * 0.06; box(B, S, ua - 0.6, ua + 0.6, y0, y1, v - 0.45 + tilt, v + 0.45 + tilt, PR, PR2); box(B, S, ua - 0.5, ua + 0.5, y0 + 0.08, y1 - 0.08, v + 0.45 + tilt, v + 0.47 + tilt, hex('#2c2e32'), hex('#2c2e32')); }
+      beam(D, P(S, ua, h - 0.15, v), P(S, ua, h - 0.6, v), 0.02, PR);
+      for (let k = 0; k < 2; k++) for (const du of [-0.65, 0.65]) box(B, S, u - sd * 3 + du - 0.6, u - sd * 3 + du + 0.6, k * 1.0, k * 1.0 + 0.98, VF + 0.6, VF + 1.6, PR, PR2);   // graves no chão
+      box(B, S, u - sd * 3 - 1.3, u - sd * 3 + 1.3, 0, 2.0, VF + 0.6, VF + 1.62, PR, PR2); maskRect(S, u - sd * 3 - 1.35, u - sd * 3 + 1.35, VF + 0.55, VF + 1.65); maskRect(S, u - s2 - 0.1, u + s2 + 0.1, v - s2 - 0.1, v + s2 + 0.1); }
+    // holofotes na base, na frente do tablado, mirando para cima e para dentro do palco
+    for (let k = 0; k < 8; k++) { const u = -7.7 + k * 2.2, v = VF + 2.3, cl = [hex('#ffe9b0'), hex('#b7d4ff'), hex('#ffb0d8'), hex('#c9ffb8')][k % 4], tl = 0.75;
+      const o = P(S, u, 0.35, v), az = [0, Math.sin(tl), -Math.cos(tl)], ay = [0, Math.cos(tl), Math.sin(tl)], L_ = { o, ax: S.ax, ay, az };
+      box(B, S, u - 0.25, u + 0.25, 0, 0.12, v - 0.2, v + 0.2, PR, PR); box(B, S, u - 0.03, u + 0.03, 0.12, 0.35, v - 0.03, v + 0.03, PR, PR);
+      box(B, L_, -0.22, 0.22, -0.2, 0.2, -0.3, 0.25, PR, PR2); box(B, L_, -0.18, 0.18, -0.16, 0.16, 0.25, 0.27, cl, cl, F_GLOW); }
+    XLIGHTS.push({ x: P(S, 0, 0, 0)[0], z: P(S, 0, 0, 0)[2], q: P(S, 0, HT + 3, 1) });
+    // grade de metal em volta do palco, no chão (painéis de 2,2 m com barras)
+    const grade = (u0, v0, u1, v1) => { const l = Math.hypot(u1 - u0, v1 - v0), n = Math.ceil(l / 2.2), a = Math.atan2(v1 - v0, u1 - u0);
+      for (let k = 0; k < n; k++) { const F = yawChild(S, u0 + (u1 - u0) * k / n, 0, v0 + (v1 - v0) * k / n, a), w = l / n - 0.06;
+        for (const y of [0.1, 1.05]) box(B, F, 0, w, y, y + 0.05, -0.025, 0.025, GRD, GRD2);
+        for (const uu of [0, w]) box(B, F, uu - 0.025, uu + 0.025, 0.05, 1.12, -0.025, 0.025, GRD, GRD2);
+        for (let b = 0.18; b < w - 0.1; b += 0.18) box(D, F, b - 0.012, b + 0.012, 0.15, 1.05, -0.012, 0.012, GRD, GRD2);
+        for (const uu of [0.2, w - 0.2]) box(B, F, uu - 0.04, uu + 0.04, 0, 0.04, -0.35, 0.35, GRD2, GRD2);   // pés
+        maskRect(F, 0, w, -0.06, 0.06); } };
+    const GV = VF + 4.2, GU = 15.5;
+    grade(-GU, GV, GU, GV); grade(-GU, VF - 3, -GU, GV); grade(GU, GV, GU, VF - 3); }
   // cerca branca de ripas na beira da avenida, com placa de entrada (Street View: gramado com árvores e palmeiras)
   { const av = W.roads.filter(r => r.n === 'Avenida Professor Darcy Ribeiro');
     for (const r of av) for (let i = 0; i < r.pts.length - 1; i++) { const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1]; if (Math.max(ax, bx) < -70 || Math.min(ax, bx) > 165) continue;
