@@ -3,6 +3,7 @@
 // galpões de baias (telha cinza, pilar de ferro, mureta branca), estacionamento coberto com frades brancos, galpão grande branco
 // com portões azuis, casinha azul com a lua pintada, arena de areia com cerca de madeira, pátio de cascalho com ônibus escolares.
 Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101', '010', '101', '101'], T: ['111', '010', '010', '010', '010'], V: ['101', '101', '101', '101', '010'] });
+for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'], 6: ['111', '100', '111', '101', '111'] })) if (!GLYPH[k]) GLYPH[k] = g;
 {
   const CONC = hex('#bdb8ad'), CONC2 = hex('#aaa59a'), TEL = hex('#a7abae'), TEL2 = hex('#8e9295'), TELB = hex('#6f7275'), FERRO = hex('#5f6368'), FERRO2 = hex('#4e5156');
   const BR = hex('#eeede8'), BR2 = hex('#d9d8d2'), AZ = hex('#3d7ee6'), AZ2 = hex('#346fd0'), AZC = hex('#86b2f0'), BEGE = hex('#e3dccb'), BEGE2 = hex('#cfc7b4');
@@ -26,6 +27,94 @@ Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101',
       B.quad(a, b, c, d, n, sd > 0 ? top : top2, F_PLAIN); B.quad(a, d, c, b, [-n[0], -n[1], -n[2]], under, F_PLAIN);
       for (let u = u0 + 1.2; u < u1; u += 2.4) beam(B, P(T, u, e + 0.03, sd * w), P(T, u, e + h + 0.03, 0), 0.05, top2); }   // ondas da telha
     box(B, T, u0, u1, e + h - 0.06, e + h + 0.08, -0.18, 0.18, TELB, TELB);
+  }
+  // ---- detalhes de cada construção: calhas e condutores, rodapé e pilares nas paredes, tesouras e lâmpadas nos galpões,
+  // janelas basculantes e exaustores no galpão grande, marquise/ar-condicionado/letreiro na Secretaria, arquibancada e cabine na arena
+  const sombra_ = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k))));   // (o shade do 14 ainda não existe aqui)
+  const CALHA = hex('#9aa0a5'), CALHA2 = hex('#80868b'), RODA = hex('#8f8b84'), JAN = hex('#3d4248');
+  function calhas(B, T, L2, wE, e, cor, cor2) {   // calha nas duas beiradas do telhado e condutor descendo em cada canto
+    for (const sd of [-1, 1]) { box(B, T, -L2 - 0.5, L2 + 0.5, e - 0.14, e + 0.02, sd * wE - 0.09, sd * wE + 0.09, cor, cor2);
+      for (const su of [-1, 1]) { const u = su * (L2 + 0.25), v = sd * (wE - 0.05); box(B, T, u - 0.05, u + 0.05, 0.05, e - 0.1, v - 0.05, v + 0.05, cor, cor2); box(B, T, u - 0.09, u + 0.09, 0, 0.12, v - 0.09, v + 0.09, cor2, cor2); } }
+  }
+  function paredeDetalhe(B, T, L2, W2, H, cor, pil) {   // rodapé cinza e pilares saltados nas paredes compridas
+    box(B, T, -L2 - 0.035, L2 + 0.035, -0.3, 0.42, -W2 - 0.035, W2 + 0.035, RODA, sombra_(RODA, 0.9));
+    if (pil) { const n = Math.max(2, Math.round(L2 * 2 / 4.5)); for (let k = 0; k <= n; k++) { const u = -L2 + 0.15 + (L2 * 2 - 0.3) * k / n; for (const sd of [-1, 1]) box(B, T, u - 0.16, u + 0.16, 0.42, H - 0.05, sd * W2 - 0.06, sd * W2 + 0.06, cor, sombra_(cor, 0.88)); } }
+  }
+  function janela(B, F, u, w, y0, y1, v) {   // janela com moldura, vidro, travessa e peitoril, na face +v
+    box(B, F, u - w / 2 - 0.07, u + w / 2 + 0.07, y0 - 0.07, y1 + 0.07, v, v + 0.05, JAN, JAN); box(B, F, u - w / 2, u + w / 2, y0, y1, v + 0.05, v + 0.06, VID, VID, F_TEX);
+    box(B, F, u - 0.025, u + 0.025, y0, y1, v + 0.05, v + 0.08, JAN, JAN); box(B, F, u - w / 2, u + w / 2, (y0 + y1) / 2 - 0.02, (y0 + y1) / 2 + 0.02, v + 0.05, v + 0.08, JAN, JAN);
+    box(B, F, u - w / 2 - 0.12, u + w / 2 + 0.12, y0 - 0.13, y0 - 0.06, v, v + 0.14, BR2, BR2);
+  }
+  function lampada(B, D, T, u, v, y0, y1) {   // lâmpada pendurada com cúpula
+    beam(D, P(T, u, y0, v), P(T, u, y1 + 0.18, v), 0.012, hex('#222'));
+    box(B, T, u - 0.2, u + 0.2, y1 + 0.06, y1 + 0.18, v - 0.2, v + 0.2, hex('#3e5b44'), hex('#2e4734')); box(B, T, u - 0.07, u + 0.07, y1 - 0.02, y1 + 0.06, v - 0.07, v + 0.07, hex('#fff3c2'), hex('#fff3c2'), F_GLOW);
+  }
+  function expoDetalhe(r, T, B, D) {
+    const [x, z, L, Wd, tipo] = r, L2 = L / 2, W2 = Wd / 2, si = EXPO_R.indexOf(r);
+    if (tipo === 'baia' || tipo === 'cobertura') {
+      const E = tipo === 'baia' ? 3.8 : 3.2, hr = Math.max(0.6, W2 * 0.16), n = Math.max(2, Math.round(L / 5)), bw = L / n, wE = W2 + 0.6;
+      calhas(B, T, L2, wE, E, CALHA, CALHA2);
+      for (let k = 0; k <= n; k += 2) { const u = -L2 + k * bw, ve = W2 - 0.25;   // tesouras de ferro
+        box(D, T, u - 0.05, u + 0.05, E - 0.18, E - 0.08, -ve, ve, FERRO, FERRO2);
+        for (const sd of [-1, 1]) { beam(D, P(T, u, E - 0.05, sd * ve), P(T, u, E + hr - 0.08, 0), 0.05, FERRO); beam(D, P(T, u, E - 0.13, sd * ve * 0.5), P(T, u, E + hr * 0.5 - 0.05, sd * ve * 0.5), 0.03, FERRO2); beam(D, P(T, u, E - 0.13, sd * ve * 0.5), P(T, u, E + hr - 0.08, 0), 0.025, FERRO2); }
+        box(D, T, u - 0.03, u + 0.03, E - 0.13, E + hr - 0.08, -0.03, 0.03, FERRO2, FERRO2); }
+      for (let k = 1; k < n; k += 2) lampada(B, D, T, -L2 + k * bw, 0, E - 0.1, E - 1.1);
+      if (tipo === 'baia') {
+        // placa com o número do galpão na ponta de cada lado (verde com número branco)
+        for (const su of [-1, 1]) { const F = su > 0 ? yawChild(T, L2 + 0.1, 0, 0, -Math.PI / 2) : yawChild(T, -L2 - 0.1, 0, 0, Math.PI / 2);   // F: +v para fora da ponta
+          box(B, F, -0.5, 0.5, E - 1.35, E - 0.35, -0.03, 0.03, hex('#2f7a4a'), hex('#2f7a4a')); pixelText(B, F, String(si + 1), -0.18, E - 0.5, 0.04, 0.14, BR); }
+        // sacos de ração empilhados e uma carriola perto da entrada
+        { const u = L2 - 2.2, v = 0.9; for (let k = 0; k < 5; k++) { const a = k % 3, b = Math.floor(k / 3); box(B, T, u - 0.45 + a * 0.32 - 0.15, u - 0.45 + a * 0.32 + 0.15, b * 0.22, b * 0.22 + 0.21, v - 0.28, v + 0.28, hex(k % 2 ? '#e8e2cf' : '#d8cfb4'), hex('#c7bea4')); }
+          maskRect(T, u - 0.65, u + 0.25, v - 0.3, v + 0.3);
+          const Fc = yawChild(T, -L2 + 2.6, 0, -1.0, 0.4); box(B, Fc, -0.45, 0.4, 0.3, 0.6, -0.3, 0.3, hex('#3f6e9c'), hex('#335b82')); box(B, Fc, 0.45, 0.65, 0.05, 0.3, -0.06, 0.06, PNEU, PNEU);
+          for (const sd of [-1, 1]) { beam(D, P(Fc, 0.5, 0.25, sd * 0.25), P(Fc, -1.0, 0.65, sd * 0.25), 0.03, hex('#555a60')); box(B, Fc, -0.3, -0.25, 0, 0.32, sd * 0.25 - 0.02, sd * 0.25 + 0.02, hex('#555a60'), hex('#555a60')); } }
+      } else for (let k = 0; k <= n; k += 3) { const u = -L2 + k * bw; box(B, T, u - 0.35, u + 0.35, 2.3, 2.6, W2 - 0.2, W2 - 0.1, hex('#f2f2ee'), hex('#d0d0cc')); }   // placas brancas das vagas
+    } else if (tipo === 'secretaria' || tipo === 'casinha' || tipo === 'estreito') {
+      const H = tipo === 'estreito' ? 4.2 : 3.6, cw = tipo === 'estreito' ? BR : BEGE, comp = L >= Wd, F = comp ? T : yawChild(T, 0, 0, 0, Math.PI / 2), LL = comp ? L : Wd, WW = comp ? Wd : L;
+      paredeDetalhe(B, F, LL / 2, WW / 2, H, cw, tipo !== 'casinha');
+      calhas(B, F, LL / 2, WW / 2 + 0.6, H, CALHA, CALHA2);
+      const BF = yawChild(F, 0, 0, 0, Math.PI);   // fundos: janelas
+      for (let u = -LL / 2 + 2.5; u < LL / 2 - 1.5; u += 3.2) janela(B, BF, u, 1.3, 1.2, 2.2, WW / 2 + 0.06);
+      for (let u = -LL / 2 + 2.5; u < LL / 2 - 1.5; u += 3.2) if (Math.abs(u) >= 1.7) box(B, F, u - 0.92, u + 0.92, 1.0, 1.07, WW / 2, WW / 2 + 0.14, BR2, BR2);   // peitoris da frente
+      if (tipo === 'secretaria') {
+        box(B, F, -1.6, 1.6, 2.55, 2.7, WW / 2, WW / 2 + 1.3, hex('#d6d3cc'), hex('#bdb9b0')); for (const su of [-1, 1]) box(B, F, su * 1.45 - 0.06, su * 1.45 + 0.06, 0, 2.55, WW / 2 + 1.15, WW / 2 + 1.27, BR2, BR2);   // marquise da porta
+        const txt = 'SECRETARIA DE AGRICULTURA', px = 0.06, tw = txt.length * 4 * px; box(B, F, -tw / 2 - 0.25, tw / 2 + 0.25, H - 0.75, H - 0.05, WW / 2, WW / 2 + 0.05, hex('#2f7a4a'), hex('#2f7a4a')); pixelText(B, F, txt, -tw / 2, H - 0.2, WW / 2 + 0.06, px, BR);
+        for (const u of [-LL / 2 + 4.1, -LL / 2 + 13.7, LL / 2 - 6.0]) { box(B, F, u - 0.42, u + 0.42, 2.35, 2.85, WW / 2, WW / 2 + 0.4, hex('#ecebe6'), hex('#cfcdc6')); for (let k = 0; k < 3; k++) box(B, F, u - 0.36, u + 0.36, 2.42 + k * 0.13, 2.45 + k * 0.13, WW / 2 + 0.4, WW / 2 + 0.41, hex('#8d9196'), hex('#8d9196')); }   // ar-condicionado
+        for (const u of [-6, 6]) { const Fb = yawChild(F, u, 0, WW / 2 + 2.4, 0); box(B, Fb, -0.9, 0.9, 0.42, 0.5, -0.2, 0.2, hex('#8a5a36'), hex('#76492a')); for (const su of [-1, 1]) box(B, Fb, su * 0.75 - 0.05, su * 0.75 + 0.05, 0, 0.42, -0.18, 0.18, FERRO2, FERRO2); maskRect(Fb, -0.9, 0.9, -0.2, 0.2); }   // bancos
+        { const Fm = yawChild(F, -LL / 2 + 1.5, 0, WW / 2 + 3.2, 0); box(B, Fm, -0.05, 0.05, 0, 7, -0.05, 0.05, hex('#d9dadc'), hex('#b9babc')); box(B, Fm, 0.05, 1.45, 5.9, 6.85, -0.01, 0.01, hex('#1f8a3c'), hex('#1f8a3c')); box(B, Fm, 0.35, 1.15, 6.15, 6.6, -0.02, 0.02, hex('#f2c230'), hex('#f2c230')); box(B, Fm, 0.6, 0.9, 6.25, 6.5, -0.03, 0.03, hex('#1d3f8a'), hex('#1d3f8a')); maskCircle(...[P(Fm, 0, 0, 0)].map(p => [p[0], p[2]])[0], 0.12); }   // mastro com a bandeira do Brasil
+      }
+    } else if (tipo === 'galpao') {
+      const H = 7; paredeDetalhe(B, T, L2, W2, H, BR, true); calhas(B, T, L2, W2 + 0.6, H, CALHA, CALHA2);
+      for (const sd of [1, -1]) { const F = sd > 0 ? T : yawChild(T, 0, 0, 0, Math.PI);   // janelas basculantes altas
+        for (let u = -L2 + 4; u < L2 - 3; u += 4.4) { if (sd > 0 && [-L2 + 10, -4, L2 - 10].some(g => Math.abs(g - u) < 3.6)) continue; janela(B, F, u, 2.4, 5.0, 5.9, W2 + 0.06); } }
+      for (const su of [-1, 1]) { const F = yawChild(T, su * L2, 0, 0, -su * Math.PI / 2); box(B, F, -1.6, 1.6, 0, 3.2, 0.06, 0.1, AZ, AZ2); box(B, F, -0.45, 0.45, 0, 2.1, 0.1, 0.13, hex('#1d3f7c'), hex('#1d3f7c')); }   // portão menor nas pontas, com porta de pessoa
+      for (let u = -L2 + 6; u < L2 - 4; u += 9) { const yb = H + 1.6 + 0.05, Fe = yawChild(T, u, 0, 0, 0);   // exaustores eólicos na cumeeira
+        box(B, Fe, -0.22, 0.22, yb, yb + 0.25, -0.22, 0.22, hex('#b7bcc1'), hex('#9ca2a8'));
+        for (let k = 0; k < 4; k++) { const Fr = yawChild(Fe, 0, 0, 0, k * Math.PI / 8); box(B, Fr, -0.32, 0.32, yb + 0.25, yb + 0.75, -0.04, 0.04, hex('#d3d7db'), hex('#aeb3b8')); }
+        box(B, Fe, -0.28, 0.28, yb + 0.75, yb + 0.85, -0.28, 0.28, hex('#c3c8cd'), hex('#a6acb2')); }
+      for (const u of [-L2 + 10, -4, L2 - 10]) { box(B, T, u - 3.4, u + 3.4, 5.1, 5.25, W2, W2 + 0.18, hex('#c9c7c0'), hex('#b3b1aa')); lampada(B, D, T, u, W2 + 0.6, 5.1, 5.0); }   // trilho e luz sobre cada portão
+    } else if (tipo === 'lua') {
+      const H = 4.2; calhas(B, T, L2, W2 + 0.6, H, CALHA, CALHA2); box(B, T, -L2 - 0.035, L2 + 0.035, -0.3, 0.3, -W2 - 0.035, W2 + 0.035, hex('#25509a'), hex('#25509a'));
+      janela(B, T, -1.6, 1.2, 1.3, 2.3, W2 + 0.06); janela(B, T, 7.5, 1.0, 1.3, 2.3, W2 + 0.06);
+      box(B, T, -6.2, -3.5, 2.5, 2.62, W2, W2 + 1.0, hex('#8a6a4a'), hex('#7a5c3f')); for (const u of [-6.1, -3.6]) box(B, T, u - 0.05, u + 0.05, 0, 2.5, W2 + 0.88, W2 + 0.98, hex('#6d4a2e'), hex('#6d4a2e'));   // varandinha de madeira na porta
+      lampada(B, D, T, -4.85, W2 + 0.6, 2.5, 2.25);
+    } else if (tipo === 'arena') {
+      const a2 = L2 - 4, b2 = W2 - 4, CON = hex('#b6b2a8'), CON2 = hex('#a19d93');
+      // arquibancada de concreto de 5 degraus do lado de fora da cerca (lado oeste), com cobertura nas pontas e guarda-corpo atrás
+      const v0 = -24, v1 = 24, uf = -a2 - 0.8;
+      for (let k = 0; k < 5; k++) box(B, T, uf - 0.55 * (k + 1), uf - 0.55 * k, -0.4, 0.4 * (k + 1), v0, v1, k % 2 ? CON : CON2, CON2);
+      for (let v = v0 + 2; v < v1; v += 4) box(B, T, uf - 2.75, uf - 0.05, 0, 0.05, v - 0.04, v + 0.04, hex('#f2c230'), hex('#f2c230'));   // faixas amarelas (escadas)
+      for (let v = v0; v <= v1; v += 2.4) box(B, T, uf - 2.8, uf - 2.72, 2.0, 3.0, v - 0.03, v + 0.03, FERRO, FERRO2); box(B, T, uf - 2.8, uf - 2.72, 2.95, 3.03, v0, v1, FERRO, FERRO2);
+      maskRect(T, uf - 2.8, uf, v0, v1);
+      // cabine do locutor no alto, no meio da arquibancada
+      { const Fc = yawChild(T, uf - 4.2, 0, 0, 0); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(B, Fc, a * 1.1 - 0.08, a * 1.1 + 0.08, -0.3, 2.6, b * 1.3 - 0.08, b * 1.3 + 0.08, FERRO, FERRO2);
+        box(B, Fc, -1.3, 1.3, 2.6, 2.75, -1.5, 1.5, CON, CON2); box(B, Fc, -1.2, 1.2, 2.75, 3.8, -1.4, 1.4, BR, BR2); box(B, Fc, 1.2, 1.24, 3.2, 3.7, -1.2, 1.2, VID, VID);
+        box(B, Fc, -1.5, 1.5, 3.8, 3.95, -1.6, 1.6, ESC, ESC2); maskRect(Fc, -1.25, 1.25, -1.45, 1.45);
+        for (const sd of [-1, 1]) { box(B, Fc, 1.25, 1.55, 3.35, 3.65, sd * 1.5 - 0.15, sd * 1.5 + 0.15, hex('#2b2d31'), hex('#1e2023')); }   // alto-falantes
+        for (let k = 0; k < 6; k++) box(B, Fc, -1.4 - k * 0.45 - 0.45, -1.4 - k * 0.45, 0.43 * k, 0.43 * k + 0.08, -0.5, 0.5, FERRO2, FERRO2); }   // escada
+      // cornetas nos postes de luz
+      for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const u = su * (a2 + 1.5), v = sv * (b2 + 1.5); box(B, T, u - 0.25, u + 0.25, 7.2, 7.6, v - 0.25, v + 0.25, BR2, FERRO2); box(B, T, u - 0.12, u + 0.12, 7.25, 7.55, v - sv * 0.6, v - sv * 0.25, hex('#2b2d31'), hex('#2b2d31')); }
+    }
   }
   for (const r of EXPO_R) {
     const [x, z, L, Wd, tipo] = r, T = FR(r, 0, 0), B = chunkB(x, z), L2 = L / 2, W2 = Wd / 2;
@@ -107,6 +196,7 @@ Object.assign(GLYPH, { D: ['110', '101', '101', '101', '110'], X: ['101', '101',
       fence(-a2, -b2, a2, -b2); fence(a2, -b2, a2, b2); fence(a2, b2, -a2, b2); fence(-a2, b2, -a2, -b2);
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const u = su * (a2 + 1.5), v = sv * (b2 + 1.5); box(B, T, u - 0.15, u + 0.15, -0.5, 9, v - 0.15, v + 0.15, FERRO, FERRO2); box(B, T, u - 0.6, u + 0.6, 9, 9.5, v - 0.25, v + 0.25, BR2, FERRO2); maskCircle(...[P(T, u, 0, v)].map(p => [p[0], p[2]])[0], 0.25); }   // postes de luz
     }
+    expoDetalhe(r, T, B, chunkD(x, z));
   }
   // pátio de cascalho, rua de dentro e corredores de terra entre os galpões
   { const T = frame(0, 0, 0, 0), xs = EXPO_LOTE.map(p => p[0]), zs = EXPO_LOTE.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
