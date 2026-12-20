@@ -219,6 +219,7 @@
   #vhsLbl{position:absolute;left:14px;top:10px;font-family:'VT323',monospace;font-size:22px;color:#e8f0ff;text-shadow:0 0 4px #000;pointer-events:none;animation:vhsBlink 1.2s steps(2) 4}
   @keyframes vhsBlink{50%{opacity:0}}
   #vhsClose{position:absolute;right:-12px;top:-12px;padding:6px 11px;font-size:14px;background:#a8322b}
+  #vhsYt{position:absolute;left:50%;bottom:-54px;transform:translateX(-50%);padding:7px 14px;font-size:14px;background:#b8281f;color:#fff;text-decoration:none;white-space:nowrap}
   .tbtn.big.hunt{background:#8a3fb0}
   #lobby .hint{font-size:18px;color:#cfd8ea;margin-top:12px;line-height:1.1}
   #roomIn{text-transform:uppercase;letter-spacing:4px;flex:1}
@@ -425,7 +426,7 @@
 <button id="btnVhs" class="tbtn" style="display:none">📼 ASSISTIR <span class="k">(F)</span></button>
 <button id="btnFoto" class="tbtn" style="display:none">🖼 VER FOTO <span class="k">(F)</span></button>
 <div id="fotoOv"><div id="fotoBox"><div id="fotoCard"><img id="fotoImg" alt="Foto"><img id="fotoImgB" alt="Verso da foto"></div><div id="fotoCap"></div><button id="fotoGirar" class="tbtn" style="display:none">↻ GIRAR</button><button id="fotoClose" class="tbtn">✕</button></div></div>
-<div id="vhsOv"><div id="vhsFrame"><div id="vhsTv"></div><canvas id="vhsNoise" width="160" height="90"></canvas><div id="vhsLbl">● PLAY ▶ &nbsp; SP 0:00:00</div><button id="vhsClose" class="tbtn">✕</button></div></div>
+<div id="vhsOv"><div id="vhsFrame"><div id="vhsTv"></div><canvas id="vhsNoise" width="160" height="90"></canvas><div id="vhsLbl">● PLAY ▶ &nbsp; SP 0:00:00</div><button id="vhsClose" class="tbtn">✕</button><a id="vhsYt" class="tbtn" target="_blank" rel="noopener">▶ Abrir no YouTube</a></div></div>
 <div id="chatHist" class="panel"><div class="hd"><span>MENSAGENS</span><button class="tbtn" id="chatHistClose">✕</button></div><div id="chatHistList"></div></div>
 <div id="chatBox"><button class="tbtn" id="chatHistBtn" title="Histórico">☰</button><input id="chatIn" maxlength="120" placeholder="Fale algo… (Enter envia)" autocomplete="off"><button class="tbtn" id="chatSend">ENVIAR</button></div>
 <div id="lobby"><div class="panel box">

@@ -172,13 +172,16 @@ function vhsOpen(o) {
   VHS.open = true; for (const k in keys) keys[k] = false;
   const ov = document.getElementById('vhsOv'), box_ = document.getElementById('vhsTv'), noise = document.getElementById('vhsNoise');
   ov.style.display = 'flex'; box_.innerHTML = ''; noise.style.display = 'block';
+  const yt = document.getElementById('vhsYt'); if (yt) yt.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(o.video) + (o.start ? '&t=' + o.start + 's' : '');   // se o YouTube pedir login, abre no app/site do YouTube
   // chiado de TV antiga por meio segundo, depois o vídeo
   const nc = noise.getContext('2d'), img = nc.createImageData(160, 90); let n = 0;
   const tick = () => { if (!VHS.open || n++ > 18) { noise.style.display = 'none'; return; } for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } nc.putImageData(img, 0, 0); requestAnimationFrame(tick); };
   tick();
   setTimeout(() => { if (!VHS.open) return; const f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/' + o.video + '?autoplay=1&rel=0&playsinline=1' + (o.start ? '&start=' + o.start : '') + (o.more ? '&playlist=' + [o.video, ...o.more].join(',') : '');
-    f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.title = 'Fita VHS';
+    // youtube.com (e não o -nocookie): com os cookies do YouTube quem já tem conta não cai no "faça login para confirmar que não é um robô";
+    // o YouTube também pede o endereço de quem incorpora (Referer + origin), senão às vezes recusa o vídeo
+    f.src = 'https://www.youtube.com/embed/' + o.video + '?autoplay=1&rel=0&playsinline=1&origin=' + encodeURIComponent(location.origin) + (o.start ? '&start=' + o.start : '') + (o.more ? '&playlist=' + [o.video, ...o.more].join(',') : '');
+    f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.title = 'Fita VHS'; f.referrerPolicy = 'strict-origin-when-cross-origin';
     box_.appendChild(f); }, 550);
 }
 
