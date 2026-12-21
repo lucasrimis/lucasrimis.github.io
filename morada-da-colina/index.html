@@ -10360,6 +10360,7 @@ function dogsFrame(B, dt, t) {
 // calculada dos 4 cantos projetados na tela), com volume pela distância. Começa mudo (o navegador só deixa tocar sozinho
 // assim) e o som liga no primeiro toque/tecla do jogador.
 const TEL_ID = /^[A-Za-z0-9_-]{11}$/;
+TELAO.vol = (() => { try { const v = +localStorage.getItem('mdc_telao_vol'); return localStorage.getItem('mdc_telao_vol') === null ? 100 : Math.max(0, Math.min(100, v)); } catch (e) { return 100; } })();   // volume escolhido pelo jogador (cada um no seu aparelho)
 function telaoId(txt) {   // aceita link de vídeo, youtu.be, shorts, live, embed ou só o id
   const s = String(txt || '').trim(); if (TEL_ID.test(s)) return s;
   const m = /(?:v=|youtu\.be\/|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/.exec(s); return m ? m[1] : null;
@@ -10398,7 +10399,7 @@ function telaoFrame(VP, dt) {
     TELAO.box.style.transform = `matrix3d(${a / W},${dd / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${c},${f},0,1)`; TELAO.box.style.visibility = 'visible'; }
   else TELAO.box.style.visibility = 'hidden';
   TELAO.volT -= dt; if (TELAO.volT <= 0) { TELAO.volT = 0.5;
-    const vol = VHS.open ? 0 : Math.round(100 * Math.max(0, Math.min(1, 1 - (d - 12) / 90)));
+    const vol = VHS.open ? 0 : Math.round(TELAO.vol * Math.max(0, Math.min(1, 1 - (d - 12) / 90)));
     if (TELAO.som && vol > 0) telaoCmd('unMute'); telaoCmd('setVolume', [vol]); }
 }
 // janelinha para colar o link
@@ -10411,13 +10412,16 @@ function telaoDialogo() {
     + '<div style="font-size:24px;margin-bottom:8px">📺 Telão do palco</div>'
     + '<div class="tl-msg" style="font-size:17px;opacity:.85;margin-bottom:8px"></div>'
     + '<input class="tl-in" placeholder="Cole aqui o link do YouTube" style="width:100%;box-sizing:border-box;font-size:16px;padding:8px;margin-bottom:10px">'
+    + '<label style="display:flex;align-items:center;gap:8px;margin-bottom:12px">🔊 Volume <input class="tl-vol" type="range" min="0" max="100" step="5" style="flex:1"><span class="tl-vn" style="width:3em;text-align:right"></span></label>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="tbtn tl-ok">PASSAR NO TELÃO</button><button class="tbtn tl-stop" style="background:#a8322b">PARAR</button><button class="tbtn tl-x">FECHAR</button></div></div>';
   document.body.appendChild(w);
-  const msg = w.querySelector('.tl-msg'), inp = w.querySelector('.tl-in');
+  const msg = w.querySelector('.tl-msg'), inp = w.querySelector('.tl-in'), vs = w.querySelector('.tl-vol'), vn = w.querySelector('.tl-vn');
+  vs.value = String(TELAO.vol); vn.textContent = TELAO.vol + '%';
+  vs.oninput = () => { TELAO.vol = +vs.value; vn.textContent = TELAO.vol + '%'; TELAO.som = true; TELAO.volT = 0; try { localStorage.setItem('mdc_telao_vol', String(TELAO.vol)); } catch (e) {} };   // o volume vale só para quem mexeu
   msg.textContent = !podeOn ? 'Entre com a sua conta Google para escolher o vídeo do telão. Você ainda pode assistir o que outra pessoa colocar.'
     : online ? 'Todo mundo que estiver no bairro vai ver e ouvir o vídeo.' : 'Você está jogando sozinho: só você vai ver o vídeo.';
   if (TELAO.st && TELAO.st.n) msg.textContent += ' Agora passando: vídeo de ' + TELAO.st.n + '.';
-  if (!podeOn) { inp.disabled = true; w.querySelector('.tl-ok').disabled = true; w.querySelector('.tl-stop').disabled = true; }
+  if (!podeOn) { inp.disabled = true; w.querySelector('.tl-ok').disabled = true; w.querySelector('.tl-stop').disabled = true; }   // o volume continua liberado para quem só assiste
   const fecha = () => { w.remove(); TELAO.dlg = null; };
   w.querySelector('.tl-x').onclick = fecha;
   w.addEventListener('keydown', e => e.stopPropagation()); w.addEventListener('keyup', e => e.stopPropagation());
@@ -13391,7 +13395,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261221130119";
+  const BUILD = "v20261221130746";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
