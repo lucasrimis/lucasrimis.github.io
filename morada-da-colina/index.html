@@ -5960,7 +5960,8 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
   const ESC = hex('#4b5056'), ESC2 = hex('#3d4146'), AREIA = hex('#d6be8a'), AREIA2 = hex('#c9ad75'), MAD = hex('#cdb48a'), MAD2 = hex('#a48659');
   const CASC = hex('#8f8b83'), CASC2 = hex('#9a958c'), CASC3 = hex('#837f77'), ASF = hex('#5e5f63'), TERRA = hex('#9c8a6e'), AMA = hex('#f0b92a'), AMA2 = hex('#d9a31f'), PNEU = hex('#1e1f22'), VID = hex('#22262b');
   const FR = (r, du, dv) => { const x = r[0] + du * EXPO_C - dv * EXPO_S, z = r[1] + du * EXPO_S + dv * EXPO_C; return frame(x, groundAt(r[0], r[1]), z, EXPO_A); };
-  const wall = (B, T, u0, u1, y0, y1, v0, v1, top, side, fl) => { box(B, T, u0, u1, y0, y1, v0, v1, top, side, fl); maskRect(T, u0, u1, v0, v1); };
+  const wall = (B, T, u0, u1, y0, y1, v0, v1, top, side, fl) => { box(B, T, u0, u1, y0, y1, v0, v1, top, side, fl);
+    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, hu = Math.max((u1 - u0) / 2, 0.3), hv = Math.max((v1 - v0) / 2, 0.3); maskRect(T, cu - hu, cu + hu, cv - hv, cv + hv); };   // no mínimo 0,6 m de máscara
   // chão em pedaços que acompanham o terreno (como o da AEDB), para não flutuar nem afundar no morro
   function chao(T, u0, u1, v0, v1, off, cols, fl) {
     const nu = Math.max(1, Math.ceil((u1 - u0) / 2.5)), nv = Math.max(1, Math.ceil((v1 - v0) / 2.5));
@@ -6094,7 +6095,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
           maskRect(Ts, agua[0] - 0.46, agua[0] + 0.46, agua[1] - 0.26, agua[1] + 0.26);
           for (const y of [0.45, 0.85, 1.25]) box(B, Ts, -bw / 2 + 0.1, bw / 2 - 0.1, y, y + 0.07, -sd * (fundo / 2) - 0.04, -sd * (fundo / 2) + 0.04, FERRO, FERRO2);   // porteira de ferro na frente da baia
           for (const u of [-bw / 2 + 0.12, 0, bw / 2 - 0.12]) box(B, Ts, u - 0.04, u + 0.04, 0, 1.32, -sd * (fundo / 2) - 0.05, -sd * (fundo / 2) + 0.05, FERRO2, FERRO2);
-          maskRect(Ts, -bw / 2, bw / 2, -sd * (fundo / 2) - 0.08, -sd * (fundo / 2) + 0.08);
+          maskRect(Ts, -bw / 2, bw / 2, -sd * (fundo / 2) - 0.3, -sd * (fundo / 2) + 0.3);
           const cav = si % 2 === 0, sp = cav ? 'cavalo' : srand(k + si, sd * 7) < 0.55 ? 'vaca' : 'boi';
           EXPO_BICHOS.push({ Ts, hu, hv, hay, agua, sp, fv: -sd, seed: k * 31 + si * 7 + (sd > 0 ? 3 : 0), x: P(Ts, 0, 0, 0)[0], z: P(Ts, 0, 0, 0)[2] }); }
       } else {
@@ -6129,20 +6130,20 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
       const a2 = L2 - 4, b2 = W2 - 4;   // areia por dentro da faixa de grama
       chao(T, -a2, a2, -b2, b2, 0.025, [AREIA, AREIA2, AREIA, AREIA]);
       // 5 cavalos soltos na arena, com dois montes de capim e um cocho de água perto da cerca
-      { const CAP = [hex('#9bb04a'), hex('#b9b45a'), hex('#8aa040'), hex('#c9b765')], hays = [[-10, -18], [8, 22]], agua = [-a2 + 1.2, 6];
+      { const CAP = [hex('#9bb04a'), hex('#b9b45a'), hex('#8aa040'), hex('#c9b765')], hvA = b2 - 1.5, wA = 2 * hvA / 5, hays = [-10, 10, 8, -10, 10].map((u, i) => [u, -hvA + (i + 0.5) * wA]), agua = [-a2 + 1.2, 6];   // um monte de capim na faixa de cada cavalo
         for (const [hx, hz] of hays) { box(B, T, hx - 0.7, hx + 0.7, 0, 0.14, hz - 0.6, hz + 0.6, CAP[2], CAP[0]);
           for (let q = 0; q < 30; q++) { const a = srand(q * 5 + hx, hz) * 6.283, rr = Math.sqrt(srand(q + 11, hx + hz)) * 0.8, x0 = hx + Math.cos(a) * rr, z0 = hz + Math.sin(a) * rr, l = 0.25 + srand(q, 7) * 0.3, b2_ = srand(q * 3, 9) * 3.14;
             beam(chunkD(x, z), P(T, x0, 0.05 + srand(q, 2) * 0.2, z0), P(T, x0 + Math.cos(b2_) * l, 0.06 + srand(q, 3) * 0.24, z0 + Math.sin(b2_) * l), 0.025, CAP[q % 4]); } }
         box(B, T, agua[0] - 0.3, agua[0] + 0.3, 0, 0.6, agua[1] - 1.1, agua[1] + 1.1, hex('#a9a59c'), hex('#97938a')); box(B, T, agua[0] - 0.22, agua[0] + 0.22, 0.45, 0.55, agua[1] - 1.0, agua[1] + 1.0, hex('#4a86b5'), hex('#4a86b5'));
         maskRect(T, agua[0] - 0.32, agua[0] + 0.32, agua[1] - 1.12, agua[1] + 1.12);
-        for (let k = 0; k < 5; k++) EXPO_BICHOS.push({ Ts: T, hu: a2 - 1.5, hv: b2 - 1.5, hays, agua: [agua[0] + 0.9, agua[1]], sp: 'cavalo', solto: true, seed: 900 + k * 37, x: P(T, 0, 0, 0)[0], z: P(T, 0, 0, 0)[2], pu0: (k - 2) * 7, pv0: (k % 2 ? -1 : 1) * (6 + k * 3) }); }
+        for (let k = 0; k < 5; k++) EXPO_BICHOS.push({ Ts: T, hu: a2 - 1.5, hv: hvA, idx: k, hay: hays[k], agua, sp: 'cavalo', solto: true, seed: 900 + k * 37, x: P(T, 0, 0, 0)[0], z: P(T, 0, 0, 0)[2] }); }
       for (const [cu, cv] of [[-8, -20], [10, 14], [-4, 28]]) chao(yawChild(T, cu, 0, cv, 0.3), -2.2, 2.2, -2.2, 2.2, 0.03, [AREIA2]);   // marcas de casco
       const gate = (u, v) => u > a2 - 0.5 && Math.abs(v) < 2.2;   // porteira do lado da rua de dentro
       const fence = (u0, v0, u1, v1) => { const l = Math.hypot(u1 - u0, v1 - v0), n = Math.ceil(l / 2.5);
         for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0) * k / n, v = v0 + (v1 - v0) * k / n; if (gate(u, v)) continue; box(B, T, u - 0.08, u + 0.08, -0.3, 1.5, v - 0.08, v + 0.08, MAD2, MAD2); }
         for (let k = 0; k < n; k++) { const ua = u0 + (u1 - u0) * k / n, va = v0 + (v1 - v0) * k / n, ub = u0 + (u1 - u0) * (k + 1) / n, vb = v0 + (v1 - v0) * (k + 1) / n; if (gate(ua, va) || gate(ub, vb)) continue;
           for (const y of [0.45, 0.9, 1.35]) beam(B, P(T, ua, y, va), P(T, ub, y, vb), 0.06, MAD);
-          maskRect(T, Math.min(ua, ub) - 0.1, Math.max(ua, ub) + 0.1, Math.min(va, vb) - 0.1, Math.max(va, vb) + 0.1); } };
+          maskRect(T, Math.min(ua, ub) - 0.3, Math.max(ua, ub) + 0.3, Math.min(va, vb) - 0.3, Math.max(va, vb) + 0.3); } };
       fence(-a2, -b2, a2, -b2); fence(a2, -b2, a2, b2); fence(a2, b2, -a2, b2); fence(-a2, b2, -a2, -b2);
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const u = su * (a2 + 1.5), v = sv * (b2 + 1.5); box(B, T, u - 0.15, u + 0.15, -0.5, 9, v - 0.15, v + 0.15, FERRO, FERRO2); box(B, T, u - 0.6, u + 0.6, 9, 9.5, v - 0.25, v + 0.25, BR2, FERRO2); maskCircle(...[P(T, u, 0, v)].map(p => [p[0], p[2]])[0], 0.25); }   // postes de luz
     }
@@ -6180,7 +6181,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
           const g = Math.min(groundAt(xa, za), groundAt(xb, zb)), gm = (groundAt(xa, za) + groundAt(xb, zb)) / 2, T = frame(xa, g, za, a), B = chunkB(xa, za), L = t1 - t0;
           box(B, T, 0, L, -0.5, gm - g + H, -0.1, 0.1, MB, MB2); box(B, T, -0.02, L + 0.02, gm - g + H, gm - g + H + 0.08, -0.14, 0.14, MC, MC);   // muro e rufo
           box(B, T, -0.06, 0.06, -0.5, gm - g + H + 0.04, -0.125, 0.125, MB2, MB2);   // junta entre as placas
-          maskRect(T, -0.05, L + 0.05, -0.14, 0.14); } } }
+          maskRect(T, -0.05, L + 0.05, -0.35, 0.35); } } }   // máscara mais grossa que o muro: com 0,5 m por pixel, faixa fina deixava passar
     // portão: dois pilares brancos e duas folhas de grade abertas para dentro (o lado de dentro é o do norte, -v)
     { const [ax, az] = Q[gi], [bx, bz] = Q[(gi + 1) % n], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), a = Math.atan2(dz, dx), cx = ax + dx * gt, cz = az + dz * gt, g = groundAt(cx, cz), T = frame(cx, g, cz, a), B = chunkB(cx, cz);
       const GR = hex('#5d6166'), GR2 = hex('#4a4e53');
@@ -6261,7 +6262,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
         for (const uu of [0, w]) box(B, F, uu - 0.025, uu + 0.025, 0.05, 1.12, -0.025, 0.025, GRD, GRD2);
         for (let b = 0.18; b < w - 0.1; b += 0.18) box(D, F, b - 0.012, b + 0.012, 0.15, 1.05, -0.012, 0.012, GRD, GRD2);
         for (const uu of [0.2, w - 0.2]) box(B, F, uu - 0.04, uu + 0.04, 0, 0.04, -0.35, 0.35, GRD2, GRD2);   // pés
-        maskRect(F, 0, w, -0.06, 0.06); } };
+        maskRect(F, 0, w, -0.3, 0.3); } };
     const GV = VF + 4.2, GU = 17.5;
     grade(-GU, GV, GU, GV); grade(-GU, VF - 3, -GU, GV); grade(GU, GV, GU, VF - 3);
     // mesa de projeção no meio do público, de frente para o palco: notebook aberto e projetor apontado para o telão (é aqui que se escolhe o vídeo)
@@ -6288,7 +6289,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
       const off = r.h + (r.sw || 2.4) + 2.2, n = Math.ceil(l / 2.5), pts = [];
       for (let k = 0; k <= n; k++) { const x = ax + dx * k / n + nx * off, z = az + dz * k / n + nz * off, rs = roadSurf(x, z); pts.push(rs && rs.e < 1.2 ? null : [x, z]); }
       for (let k = 0; k <= n; k++) { const p = pts[k]; if (!p) continue; const B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]); B.quad && box(B, frame(p[0], g, p[1], Math.atan2(dz, dx)), -0.07, 0.07, -0.3, 1.05, -0.07, 0.07, hex('#ffffff'), hex('#f4f4f0'));
-        const q = pts[k + 1]; if (!q) continue; const gq = groundAt(q[0], q[1]); for (const y of [0.45, 0.9]) beam(B, [p[0], g + y, p[1]], [q[0], gq + y, q[1]], 0.05, hex('#ffffff')); mx.lineWidth = 0.6; mx.beginPath(); mx.moveTo(p[0], p[1]); mx.lineTo(q[0], q[1]); mx.strokeStyle = '#000'; mx.stroke(); } }
+        const q = pts[k + 1]; if (!q) continue; const gq = groundAt(q[0], q[1]); for (const y of [0.45, 0.9]) beam(B, [p[0], g + y, p[1]], [q[0], gq + y, q[1]], 0.05, hex('#ffffff')); mx.lineWidth = 0.8; mx.beginPath(); mx.moveTo(p[0], p[1]); mx.lineTo(q[0], q[1]); mx.strokeStyle = '#000'; mx.stroke(); } }
     // placa: "PARQUE DE EXPOSIÇÕES" no gramado, de frente para a avenida
     { const x = 88, z = -409, B = chunkB(x, z), g = groundAt(x, z), T = frame(x, g, z, Math.atan2(-17, 49)), px = 0.1, txt = 'PARQUE DE EXPOSIÇOES', w = txt.length * px * 4;
       for (const u of [-w / 2 - 0.2, w / 2 + 0.2]) { box(B, T, u - 0.12, u + 0.12, -0.4, 2.9, -0.12, 0.12, BR2, BR2); maskCircle(...[P(T, u, 0, 0)].map(p => [p[0], p[2]])[0], 0.2); }
@@ -9491,75 +9492,57 @@ function gadoInit(b) {
   b.r = r; b.pu = (r() - 0.5) * 0.8; b.pv = 0; b.h = r() < 0.5 ? 0 : Math.PI; b.ph = r() * 6.28; b.spd = 0;
   b.st = 'olha'; b.stT = 0; b.stD = 1 + r() * 3; b.neck = BICHO_DEF[b.sp].up; b.yaw = 0; b.yawT = 0; b.tail = 0; b.tailT = 0; b.ear = 0; b.earT = 2;
   b.patch = []; for (let i = 0; i < 40; i++) b.patch.push(r()); b.chifre = b.sp === 'boi' || (b.sp === 'vaca' && r() < 0.35); b.malha = r() < 0.5;
-  if (b.solto) { b.pu = b.pu0; b.pv = b.pv0; b.h = b.r() * 6.28; }
   b.ok = true;
 }
-// próximo estado: comer (o mais comum), beber, olhar, andar, descansar
-function gadoNovo(b) {
-  if (b.solto) return gadoNovoSolto(b);
-  const r = b.r, x = r();
-  b.st = x < 0.42 ? 'come' : x < 0.52 ? 'bebe' : x < 0.72 ? 'olha' : x < 0.88 ? 'anda' : 'descansa';
-  b.stT = 0; b.stD = b.st === 'come' ? 6 + r() * 10 : b.st === 'bebe' ? 4 + r() * 4 : b.st === 'anda' ? 8 : 4 + r() * 6;
-  b.yawT = (r() - 0.5) * 1.2; b.alvo = null;
-  const D = BICHO_DEF[b.sp], reach = D.L + 0.55;
-  const para = (p, k) => { const dir = p[0] >= 0 ? 0 : Math.PI, u = p[0] - Math.cos(dir) * reach * k; return { u: Math.max(-b.hu + D.L * 0.7, Math.min(b.hu - D.L * 0.7, u)), h: dir, v: Math.max(-b.hv + 0.6, Math.min(b.hv - 0.6, p[1] * 0.6)) }; };
-  if (b.st === 'come') b.alvo = para(b.hay, 1);
-  else if (b.st === 'bebe') b.alvo = para(b.agua, 0.95);
-  else if (b.st === 'anda') b.alvo = { u: (r() - 0.5) * (b.hu - D.L * 0.7) * 1.6, h: r() < 0.5 ? 0 : Math.PI };
-}
-// cavalo solto na arena: anda (às vezes trota) até um ponto, come capim, bebe no cocho, olha, descansa
-function gadoNovoSolto(b) {
-  const r = b.r, x = r(), D = BICHO_DEF.cavalo;
-  b.st = x < 0.3 ? 'anda' : x < 0.4 ? 'trota' : x < 0.62 ? 'come' : x < 0.7 ? 'bebe' : x < 0.86 ? 'olha' : 'descansa';
-  b.stT = 0; b.stD = b.st === 'come' ? 8 + r() * 10 : b.st === 'bebe' ? 4 + r() * 3 : b.st === 'anda' || b.st === 'trota' ? 2 : 3 + r() * 6; b.yawT = (r() - 0.5) * 1.4; b.alvo = null;
-  const reach = D.L + 0.55;
-  if (b.st === 'anda' || b.st === 'trota') b.alvo = { u: (r() * 2 - 1) * b.hu, v: (r() * 2 - 1) * b.hv, solto: 1 };
-  else if (b.st === 'come' || b.st === 'bebe') { const p = b.st === 'bebe' ? b.agua : b.hays[Math.floor(r() * b.hays.length)], a = r() * 6.28, dd = b.st === 'bebe' ? 0 : 0.9;
-    const tx = p[0] + Math.cos(a) * dd, tz = p[1] + Math.sin(a) * dd, ang = b.st === 'bebe' ? Math.PI : a + Math.PI;   // fica de frente para o capim / cocho
-    b.alvo = { u: tx - Math.cos(ang) * reach, v: tz - Math.sin(ang) * reach, h: ang, solto: 1 }; }
-}
-function gadoPassoSolto(b, dt) {
-  const D = BICHO_DEF.cavalo; b.stT += dt; let mv = 0, turn = 0, chegou = true;
-  if (b.alvo) { const du = b.alvo.u - b.pu, dv = b.alvo.v - b.pv, dist = Math.sqrt(du * du + dv * dv);
-    if (dist > 0.25) { chegou = false; const want = Math.atan2(dv, du), dh = gadoAngD(b.h, want), vmax = b.st === 'trota' ? 2.2 : 0.75;
-      const w = Math.sign(dh) * Math.min(Math.abs(dh), dt * 1.1); b.h += w; turn = Math.abs(w) / dt;
-      let sp = Math.abs(dh) < 0.5 ? vmax * Math.min(1, dist / 1.2 + 0.3) : 0.2;
-      for (const o of EXPO_BICHOS) if (o !== b && o.solto && o.ok) { const ox = o.pu - b.pu, oz = o.pv - b.pv, od = Math.sqrt(ox * ox + oz * oz); if (od < 3 && (ox * Math.cos(b.h) + oz * Math.sin(b.h)) > 0.5) sp = Math.min(sp, 0.15); }   // outro cavalo na frente: espera
-      b.pu += Math.cos(b.h) * sp * dt; b.pv += Math.sin(b.h) * sp * dt; mv = sp;
-      b.pu = Math.max(-b.hu, Math.min(b.hu, b.pu)); b.pv = Math.max(-b.hv, Math.min(b.hv, b.pv)); }
-    else if (b.alvo.h != null) { const dh = gadoAngD(b.h, b.alvo.h); if (Math.abs(dh) > 0.05) { chegou = false; const w = Math.sign(dh) * Math.min(Math.abs(dh), dt * 0.9); b.h += w; turn = Math.abs(w) / dt; } } }
-  const want = Math.max(mv, turn * 0.45); b.spd += (want - b.spd) * Math.min(1, dt * 3);
-  const trote = b.spd > 1.2; b.trote = trote;
-  b.ph += dt * (b.spd / (D.stride * (trote ? 1.5 : 1))) * Math.PI * 2;
-  const alvoN = (b.st === 'come' || b.st === 'bebe') && chegou ? (b.st === 'bebe' ? D.eat + 0.25 : D.eat) : b.st === 'descansa' ? D.up - 0.55 : b.st === 'olha' ? D.up + 0.15 : trote ? D.up + 0.05 : D.up - 0.15;
-  b.neck += (alvoN - b.neck) * Math.min(1, dt * 1.6);
-  b.yaw += ((b.st === 'olha' ? b.yawT : 0) - b.yaw) * Math.min(1, dt * 1.2);
-  b.tailT -= dt; if (b.tailT < 0) { b.tailT = 2 + b.r() * 6; b.swish = 1.6; } b.swish = Math.max(0, (b.swish || 0) - dt);
-  b.earT -= dt; if (b.earT < 0) { b.earT = 1.5 + b.r() * 4; b.earF = 0.5; } b.earF = Math.max(0, (b.earF || 0) - dt);
-  { const p = P(b.Ts, b.pu, 0, b.pv); b.x = p[0]; b.z = p[2]; }
-  if (b.stT > b.stD && chegou) gadoNovo(b);
-}
+// ---- rotina pelo relógio do jogo (igual para todos no online): o tempo de cada bicho é cortado em blocos; em cada bloco um
+// sorteio fixo (semente do bicho + número do bloco) diz o que ele faz e para onde vai. A pose sai só do relógio: quem entra no
+// meio vê o mesmo que os outros. Dentro do bloco: vira no lugar, anda (ou trota) até o alvo, vira para o capim/cocho e fica.
 function gadoAngD(a, b) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
-function gadoPasso(b, dt) {
-  if (b.solto) return gadoPassoSolto(b, dt);
-  const D = BICHO_DEF[b.sp]; b.stT += dt;
-  let mv = 0, turn = 0;
-  if (b.alvo) { const dh = gadoAngD(b.h, b.alvo.h);
-    if (Math.abs(dh) > 0.05) { const w = Math.sign(dh) * Math.min(Math.abs(dh), dt * 0.9); b.h += w; turn = Math.abs(w) / dt; }   // vira devagar, dando passinhos
-    else { const du = b.alvo.u - b.pu; if (Math.abs(du) > 0.05) { const s = Math.sign(du) * Math.min(Math.abs(du), dt * 0.55); const fw = Math.cos(b.h) * s >= 0 ? 1 : -1; b.pu += s; mv = 0.55 * fw; } } }
-  { const tv = b.alvo && b.alvo.v != null ? b.alvo.v : b.pv, dv = tv - b.pv; if (Math.abs(dv) > 0.03) { const s = Math.sign(dv) * Math.min(Math.abs(dv), dt * 0.3); b.pv += s; mv = mv || 0.3; } }   // chega de lado perto do capim/cocho
-  const want = Math.max(Math.abs(mv), turn * 0.45);
-  b.spd += (want - b.spd) * Math.min(1, dt * 4);
-  b.ph += dt * (Math.max(b.spd, 0.0) / D.stride) * Math.PI * 2 * (mv < 0 ? -1 : 1);
-  // pescoço/cabeça: baixa para comer e beber quando chegou, alta para olhar
-  const chegou = !b.alvo || (Math.abs(gadoAngD(b.h, b.alvo.h)) < 0.06 && Math.abs(b.alvo.u - b.pu) < 0.08);
-  const alvoN = (b.st === 'come' || b.st === 'bebe') && chegou ? (b.st === 'bebe' ? D.eat + 0.25 : D.eat) : b.st === 'descansa' ? D.up - 0.55 : b.st === 'olha' ? D.up + 0.12 : D.up - 0.2;
+const gadoRnd = (b, k, j) => srand(b.seed * 1009 + j * 7919 + 17, k);
+function gadoBloco(b) { return b.solto ? 45 : 10 + gadoRnd(b, 0, 99) * 6; }
+function gadoAlvo(b, k) {
+  const r = j => gadoRnd(b, k, j), D = BICHO_DEF[b.sp], reach = D.L + 0.55, x = r(0);
+  const cl = (v, a) => Math.max(-a, Math.min(a, v));
+  if (b.solto) {   // na arena cada cavalo tem a sua faixa (não se trombam) com um monte de capim; o da faixa do meio também bebe no cocho
+    const w = 2 * b.hv / 5, v0 = -b.hv + b.idx * w + 1.2, v1 = v0 + w - 2.4, aguaOk = b.agua[1] > v0 - 1.2 && b.agua[1] < v1 + 1.2;
+    const st = x < 0.3 ? 'come' : x < 0.55 ? 'anda' : x < 0.65 ? 'trota' : x < 0.75 ? (aguaOk ? 'bebe' : 'olha') : x < 0.9 ? 'olha' : 'descansa';
+    if (st === 'come') { const a = r(1) * 6.283, d = reach + 0.5; return { st, u: b.hay[0] + Math.cos(a) * d, v: b.hay[1] + Math.sin(a) * d, h: a + Math.PI }; }
+    if (st === 'bebe') return { st, u: b.agua[0] + reach, v: b.agua[1] + (r(2) - 0.5) * 1.4, h: Math.PI };
+    return { st, u: (r(3) * 2 - 1) * b.hu, v: v0 + r(4) * (v1 - v0), h: null };
+  }
+  const st = x < 0.42 ? 'come' : x < 0.52 ? 'bebe' : x < 0.72 ? 'olha' : x < 0.88 ? 'anda' : 'descansa', lim = b.hu - D.L * 0.7;
+  if (st === 'come' || st === 'bebe') { const p = st === 'bebe' ? b.agua : b.hay, h = p[0] >= 0 ? 0 : Math.PI; return { st, u: cl(p[0] - Math.cos(h) * reach * (st === 'bebe' ? 0.95 : 1), lim), v: cl(p[1] * 0.6, b.hv - 0.6), h }; }
+  return { st, u: (r(1) - 0.5) * lim * 1.6, v: (r(2) - 0.5) * 0.6, h: r(3) < 0.5 ? 0 : Math.PI };
+}
+function gadoPose(b, T, dt) {
+  const D = BICHO_DEF[b.sp], L = gadoBloco(b), off = gadoRnd(b, 1, 98) * L, k = Math.floor((T + off) / L), s = T + off - k * L;
+  if (b.kA !== k) { b.kA = k; b.A = gadoAlvo(b, k - 1); b.B = gadoAlvo(b, k); }
+  const A = b.A, Bv = b.B, W = 0.9, du = Bv.u - A.u, dv = Bv.v - A.v, dist = Math.sqrt(du * du + dv * dv);
+  const hA = A.h != null ? A.h : (b.solto ? gadoRnd(b, k - 1, 7) * 6.283 : 0);
+  let st = Bv.st, pu, pv, h, spd = 0, ph = b.phB || 0, chegou = false, trote = false;
+  if (b.solto) {   // vira para o alvo, anda/trota até lá, vira para o capim/cocho
+    const th = dist > 0.1 ? Math.atan2(dv, du) : hA, hB = Bv.h != null ? Bv.h : th, v = st === 'trota' || dist > 25 ? 2.2 : 0.8;
+    const t1 = Math.abs(gadoAngD(hA, th)) / W, t2 = dist / v, t3 = Math.abs(gadoAngD(th, hB)) / W;
+    if (s < t1) { const f = s / t1; pu = A.u; pv = A.v; h = hA + gadoAngD(hA, th) * f; spd = 0.25; ph = s * 0.25 / D.stride * 6.283; }
+    else if (s < t1 + t2) { const f = (s - t1) / t2; pu = A.u + du * f; pv = A.v + dv * f; h = th; spd = v; trote = v > 1.2; ph = (t1 * 0.25 + (s - t1) * v / (trote ? 1.5 : 1)) / D.stride * 6.283; }
+    else if (s < t1 + t2 + t3) { const f = (s - t1 - t2) / t3; pu = Bv.u; pv = Bv.v; h = th + gadoAngD(th, hB) * f; spd = 0.25; ph = (t1 * 0.25 + t2 * v / (v > 1.2 ? 1.5 : 1) + (s - t1 - t2) * 0.25) / D.stride * 6.283; }
+    else { pu = Bv.u; pv = Bv.v; h = hB; chegou = true; ph = (t1 * 0.25 + t2 * v / (v > 1.2 ? 1.5 : 1) + t3 * 0.25) / D.stride * 6.283; }
+    if (st === 'trota' && chegou) st = 'olha';
+  } else {   // na baia: vira no lugar, depois anda para a frente ou de ré até o alvo
+    const hB = Bv.h, t1 = Math.abs(gadoAngD(hA, hB)) / W, t2 = dist / 0.55;
+    if (s < t1) { const f = s / t1; pu = A.u; pv = A.v; h = hA + gadoAngD(hA, hB) * f; spd = 0.3; ph = s * 0.3 / D.stride * 6.283; }
+    else if (s < t1 + t2) { const f = (s - t1) / t2; pu = A.u + du * f; pv = A.v + dv * f; h = hB; spd = 0.55; ph = (t1 * 0.3 + (s - t1) * 0.55 * (Math.cos(hB) * du >= 0 ? 1 : -1)) / D.stride * 6.283; }
+    else { pu = Bv.u; pv = Bv.v; h = hB; chegou = true; ph = (t1 * 0.3 + t2 * 0.55) / D.stride * 6.283; }
+  }
+  b.pu = pu; b.pv = pv; b.h = h; b.st = st; b.trote = trote; b.ph = ph;
+  b.spd += (spd - b.spd) * Math.min(1, dt * 6);
+  // pescoço e olhar (suavizados), rabo e orelhas também pelo relógio
+  const alvoN = (st === 'come' || st === 'bebe') && chegou ? (st === 'bebe' ? D.eat + 0.25 : D.eat) : st === 'descansa' ? D.up - 0.55 : st === 'olha' ? D.up + 0.12 : trote ? D.up + 0.05 : D.up - 0.2;
   b.neck += (alvoN - b.neck) * Math.min(1, dt * 1.6);
-  b.yaw += ((b.st === 'olha' ? b.yawT : 0) - b.yaw) * Math.min(1, dt * 1.2);
-  b.tailT -= dt; if (b.tailT < 0) { b.tailT = 2 + b.r() * 6; b.swish = 1.6; }
-  b.swish = Math.max(0, (b.swish || 0) - dt);
-  b.earT -= dt; if (b.earT < 0) { b.earT = 1.5 + b.r() * 4; b.earF = 0.5; } b.earF = Math.max(0, (b.earF || 0) - dt);
-  if (b.stT > b.stD && chegou) gadoNovo(b);
+  b.yaw += ((st === 'olha' && chegou ? (gadoRnd(b, k, 5) - 0.5) * 1.3 : 0) - b.yaw) * Math.min(1, dt * 1.2);
+  const ct = 4 + gadoRnd(b, 2, 97) * 5, cs = (T + b.seed * 1.3) % ct; b.swish = cs < 1.6 ? 1.6 - cs : 0;
+  const ce = 2.5 + gadoRnd(b, 3, 96) * 3, ces = (T + b.seed * 0.7) % ce; b.earF = ces < 0.5 ? 0.5 - ces : 0;
+  { const p = P(b.Ts, pu, 0, pv); b.x = p[0]; b.z = p[2]; }
 }
 // 2 ossos no plano (u, y): quadril H, pé F; dobra = +1 joelho para a frente, -1 para trás
 function gadoIK(hu, hy, fu, fy, L1, L2, dobra) {
@@ -9578,7 +9561,7 @@ function gadoSeg(B, a, b, w, h, col, col2, upv) {
 }
 function gadoDraw(B, b, t, longe) {
   const D = BICHO_DEF[b.sp], C = b.cor, cav = b.sp === 'cavalo', Ts = b.Ts;
-  const o = P(Ts, b.pu, 0, b.pv), y0 = floorAt(o[0], o[2]), ang = Math.atan2(Ts.ax[2], Ts.ax[0]) + b.h, A = frame(o[0], y0, o[2], ang);
+  const o = P(Ts, b.pu, 0, b.pv), y0 = floorAt(o[0], o[2]), ang = Math.atan2(Ts.ax[2], Ts.ax[0]) + b.h, A = frame(o[0], y0, o[2], ang); b.ang = ang;
   const W_ = (u, y, v) => P(A, u, y, v), walk = Math.min(1, b.spd / 0.3);
   const bob = Math.abs(Math.sin(b.ph * 2)) * 0.025 * walk, br = Math.sin(t * 1.7 + b.seed) * 0.006;   // balanço do passo e respiração
   const pat = (i, base) => C.m && b.patch[i % 40] < 0.45 ? C.m : base;
@@ -9637,16 +9620,17 @@ function gadoDraw(B, b, t, longe) {
 const GADO_LONGE = { B: null, vbo: null, n: 0, key: '' };
 function expoBichosFrame(B, dt) {
   if (!EXPO_BICHOS.length) return;
-  const t = performance.now() / 1000, px = player.x, pz = player.z, perto = Math.abs(px + 40) < 470 && pz < -100 && pz > -1300;
+  const t = performance.now() / 1000, T = nowMs() / 1000, px = player.x, pz = player.z, perto = Math.abs(px + 40) < 470 && pz < -100 && pz > -1300;
   let key = '';
   for (let i = 0; i < EXPO_BICHOS.length; i++) { const b = EXPO_BICHOS[i], d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
     if (!perto || d2 > 400 * 400) { b.modo = 0; continue; }
-    if (!b.ok) { gadoInit(b); b.tF = t; }
-    if (d2 > 45 * 45) { if (b.modo !== 2) b.tF = t; b.modo = 2; key += i + (d2 > 90 * 90 ? 'l' : 'p') + ','; continue; }   // longe: congelado
-    b.modo = 1; gadoPasso(b, Math.min(dt, 0.1)); gadoDraw(B, b, t, d2 > 22 * 22); }
+    if (!b.ok) { gadoInit(b); gadoPose(b, T, 10); }
+    if (d2 > 45 * 45) { b.modo = 2; key += i + (d2 > 90 * 90 ? 'l' : 'p') + ','; continue; }   // longe: congelado
+    b.modo = 1; gadoPose(b, T, Math.min(dt, 0.1)); gadoDraw(B, b, t, d2 > 22 * 22); }
+  key += '|' + Math.floor(T / 4);   // os parados de longe andam junto com o relógio de 4 em 4 s
   if (key !== GADO_LONGE.key) { GADO_LONGE.key = key;   // refaz a malha dos congelados
     const L = GADO_LONGE.B || (GADO_LONGE.B = new Builder(1 << 15)); L.reset();
-    for (const b of EXPO_BICHOS) if (b.modo === 2) { const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2; gadoDraw(L, b, b.tF, d2 > 90 * 90); }
+    for (const b of EXPO_BICHOS) if (b.modo === 2) { gadoPose(b, T, 10); const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2; gadoDraw(L, b, t, d2 > 90 * 90); }
     if (!GADO_LONGE.vbo) GADO_LONGE.vbo = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, GADO_LONGE.vbo); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(L.buf, 0, L.n * 20), gl.STATIC_DRAW); GADO_LONGE.n = L.n; }
 }
@@ -11743,9 +11727,10 @@ function step(dt) {
     const steer = ix * Math.min(1, Math.abs(player.cv) / 2) * 2.4 * Math.sign(player.cv);
     player.a += steer * dt;
     const fx = Math.cos(player.a), fz = Math.sin(player.a);
-    const nx = player.x + fx * player.cv * dt, nz = player.z + fz * player.cv * dt;
-    const f0 = floorAt(player.x, player.z), ok = freeAt(nx, nz, 0.35) && freeAt(nx + fx * 0.7, nz + fz * 0.7, 0.3) && freeAt(nx - fx * 0.6, nz - fz * 0.6, 0.3) && floorAt(nx + fx * 0.7, nz + fz * 0.7) <= f0 + 0.45;
-    if (ok) { player.x = nx; player.z = nz; } else player.cv *= -0.2;
+    { const tot = player.cv * dt, ns = Math.max(1, Math.ceil(Math.abs(tot) / 0.2));   // em passinhos de 20 cm: rápido não atravessa muro fino
+      for (let k = 0; k < ns; k++) { const nx = player.x + fx * tot / ns, nz = player.z + fz * tot / ns;
+        const f0 = floorAt(player.x, player.z), ok = freeAt(nx, nz, 0.35) && freeAt(nx + fx * 0.7, nz + fz * 0.7, 0.3) && freeAt(nx - fx * 0.6, nz - fz * 0.6, 0.3) && floorAt(nx + fx * 0.7, nz + fz * 0.7) <= f0 + 0.45;
+        if (ok) { player.x = nx; player.z = nz; } else { player.cv *= -0.2; break; } } }
     player.wr = (player.wr || 0) + player.cv * dt / BIKES[bikeKind(player)].wr; player.ped = (player.ped || 0) + player.cv * dt / 0.25 / 2.2;   // rodas e pedais giram com a velocidade
     // camera auto-follow behind the car
     cam.follow = Math.max(0, cam.follow - dt);
@@ -11754,6 +11739,14 @@ function step(dt) {
       let d = ty - cam.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
       cam.yaw += d * Math.min(1, dt * 2.5);
     }
+  }
+  // ninguém atravessa ninguém: empurra o jogador para fora de outros jogadores, moradores e cavalos soltos (sem entrar em parede)
+  if (!player.sit && player.jy < 0.8) {
+    const push = (ox, oz, r) => { const dx = player.x - ox, dz = player.z - oz, d = Math.sqrt(dx * dx + dz * dz); if (d >= r) return; const ux = d > 1e-3 ? dx / d : Math.cos(player.a + Math.PI), uz = d > 1e-3 ? dz / d : Math.sin(player.a + Math.PI), k = r - d, nx = player.x + ux * k, nz = player.z + uz * k; if (freeAt(nx, nz, 0.25)) { player.x = nx; player.z = nz; } };
+    const rMe = player.car ? 0.9 : 0.45;
+    for (const p of allPlayers()) if (p !== player && !p.sit && typeof p.x === 'number') push(p.x, p.z, rMe + (p.car ? 0.9 : 0.45));
+    for (const n of NPCS) if (!n.hidden && n.style !== 'note' && n.x < 1e5 && Math.abs(n.x - player.x) < 3 && Math.abs(n.z - player.z) < 3) push(n.x, n.z, rMe + 0.4);
+    for (const b of EXPO_BICHOS) if (b.modo === 1 && Math.abs(b.x - player.x) < 4 && Math.abs(b.z - player.z) < 4) { const c = Math.cos(b.ang || 0), s_ = Math.sin(b.ang || 0); for (const f of [-0.7, 0, 0.7]) push(b.x + c * f, b.z + s_ * f, rMe + 0.45); }
   }
   if (player.jv || player.jy > 0) {   // pulo / queda
     player.jv -= JUMP_G * dt; player.jy += player.jv * dt;
@@ -13446,7 +13439,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261221141832";
+  const BUILD = "v20261221143307";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

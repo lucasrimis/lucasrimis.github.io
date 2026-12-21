@@ -73,9 +73,10 @@ function step(dt) {
     const steer = ix * Math.min(1, Math.abs(player.cv) / 2) * 2.4 * Math.sign(player.cv);
     player.a += steer * dt;
     const fx = Math.cos(player.a), fz = Math.sin(player.a);
-    const nx = player.x + fx * player.cv * dt, nz = player.z + fz * player.cv * dt;
-    const f0 = floorAt(player.x, player.z), ok = freeAt(nx, nz, 0.35) && freeAt(nx + fx * 0.7, nz + fz * 0.7, 0.3) && freeAt(nx - fx * 0.6, nz - fz * 0.6, 0.3) && floorAt(nx + fx * 0.7, nz + fz * 0.7) <= f0 + 0.45;
-    if (ok) { player.x = nx; player.z = nz; } else player.cv *= -0.2;
+    { const tot = player.cv * dt, ns = Math.max(1, Math.ceil(Math.abs(tot) / 0.2));   // em passinhos de 20 cm: rápido não atravessa muro fino
+      for (let k = 0; k < ns; k++) { const nx = player.x + fx * tot / ns, nz = player.z + fz * tot / ns;
+        const f0 = floorAt(player.x, player.z), ok = freeAt(nx, nz, 0.35) && freeAt(nx + fx * 0.7, nz + fz * 0.7, 0.3) && freeAt(nx - fx * 0.6, nz - fz * 0.6, 0.3) && floorAt(nx + fx * 0.7, nz + fz * 0.7) <= f0 + 0.45;
+        if (ok) { player.x = nx; player.z = nz; } else { player.cv *= -0.2; break; } } }
     player.wr = (player.wr || 0) + player.cv * dt / BIKES[bikeKind(player)].wr; player.ped = (player.ped || 0) + player.cv * dt / 0.25 / 2.2;   // rodas e pedais giram com a velocidade
     // camera auto-follow behind the car
     cam.follow = Math.max(0, cam.follow - dt);
@@ -84,6 +85,14 @@ function step(dt) {
       let d = ty - cam.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
       cam.yaw += d * Math.min(1, dt * 2.5);
     }
+  }
+  // ninguém atravessa ninguém: empurra o jogador para fora de outros jogadores, moradores e cavalos soltos (sem entrar em parede)
+  if (!player.sit && player.jy < 0.8) {
+    const push = (ox, oz, r) => { const dx = player.x - ox, dz = player.z - oz, d = Math.sqrt(dx * dx + dz * dz); if (d >= r) return; const ux = d > 1e-3 ? dx / d : Math.cos(player.a + Math.PI), uz = d > 1e-3 ? dz / d : Math.sin(player.a + Math.PI), k = r - d, nx = player.x + ux * k, nz = player.z + uz * k; if (freeAt(nx, nz, 0.25)) { player.x = nx; player.z = nz; } };
+    const rMe = player.car ? 0.9 : 0.45;
+    for (const p of allPlayers()) if (p !== player && !p.sit && typeof p.x === 'number') push(p.x, p.z, rMe + (p.car ? 0.9 : 0.45));
+    for (const n of NPCS) if (!n.hidden && n.style !== 'note' && n.x < 1e5 && Math.abs(n.x - player.x) < 3 && Math.abs(n.z - player.z) < 3) push(n.x, n.z, rMe + 0.4);
+    for (const b of EXPO_BICHOS) if (b.modo === 1 && Math.abs(b.x - player.x) < 4 && Math.abs(b.z - player.z) < 4) { const c = Math.cos(b.ang || 0), s_ = Math.sin(b.ang || 0); for (const f of [-0.7, 0, 0.7]) push(b.x + c * f, b.z + s_ * f, rMe + 0.45); }
   }
   if (player.jv || player.jy > 0) {   // pulo / queda
     player.jv -= JUMP_G * dt; player.jy += player.jv * dt;

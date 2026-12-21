@@ -10,7 +10,8 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
   const ESC = hex('#4b5056'), ESC2 = hex('#3d4146'), AREIA = hex('#d6be8a'), AREIA2 = hex('#c9ad75'), MAD = hex('#cdb48a'), MAD2 = hex('#a48659');
   const CASC = hex('#8f8b83'), CASC2 = hex('#9a958c'), CASC3 = hex('#837f77'), ASF = hex('#5e5f63'), TERRA = hex('#9c8a6e'), AMA = hex('#f0b92a'), AMA2 = hex('#d9a31f'), PNEU = hex('#1e1f22'), VID = hex('#22262b');
   const FR = (r, du, dv) => { const x = r[0] + du * EXPO_C - dv * EXPO_S, z = r[1] + du * EXPO_S + dv * EXPO_C; return frame(x, groundAt(r[0], r[1]), z, EXPO_A); };
-  const wall = (B, T, u0, u1, y0, y1, v0, v1, top, side, fl) => { box(B, T, u0, u1, y0, y1, v0, v1, top, side, fl); maskRect(T, u0, u1, v0, v1); };
+  const wall = (B, T, u0, u1, y0, y1, v0, v1, top, side, fl) => { box(B, T, u0, u1, y0, y1, v0, v1, top, side, fl);
+    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, hu = Math.max((u1 - u0) / 2, 0.3), hv = Math.max((v1 - v0) / 2, 0.3); maskRect(T, cu - hu, cu + hu, cv - hv, cv + hv); };   // no mínimo 0,6 m de máscara
   // chão em pedaços que acompanham o terreno (como o da AEDB), para não flutuar nem afundar no morro
   function chao(T, u0, u1, v0, v1, off, cols, fl) {
     const nu = Math.max(1, Math.ceil((u1 - u0) / 2.5)), nv = Math.max(1, Math.ceil((v1 - v0) / 2.5));
@@ -144,7 +145,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
           maskRect(Ts, agua[0] - 0.46, agua[0] + 0.46, agua[1] - 0.26, agua[1] + 0.26);
           for (const y of [0.45, 0.85, 1.25]) box(B, Ts, -bw / 2 + 0.1, bw / 2 - 0.1, y, y + 0.07, -sd * (fundo / 2) - 0.04, -sd * (fundo / 2) + 0.04, FERRO, FERRO2);   // porteira de ferro na frente da baia
           for (const u of [-bw / 2 + 0.12, 0, bw / 2 - 0.12]) box(B, Ts, u - 0.04, u + 0.04, 0, 1.32, -sd * (fundo / 2) - 0.05, -sd * (fundo / 2) + 0.05, FERRO2, FERRO2);
-          maskRect(Ts, -bw / 2, bw / 2, -sd * (fundo / 2) - 0.08, -sd * (fundo / 2) + 0.08);
+          maskRect(Ts, -bw / 2, bw / 2, -sd * (fundo / 2) - 0.3, -sd * (fundo / 2) + 0.3);
           const cav = si % 2 === 0, sp = cav ? 'cavalo' : srand(k + si, sd * 7) < 0.55 ? 'vaca' : 'boi';
           EXPO_BICHOS.push({ Ts, hu, hv, hay, agua, sp, fv: -sd, seed: k * 31 + si * 7 + (sd > 0 ? 3 : 0), x: P(Ts, 0, 0, 0)[0], z: P(Ts, 0, 0, 0)[2] }); }
       } else {
@@ -179,20 +180,20 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
       const a2 = L2 - 4, b2 = W2 - 4;   // areia por dentro da faixa de grama
       chao(T, -a2, a2, -b2, b2, 0.025, [AREIA, AREIA2, AREIA, AREIA]);
       // 5 cavalos soltos na arena, com dois montes de capim e um cocho de água perto da cerca
-      { const CAP = [hex('#9bb04a'), hex('#b9b45a'), hex('#8aa040'), hex('#c9b765')], hays = [[-10, -18], [8, 22]], agua = [-a2 + 1.2, 6];
+      { const CAP = [hex('#9bb04a'), hex('#b9b45a'), hex('#8aa040'), hex('#c9b765')], hvA = b2 - 1.5, wA = 2 * hvA / 5, hays = [-10, 10, 8, -10, 10].map((u, i) => [u, -hvA + (i + 0.5) * wA]), agua = [-a2 + 1.2, 6];   // um monte de capim na faixa de cada cavalo
         for (const [hx, hz] of hays) { box(B, T, hx - 0.7, hx + 0.7, 0, 0.14, hz - 0.6, hz + 0.6, CAP[2], CAP[0]);
           for (let q = 0; q < 30; q++) { const a = srand(q * 5 + hx, hz) * 6.283, rr = Math.sqrt(srand(q + 11, hx + hz)) * 0.8, x0 = hx + Math.cos(a) * rr, z0 = hz + Math.sin(a) * rr, l = 0.25 + srand(q, 7) * 0.3, b2_ = srand(q * 3, 9) * 3.14;
             beam(chunkD(x, z), P(T, x0, 0.05 + srand(q, 2) * 0.2, z0), P(T, x0 + Math.cos(b2_) * l, 0.06 + srand(q, 3) * 0.24, z0 + Math.sin(b2_) * l), 0.025, CAP[q % 4]); } }
         box(B, T, agua[0] - 0.3, agua[0] + 0.3, 0, 0.6, agua[1] - 1.1, agua[1] + 1.1, hex('#a9a59c'), hex('#97938a')); box(B, T, agua[0] - 0.22, agua[0] + 0.22, 0.45, 0.55, agua[1] - 1.0, agua[1] + 1.0, hex('#4a86b5'), hex('#4a86b5'));
         maskRect(T, agua[0] - 0.32, agua[0] + 0.32, agua[1] - 1.12, agua[1] + 1.12);
-        for (let k = 0; k < 5; k++) EXPO_BICHOS.push({ Ts: T, hu: a2 - 1.5, hv: b2 - 1.5, hays, agua: [agua[0] + 0.9, agua[1]], sp: 'cavalo', solto: true, seed: 900 + k * 37, x: P(T, 0, 0, 0)[0], z: P(T, 0, 0, 0)[2], pu0: (k - 2) * 7, pv0: (k % 2 ? -1 : 1) * (6 + k * 3) }); }
+        for (let k = 0; k < 5; k++) EXPO_BICHOS.push({ Ts: T, hu: a2 - 1.5, hv: hvA, idx: k, hay: hays[k], agua, sp: 'cavalo', solto: true, seed: 900 + k * 37, x: P(T, 0, 0, 0)[0], z: P(T, 0, 0, 0)[2] }); }
       for (const [cu, cv] of [[-8, -20], [10, 14], [-4, 28]]) chao(yawChild(T, cu, 0, cv, 0.3), -2.2, 2.2, -2.2, 2.2, 0.03, [AREIA2]);   // marcas de casco
       const gate = (u, v) => u > a2 - 0.5 && Math.abs(v) < 2.2;   // porteira do lado da rua de dentro
       const fence = (u0, v0, u1, v1) => { const l = Math.hypot(u1 - u0, v1 - v0), n = Math.ceil(l / 2.5);
         for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0) * k / n, v = v0 + (v1 - v0) * k / n; if (gate(u, v)) continue; box(B, T, u - 0.08, u + 0.08, -0.3, 1.5, v - 0.08, v + 0.08, MAD2, MAD2); }
         for (let k = 0; k < n; k++) { const ua = u0 + (u1 - u0) * k / n, va = v0 + (v1 - v0) * k / n, ub = u0 + (u1 - u0) * (k + 1) / n, vb = v0 + (v1 - v0) * (k + 1) / n; if (gate(ua, va) || gate(ub, vb)) continue;
           for (const y of [0.45, 0.9, 1.35]) beam(B, P(T, ua, y, va), P(T, ub, y, vb), 0.06, MAD);
-          maskRect(T, Math.min(ua, ub) - 0.1, Math.max(ua, ub) + 0.1, Math.min(va, vb) - 0.1, Math.max(va, vb) + 0.1); } };
+          maskRect(T, Math.min(ua, ub) - 0.3, Math.max(ua, ub) + 0.3, Math.min(va, vb) - 0.3, Math.max(va, vb) + 0.3); } };
       fence(-a2, -b2, a2, -b2); fence(a2, -b2, a2, b2); fence(a2, b2, -a2, b2); fence(-a2, b2, -a2, -b2);
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const u = su * (a2 + 1.5), v = sv * (b2 + 1.5); box(B, T, u - 0.15, u + 0.15, -0.5, 9, v - 0.15, v + 0.15, FERRO, FERRO2); box(B, T, u - 0.6, u + 0.6, 9, 9.5, v - 0.25, v + 0.25, BR2, FERRO2); maskCircle(...[P(T, u, 0, v)].map(p => [p[0], p[2]])[0], 0.25); }   // postes de luz
     }
@@ -230,7 +231,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
           const g = Math.min(groundAt(xa, za), groundAt(xb, zb)), gm = (groundAt(xa, za) + groundAt(xb, zb)) / 2, T = frame(xa, g, za, a), B = chunkB(xa, za), L = t1 - t0;
           box(B, T, 0, L, -0.5, gm - g + H, -0.1, 0.1, MB, MB2); box(B, T, -0.02, L + 0.02, gm - g + H, gm - g + H + 0.08, -0.14, 0.14, MC, MC);   // muro e rufo
           box(B, T, -0.06, 0.06, -0.5, gm - g + H + 0.04, -0.125, 0.125, MB2, MB2);   // junta entre as placas
-          maskRect(T, -0.05, L + 0.05, -0.14, 0.14); } } }
+          maskRect(T, -0.05, L + 0.05, -0.35, 0.35); } } }   // máscara mais grossa que o muro: com 0,5 m por pixel, faixa fina deixava passar
     // portão: dois pilares brancos e duas folhas de grade abertas para dentro (o lado de dentro é o do norte, -v)
     { const [ax, az] = Q[gi], [bx, bz] = Q[(gi + 1) % n], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), a = Math.atan2(dz, dx), cx = ax + dx * gt, cz = az + dz * gt, g = groundAt(cx, cz), T = frame(cx, g, cz, a), B = chunkB(cx, cz);
       const GR = hex('#5d6166'), GR2 = hex('#4a4e53');
@@ -311,7 +312,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
         for (const uu of [0, w]) box(B, F, uu - 0.025, uu + 0.025, 0.05, 1.12, -0.025, 0.025, GRD, GRD2);
         for (let b = 0.18; b < w - 0.1; b += 0.18) box(D, F, b - 0.012, b + 0.012, 0.15, 1.05, -0.012, 0.012, GRD, GRD2);
         for (const uu of [0.2, w - 0.2]) box(B, F, uu - 0.04, uu + 0.04, 0, 0.04, -0.35, 0.35, GRD2, GRD2);   // pés
-        maskRect(F, 0, w, -0.06, 0.06); } };
+        maskRect(F, 0, w, -0.3, 0.3); } };
     const GV = VF + 4.2, GU = 17.5;
     grade(-GU, GV, GU, GV); grade(-GU, VF - 3, -GU, GV); grade(GU, GV, GU, VF - 3);
     // mesa de projeção no meio do público, de frente para o palco: notebook aberto e projetor apontado para o telão (é aqui que se escolhe o vídeo)
@@ -338,7 +339,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
       const off = r.h + (r.sw || 2.4) + 2.2, n = Math.ceil(l / 2.5), pts = [];
       for (let k = 0; k <= n; k++) { const x = ax + dx * k / n + nx * off, z = az + dz * k / n + nz * off, rs = roadSurf(x, z); pts.push(rs && rs.e < 1.2 ? null : [x, z]); }
       for (let k = 0; k <= n; k++) { const p = pts[k]; if (!p) continue; const B = chunkB(p[0], p[1]), g = groundAt(p[0], p[1]); B.quad && box(B, frame(p[0], g, p[1], Math.atan2(dz, dx)), -0.07, 0.07, -0.3, 1.05, -0.07, 0.07, hex('#ffffff'), hex('#f4f4f0'));
-        const q = pts[k + 1]; if (!q) continue; const gq = groundAt(q[0], q[1]); for (const y of [0.45, 0.9]) beam(B, [p[0], g + y, p[1]], [q[0], gq + y, q[1]], 0.05, hex('#ffffff')); mx.lineWidth = 0.6; mx.beginPath(); mx.moveTo(p[0], p[1]); mx.lineTo(q[0], q[1]); mx.strokeStyle = '#000'; mx.stroke(); } }
+        const q = pts[k + 1]; if (!q) continue; const gq = groundAt(q[0], q[1]); for (const y of [0.45, 0.9]) beam(B, [p[0], g + y, p[1]], [q[0], gq + y, q[1]], 0.05, hex('#ffffff')); mx.lineWidth = 0.8; mx.beginPath(); mx.moveTo(p[0], p[1]); mx.lineTo(q[0], q[1]); mx.strokeStyle = '#000'; mx.stroke(); } }
     // placa: "PARQUE DE EXPOSIÇÕES" no gramado, de frente para a avenida
     { const x = 88, z = -409, B = chunkB(x, z), g = groundAt(x, z), T = frame(x, g, z, Math.atan2(-17, 49)), px = 0.1, txt = 'PARQUE DE EXPOSIÇOES', w = txt.length * px * 4;
       for (const u of [-w / 2 - 0.2, w / 2 + 0.2]) { box(B, T, u - 0.12, u + 0.12, -0.4, 2.9, -0.12, 0.12, BR2, BR2); maskCircle(...[P(T, u, 0, 0)].map(p => [p[0], p[2]])[0], 0.2); }

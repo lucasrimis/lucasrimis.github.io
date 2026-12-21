@@ -25,75 +25,57 @@ function gadoInit(b) {
   b.r = r; b.pu = (r() - 0.5) * 0.8; b.pv = 0; b.h = r() < 0.5 ? 0 : Math.PI; b.ph = r() * 6.28; b.spd = 0;
   b.st = 'olha'; b.stT = 0; b.stD = 1 + r() * 3; b.neck = BICHO_DEF[b.sp].up; b.yaw = 0; b.yawT = 0; b.tail = 0; b.tailT = 0; b.ear = 0; b.earT = 2;
   b.patch = []; for (let i = 0; i < 40; i++) b.patch.push(r()); b.chifre = b.sp === 'boi' || (b.sp === 'vaca' && r() < 0.35); b.malha = r() < 0.5;
-  if (b.solto) { b.pu = b.pu0; b.pv = b.pv0; b.h = b.r() * 6.28; }
   b.ok = true;
 }
-// próximo estado: comer (o mais comum), beber, olhar, andar, descansar
-function gadoNovo(b) {
-  if (b.solto) return gadoNovoSolto(b);
-  const r = b.r, x = r();
-  b.st = x < 0.42 ? 'come' : x < 0.52 ? 'bebe' : x < 0.72 ? 'olha' : x < 0.88 ? 'anda' : 'descansa';
-  b.stT = 0; b.stD = b.st === 'come' ? 6 + r() * 10 : b.st === 'bebe' ? 4 + r() * 4 : b.st === 'anda' ? 8 : 4 + r() * 6;
-  b.yawT = (r() - 0.5) * 1.2; b.alvo = null;
-  const D = BICHO_DEF[b.sp], reach = D.L + 0.55;
-  const para = (p, k) => { const dir = p[0] >= 0 ? 0 : Math.PI, u = p[0] - Math.cos(dir) * reach * k; return { u: Math.max(-b.hu + D.L * 0.7, Math.min(b.hu - D.L * 0.7, u)), h: dir, v: Math.max(-b.hv + 0.6, Math.min(b.hv - 0.6, p[1] * 0.6)) }; };
-  if (b.st === 'come') b.alvo = para(b.hay, 1);
-  else if (b.st === 'bebe') b.alvo = para(b.agua, 0.95);
-  else if (b.st === 'anda') b.alvo = { u: (r() - 0.5) * (b.hu - D.L * 0.7) * 1.6, h: r() < 0.5 ? 0 : Math.PI };
-}
-// cavalo solto na arena: anda (às vezes trota) até um ponto, come capim, bebe no cocho, olha, descansa
-function gadoNovoSolto(b) {
-  const r = b.r, x = r(), D = BICHO_DEF.cavalo;
-  b.st = x < 0.3 ? 'anda' : x < 0.4 ? 'trota' : x < 0.62 ? 'come' : x < 0.7 ? 'bebe' : x < 0.86 ? 'olha' : 'descansa';
-  b.stT = 0; b.stD = b.st === 'come' ? 8 + r() * 10 : b.st === 'bebe' ? 4 + r() * 3 : b.st === 'anda' || b.st === 'trota' ? 2 : 3 + r() * 6; b.yawT = (r() - 0.5) * 1.4; b.alvo = null;
-  const reach = D.L + 0.55;
-  if (b.st === 'anda' || b.st === 'trota') b.alvo = { u: (r() * 2 - 1) * b.hu, v: (r() * 2 - 1) * b.hv, solto: 1 };
-  else if (b.st === 'come' || b.st === 'bebe') { const p = b.st === 'bebe' ? b.agua : b.hays[Math.floor(r() * b.hays.length)], a = r() * 6.28, dd = b.st === 'bebe' ? 0 : 0.9;
-    const tx = p[0] + Math.cos(a) * dd, tz = p[1] + Math.sin(a) * dd, ang = b.st === 'bebe' ? Math.PI : a + Math.PI;   // fica de frente para o capim / cocho
-    b.alvo = { u: tx - Math.cos(ang) * reach, v: tz - Math.sin(ang) * reach, h: ang, solto: 1 }; }
-}
-function gadoPassoSolto(b, dt) {
-  const D = BICHO_DEF.cavalo; b.stT += dt; let mv = 0, turn = 0, chegou = true;
-  if (b.alvo) { const du = b.alvo.u - b.pu, dv = b.alvo.v - b.pv, dist = Math.sqrt(du * du + dv * dv);
-    if (dist > 0.25) { chegou = false; const want = Math.atan2(dv, du), dh = gadoAngD(b.h, want), vmax = b.st === 'trota' ? 2.2 : 0.75;
-      const w = Math.sign(dh) * Math.min(Math.abs(dh), dt * 1.1); b.h += w; turn = Math.abs(w) / dt;
-      let sp = Math.abs(dh) < 0.5 ? vmax * Math.min(1, dist / 1.2 + 0.3) : 0.2;
-      for (const o of EXPO_BICHOS) if (o !== b && o.solto && o.ok) { const ox = o.pu - b.pu, oz = o.pv - b.pv, od = Math.sqrt(ox * ox + oz * oz); if (od < 3 && (ox * Math.cos(b.h) + oz * Math.sin(b.h)) > 0.5) sp = Math.min(sp, 0.15); }   // outro cavalo na frente: espera
-      b.pu += Math.cos(b.h) * sp * dt; b.pv += Math.sin(b.h) * sp * dt; mv = sp;
-      b.pu = Math.max(-b.hu, Math.min(b.hu, b.pu)); b.pv = Math.max(-b.hv, Math.min(b.hv, b.pv)); }
-    else if (b.alvo.h != null) { const dh = gadoAngD(b.h, b.alvo.h); if (Math.abs(dh) > 0.05) { chegou = false; const w = Math.sign(dh) * Math.min(Math.abs(dh), dt * 0.9); b.h += w; turn = Math.abs(w) / dt; } } }
-  const want = Math.max(mv, turn * 0.45); b.spd += (want - b.spd) * Math.min(1, dt * 3);
-  const trote = b.spd > 1.2; b.trote = trote;
-  b.ph += dt * (b.spd / (D.stride * (trote ? 1.5 : 1))) * Math.PI * 2;
-  const alvoN = (b.st === 'come' || b.st === 'bebe') && chegou ? (b.st === 'bebe' ? D.eat + 0.25 : D.eat) : b.st === 'descansa' ? D.up - 0.55 : b.st === 'olha' ? D.up + 0.15 : trote ? D.up + 0.05 : D.up - 0.15;
-  b.neck += (alvoN - b.neck) * Math.min(1, dt * 1.6);
-  b.yaw += ((b.st === 'olha' ? b.yawT : 0) - b.yaw) * Math.min(1, dt * 1.2);
-  b.tailT -= dt; if (b.tailT < 0) { b.tailT = 2 + b.r() * 6; b.swish = 1.6; } b.swish = Math.max(0, (b.swish || 0) - dt);
-  b.earT -= dt; if (b.earT < 0) { b.earT = 1.5 + b.r() * 4; b.earF = 0.5; } b.earF = Math.max(0, (b.earF || 0) - dt);
-  { const p = P(b.Ts, b.pu, 0, b.pv); b.x = p[0]; b.z = p[2]; }
-  if (b.stT > b.stD && chegou) gadoNovo(b);
-}
+// ---- rotina pelo relógio do jogo (igual para todos no online): o tempo de cada bicho é cortado em blocos; em cada bloco um
+// sorteio fixo (semente do bicho + número do bloco) diz o que ele faz e para onde vai. A pose sai só do relógio: quem entra no
+// meio vê o mesmo que os outros. Dentro do bloco: vira no lugar, anda (ou trota) até o alvo, vira para o capim/cocho e fica.
 function gadoAngD(a, b) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
-function gadoPasso(b, dt) {
-  if (b.solto) return gadoPassoSolto(b, dt);
-  const D = BICHO_DEF[b.sp]; b.stT += dt;
-  let mv = 0, turn = 0;
-  if (b.alvo) { const dh = gadoAngD(b.h, b.alvo.h);
-    if (Math.abs(dh) > 0.05) { const w = Math.sign(dh) * Math.min(Math.abs(dh), dt * 0.9); b.h += w; turn = Math.abs(w) / dt; }   // vira devagar, dando passinhos
-    else { const du = b.alvo.u - b.pu; if (Math.abs(du) > 0.05) { const s = Math.sign(du) * Math.min(Math.abs(du), dt * 0.55); const fw = Math.cos(b.h) * s >= 0 ? 1 : -1; b.pu += s; mv = 0.55 * fw; } } }
-  { const tv = b.alvo && b.alvo.v != null ? b.alvo.v : b.pv, dv = tv - b.pv; if (Math.abs(dv) > 0.03) { const s = Math.sign(dv) * Math.min(Math.abs(dv), dt * 0.3); b.pv += s; mv = mv || 0.3; } }   // chega de lado perto do capim/cocho
-  const want = Math.max(Math.abs(mv), turn * 0.45);
-  b.spd += (want - b.spd) * Math.min(1, dt * 4);
-  b.ph += dt * (Math.max(b.spd, 0.0) / D.stride) * Math.PI * 2 * (mv < 0 ? -1 : 1);
-  // pescoço/cabeça: baixa para comer e beber quando chegou, alta para olhar
-  const chegou = !b.alvo || (Math.abs(gadoAngD(b.h, b.alvo.h)) < 0.06 && Math.abs(b.alvo.u - b.pu) < 0.08);
-  const alvoN = (b.st === 'come' || b.st === 'bebe') && chegou ? (b.st === 'bebe' ? D.eat + 0.25 : D.eat) : b.st === 'descansa' ? D.up - 0.55 : b.st === 'olha' ? D.up + 0.12 : D.up - 0.2;
+const gadoRnd = (b, k, j) => srand(b.seed * 1009 + j * 7919 + 17, k);
+function gadoBloco(b) { return b.solto ? 45 : 10 + gadoRnd(b, 0, 99) * 6; }
+function gadoAlvo(b, k) {
+  const r = j => gadoRnd(b, k, j), D = BICHO_DEF[b.sp], reach = D.L + 0.55, x = r(0);
+  const cl = (v, a) => Math.max(-a, Math.min(a, v));
+  if (b.solto) {   // na arena cada cavalo tem a sua faixa (não se trombam) com um monte de capim; o da faixa do meio também bebe no cocho
+    const w = 2 * b.hv / 5, v0 = -b.hv + b.idx * w + 1.2, v1 = v0 + w - 2.4, aguaOk = b.agua[1] > v0 - 1.2 && b.agua[1] < v1 + 1.2;
+    const st = x < 0.3 ? 'come' : x < 0.55 ? 'anda' : x < 0.65 ? 'trota' : x < 0.75 ? (aguaOk ? 'bebe' : 'olha') : x < 0.9 ? 'olha' : 'descansa';
+    if (st === 'come') { const a = r(1) * 6.283, d = reach + 0.5; return { st, u: b.hay[0] + Math.cos(a) * d, v: b.hay[1] + Math.sin(a) * d, h: a + Math.PI }; }
+    if (st === 'bebe') return { st, u: b.agua[0] + reach, v: b.agua[1] + (r(2) - 0.5) * 1.4, h: Math.PI };
+    return { st, u: (r(3) * 2 - 1) * b.hu, v: v0 + r(4) * (v1 - v0), h: null };
+  }
+  const st = x < 0.42 ? 'come' : x < 0.52 ? 'bebe' : x < 0.72 ? 'olha' : x < 0.88 ? 'anda' : 'descansa', lim = b.hu - D.L * 0.7;
+  if (st === 'come' || st === 'bebe') { const p = st === 'bebe' ? b.agua : b.hay, h = p[0] >= 0 ? 0 : Math.PI; return { st, u: cl(p[0] - Math.cos(h) * reach * (st === 'bebe' ? 0.95 : 1), lim), v: cl(p[1] * 0.6, b.hv - 0.6), h }; }
+  return { st, u: (r(1) - 0.5) * lim * 1.6, v: (r(2) - 0.5) * 0.6, h: r(3) < 0.5 ? 0 : Math.PI };
+}
+function gadoPose(b, T, dt) {
+  const D = BICHO_DEF[b.sp], L = gadoBloco(b), off = gadoRnd(b, 1, 98) * L, k = Math.floor((T + off) / L), s = T + off - k * L;
+  if (b.kA !== k) { b.kA = k; b.A = gadoAlvo(b, k - 1); b.B = gadoAlvo(b, k); }
+  const A = b.A, Bv = b.B, W = 0.9, du = Bv.u - A.u, dv = Bv.v - A.v, dist = Math.sqrt(du * du + dv * dv);
+  const hA = A.h != null ? A.h : (b.solto ? gadoRnd(b, k - 1, 7) * 6.283 : 0);
+  let st = Bv.st, pu, pv, h, spd = 0, ph = b.phB || 0, chegou = false, trote = false;
+  if (b.solto) {   // vira para o alvo, anda/trota até lá, vira para o capim/cocho
+    const th = dist > 0.1 ? Math.atan2(dv, du) : hA, hB = Bv.h != null ? Bv.h : th, v = st === 'trota' || dist > 25 ? 2.2 : 0.8;
+    const t1 = Math.abs(gadoAngD(hA, th)) / W, t2 = dist / v, t3 = Math.abs(gadoAngD(th, hB)) / W;
+    if (s < t1) { const f = s / t1; pu = A.u; pv = A.v; h = hA + gadoAngD(hA, th) * f; spd = 0.25; ph = s * 0.25 / D.stride * 6.283; }
+    else if (s < t1 + t2) { const f = (s - t1) / t2; pu = A.u + du * f; pv = A.v + dv * f; h = th; spd = v; trote = v > 1.2; ph = (t1 * 0.25 + (s - t1) * v / (trote ? 1.5 : 1)) / D.stride * 6.283; }
+    else if (s < t1 + t2 + t3) { const f = (s - t1 - t2) / t3; pu = Bv.u; pv = Bv.v; h = th + gadoAngD(th, hB) * f; spd = 0.25; ph = (t1 * 0.25 + t2 * v / (v > 1.2 ? 1.5 : 1) + (s - t1 - t2) * 0.25) / D.stride * 6.283; }
+    else { pu = Bv.u; pv = Bv.v; h = hB; chegou = true; ph = (t1 * 0.25 + t2 * v / (v > 1.2 ? 1.5 : 1) + t3 * 0.25) / D.stride * 6.283; }
+    if (st === 'trota' && chegou) st = 'olha';
+  } else {   // na baia: vira no lugar, depois anda para a frente ou de ré até o alvo
+    const hB = Bv.h, t1 = Math.abs(gadoAngD(hA, hB)) / W, t2 = dist / 0.55;
+    if (s < t1) { const f = s / t1; pu = A.u; pv = A.v; h = hA + gadoAngD(hA, hB) * f; spd = 0.3; ph = s * 0.3 / D.stride * 6.283; }
+    else if (s < t1 + t2) { const f = (s - t1) / t2; pu = A.u + du * f; pv = A.v + dv * f; h = hB; spd = 0.55; ph = (t1 * 0.3 + (s - t1) * 0.55 * (Math.cos(hB) * du >= 0 ? 1 : -1)) / D.stride * 6.283; }
+    else { pu = Bv.u; pv = Bv.v; h = hB; chegou = true; ph = (t1 * 0.3 + t2 * 0.55) / D.stride * 6.283; }
+  }
+  b.pu = pu; b.pv = pv; b.h = h; b.st = st; b.trote = trote; b.ph = ph;
+  b.spd += (spd - b.spd) * Math.min(1, dt * 6);
+  // pescoço e olhar (suavizados), rabo e orelhas também pelo relógio
+  const alvoN = (st === 'come' || st === 'bebe') && chegou ? (st === 'bebe' ? D.eat + 0.25 : D.eat) : st === 'descansa' ? D.up - 0.55 : st === 'olha' ? D.up + 0.12 : trote ? D.up + 0.05 : D.up - 0.2;
   b.neck += (alvoN - b.neck) * Math.min(1, dt * 1.6);
-  b.yaw += ((b.st === 'olha' ? b.yawT : 0) - b.yaw) * Math.min(1, dt * 1.2);
-  b.tailT -= dt; if (b.tailT < 0) { b.tailT = 2 + b.r() * 6; b.swish = 1.6; }
-  b.swish = Math.max(0, (b.swish || 0) - dt);
-  b.earT -= dt; if (b.earT < 0) { b.earT = 1.5 + b.r() * 4; b.earF = 0.5; } b.earF = Math.max(0, (b.earF || 0) - dt);
-  if (b.stT > b.stD && chegou) gadoNovo(b);
+  b.yaw += ((st === 'olha' && chegou ? (gadoRnd(b, k, 5) - 0.5) * 1.3 : 0) - b.yaw) * Math.min(1, dt * 1.2);
+  const ct = 4 + gadoRnd(b, 2, 97) * 5, cs = (T + b.seed * 1.3) % ct; b.swish = cs < 1.6 ? 1.6 - cs : 0;
+  const ce = 2.5 + gadoRnd(b, 3, 96) * 3, ces = (T + b.seed * 0.7) % ce; b.earF = ces < 0.5 ? 0.5 - ces : 0;
+  { const p = P(b.Ts, pu, 0, pv); b.x = p[0]; b.z = p[2]; }
 }
 // 2 ossos no plano (u, y): quadril H, pé F; dobra = +1 joelho para a frente, -1 para trás
 function gadoIK(hu, hy, fu, fy, L1, L2, dobra) {
@@ -112,7 +94,7 @@ function gadoSeg(B, a, b, w, h, col, col2, upv) {
 }
 function gadoDraw(B, b, t, longe) {
   const D = BICHO_DEF[b.sp], C = b.cor, cav = b.sp === 'cavalo', Ts = b.Ts;
-  const o = P(Ts, b.pu, 0, b.pv), y0 = floorAt(o[0], o[2]), ang = Math.atan2(Ts.ax[2], Ts.ax[0]) + b.h, A = frame(o[0], y0, o[2], ang);
+  const o = P(Ts, b.pu, 0, b.pv), y0 = floorAt(o[0], o[2]), ang = Math.atan2(Ts.ax[2], Ts.ax[0]) + b.h, A = frame(o[0], y0, o[2], ang); b.ang = ang;
   const W_ = (u, y, v) => P(A, u, y, v), walk = Math.min(1, b.spd / 0.3);
   const bob = Math.abs(Math.sin(b.ph * 2)) * 0.025 * walk, br = Math.sin(t * 1.7 + b.seed) * 0.006;   // balanço do passo e respiração
   const pat = (i, base) => C.m && b.patch[i % 40] < 0.45 ? C.m : base;
@@ -171,16 +153,17 @@ function gadoDraw(B, b, t, longe) {
 const GADO_LONGE = { B: null, vbo: null, n: 0, key: '' };
 function expoBichosFrame(B, dt) {
   if (!EXPO_BICHOS.length) return;
-  const t = performance.now() / 1000, px = player.x, pz = player.z, perto = Math.abs(px + 40) < 470 && pz < -100 && pz > -1300;
+  const t = performance.now() / 1000, T = nowMs() / 1000, px = player.x, pz = player.z, perto = Math.abs(px + 40) < 470 && pz < -100 && pz > -1300;
   let key = '';
   for (let i = 0; i < EXPO_BICHOS.length; i++) { const b = EXPO_BICHOS[i], d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
     if (!perto || d2 > 400 * 400) { b.modo = 0; continue; }
-    if (!b.ok) { gadoInit(b); b.tF = t; }
-    if (d2 > 45 * 45) { if (b.modo !== 2) b.tF = t; b.modo = 2; key += i + (d2 > 90 * 90 ? 'l' : 'p') + ','; continue; }   // longe: congelado
-    b.modo = 1; gadoPasso(b, Math.min(dt, 0.1)); gadoDraw(B, b, t, d2 > 22 * 22); }
+    if (!b.ok) { gadoInit(b); gadoPose(b, T, 10); }
+    if (d2 > 45 * 45) { b.modo = 2; key += i + (d2 > 90 * 90 ? 'l' : 'p') + ','; continue; }   // longe: congelado
+    b.modo = 1; gadoPose(b, T, Math.min(dt, 0.1)); gadoDraw(B, b, t, d2 > 22 * 22); }
+  key += '|' + Math.floor(T / 4);   // os parados de longe andam junto com o relógio de 4 em 4 s
   if (key !== GADO_LONGE.key) { GADO_LONGE.key = key;   // refaz a malha dos congelados
     const L = GADO_LONGE.B || (GADO_LONGE.B = new Builder(1 << 15)); L.reset();
-    for (const b of EXPO_BICHOS) if (b.modo === 2) { const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2; gadoDraw(L, b, b.tF, d2 > 90 * 90); }
+    for (const b of EXPO_BICHOS) if (b.modo === 2) { gadoPose(b, T, 10); const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2; gadoDraw(L, b, t, d2 > 90 * 90); }
     if (!GADO_LONGE.vbo) GADO_LONGE.vbo = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, GADO_LONGE.vbo); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(L.buf, 0, L.n * 20), gl.STATIC_DRAW); GADO_LONGE.n = L.n; }
 }
