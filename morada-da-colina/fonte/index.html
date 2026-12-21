@@ -9631,14 +9631,26 @@ function gadoDraw(B, b, t, longe) {
     const d_ = [Math.cos(a_) * Math.cos(yv + Math.PI), Math.sin(a_), Math.cos(a_) * Math.sin(yv + Math.PI)], q = [p[0] + (A.ax[0] * d_[0] + A.az[0] * d_[2]) * ld, p[1] + d_[1] * ld, p[2] + (A.ax[2] * d_[0] + A.az[2] * d_[2]) * ld];
     const w = cav ? 0.13 - k * 0.012 : (k === segs - 1 ? 0.1 : 0.04); gadoSeg(B, p, q, w, w * (cav ? 0.6 : 1), cav || k === segs - 1 ? C.d : C.b, C.d); p = q; }
 }
+// Bichos perto (até 45 m) mexem e são redesenhados a cada quadro no dynB. Os de longe (até 400 m, onde já são um pontinho na neblina) ficam "congelados" na última
+// pose, numa malha própria que só é refeita quando alguém entra ou sai dessa faixa — assim nenhum bicho some ou brota de repente:
+// ao chegar perto ele só volta a se mexer de onde parou, e de muito longe ele vai surgindo pequenininho no horizonte.
+const GADO_LONGE = { B: null, vbo: null, n: 0, key: '' };
 function expoBichosFrame(B, dt) {
   if (!EXPO_BICHOS.length) return;
-  const t = performance.now() / 1000, px = player.x, pz = player.z;
-  if (Math.abs(px + 40) > 230 || pz > -380 || pz < -860) return;   // longe do parque
-  for (const b of EXPO_BICHOS) { const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2; if (d2 > 45 * 45) continue;
-    if (!b.ok) gadoInit(b);
-    gadoPasso(b, Math.min(dt, 0.1)); gadoDraw(B, b, t, d2 > 22 * 22); }
+  const t = performance.now() / 1000, px = player.x, pz = player.z, perto = Math.abs(px + 40) < 470 && pz < -100 && pz > -1300;
+  let key = '';
+  for (let i = 0; i < EXPO_BICHOS.length; i++) { const b = EXPO_BICHOS[i], d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
+    if (!perto || d2 > 400 * 400) { b.modo = 0; continue; }
+    if (!b.ok) { gadoInit(b); b.tF = t; }
+    if (d2 > 45 * 45) { if (b.modo !== 2) b.tF = t; b.modo = 2; key += i + (d2 > 90 * 90 ? 'l' : 'p') + ','; continue; }   // longe: congelado
+    b.modo = 1; gadoPasso(b, Math.min(dt, 0.1)); gadoDraw(B, b, t, d2 > 22 * 22); }
+  if (key !== GADO_LONGE.key) { GADO_LONGE.key = key;   // refaz a malha dos congelados
+    const L = GADO_LONGE.B || (GADO_LONGE.B = new Builder(1 << 15)); L.reset();
+    for (const b of EXPO_BICHOS) if (b.modo === 2) { const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2; gadoDraw(L, b, b.tF, d2 > 90 * 90); }
+    if (!GADO_LONGE.vbo) GADO_LONGE.vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, GADO_LONGE.vbo); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(L.buf, 0, L.n * 20), gl.STATIC_DRAW); GADO_LONGE.n = L.n; }
 }
+function expoBichosLonge() { return GADO_LONGE.n ? { vbo: GADO_LONGE.vbo, n: GADO_LONGE.n } : null; }
 window.__bichosExpo = EXPO_BICHOS;
 // ---------------- portão da casa 116 + fuga dos yorkshires ----------------
 function gateFrame(B, dt) {
@@ -13374,6 +13386,7 @@ function frame_() {
   if (!F2B) { bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); drawSkinQ(true); }
   if (F2B && !PORT && !SER) { bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n); }
   if (!PORT) { const gm = grassFrame(); if (gm) { bindMain(gm); gl.drawArrays(gl.TRIANGLES, 0, gm.n); } }
+  if (!PORT && !SER) { const bm = expoBichosLonge(); if (bm) { bindMain(bm); gl.drawArrays(gl.TRIANGLES, 0, bm.n); } }   // bichos do parque de exposições parados de longe
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
   if (!PORT && !SER) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
   telaoFrame(VP, dt); if (!PORT && TELAO.ifr && TELAO.vis) TEL_HOLE.draw(VP, TELAO.cn);   // buraco do telão: o vídeo aparece por trás
@@ -13433,7 +13446,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261221134008";
+  const BUILD = "v20261221141832";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

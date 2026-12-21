@@ -179,6 +179,7 @@ function frame_() {
   if (!F2B) { bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); drawSkinQ(true); }
   if (F2B && !PORT && !SER) { bindMain(groundM); gl.drawArrays(gl.TRIANGLES, 0, groundM.n); }
   if (!PORT) { const gm = grassFrame(); if (gm) { bindMain(gm); gl.drawArrays(gl.TRIANGLES, 0, gm.n); } }
+  if (!PORT && !SER) { const bm = expoBichosLonge(); if (bm) { bindMain(bm); gl.drawArrays(gl.TRIANGLES, 0, bm.n); } }   // bichos do parque de exposições parados de longe
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
   if (!PORT && !SER) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
   telaoFrame(VP, dt); if (!PORT && TELAO.ifr && TELAO.vis) TEL_HOLE.draw(VP, TELAO.cn);   // buraco do telão: o vídeo aparece por trás
