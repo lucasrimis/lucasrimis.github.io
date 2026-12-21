@@ -141,7 +141,27 @@
             }
           }
         },
-        ".validate": "$code.matches(/^([A-Z]{6}|_mundo)$/)"
+        ".validate": "$code.matches(/^([A-Z]{6}|_mundo)$/)",
+        "telao": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          ".validate": "newData.hasChildren(['v','t','u'])",
+          "v": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{11}$/)"
+          },
+          "t": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "u": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "$outro": {
+            ".validate": "false"
+          }
+        }
       }
     },
     "saves": {
@@ -245,6 +265,26 @@
         "$outro": {
           ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
         }
+      }
+    },
+    "telao": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".validate": "newData.hasChildren(['v','t','u'])",
+      "v": {
+        ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{11}$/)"
+      },
+      "t": {
+        ".validate": "newData.isNumber() && newData.val() <= now"
+      },
+      "u": {
+        ".validate": "newData.val() === auth.uid"
+      },
+      "n": {
+        ".validate": "newData.isString() && newData.val().length <= 24"
+      },
+      "$outro": {
+        ".validate": "false"
       }
     }
   }

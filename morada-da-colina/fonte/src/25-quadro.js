@@ -215,6 +215,7 @@ function frame_() {
   }
   if (window.__net) window.__net.labels(VP);
   emoteLabels(VP);
+  telaoFrame(VP, dt);
   hudT += dt; if (hudT > 0.2) { hudT = 0; updateHUD(); drawMini(); }
   PERF.js = PERF.js * 0.9 + (performance.now() - now) * 0.1; PERF.dyn = dynM.n / 3;
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps'; }

@@ -297,6 +297,12 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
       box(B, S, u - 0.25, u + 0.25, 0, 0.12, v - 0.2, v + 0.2, PR, PR); box(B, S, u - 0.03, u + 0.03, 0.12, 0.35, v - 0.03, v + 0.03, PR, PR);
       box(B, L_, -0.22, 0.22, -0.2, 0.2, -0.3, 0.25, PR, PR2); box(B, L_, -0.18, 0.18, -0.16, 0.16, 0.25, 0.27, cl, cl, F_GLOW); }
     XLIGHTS.push({ x: P(S, 0, 0, 0)[0], z: P(S, 0, 0, 0)[2], q: P(S, 0, HT + 3, 1) });
+    // telão branco no fundo do palco (9,6 x 5,4 m, 16:9), com moldura preta e treliça em cima; o vídeo do YouTube entra por cima (18c)
+    { const tv = 1.0, tw = 4.8, y0 = HT + 0.6, y1 = y0 + 5.4;
+      box(B, S, -tw - 0.25, tw + 0.25, y0 - 0.25, y1 + 0.25, tv - 0.3, tv, PR, PR2); box(B, S, -tw, tw, y0, y1, tv, tv + 0.02, hex('#f6f6f3'), hex('#f6f6f3'));
+      for (const su of [-1, 1]) box(B, S, su * (tw + 0.25) - 0.12, su * (tw + 0.25) + 0.12, HT, y0, tv - 0.25, tv - 0.05, PR, PR2);   // pés
+      box(B, S, -tw - 0.6, tw + 0.6, y1 + 0.45, y1 + 0.75, tv - 0.3, tv, TR, TR2); for (const su of [-1, 0, 1]) beam(D, P(S, su * tw, y1 + 0.75, tv - 0.15), P(S, su * tw * 0.9, HT + HD - 0.4, tv - 2), 0.02, hex('#222'));   // treliça e cabos
+      TELAO.cn = [P(S, -tw, y1, tv + 0.03), P(S, tw, y1, tv + 0.03), P(S, tw, y0, tv + 0.03), P(S, -tw, y0, tv + 0.03)]; TELAO.c = P(S, 0, (y0 + y1) / 2, tv + 0.03); TELAO.nrm = [S.az[0], 0, S.az[2]]; }
     // grade de metal em volta do palco, no chão (painéis de 2,2 m com barras)
     const grade = (u0, v0, u1, v1) => { const l = Math.hypot(u1 - u0, v1 - v0), n = Math.ceil(l / 2.2), a = Math.atan2(v1 - v0, u1 - u0);
       for (let k = 0; k < n; k++) { const F = yawChild(S, u0 + (u1 - u0) * k / n, 0, v0 + (v1 - v0) * k / n, a), w = l / n - 0.06;

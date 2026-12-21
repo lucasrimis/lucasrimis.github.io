@@ -1,0 +1,79 @@
+// ---------------- telão do palco do Parque de Exposições ----------------
+// O telão branco é desenhado no 08b (TELAO.cn = cantos no mundo). Quem chega perto do palco pode pôr um vídeo do YouTube:
+// no online vai para `telao` no Firebase ({v: id, t: hora do servidor em que começou, u, n}) e todo mundo assiste junto,
+// cada um começando do ponto certo (agora - t). O vídeo é um iframe do YouTube posto em cima do telão com CSS 3D (matrix3d
+// calculada dos 4 cantos projetados na tela), com volume pela distância. Começa mudo (o navegador só deixa tocar sozinho
+// assim) e o som liga no primeiro toque/tecla do jogador.
+const TEL_ID = /^[A-Za-z0-9_-]{11}$/;
+function telaoId(txt) {   // aceita link de vídeo, youtu.be, shorts, live, embed ou só o id
+  const s = String(txt || '').trim(); if (TEL_ID.test(s)) return s;
+  const m = /(?:v=|youtu\.be\/|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/.exec(s); return m ? m[1] : null;
+}
+function telaoCmd(func, args) { const f = TELAO.ifr; if (!f || !f.contentWindow) return; try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch (e) {} }
+function telaoSet(st) {
+  TELAO.st = st && typeof st.v === 'string' && TEL_ID.test(st.v) && typeof st.t === 'number' ? st : null;
+  const key = TELAO.st ? TELAO.st.v + '@' + TELAO.st.t : '';
+  if (key === TELAO.key) return; TELAO.key = key;
+  if (!TELAO.box) { const b = document.createElement('div'); b.id = 'telaoBox';
+    b.style.cssText = 'position:fixed;left:0;top:0;width:960px;height:540px;transform-origin:0 0;pointer-events:none;visibility:hidden;z-index:1;background:#000';
+    const lbl = document.getElementById('labels') || document.body.firstChild; lbl.parentNode.insertBefore(b, lbl); TELAO.box = b; }
+  TELAO.box.innerHTML = ''; TELAO.ifr = null;
+  if (!TELAO.st) { TELAO.box.style.visibility = 'hidden'; return; }
+  const start = Math.max(0, Math.floor((Date.now() + (TELAO.off || 0) - TELAO.st.t) / 1000)), f = document.createElement('iframe');
+  f.src = 'https://www.youtube.com/embed/' + TELAO.st.v + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&enablejsapi=1&modestbranding=1&start=' + start + '&origin=' + encodeURIComponent(location.origin);
+  f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Telão'; f.style.cssText = 'width:100%;height:100%;border:0;pointer-events:none';
+  f.onload = () => { telaoCmd('playVideo'); TELAO.volT = 0; };
+  TELAO.box.appendChild(f); TELAO.ifr = f;
+}
+// liga o som no primeiro gesto do jogador (o navegador exige um toque antes de tocar áudio)
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (!TELAO.som) { TELAO.som = true; TELAO.volT = 0; } }, { capture: true, passive: true });
+// a cada quadro: encaixa o iframe nos 4 cantos do telão na tela, esconde quando não dá para ver, acerta o volume
+function telaoFrame(VP, dt) {
+  const near = TELAO.cn && Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]) < 18 && !VHS.near;
+  const btn = document.getElementById('btnTelao'); if (btn) btn.style.display = near && !TELAO.dlg ? '' : 'none';
+  if (!TELAO.ifr || !TELAO.cn) return;
+  const d = Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]);
+  let ok = d < 160, P2 = [];
+  if (ok) for (const p of TELAO.cn) { const q = xform(VP, p); if (!(q[3] > 0.3)) { ok = false; break; } P2.push([(q[0] * 0.5 + 0.5) * innerWidth, (-q[1] * 0.5 + 0.5) * innerHeight]); }
+  if (ok) { let ar = 0; for (let i = 0; i < 4; i++) { const p = P2[i], q = P2[(i + 1) % 4]; ar += p[0] * q[1] - q[0] * p[1]; } if (ar <= 0) ok = false; }   // de frente (cantos no sentido do relógio na tela)
+  if (ok) { const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = P2, W = 960, H = 540;
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1;
+    let g = 0, h = 0; if (Math.abs(den) > 1e-9) { g = (dx3 * dy2 - dx2 * dy3) / den; h = (dx1 * dy3 - dx3 * dy1) / den; }
+    const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = x0, dd = y1 - y0 + g * y1, e = y3 - y0 + h * y3, f = y0;
+    TELAO.box.style.transform = `matrix3d(${a / W},${dd / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${c},${f},0,1)`; TELAO.box.style.visibility = 'visible'; }
+  else TELAO.box.style.visibility = 'hidden';
+  TELAO.volT -= dt; if (TELAO.volT <= 0) { TELAO.volT = 0.5;
+    const vol = VHS.open ? 0 : Math.round(100 * Math.max(0, Math.min(1, 1 - (d - 12) / 90)));
+    if (TELAO.som && vol > 0) telaoCmd('unMute'); telaoCmd('setVolume', [vol]); }
+}
+// janelinha para colar o link
+function telaoDialogo() {
+  if (TELAO.dlg) return; if (document.pointerLockElement) document.exitPointerLock(); for (const k in keys) keys[k] = false;
+  const w = document.createElement('div'); TELAO.dlg = w;
+  w.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(5,7,12,.7)';
+  const online = !!TELAO.net, podeOn = !online || CONTA_OK;
+  w.innerHTML = '<div style="background:#1b2030;border:3px solid #0d1018;padding:16px;max-width:min(92vw,440px);color:#e8f0ff;font-family:VT323,monospace;font-size:20px">'
+    + '<div style="font-size:24px;margin-bottom:8px">📺 Telão do palco</div>'
+    + '<div class="tl-msg" style="font-size:17px;opacity:.85;margin-bottom:8px"></div>'
+    + '<input class="tl-in" placeholder="Cole aqui o link do YouTube" style="width:100%;box-sizing:border-box;font-size:16px;padding:8px;margin-bottom:10px">'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="tbtn tl-ok">PASSAR NO TELÃO</button><button class="tbtn tl-stop" style="background:#a8322b">PARAR</button><button class="tbtn tl-x">FECHAR</button></div></div>';
+  document.body.appendChild(w);
+  const msg = w.querySelector('.tl-msg'), inp = w.querySelector('.tl-in');
+  msg.textContent = !podeOn ? 'Entre com a sua conta Google para escolher o vídeo do telão. Você ainda pode assistir o que outra pessoa colocar.'
+    : online ? 'Todo mundo que estiver no bairro vai ver e ouvir o vídeo.' : 'Você está jogando sozinho: só você vai ver o vídeo.';
+  if (TELAO.st && TELAO.st.n) msg.textContent += ' Agora passando: vídeo de ' + TELAO.st.n + '.';
+  if (!podeOn) { inp.disabled = true; w.querySelector('.tl-ok').disabled = true; w.querySelector('.tl-stop').disabled = true; }
+  const fecha = () => { w.remove(); TELAO.dlg = null; };
+  w.querySelector('.tl-x').onclick = fecha;
+  w.addEventListener('keydown', e => e.stopPropagation()); w.addEventListener('keyup', e => e.stopPropagation());
+  w.querySelector('.tl-ok').onclick = async () => { const id = telaoId(inp.value); if (!id) { msg.textContent = 'Não reconheci esse link. Use um link de vídeo do YouTube.'; return; }
+    TELAO.som = true;
+    if (TELAO.net) { try { await TELAO.net.put(id); fecha(); } catch (e) { console.error(e); msg.textContent = 'Não consegui pôr o vídeo (' + (e.code || e.message || e) + ').'; } }
+    else { telaoSet({ v: id, t: Date.now() + (TELAO.off || 0), n: player.n || '' }); fecha(); } };
+  w.querySelector('.tl-stop').onclick = async () => { if (TELAO.net) { try { await TELAO.net.put(null); } catch (e) { console.error(e); } } else telaoSet(null); fecha(); };
+  setTimeout(() => inp.focus(), 50);
+}
+{ const b = document.createElement('button'); b.id = 'btnTelao'; b.className = 'tbtn'; b.style.cssText = 'display:none;position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#2c3550;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018;box-shadow:0 0 14px rgba(255,200,120,.6)';
+  b.textContent = '📺 TELÃO'; b.addEventListener('click', e => { e.stopPropagation(); telaoDialogo(); }); document.body.appendChild(b); }
+window.__telao = TELAO;
+window.__telaoSet = telaoSet;

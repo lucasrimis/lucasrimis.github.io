@@ -128,6 +128,9 @@ window.__net = (function () {
       const target = v.u === N.uid ? N.meBub : N.others.get(v.u);
       say(v.u === N.uid ? null : target, v.m, v.u);
     });
+    // telão do palco: todo mundo da sala/bairro vê o mesmo vídeo, começando do ponto certo
+    N.telaoRef = N.db.ref(N.base + 'telao'); TELAO.off = N.offset; N.telaoRef.on('value', s => { TELAO.off = N.offset; telaoSet(s.val()); }, () => {});
+    TELAO.net = { put: v => v ? N.telaoRef.set({ v, t: firebase.database.ServerValue.TIMESTAMP, u: N.uid, n: N.name }) : N.telaoRef.remove() };
     N.online = true; N.crJoinMs = Date.now(); N.crSince = null; setTimeout(() => crPoll(), 300);   // marca a entrada e já confere as mensagens
     try { N.worldStart(); } catch (e) { console.error(e); } onl.style.display = 'flex'; $('btnLeave').textContent = 'SAIR'; $('btnLeave').classList.remove('join'); $('btnChat').style.display = '';
     if (!N.base) sys('Você está online. Aperte Enter (ou CHAT) para falar.');
@@ -137,6 +140,7 @@ window.__net = (function () {
     if (!N.online) return;
     N.tg({ t: 'leave', n: N.name, r: N.base ? N.base.split('/')[1] : '' });
     N.online = false; N.crJoinMs = 0; N.crSince = null; N.worldStop();
+    if (N.telaoRef) { N.telaoRef.off(); N.telaoRef = null; } TELAO.net = null; telaoSet(null);
     try { N.players.off(); N.chatQ.off(); N.connRef.off(); N.me.onDisconnect().cancel(); await N.me.update({ bye: 1 }).catch(() => {}); await N.me.remove(); } catch (e) { console.error(e); }
     for (const o of N.others.values()) { o.el.remove(); if (o.bub) o.bub.remove(); }
     N.others.clear();
