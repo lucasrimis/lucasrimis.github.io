@@ -160,6 +160,12 @@
           },
           "$outro": {
             ".validate": "false"
+          },
+          "s": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"
+          },
+          "f": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99"
           }
         }
       }
@@ -285,6 +291,12 @@
       },
       "$outro": {
         ".validate": "false"
+      },
+      "s": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"
+      },
+      "f": {
+        ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99"
       }
     }
   }

@@ -130,7 +130,7 @@ window.__net = (function () {
     });
     // telão do palco: todo mundo da sala/bairro vê o mesmo vídeo, começando do ponto certo
     N.telaoRef = N.db.ref(N.base + 'telao'); TELAO.off = N.offset; N.telaoRef.on('value', s => { TELAO.off = N.offset; telaoSet(s.val()); }, () => {});
-    TELAO.net = { put: v => v ? N.telaoRef.set({ v, t: firebase.database.ServerValue.TIMESTAMP, u: N.uid, n: N.name }) : N.telaoRef.remove() };
+    TELAO.net = { put: (v, ex) => v ? N.telaoRef.set(Object.assign({ v, t: firebase.database.ServerValue.TIMESTAMP, u: N.uid, n: N.name }, ex || {})) : N.telaoRef.remove() };   // ex: { s: início em segundos, f: número da fita }
     N.online = true; N.crJoinMs = Date.now(); N.crSince = null; setTimeout(() => crPoll(), 300);   // marca a entrada e já confere as mensagens
     try { N.worldStart(); } catch (e) { console.error(e); } onl.style.display = 'flex'; $('btnLeave').textContent = 'SAIR'; $('btnLeave').classList.remove('join'); $('btnChat').style.display = '';
     if (!N.base) sys('Você está online. Aperte Enter (ou CHAT) para falar.');

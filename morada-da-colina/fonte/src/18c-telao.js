@@ -13,15 +13,16 @@ function telaoId(txt) {   // aceita link de vídeo, youtu.be, shorts, live, embe
 function telaoCmd(func, args) { const f = TELAO.ifr; if (!f || !f.contentWindow) return; try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch (e) {} }
 function telaoSet(st) {
   TELAO.st = st && typeof st.v === 'string' && TEL_ID.test(st.v) && typeof st.t === 'number' ? st : null;
-  const key = TELAO.st ? TELAO.st.v + '@' + TELAO.st.t : '';
+  const key = TELAO.st ? TELAO.st.v + '@' + TELAO.st.t + '@' + (TELAO.st.s || 0) + '@' + (TELAO.st.f || 0) : '';
   if (key === TELAO.key) return; TELAO.key = key;
   if (!TELAO.box) { const b = document.createElement('div'); b.id = 'telaoBox';
     b.style.cssText = 'position:fixed;left:0;top:0;width:960px;height:540px;transform-origin:0 0;pointer-events:none;visibility:hidden;z-index:-1;background:#000';   // atrás do canvas: aparece pelo buraco do telão
     const c = document.getElementById('c'); c.parentNode.insertBefore(b, c); TELAO.box = b; }
   TELAO.box.innerHTML = ''; TELAO.ifr = null;
   if (!TELAO.st) { TELAO.box.style.visibility = 'hidden'; return; }
-  const start = Math.max(0, Math.floor((Date.now() + (TELAO.off || 0) - TELAO.st.t) / 1000)), f = document.createElement('iframe');
-  f.src = 'https://www.youtube.com/embed/' + TELAO.st.v + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&enablejsapi=1&modestbranding=1&start=' + start + '&origin=' + encodeURIComponent(location.origin);
+  const s0 = typeof TELAO.st.s === 'number' ? Math.max(0, Math.min(86400, Math.floor(TELAO.st.s))) : 0, start = s0 + Math.max(0, Math.floor((Date.now() + (TELAO.off || 0) - TELAO.st.t) / 1000)), f = document.createElement('iframe');
+  const fita = typeof TELAO.st.f === 'number' && VHS.tapes[TELAO.st.f - 1] && VHS.tapes[TELAO.st.f - 1].video === TELAO.st.v ? VHS.tapes[TELAO.st.f - 1] : null;   // fita com mais de um vídeo: toca em sequência
+  f.src = 'https://www.youtube.com/embed/' + TELAO.st.v + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&enablejsapi=1&modestbranding=1&start=' + start + (fita && fita.more ? '&playlist=' + [fita.video, ...fita.more].join(',') : '') + '&origin=' + encodeURIComponent(location.origin);
   f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Telão'; f.style.cssText = 'width:100%;height:100%;border:0;pointer-events:none';
   f.onload = () => { telaoCmd('playVideo'); TELAO.volT = 0; };
   TELAO.box.appendChild(f); TELAO.ifr = f;
@@ -61,6 +62,7 @@ function telaoDialogo() {
     + '<div class="tl-msg" style="font-size:17px;opacity:.85;margin-bottom:8px"></div>'
     + '<input class="tl-in" placeholder="Cole aqui o link do YouTube" style="width:100%;box-sizing:border-box;font-size:16px;padding:8px;margin-bottom:10px">'
     + '<label style="display:flex;align-items:center;gap:8px;margin-bottom:12px">🔊 Volume <input class="tl-vol" type="range" min="0" max="100" step="5" style="flex:1"><span class="tl-vn" style="width:3em;text-align:right"></span></label>'
+    + '<div class="tl-fitas" style="margin:0 0 12px"></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="tbtn tl-ok">PASSAR NO TELÃO</button><button class="tbtn tl-stop" style="background:#a8322b">PARAR</button><button class="tbtn tl-x">FECHAR</button></div></div>';
   document.body.appendChild(w);
   const msg = w.querySelector('.tl-msg'), inp = w.querySelector('.tl-in'), vs = w.querySelector('.tl-vol'), vn = w.querySelector('.tl-vn');
@@ -68,11 +70,23 @@ function telaoDialogo() {
   vs.oninput = () => { TELAO.vol = +vs.value; vn.textContent = TELAO.vol + '%'; TELAO.som = true; TELAO.volT = 0; try { localStorage.setItem('mdc_telao_vol', String(TELAO.vol)); } catch (e) {} };   // o volume vale só para quem mexeu
   msg.textContent = !podeOn ? 'Entre com a sua conta Google para escolher o vídeo do telão. Você ainda pode assistir o que outra pessoa colocar.'
     : online ? 'Todo mundo que estiver no bairro vai ver e ouvir o vídeo.' : 'Você está jogando sozinho: só você vai ver o vídeo.';
-  if (TELAO.st && TELAO.st.n) msg.textContent += ' Agora passando: vídeo de ' + TELAO.st.n + '.';
+  if (TELAO.st && TELAO.st.n) msg.textContent += ' Agora passando: ' + (TELAO.st.f ? 'FITA ' + String(TELAO.st.f).padStart(2, '0') + ', de ' : 'vídeo de ') + TELAO.st.n + '.';
   if (!podeOn) { inp.disabled = true; w.querySelector('.tl-ok').disabled = true; w.querySelector('.tl-stop').disabled = true; }   // o volume continua liberado para quem só assiste
   const fecha = () => { w.remove(); TELAO.dlg = null; };
   w.querySelector('.tl-x').onclick = fecha;
   w.addEventListener('keydown', e => e.stopPropagation()); w.addEventListener('keyup', e => e.stopPropagation());
+  const passa = async (id, extra) => { TELAO.som = true;
+    if (TELAO.net) { try { await TELAO.net.put(id, extra); fecha(); } catch (e) { console.error(e); msg.textContent = /permission|denied/i.test(String(e.code || e.message || e)) ? 'O servidor recusou (sem permissão). Confira se você entrou com o Google e se as regras do telão foram publicadas no Firebase.' : 'Não consegui pôr o vídeo (' + (e.code || e.message || e) + ').'; } }
+    else { telaoSet(Object.assign({ v: id, t: Date.now() + (TELAO.off || 0), n: player.n || '' }, extra || {})); fecha(); } };
+  // as fitas VHS que este jogador já achou (só elas aparecem); passar no telão não dá a fita para quem assiste
+  { const box_ = w.querySelector('.tl-fitas'), fT = tapesFound(), meus = VHS.tapes.map((o, i) => [o, i]).filter(([o]) => fT.has(tapeId(o)));
+    box_.innerHTML = '<div style="font-size:17px;margin-bottom:6px">📼 Suas fitas (' + meus.length + ' de ' + VHS.tapes.length + ')</div>';
+    if (!meus.length) { const p_ = document.createElement('div'); p_.style.cssText = 'font-size:15px;opacity:.75'; p_.textContent = 'Você ainda não achou nenhuma fita VHS pelo bairro.'; box_.appendChild(p_); }
+    else { const g = document.createElement('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;max-height:34vh;overflow:auto'; box_.appendChild(g);
+      for (const [o, i] of meus) { const b = document.createElement('button'); b.className = 'tbtn'; b.disabled = !podeOn; b.style.cssText = 'padding:3px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px';
+        const im = document.createElement('img'); im.style.cssText = 'width:100%;aspect-ratio:16/9;object-fit:cover;background:#000'; im.alt = ''; im.onerror = () => { im.style.visibility = 'hidden'; }; im.src = 'https://i.ytimg.com/vi/' + o.video + '/mqdefault.jpg';
+        const lb = document.createElement('span'); lb.textContent = 'FITA ' + String(i + 1).padStart(2, '0'); b.append(im, lb);
+        b.onclick = () => passa(o.video, { s: o.start || 0, f: i + 1 }); g.appendChild(b); } } }
   w.querySelector('.tl-ok').onclick = async () => { const id = telaoId(inp.value); if (!id) { msg.textContent = 'Não reconheci esse link. Use um link de vídeo do YouTube.'; return; }
     TELAO.som = true;
     if (TELAO.net) { try { await TELAO.net.put(id); fecha(); } catch (e) { console.error(e); msg.textContent = /permission|denied/i.test(String(e.code || e.message || e)) ? 'O servidor recusou (sem permissão). Confira se você entrou com o Google e se as regras do telão foram publicadas no Firebase.' : 'Não consegui pôr o vídeo (' + (e.code || e.message || e) + ').'; } }
