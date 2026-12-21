@@ -35,7 +35,10 @@ function telaoFrame(VP, dt) {
   TELAO.vis = false; if (!TELAO.ifr || !TELAO.cn) return;
   const d = Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]);
   let ok = d < 160, P2 = [];
-  if (ok) for (const p of TELAO.cn) { const q = xform(VP, p); if (!(q[3] > 0.3)) { ok = false; break; } P2.push([(q[0] * 0.5 + 0.5) * innerWidth, (-q[1] * 0.5 + 0.5) * innerHeight]); }
+  // cantos do vídeo: um pouco para fora do telão (3%), assim um quadro de atraso da página no celular não deixa fresta; o buraco no canvas é o telão exato
+  const R_ = cv.getBoundingClientRect(), [A0, A1, A2, A3] = TELAO.cn, mx_ = 0.03, ext = (p, q, r) => [p[0] + (p[0] - q[0]) * mx_ + (p[0] - r[0]) * mx_, p[1] + (p[1] - q[1]) * mx_ + (p[1] - r[1]) * mx_, p[2] + (p[2] - q[2]) * mx_ + (p[2] - r[2]) * mx_];
+  const CN = [ext(A0, A1, A3), ext(A1, A0, A2), ext(A2, A3, A1), ext(A3, A2, A0)];
+  if (ok) for (const p of CN) { const q = xform(VP, p); if (!(q[3] > 0.3)) { ok = false; break; } P2.push([R_.left + (q[0] * 0.5 + 0.5) * R_.width, R_.top + (-q[1] * 0.5 + 0.5) * R_.height]); }   // área real do canvas (no celular 100vh não é a altura visível)
   if (ok) { let ar = 0; for (let i = 0; i < 4; i++) { const p = P2[i], q = P2[(i + 1) % 4]; ar += p[0] * q[1] - q[0] * p[1]; } if (ar <= 0) ok = false; }   // de frente (cantos no sentido do relógio na tela)
   if (ok) { const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = P2, W = 960, H = 540;
     const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1;
