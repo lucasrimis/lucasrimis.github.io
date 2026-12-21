@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#b8d1e6;touch-action:none;-webkit-user-select:none;user-select:none}
-  body{font-family:'VT323',monospace;color:#fff}
+  body{font-family:'VT323',monospace;color:#fff;background:transparent}   /* o fundo fica só no html: o vídeo do telão (z-index -1) aparece pelo buraco do canvas */
   #c{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;display:block;cursor:grab}
   #c:active{cursor:grabbing}
   .panel{background:rgba(22,26,38,.82);border:3px solid #0d1018;box-shadow:inset 0 0 0 2px #39415a,4px 4px 0 rgba(0,0,0,.35);padding:8px 12px}
@@ -1269,7 +1269,7 @@ const EXPO_MURO = (() => { const R = [[-190, -439], [-127, -455], [-107, -458], 
   const S = R.map((p, i) => { const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); return [p[0] + dz / l * 6, p[1] - dx / l * 6]; });
   return [...S, [112, -805], [-190, -805]]; })();
 let EXPO_H = null;
-const TELAO = { cn: null, c: null, st: null, key: '', box: null, ifr: null, som: false, volT: 0, off: 0, net: null, dlg: null };   // telão do palco (18c)
+const TELAO = { cn: null, c: null, vis: false, nrm: null, st: null, key: '', box: null, ifr: null, som: false, volT: 0, off: 0, net: null, dlg: null };   // telão do palco (18c)
 const EXPO_BICHOS = [];   // cavalos, bois e vacas nas baias do parque (desenhados a cada quadro em 17b)   // altura do terreno nivelado do parque (média do relevo lá dentro)
 const EXPO_LOTE = [[-55, -790], [85, -790], [85, -640], [-22, -640]];   // pátio de cascalho ao norte (onde param os ônibus)
 const EXPO_RUA = [[-56, -800], [-30, -700], [-14, -600], [-15.5, -540], [-17.6, -505], [-15, -491]];   // rua de dentro: continua reto a rua que vem da avenida (chega em -15, -491 na Av. Prof. Cel. Antônio Esteves), passa pelo portão e vai até o pátio
@@ -6541,7 +6541,7 @@ function freeAt(x, z, rad) {
 
 // ---------------- WebGL ----------------
 const cv = document.getElementById('c');
-const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', alpha: true, premultipliedAlpha: true });   // alpha: o telão do palco é um buraco transparente (o vídeo fica atrás do canvas)
 if (!gl) { document.getElementById('load').textContent = 'Seu navegador não suporta WebGL.'; return; }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
@@ -6756,10 +6756,10 @@ const POST = (() => { if (!ESTILO_REF) return null; const DT = gl.getExtension('
   const vs = 'attribute vec2 aP;varying vec2 vU;void main(){vU=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}';
   const fs = `precision highp float;varying vec2 vU;uniform sampler2D uC;uniform sampler2D uD;uniform vec2 uPx;uniform vec2 uNF;
    float lz(float d){float z=d*2.0-1.0;return 2.0*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
-   void main(){vec3 c=texture2D(uC,vU).rgb;float d0=texture2D(uD,vU).r;if(d0>0.99999){gl_FragColor=vec4(c,1.0);return;}
+   void main(){vec4 cA=texture2D(uC,vU);vec3 c=cA.rgb;float d0=texture2D(uD,vU).r;if(d0>0.99999){gl_FragColor=vec4(c,cA.a);return;}
     float z0=lz(d0),zl=lz(texture2D(uD,vU-vec2(uPx.x,0.0)).r),zr=lz(texture2D(uD,vU+vec2(uPx.x,0.0)).r),zd=lz(texture2D(uD,vU-vec2(0.0,uPx.y)).r),zu=lz(texture2D(uD,vU+vec2(0.0,uPx.y)).r);
     float e=max(abs(zl+zr-2.0*z0),abs(zu+zd-2.0*z0))/z0;float q=z0*z0*0.00004;float k=smoothstep(0.016+q,0.05+q*2.0,e)*(1.0-smoothstep(45.0,110.0,z0));
-    gl_FragColor=vec4(mix(c,c*0.42,k*0.85),1.0);}`;
+    gl_FragColor=vec4(mix(c,c*0.42,k*0.85)*cA.a,cA.a);}`;
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -6770,12 +6770,26 @@ const POST = (() => { if (!ESTILO_REF) return null; const DT = gl.getExtension('
     gl.bindTexture(gl.TEXTURE_2D, o.dt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT, o.w, o.h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.ct, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, o.dt, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
-  o.draw = (near, far) => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.useProgram(o.p);
+  o.draw = (near, far) => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.colorMask(true, true, true, true); gl.useProgram(o.p);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.ct); gl.uniform1i(o.uC, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.dt); gl.uniform1i(o.uD, 1);
     gl.uniform2f(o.uPx, 1 / o.w, 1 / o.h); gl.uniform2f(o.uNF, near, far);
     gl.bindBuffer(gl.ARRAY_BUFFER, o.vb); gl.enableVertexAttribArray(o.aP); gl.vertexAttribPointer(o.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(o.aP);
     gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); };
   return o; })();
+// telão do palco: depois de tudo desenhado, zera o alfa só onde o telão aparece (teste de profundidade: quem está na frente
+// continua opaco). O canvas tem alfa e o iframe do vídeo fica atrás dele (18c), então o vídeo aparece por esse buraco.
+const TEL_HOLE = (() => {
+  const vs = 'attribute vec3 aP;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aP,1.0);}', fs = 'precision mediump float;void main(){gl_FragColor=vec4(0.0);}';
+  const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  const vb = gl.createBuffer(), aP = gl.getAttribLocation(p, 'aP'), uVP = gl.getUniformLocation(p, 'uVP');
+  return { draw(VP, C) { const [a, b, c, d] = C; gl.useProgram(p); gl.uniformMatrix4fv(uVP, false, VP);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...a, ...b, ...c, ...a, ...c, ...d]), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
+    gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);   // cor 0 e alfa 0 (alfa pré-multiplicado) gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.depthFunc(gl.LESS); } };
+})();
 // frustum test: a box is hidden only if all 8 corners are outside the same clip plane
 function boxVisible(M, bb) {
   let out = [0, 0, 0, 0, 0];
@@ -10371,8 +10385,8 @@ function telaoSet(st) {
   const key = TELAO.st ? TELAO.st.v + '@' + TELAO.st.t : '';
   if (key === TELAO.key) return; TELAO.key = key;
   if (!TELAO.box) { const b = document.createElement('div'); b.id = 'telaoBox';
-    b.style.cssText = 'position:fixed;left:0;top:0;width:960px;height:540px;transform-origin:0 0;pointer-events:none;visibility:hidden;z-index:1;background:#000';
-    const lbl = document.getElementById('labels') || document.body.firstChild; lbl.parentNode.insertBefore(b, lbl); TELAO.box = b; }
+    b.style.cssText = 'position:fixed;left:0;top:0;width:960px;height:540px;transform-origin:0 0;pointer-events:none;visibility:hidden;z-index:-1;background:#000';   // atrás do canvas: aparece pelo buraco do telão
+    const c = document.getElementById('c'); c.parentNode.insertBefore(b, c); TELAO.box = b; }
   TELAO.box.innerHTML = ''; TELAO.ifr = null;
   if (!TELAO.st) { TELAO.box.style.visibility = 'hidden'; return; }
   const start = Math.max(0, Math.floor((Date.now() + (TELAO.off || 0) - TELAO.st.t) / 1000)), f = document.createElement('iframe');
@@ -10387,7 +10401,7 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventList
 function telaoFrame(VP, dt) {
   const near = TELAO.cn && Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]) < 18 && !VHS.near;
   const btn = document.getElementById('btnTelao'); if (btn) btn.style.display = near && !TELAO.dlg ? '' : 'none';
-  if (!TELAO.ifr || !TELAO.cn) return;
+  TELAO.vis = false; if (!TELAO.ifr || !TELAO.cn) return;
   const d = Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]);
   let ok = d < 160, P2 = [];
   if (ok) for (const p of TELAO.cn) { const q = xform(VP, p); if (!(q[3] > 0.3)) { ok = false; break; } P2.push([(q[0] * 0.5 + 0.5) * innerWidth, (-q[1] * 0.5 + 0.5) * innerHeight]); }
@@ -10396,7 +10410,7 @@ function telaoFrame(VP, dt) {
     const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1;
     let g = 0, h = 0; if (Math.abs(den) > 1e-9) { g = (dx3 * dy2 - dx2 * dy3) / den; h = (dx1 * dy3 - dx3 * dy1) / den; }
     const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = x0, dd = y1 - y0 + g * y1, e = y3 - y0 + h * y3, f = y0;
-    TELAO.box.style.transform = `matrix3d(${a / W},${dd / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${c},${f},0,1)`; TELAO.box.style.visibility = 'visible'; }
+    TELAO.box.style.transform = `matrix3d(${a / W},${dd / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${c},${f},0,1)`; TELAO.box.style.visibility = 'visible'; TELAO.vis = true; }
   else TELAO.box.style.visibility = 'hidden';
   TELAO.volT -= dt; if (TELAO.volT <= 0) { TELAO.volT = 0.5;
     const vol = VHS.open ? 0 : Math.round(TELAO.vol * Math.max(0, Math.min(1, 1 - (d - 12) / 90)));
@@ -10427,7 +10441,7 @@ function telaoDialogo() {
   w.addEventListener('keydown', e => e.stopPropagation()); w.addEventListener('keyup', e => e.stopPropagation());
   w.querySelector('.tl-ok').onclick = async () => { const id = telaoId(inp.value); if (!id) { msg.textContent = 'Não reconheci esse link. Use um link de vídeo do YouTube.'; return; }
     TELAO.som = true;
-    if (TELAO.net) { try { await TELAO.net.put(id); fecha(); } catch (e) { console.error(e); msg.textContent = 'Não consegui pôr o vídeo (' + (e.code || e.message || e) + ').'; } }
+    if (TELAO.net) { try { await TELAO.net.put(id); fecha(); } catch (e) { console.error(e); msg.textContent = /permission|denied/i.test(String(e.code || e.message || e)) ? 'O servidor recusou (sem permissão). Confira se você entrou com o Google e se as regras do telão foram publicadas no Firebase.' : 'Não consegui pôr o vídeo (' + (e.code || e.message || e) + ').'; } }
     else { telaoSet({ v: id, t: Date.now() + (TELAO.off || 0), n: player.n || '' }); fecha(); } };
   w.querySelector('.tl-stop').onclick = async () => { if (TELAO.net) { try { await TELAO.net.put(null); } catch (e) { console.error(e); } } else telaoSet(null); fecha(); };
   setTimeout(() => inp.focus(), 50);
@@ -13303,7 +13317,8 @@ function frame_() {
   // main pass
   const PORT = window.__portrait, REF = REF_ON(); if (REF && !HM_TEX) buildHM(); const POSTON = REF && POST && !PORT; if (POSTON) { POST.ensure(); gl.bindFramebuffer(gl.FRAMEBUFFER, POST.fb); }
   gl.viewport(0, 0, cv.width, cv.height);   // só para gerar as prévias dos personagens (fundo magenta, sem cenário)
-  if (PORT) gl.clearColor(1, 0, 1, 1); else gl.clearColor(SKY.fog[0], SKY.fog[1], SKY.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.colorMask(true, true, true, true); if (PORT) gl.clearColor(1, 0, 1, 1); else gl.clearColor(SKY.fog[0], SKY.fog[1], SKY.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.colorMask(true, true, true, false);   // o alfa fica 1 (opaco) em tudo; só o buraco do telão mexe nele
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   gl.useProgram(PM);
   gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uSVP, false, SVP);
@@ -13339,6 +13354,8 @@ function frame_() {
   if (!PORT) { const gm = grassFrame(); if (gm) { bindMain(gm); gl.drawArrays(gl.TRIANGLES, 0, gm.n); } }
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
   if (!PORT && !SER) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
+  telaoFrame(VP, dt); if (!PORT && TELAO.ifr && TELAO.vis) TEL_HOLE.draw(VP, TELAO.cn);   // buraco do telão: o vídeo aparece por trás
+  gl.colorMask(true, true, true, true);
   if (POSTON) POST.draw(CAM_N, 2600);
 
 
@@ -13374,7 +13391,6 @@ function frame_() {
   }
   if (window.__net) window.__net.labels(VP);
   emoteLabels(VP);
-  telaoFrame(VP, dt);
   hudT += dt; if (hudT > 0.2) { hudT = 0; updateHUD(); drawMini(); }
   PERF.js = PERF.js * 0.9 + (performance.now() - now) * 0.1; PERF.dyn = dynM.n / 3;
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; document.getElementById('fps').textContent = Math.round(fps) + ' fps'; }
@@ -13395,7 +13411,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261221130746";
+  const BUILD = "v20261221132022";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

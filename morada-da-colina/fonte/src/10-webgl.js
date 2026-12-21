@@ -1,6 +1,6 @@
 // ---------------- WebGL ----------------
 const cv = document.getElementById('c');
-const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', alpha: true, premultipliedAlpha: true });   // alpha: o telão do palco é um buraco transparente (o vídeo fica atrás do canvas)
 if (!gl) { document.getElementById('load').textContent = 'Seu navegador não suporta WebGL.'; return; }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
@@ -215,10 +215,10 @@ const POST = (() => { if (!ESTILO_REF) return null; const DT = gl.getExtension('
   const vs = 'attribute vec2 aP;varying vec2 vU;void main(){vU=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}';
   const fs = `precision highp float;varying vec2 vU;uniform sampler2D uC;uniform sampler2D uD;uniform vec2 uPx;uniform vec2 uNF;
    float lz(float d){float z=d*2.0-1.0;return 2.0*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
-   void main(){vec3 c=texture2D(uC,vU).rgb;float d0=texture2D(uD,vU).r;if(d0>0.99999){gl_FragColor=vec4(c,1.0);return;}
+   void main(){vec4 cA=texture2D(uC,vU);vec3 c=cA.rgb;float d0=texture2D(uD,vU).r;if(d0>0.99999){gl_FragColor=vec4(c,cA.a);return;}
     float z0=lz(d0),zl=lz(texture2D(uD,vU-vec2(uPx.x,0.0)).r),zr=lz(texture2D(uD,vU+vec2(uPx.x,0.0)).r),zd=lz(texture2D(uD,vU-vec2(0.0,uPx.y)).r),zu=lz(texture2D(uD,vU+vec2(0.0,uPx.y)).r);
     float e=max(abs(zl+zr-2.0*z0),abs(zu+zd-2.0*z0))/z0;float q=z0*z0*0.00004;float k=smoothstep(0.016+q,0.05+q*2.0,e)*(1.0-smoothstep(45.0,110.0,z0));
-    gl_FragColor=vec4(mix(c,c*0.42,k*0.85),1.0);}`;
+    gl_FragColor=vec4(mix(c,c*0.42,k*0.85)*cA.a,cA.a);}`;
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -229,12 +229,26 @@ const POST = (() => { if (!ESTILO_REF) return null; const DT = gl.getExtension('
     gl.bindTexture(gl.TEXTURE_2D, o.dt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT, o.w, o.h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.ct, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, o.dt, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
-  o.draw = (near, far) => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.useProgram(o.p);
+  o.draw = (near, far) => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.colorMask(true, true, true, true); gl.useProgram(o.p);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.ct); gl.uniform1i(o.uC, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.dt); gl.uniform1i(o.uD, 1);
     gl.uniform2f(o.uPx, 1 / o.w, 1 / o.h); gl.uniform2f(o.uNF, near, far);
     gl.bindBuffer(gl.ARRAY_BUFFER, o.vb); gl.enableVertexAttribArray(o.aP); gl.vertexAttribPointer(o.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(o.aP);
     gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); };
   return o; })();
+// telão do palco: depois de tudo desenhado, zera o alfa só onde o telão aparece (teste de profundidade: quem está na frente
+// continua opaco). O canvas tem alfa e o iframe do vídeo fica atrás dele (18c), então o vídeo aparece por esse buraco.
+const TEL_HOLE = (() => {
+  const vs = 'attribute vec3 aP;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aP,1.0);}', fs = 'precision mediump float;void main(){gl_FragColor=vec4(0.0);}';
+  const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  const vb = gl.createBuffer(), aP = gl.getAttribLocation(p, 'aP'), uVP = gl.getUniformLocation(p, 'uVP');
+  return { draw(VP, C) { const [a, b, c, d] = C; gl.useProgram(p); gl.uniformMatrix4fv(uVP, false, VP);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...a, ...b, ...c, ...a, ...c, ...d]), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
+    gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);   // cor 0 e alfa 0 (alfa pré-multiplicado) gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.depthFunc(gl.LESS); } };
+})();
 // frustum test: a box is hidden only if all 8 corners are outside the same clip plane
 function boxVisible(M, bb) {
   let out = [0, 0, 0, 0, 0];

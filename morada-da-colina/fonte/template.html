@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#b8d1e6;touch-action:none;-webkit-user-select:none;user-select:none}
-  body{font-family:'VT323',monospace;color:#fff}
+  body{font-family:'VT323',monospace;color:#fff;background:transparent}   /* o fundo fica só no html: o vídeo do telão (z-index -1) aparece pelo buraco do canvas */
   #c{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;display:block;cursor:grab}
   #c:active{cursor:grabbing}
   .panel{background:rgba(22,26,38,.82);border:3px solid #0d1018;box-shadow:inset 0 0 0 2px #39415a,4px 4px 0 rgba(0,0,0,.35);padding:8px 12px}

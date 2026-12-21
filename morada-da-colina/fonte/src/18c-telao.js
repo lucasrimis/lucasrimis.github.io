@@ -16,8 +16,8 @@ function telaoSet(st) {
   const key = TELAO.st ? TELAO.st.v + '@' + TELAO.st.t : '';
   if (key === TELAO.key) return; TELAO.key = key;
   if (!TELAO.box) { const b = document.createElement('div'); b.id = 'telaoBox';
-    b.style.cssText = 'position:fixed;left:0;top:0;width:960px;height:540px;transform-origin:0 0;pointer-events:none;visibility:hidden;z-index:1;background:#000';
-    const lbl = document.getElementById('labels') || document.body.firstChild; lbl.parentNode.insertBefore(b, lbl); TELAO.box = b; }
+    b.style.cssText = 'position:fixed;left:0;top:0;width:960px;height:540px;transform-origin:0 0;pointer-events:none;visibility:hidden;z-index:-1;background:#000';   // atrás do canvas: aparece pelo buraco do telão
+    const c = document.getElementById('c'); c.parentNode.insertBefore(b, c); TELAO.box = b; }
   TELAO.box.innerHTML = ''; TELAO.ifr = null;
   if (!TELAO.st) { TELAO.box.style.visibility = 'hidden'; return; }
   const start = Math.max(0, Math.floor((Date.now() + (TELAO.off || 0) - TELAO.st.t) / 1000)), f = document.createElement('iframe');
@@ -32,7 +32,7 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventList
 function telaoFrame(VP, dt) {
   const near = TELAO.cn && Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]) < 18 && !VHS.near;
   const btn = document.getElementById('btnTelao'); if (btn) btn.style.display = near && !TELAO.dlg ? '' : 'none';
-  if (!TELAO.ifr || !TELAO.cn) return;
+  TELAO.vis = false; if (!TELAO.ifr || !TELAO.cn) return;
   const d = Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]);
   let ok = d < 160, P2 = [];
   if (ok) for (const p of TELAO.cn) { const q = xform(VP, p); if (!(q[3] > 0.3)) { ok = false; break; } P2.push([(q[0] * 0.5 + 0.5) * innerWidth, (-q[1] * 0.5 + 0.5) * innerHeight]); }
@@ -41,7 +41,7 @@ function telaoFrame(VP, dt) {
     const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1;
     let g = 0, h = 0; if (Math.abs(den) > 1e-9) { g = (dx3 * dy2 - dx2 * dy3) / den; h = (dx1 * dy3 - dx3 * dy1) / den; }
     const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = x0, dd = y1 - y0 + g * y1, e = y3 - y0 + h * y3, f = y0;
-    TELAO.box.style.transform = `matrix3d(${a / W},${dd / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${c},${f},0,1)`; TELAO.box.style.visibility = 'visible'; }
+    TELAO.box.style.transform = `matrix3d(${a / W},${dd / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${c},${f},0,1)`; TELAO.box.style.visibility = 'visible'; TELAO.vis = true; }
   else TELAO.box.style.visibility = 'hidden';
   TELAO.volT -= dt; if (TELAO.volT <= 0) { TELAO.volT = 0.5;
     const vol = VHS.open ? 0 : Math.round(TELAO.vol * Math.max(0, Math.min(1, 1 - (d - 12) / 90)));
@@ -72,7 +72,7 @@ function telaoDialogo() {
   w.addEventListener('keydown', e => e.stopPropagation()); w.addEventListener('keyup', e => e.stopPropagation());
   w.querySelector('.tl-ok').onclick = async () => { const id = telaoId(inp.value); if (!id) { msg.textContent = 'Não reconheci esse link. Use um link de vídeo do YouTube.'; return; }
     TELAO.som = true;
-    if (TELAO.net) { try { await TELAO.net.put(id); fecha(); } catch (e) { console.error(e); msg.textContent = 'Não consegui pôr o vídeo (' + (e.code || e.message || e) + ').'; } }
+    if (TELAO.net) { try { await TELAO.net.put(id); fecha(); } catch (e) { console.error(e); msg.textContent = /permission|denied/i.test(String(e.code || e.message || e)) ? 'O servidor recusou (sem permissão). Confira se você entrou com o Google e se as regras do telão foram publicadas no Firebase.' : 'Não consegui pôr o vídeo (' + (e.code || e.message || e) + ').'; } }
     else { telaoSet({ v: id, t: Date.now() + (TELAO.off || 0), n: player.n || '' }); fecha(); } };
   w.querySelector('.tl-stop').onclick = async () => { if (TELAO.net) { try { await TELAO.net.put(null); } catch (e) { console.error(e); } } else telaoSet(null); fecha(); };
   setTimeout(() => inp.focus(), 50);
