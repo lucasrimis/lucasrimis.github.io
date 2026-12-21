@@ -15,7 +15,8 @@ const charOk = k => CHARS.some(c => c.k === k) ? (k === 'morador' ? null : k) : 
 // personagens de dono: só a conta Google do dono usa (no online quem garante são as regras do Firebase, campo k dos jogadores)
 const DONO = { lucas: 'lucasrimis@gmail.com', lucas3d: 'lucasrimis@gmail.com' };
 let DONO_OK = (() => { try { return localStorage.getItem('mdc_dono') === '1'; } catch (e) { return false; } })();   // confirmado na última vez que a conta foi lida
-const podeUsar = k => !k || !DONO[k] || DONO_OK;
+let CONTA_OK = (() => { try { return localStorage.getItem('mdc_conta') === '1'; } catch (e) { return false; } })();   // entrou com conta Google (confirmado na última vez que a conta foi lida)
+const podeUsar = k => !k || k === 'morador' || (CONTA_OK && (!DONO[k] || DONO_OK));   // sem conta Google só o morador; Lucas só para a conta do dono
 const charMeu = k => podeUsar(charOk(k)) ? charOk(k) : null;   // escolha do próprio jogador (personagem de dono vira morador)
 function charOf(p) { return p === player ? MY_CHAR : p.k !== undefined ? p.k : skinOf(p.n); }   // jogadores antigos (sem o campo k) continuam pelo nome
 window.__setChar = k => { MY_CHAR = charMeu(k); };

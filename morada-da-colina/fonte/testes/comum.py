@@ -3,7 +3,7 @@ import os
 CHROME = os.environ.get('MDC_CHROME', '/usr/bin/google-chrome')
 URL = os.environ.get('MDC_URL', 'http://localhost:8765/index.html')
 INIT = ("window.__rain=0;localStorage.setItem('mdc_tour','1');localStorage.setItem('mdc_lite_asked','1');localStorage.setItem('mdc_px','1');"
-        "localStorage.setItem('mdc_grass','0');localStorage.removeItem('mdc_pos');localStorage.setItem('mdc_dono','1')")   # mdc_dono: os testes podem usar o Lucas
+        "localStorage.setItem('mdc_grass','0');localStorage.removeItem('mdc_pos');localStorage.setItem('mdc_dono','1');localStorage.setItem('mdc_conta','1')")   # mdc_dono/mdc_conta: os testes podem usar todos os personagens
 HIDE = ("document.getElementById('help')&&document.getElementById('help').classList.add('hide');"
         "document.querySelectorAll('#hud,#mini,#online,#btnGear,#btnAlbum,#fps,#btnEmo,#dica,#tbar,#btnJump,#emoBar,#labels,#lobby').forEach(e=>e&&(e.style.visibility='hidden'))")
 

@@ -19,10 +19,11 @@ window.__net = (function () {
   { const cp = $('charPick'), sw2 = $('shirtWrap');
     const mark = () => { [...cp.children].forEach(x => x.classList.toggle('on', x.dataset.k === (BASE_OF_3D[N.char] || N.char)));   // a versão 3D aparece como o personagem de base (vira 3D pela transformação)
     const c = CHARS.find(c => c.k === N.char); if (sw2) sw2.style.display = c && c.shirt ? '' : 'none'; };
-    N.refreshPick = () => { [...cp.children].forEach(x => { x.style.display = podeUsar(x.dataset.k) ? '' : 'none'; }); if (!podeUsar(N.char)) N.char = 'morador'; mark(); };
+    let hint = document.createElement('div'); hint.id = 'charHint'; hint.textContent = 'Toque em ENTRAR COM GOOGLE para liberar os outros personagens.'; hint.style.cssText = 'font-size:12px;opacity:.8;margin:4px 0 2px;text-align:center'; cp.after(hint);
+    N.refreshPick = () => { [...cp.children].forEach(x => { x.style.display = podeUsar(x.dataset.k) ? '' : 'none'; }); if (!podeUsar(N.char)) N.char = 'morador'; hint.style.display = CONTA_OK ? 'none' : ''; mark(); };
     for (const c of CHARS) { if (c.hide) continue; const b = document.createElement('button'); if (!podeUsar(c.k)) b.style.display = 'none'; b.className = 'ch'; b.dataset.k = c.k; b.innerHTML = '<div class="spr" style="background-image:url(personagens/' + c.k + '.png)"></div><span>' + c.n + '</span>';
       b.onclick = () => { N.char = c.k; mark(); }; cp.appendChild(b); }
-    mark(); }
+    N.refreshPick(); }
   LOOK_CSS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'sw' + (i === N.look ? ' on' : ''); b.style.background = c; b.onclick = () => { N.look = i; [...sw.children].forEach((x, k) => x.classList.toggle('on', k === i)); }; sw.appendChild(b); });
   const CFG = window.FIREBASE_CONFIG;
   if (!CFG) { $('btnOnline').disabled = true; msgEl.textContent = 'O modo online ainda não foi configurado.'; }
@@ -40,7 +41,8 @@ window.__net = (function () {
   };
   N.donoCheck = () => {   // a conta que entrou é a do dono do Lucas? (e-mail confirmado pelo Google)
     const u = window.firebase && firebase.auth().currentUser, e = u && !u.isAnonymous && u.emailVerified ? String(u.email || '').toLowerCase() : '';
-    DONO_OK = Object.values(DONO).includes(e); try { localStorage.setItem('mdc_dono', DONO_OK ? '1' : '0'); } catch (x) {}
+    DONO_OK = Object.values(DONO).includes(e); CONTA_OK = !!(u && !u.isAnonymous);
+    try { localStorage.setItem('mdc_dono', DONO_OK ? '1' : '0'); localStorage.setItem('mdc_conta', CONTA_OK ? '1' : '0'); } catch (x) {}
     if (N.refreshPick) N.refreshPick(); if (!podeUsar(MY_CHAR)) MY_CHAR = null; };
   const offPill = () => { onlTxt.textContent = '○ offline'; $('btnLeave').textContent = 'ENTRAR'; $('btnLeave').classList.add('join'); onl.style.display = 'flex'; };
   $('btnSolo').onclick = async () => { const n = await N.lobbyName(false); if (n === null) return; if (N.sess && !(await N.sess.claim())) return; start(n || 'Morador'); if (CFG && !N.online) offPill(); };
@@ -733,7 +735,7 @@ window.__net = (function () {
   };
   CL.off = async () => {   // para de sincronizar; o que já está no aparelho continua
     const wasG = CL.mode === 'google'; CL.mode = null; CL.code = ''; clSave(); NK.n = ''; NK.k = ''; NK.uid = ''; NK.editing = false; nkSave(); NK.ui();
-    if (wasG && window.firebase && firebase.auth) { try { await firebase.auth().signOut(); N.uid = null; if (N.online) setTimeout(() => location.reload(), 800); } catch (e) {} }
+    if (wasG && window.firebase && firebase.auth) { try { await firebase.auth().signOut(); N.uid = null; N.donoCheck(); if (N.online) setTimeout(() => location.reload(), 800); } catch (e) {} }
     clUi('Pronto. O progresso continua neste aparelho, mas não é mais salvo na nuvem.');
   };
   function clUi(msg) {
