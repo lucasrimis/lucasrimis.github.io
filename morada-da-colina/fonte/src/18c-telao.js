@@ -30,7 +30,7 @@ function telaoSet(st) {
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (!TELAO.som) { TELAO.som = true; TELAO.volT = 0; } }, { capture: true, passive: true });
 // a cada quadro: encaixa o iframe nos 4 cantos do telão na tela, esconde quando não dá para ver, acerta o volume
 function telaoFrame(VP, dt) {
-  const near = TELAO.cn && Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]) < 18 && !VHS.near;
+  const near = TELAO.mesa && Math.hypot(player.x - TELAO.mesa[0], player.z - TELAO.mesa[2]) < 2.3 && !VHS.near; TELAO.near = !!near;   // só perto do notebook da mesa de projeção
   const btn = document.getElementById('btnTelao'); if (btn) btn.style.display = near && !TELAO.dlg ? '' : 'none';
   TELAO.vis = false; if (!TELAO.ifr || !TELAO.cn) return;
   const d = Math.hypot(player.x - TELAO.c[0], player.z - TELAO.c[2]);
@@ -81,6 +81,6 @@ function telaoDialogo() {
   setTimeout(() => inp.focus(), 50);
 }
 { const b = document.createElement('button'); b.id = 'btnTelao'; b.className = 'tbtn'; b.style.cssText = 'display:none;position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#2c3550;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018;box-shadow:0 0 14px rgba(255,200,120,.6)';
-  b.textContent = '📺 TELÃO'; b.addEventListener('click', e => { e.stopPropagation(); telaoDialogo(); }); document.body.appendChild(b); }
+  b.innerHTML = '💻 PASSAR VÍDEO NO TELÃO <span class="k">(F)</span>'; b.addEventListener('click', e => { e.stopPropagation(); telaoDialogo(); }); document.body.appendChild(b); }
 window.__telao = TELAO;
 window.__telaoSet = telaoSet;

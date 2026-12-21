@@ -261,6 +261,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
       for (let k = 0; k < 4; k++) { const a1 = c4[k], b1 = c4[(k + 1) % 4], nn = faceN(a1, b1, pk, true); Bg.tri(a1, b1, pk, nn, k % 2 ? RF : RF2, F_PLAIN); Bg.tri(a1, pk, b1, [-nn[0], -nn[1], -nn[2]], RF2, F_PLAIN); }
       const txt = 'CENTRAL DE MONITORAMENTO', px = 0.034, tw = txt.length * 4 * px;
       pixelText(Bg, G, txt, -tw / 2, yE - 0.06, d2 + o + 0.01, px, hex('#6f6c64')); } }
+  // (o telão é criado antes da mesa: a mesa mira o projetor nele)
   // palco de shows no fundo do pátio, de costas para o muro e de frente para dentro do terreno (fotos do Lucas): tablado com saia preta,
   // concha branca em meia cúpula com treliça prateada, torres de treliça com as caixas de som penduradas dos dois lados (viradas para o público),
   // graves no chão, holofotes na base mirando o palco e grade de metal em volta, no nível do chão
@@ -297,7 +298,7 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
       box(B, S, u - 0.25, u + 0.25, 0, 0.12, v - 0.2, v + 0.2, PR, PR); box(B, S, u - 0.03, u + 0.03, 0.12, 0.35, v - 0.03, v + 0.03, PR, PR);
       box(B, L_, -0.22, 0.22, -0.2, 0.2, -0.3, 0.25, PR, PR2); box(B, L_, -0.18, 0.18, -0.16, 0.16, 0.25, 0.27, cl, cl, F_GLOW); }
     XLIGHTS.push({ x: P(S, 0, 0, 0)[0], z: P(S, 0, 0, 0)[2], q: P(S, 0, HT + 3, 1) });
-    // telão branco no fundo do palco (9,6 x 5,4 m, 16:9), com moldura preta e treliça em cima; o vídeo do YouTube entra por cima (18c)
+    // telão branco no fundo do palco (11,2 x 6,3 m, 16:9), com moldura preta e treliça em cima; o vídeo do YouTube entra por cima (18c)
     { const tv = 1.5, tw = 5.6, y0 = HT + 0.6, y1 = y0 + 6.3;   // 11,2 x 6,3 m, cabe inteiro dentro da concha
       box(B, S, -tw - 0.25, tw + 0.25, y0 - 0.25, y1 + 0.25, tv - 0.3, tv, PR, PR2); box(B, S, -tw, tw, y0, y1, tv, tv + 0.02, hex('#f6f6f3'), hex('#f6f6f3'));
       for (const su of [-1, 1]) box(B, S, su * (tw + 0.25) - 0.12, su * (tw + 0.25) + 0.12, HT, y0, tv - 0.25, tv - 0.05, PR, PR2);   // pés
@@ -312,7 +313,24 @@ for (const [k, g] of Object.entries({ 1: ['010', '110', '010', '010', '111'], 2:
         for (const uu of [0.2, w - 0.2]) box(B, F, uu - 0.04, uu + 0.04, 0, 0.04, -0.35, 0.35, GRD2, GRD2);   // pés
         maskRect(F, 0, w, -0.06, 0.06); } };
     const GV = VF + 4.2, GU = 17.5;
-    grade(-GU, GV, GU, GV); grade(-GU, VF - 3, -GU, GV); grade(GU, GV, GU, VF - 3); }
+    grade(-GU, GV, GU, GV); grade(-GU, VF - 3, -GU, GV); grade(GU, GV, GU, VF - 3);
+    // mesa de projeção no meio do público, de frente para o palco: notebook aberto e projetor apontado para o telão (é aqui que se escolhe o vídeo)
+    { const mv = GV + 9, Fm = yawChild(S, 0, 0, mv, Math.PI), MAD3 = hex('#5a4634'), MAD4 = hex('#4a3828'), CINZ = hex('#2c2f34'), CINZ2 = hex('#1f2226');   // Fm: +v aponta para o palco
+      box(B, Fm, -0.9, 0.9, 0.74, 0.8, -0.45, 0.45, MAD3, MAD4); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(B, Fm, a * 0.82 - 0.04, a * 0.82 + 0.04, 0, 0.74, b * 0.38 - 0.04, b * 0.38 + 0.04, CINZ, CINZ2);
+      box(B, Fm, -0.85, 0.85, 0.02, 0.06, -0.4, 0.4, CINZ2, CINZ2); maskRect(Fm, -0.92, 0.92, -0.47, 0.47);
+      // notebook: base e tela inclinada (virada para quem está atrás da mesa, de costas para o palco)
+      const nx = -0.35; box(B, Fm, nx - 0.19, nx + 0.19, 0.8, 0.82, -0.32, -0.06, hex('#b9bec4'), hex('#9ea4aa')); box(B, Fm, nx - 0.16, nx + 0.16, 0.82, 0.825, -0.28, -0.1, hex('#3a3d42'), hex('#3a3d42'));
+      { const L = { o: P(Fm, nx, 0.82, -0.06), ax: Fm.ax, ay: N(Fm, 0, Math.cos(0.3), Math.sin(0.3)), az: N(Fm, 0, -Math.sin(0.3), Math.cos(0.3)) }; box(B, L, -0.19, 0.19, 0, 0.26, -0.012, 0.0, hex('#b9bec4'), hex('#9ea4aa')); box(B, L, -0.17, 0.17, 0.02, 0.24, -0.016, -0.012, hex('#5fb3ff'), hex('#5fb3ff'), F_GLOW); }
+      // projetor sobre um suporte, mirando o telão
+      const px_ = 0.35, base = P(Fm, px_, 0.8, 0.05); box(B, Fm, px_ - 0.12, px_ + 0.12, 0.8, 0.95, -0.05, 0.15, CINZ, CINZ2);
+      { const tgt = TELAO.c || P(S, 0, 5.5, 1.5), dx = tgt[0] - base[0], dy = tgt[1] - (base[1] + 0.25), dz = tgt[2] - base[2], ln = Math.hypot(dx, dy, dz), az = [dx / ln, dy / ln, dz / ln], up0 = [0, 1, 0], d0 = az[1];
+        let ay = [up0[0] - d0 * az[0], up0[1] - d0 * az[1], up0[2] - d0 * az[2]]; const la = Math.hypot(...ay); ay = ay.map(v => v / la); const ax = [ay[1] * az[2] - ay[2] * az[1], ay[2] * az[0] - ay[0] * az[2], ay[0] * az[1] - ay[1] * az[0]];
+        const Lp = { o: [base[0], base[1] + 0.25, base[2]], ax, ay, az };   // az: para o telão
+        box(B, Lp, -0.2, 0.2, -0.1, 0.1, -0.16, 0.16, hex('#e8e8e4'), hex('#cfcfca')); box(B, Lp, -0.07, 0.07, -0.07, 0.07, 0.16, 0.2, CINZ, CINZ); box(B, Lp, -0.05, 0.05, -0.05, 0.05, 0.2, 0.205, hex('#fff6d8'), hex('#fff6d8'), F_GLOW);
+        for (let k = 0; k < 3; k++) box(B, Lp, -0.15 + k * 0.05, -0.13 + k * 0.05, 0.1, 0.105, -0.1, 0.1, CINZ, CINZ); }   // grade de ventilação
+      beam(D, P(Fm, nx + 0.15, 0.81, -0.2), P(Fm, px_, 0.81, 0.0), 0.012, hex('#111'));   // cabo
+      TELAO.mesa = P(Fm, 0, 0, -0.9); }   // onde o jogador fica (atrás da mesa, olhando para o palco)
+  }
   // cerca branca de ripas na beira da avenida, com placa de entrada (Street View: gramado com árvores e palmeiras)
   { const av = W.roads.filter(r => r.n === 'Avenida Professor Darcy Ribeiro');
     for (const r of av) for (let i = 0; i < r.pts.length - 1; i++) { const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1]; if (Math.max(ax, bx) < -70 || Math.min(ax, bx) > 165) continue;

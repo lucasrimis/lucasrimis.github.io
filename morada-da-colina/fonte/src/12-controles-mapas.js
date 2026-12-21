@@ -9,6 +9,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ' && typeof bolaDrop !== 'undefined' && BOLA.held) { bolaDrop(); }
   if (typeof ALBUM !== 'undefined' && ALBUM.open) return;
   if (e.code === 'KeyF' && typeof VHS !== 'undefined' && VHS.near) { vhsOpen(VHS.cur); return; }
+  if (e.code === 'KeyF' && TELAO.near && !TELAO.dlg) { telaoDialogo(); return; }   // notebook da mesa de projeção do palco
   if (e.code === 'KeyF' && typeof PH !== 'undefined' && PH.near) { photoOpen(); return; }
   if (e.code === 'KeyC' && typeof PET !== 'undefined' && PET.target) { petNow(); return; }
   if (e.code === 'KeyX' && SEAT_NEAR) { benchSit(); return; }
