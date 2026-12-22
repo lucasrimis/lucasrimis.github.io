@@ -12,9 +12,9 @@ vec3 skP(vec4 q,vec3 n,out vec3 on){vec3 sp=vec3(0.0),sn=vec3(0.0);for(int i=0;i
  int j=int((i==0?aJ.x:i==1?aJ.y:i==2?aJ.z:aJ.w)+0.5)*3;vec4 r0=uB[j],r1=uB[j+1],r2=uB[j+2];sp+=w*vec3(dot(r0,q),dot(r1,q),dot(r2,q));sn+=w*vec3(dot(r0.xyz,n),dot(r1.xyz,n),dot(r2.xyz,n));}
  on=normalize(sn);return sp;}` : '';
 const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute float aX;uniform mat4 uVP;uniform mat4 uSVP;uniform float uSNo;
-varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;varying vec3 vFc;uniform vec4 uFc;uniform vec3 uFz;
+varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;varying vec3 vFc;uniform vec4 uFc;uniform vec3 uFz;uniform vec4 uFe;
 uniform float uT;uniform vec3 uPl;uniform float uGR;${SKD}
-void main(){vFc=vec3(0.0);vec3 p=aP;vec3 nn=aN;vec4 cc=aC;${GPU_SKIN ? 'if(uSk>0.5){p=skP(vec4(aP,1.0),aN,nn);if(uSkF>0.0)cc.a=uSkF/255.0;if(uFz.z>=0.0)vFc=vec3((aP.x-uFc.x)/uFc.z,(uFc.y-aP.y)/uFc.w,smoothstep(0.12,0.5,aN.z)*smoothstep(uFz.x-uFz.y,uFz.x-uFz.y*0.55,aP.z));}else ' : ''}if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
+void main(){vFc=vec3(0.0);vec3 p=aP;vec3 nn=aN;vec4 cc=aC;${GPU_SKIN ? 'if(uSk>0.5){p=skP(vec4(aP,1.0),aN,nn);if(uSkF>0.0)cc.a=uSkF/255.0;if(uFz.z>=0.0){vec2 fe=(aP.xy-uFe.xy)*uFe.zw;vFc=vec3((aP.x-uFc.x)/uFc.z,(uFc.y-aP.y)/uFc.w,smoothstep(-0.15,0.3,aN.z)*smoothstep(uFz.x-uFz.y,uFz.x-uFz.y*0.55,aP.z)*(1.0-smoothstep(0.78,1.0,dot(fe,fe))));}}else ' : ''}if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
 vN=nn;vC=cc;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p+nn*uSNo,1.0);gl_Position=uVP*vec4(p,1.0);}`;
 const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;varying vec3 vFc;uniform sampler2D uFA;uniform float uFS;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;uniform vec4 uSkA;uniform float uSkB;
@@ -33,7 +33,7 @@ void main(){
  if(fl<0.012&&bayer(gl_FragCoord.xy)>=uFade)discard;
  float pid=floor(fl*255.0+0.5);
  bool skin=pid>241.5&&pid<246.5;if(skin)base=pid<242.5?texture2D(uSkin,vUV).rgb:pid<243.5?texture2D(uSkin2,vUV).rgb:pid<244.5?texture2D(uSkin3,vUV).rgb:pid<245.5?texture2D(uSkin4,vUV).rgb:texture2D(uSkin5,vUV).rgb;
- float fW=0.0;if(vFc.z>0.001){vec2 fq=(vFc.xy-0.5)*2.0;fW=vFc.z*(1.0-smoothstep(0.7,1.0,dot(fq,fq)));if(fW>0.001)base=mix(base,texture2D(uFA,vec2((uFS+clamp(vFc.x,0.0,1.0))/8.0,clamp(vFc.y,0.0,1.0))).rgb,fW);}   // câmera ligada: o rosto ao vivo pintado na malha do 3D (18d)
+ float fW=0.0;if(vFc.z>0.001){fW=vFc.z;if(fW>0.001)base=mix(base,texture2D(uFA,vec2((uFS+clamp(vFc.x,0.0,1.0))/8.0,clamp(vFc.y,0.0,1.0))).rgb,fW);}   // câmera ligada: o rosto ao vivo pintado na malha do 3D (18d)
  if(pid>230.5&&pid<241.5){
   vec2 t2=vec2(-N.z,N.x);float tl=length(t2);t2=tl>0.01?t2/tl:vec2(1.0,0.0);
   float pu=dot(vW.xz,t2),pv=vW.y;if(abs(N.y)>0.92){pu=vW.x;pv=vW.z;}
@@ -109,7 +109,7 @@ const SKL = GPU_SKIN ? { M: { aJ: gl.getAttribLocation(PM, 'aJ'), aWt: gl.getAtt
   S: { aN: gl.getAttribLocation(PS, 'aN'), aJ: gl.getAttribLocation(PS, 'aJ'), aWt: gl.getAttribLocation(PS, 'aWt'), uSk: gl.getUniformLocation(PS, 'uSk'), uB: gl.getUniformLocation(PS, 'uB') } } : null;
 // rosto da câmera pintado na malha dos 3D (18d): atlas numa unidade de textura só dele (a 9ª; com só 8, fica o oval)
 const CARA_UNIT = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) > 8 ? 8 : -1;
-const UFC = { c: gl.getUniformLocation(PM, 'uFc'), z: gl.getUniformLocation(PM, 'uFz'), s: gl.getUniformLocation(PM, 'uFS'), a: gl.getUniformLocation(PM, 'uFA') };
+const UFC = { e: gl.getUniformLocation(PM, 'uFe'), c: gl.getUniformLocation(PM, 'uFc'), z: gl.getUniformLocation(PM, 'uFz'), s: gl.getUniformLocation(PM, 'uFS'), a: gl.getUniformLocation(PM, 'uFA') };
 const SKINQ = [];   // personagens 3D deste quadro para desenhar com a pele na placa: { M, B (ossos), f (vaga da textura) }
 // desenha os personagens da fila: main = passe principal (senão, sombra). Malha de repouso de cada modelo fica na placa (M.gpu), só os ossos mudam
 function drawSkinQ(main) {
@@ -118,7 +118,7 @@ function drawSkinQ(main) {
   gl.uniform1f(L.uSk, 1);
   for (const q of SKINQ) { const G = q.M.gpu;
     gl.bindBuffer(gl.ARRAY_BUFFER, G.vbo); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 20, 0);
-    if (main) { if (q.fc && CARA_UNIT >= 0) { gl.uniform1i(UFC.a, CARA_UNIT); gl.uniform4fv(UFC.c, q.fc); gl.uniform3f(UFC.z, q.fz[0], q.fz[1], q.fz[2]); gl.uniform1f(UFC.s, q.fz[2]); } else gl.uniform3f(UFC.z, 0, 1, -1);
+    if (main) { if (q.fc && CARA_UNIT >= 0) { gl.uniform1i(UFC.a, CARA_UNIT); gl.uniform4fv(UFC.c, q.fc); gl.uniform4fv(UFC.e, q.fe); gl.uniform3f(UFC.z, q.fz[0], q.fz[1], q.fz[2]); gl.uniform1f(UFC.s, q.fz[2]); } else gl.uniform3f(UFC.z, 0, 1, -1);
       gl.vertexAttribPointer(LOC.aN, 3, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(LOC.aC, 4, gl.UNSIGNED_BYTE, true, 20, 16); gl.vertexAttribPointer(LOC.aX, 1, gl.UNSIGNED_BYTE, false, 20, 15); gl.uniform1f(L.uSkF, q.f); }
     else if (L.aN >= 0) gl.vertexAttribPointer(L.aN, 3, gl.BYTE, true, 20, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, G.jvbo); if (L.aJ >= 0) gl.vertexAttribPointer(L.aJ, 4, gl.UNSIGNED_BYTE, false, 8, 0); if (L.aWt >= 0) gl.vertexAttribPointer(L.aWt, 4, gl.UNSIGNED_BYTE, true, 8, 4);

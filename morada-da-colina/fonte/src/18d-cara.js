@@ -6,7 +6,7 @@
 // (pedido de quem quer ver, com a oferta) e sinal/<para>/<de>/b (resposta de quem transmite). Ninguém grava nada.
 const CARA = { on: false, st: null, vid: null, cv: null, cx: null, out: null, det: null, detLoad: false, detErr: false, detT: 0, box: null, seen: 0,
   faces: new Map(), pcs: new Map(), live: new Set(), net: null, N: null, tick: 0, q: new Map(), slots: [] };
-const CARA_W = 128, CARA_H = 160, CARA_SLOTS = 8, CARA_PERTO = 60, CARA_LONGE = 80;
+const CARA_VE = 0.36, CARA_VM = 0.68, CARA_W = 128, CARA_H = 160, CARA_SLOTS = 8, CARA_PERTO = 60, CARA_LONGE = 80;
 const CARA_ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
 // TURN (retransmissão quando a conexão direta não passa): credenciais do Cloudflare pela função mdc-turn (Cloudflare Pages); sem ela, só STUN
 let CARA_ICEP = null, CARA_ICET = 0;
@@ -63,7 +63,11 @@ function caraRecorta() {
   let alvo = null;
   if (CARA.det && now - CARA.detT > 66) { CARA.detT = now;
     try { const r = CARA.det.detectForVideo(v, now), d = r && r.detections && r.detections[0];
-      if (d && d.boundingBox) { const b = d.boundingBox, s = Math.max(b.height, b.width * 1.05) * 1.1 / CARA.zoom; alvo = [b.originX + b.width / 2, b.originY + b.height * 0.45, s]; CARA.seen = now; } } catch (e) {} }   // só do queixo até a testa (a caixa do detector vai das sobrancelhas ao queixo)
+      const kp = d && d.keypoints;
+      if (kp && kp.length >= 4 && kp[3].y > (kp[0].y + kp[1].y) / 2) {   // pelos olhos e pela boca: olhos em CARA_VE e boca em CARA_VM do recorte
+        const ex = (kp[0].x + kp[1].x) / 2 * vw, ey = (kp[0].y + kp[1].y) / 2 * vh, my = kp[3].y * vh, H = (my - ey) / (CARA_VM - CARA_VE) / CARA.zoom;
+        alvo = [ex, ey - CARA_VE * H + H / 2, H]; CARA.seen = now; }
+      else if (d && d.boundingBox) { const b = d.boundingBox, s = Math.max(b.height, b.width * 1.05) * 1.1 / CARA.zoom; alvo = [b.originX + b.width / 2, b.originY + b.height * 0.45, s]; CARA.seen = now; } } catch (e) {} }   // só do queixo até a testa (a caixa do detector vai das sobrancelhas ao queixo)
   if (!alvo && (!CARA.det || now - CARA.seen > 1500) && (!CARA.box || !CARA.det)) alvo = [vw / 2, vh * 0.45, Math.min(vw * 0.45, vh * 0.38) / CARA.zoom];   // sem detector (ou perdeu o rosto): meio da imagem
   if (alvo) CARA.box = CARA.box ? CARA.box.map((x, i) => x + (alvo[i] - x) * 0.35) : alvo;
   if (!CARA.box) return;
@@ -94,8 +98,10 @@ function faceMark(p, Tb, runs, M, s3) {
 // cabeça (e nos de dentro dela, olhos/topo); largura e altura pelo contorno, e o plano na ponta do nariz (o mais à frente na faixa
 // entre o queixo e as sobrancelhas, perto do meio). A cada quadro os cantos seguem o osso da cabeça (J + D·(c − repouso)).
 // rosto de cada 3D medido na malha + textura (só os triângulos de pele virados para a frente presos na cabeça; queixo com barba entra;
-// careca: altura no máximo 1,3x a largura) — [centro x, centro y, largura, altura] no repouso. Ver CLAUDE.md (como refazer).
-const CARA_ROSTO = { lucas3d: [0.0019, 1.5968, 0.2094, 0.2616], kiko3d: [-0.0003, 0.8728, 0.1236, 0.1521], camila3d: [-0.0028, 0.8883, 0.1113, 0.1438], carlos3d: [0.0155, 1.3946, 0.5935, 0.5827], miguel3d: [0.0011, 0.8475, 0.1328, 0.1408], manoel3d: [-0.0005, 0.8797, 0.1367, 0.1356], biblia3d: [0.0008, 0.8422, 0.1446, 0.1526] };
+// careca: altura no máximo 1,3x a largura) — [centro x, centro y, largura, altura, linha dos olhos, linha da boca] no repouso.
+// Olhos e boca (marcados nas fotos de frente do rosto de cada um) encaixam com os da pessoa: o recorte da câmera põe os olhos dela em
+// CARA_VE e a boca em CARA_VM da altura, e a caixa do personagem faz o mesmo com os dele. O Lucas 3D ficou como estava (pedido do Lucas). Ver CLAUDE.md (como refazer).
+const CARA_ROSTO = { lucas3d: [0.0019, 1.5968, 0.2094, 0.2616], kiko3d: [-0.0003, 0.8728, 0.1236, 0.1521, 0.8808, 0.8345], camila3d: [-0.0028, 0.8883, 0.1113, 0.1438, 0.9024, 0.8631], carlos3d: [0.0155, 1.3946, 0.5935, 0.5827, 1.4252, 1.2009], miguel3d: [0.0011, 0.8475, 0.1328, 0.1408, 0.8633, 0.8169], manoel3d: [-0.0005, 0.8797, 0.1367, 0.1356, 0.8958, 0.8536], biblia3d: [0.0008, 0.8422, 0.1446, 0.1526, 0.8678, 0.8128] };
 function cara3dRosto(M) {
   if (M.face !== undefined) return M.face;
   const hj = M.id('Head'); if (hj < 0 || !M.P || !M.JI) return (M.face = null);
@@ -122,14 +128,17 @@ function cara3dRosto(M) {
   dz = Math.min(dz, hh * 0.3); const g = 1 + dz / Math.max(1e-6, hh) * 0.6; F.w *= g; F.h *= g; F.z += dz;
   for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; F.zc.push(F.z - 0.3 * F.w * e * e); }
   F.tz = zf; F.tw = Math.min((x1 - x0) * 0.8, hh * 0.85); F.th = F.tw * CARA_H / CARA_W; F.tcy = y0 + hh * 0.46; F.tcx = cx; F.tb = (x1 - x0) * 0.6;
-  if (RT) { F.tw = RT[2] * 1.12; F.th = RT[3] * 1.12; F.tcy = RT[1]; F.tcx = RT[0]; }   // pintado: caixa 12% maior que o rosto; a borda some de 84% a 100% do raio   // modo textura: caixa do rosto inteiro
+  if (RT) { F.tw = RT[2] * 1.12; F.th = RT[3] * 1.12; F.tcy = RT[1]; F.tcx = RT[0]; }
+  F.fe = [F.tcx, F.tcy, 2 / F.tw, 2 / F.th];   // elipse do rosto (onde o vídeo aparece inteiro; some na borda)
+  if (RT && RT.length >= 6) { const hb = (RT[4] - RT[5]) / (CARA_VM - CARA_VE), top = RT[4] + CARA_VE * hb;   // caixa pelos olhos e boca
+    F.th = hb; F.tw = Math.max(hb * CARA_W / CARA_H, RT[2] * 1.05); F.tcy = top - hb / 2; F.fe = [RT[0], RT[1], 2 / (RT[2] * 1.14), 2 / (RT[3] * 1.14)]; }   // pintado: caixa 12% maior que o rosto; a borda some de 84% a 100% do raio   // modo textura: caixa do rosto inteiro
   return (M.face = F);
 }
 function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
   const key = caraKey(p); if (!key) return null; const F = cara3dRosto(M); if (!F) return null;
   const fa = CARA.faces.get(key);
   if (gpu && CARA_UNIT >= 0 && CARA.modo !== 'oval') { if (!fa || !fa.ok || fa.slot < 0) return null;   // pintado na malha: o shader projeta de frente (repouso) na caixa do rosto
-    return { fc: [F.tcx - F.tw / 2, F.tcy + F.th / 2, F.tw, F.th], fz: [F.tz, F.tb, fa.slot] }; }
+    return { fc: [F.tcx - F.tw / 2, F.tcy + F.th / 2, F.tw, F.th], fz: [F.tz, F.tb, fa.slot], fe: F.fe }; }
   const D = M.D[F.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[F.j] || M.bp[F.j], b = M.bp[F.j];
   const P = (x, y, zz) => { const dx = x - b[0], dy = y - b[1], dz = zz - b[2];
     const X = J[0] + D[0] * dx + D[1] * dy + D[2] * dz, Y = J[1] + D[3] * dx + D[4] * dy + D[5] * dz, Z = J[2] + D[6] * dx + D[7] * dy + D[8] * dz;
