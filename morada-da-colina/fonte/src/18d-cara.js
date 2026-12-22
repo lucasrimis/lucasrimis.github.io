@@ -326,24 +326,86 @@ function caraBraco(p, sd) {
   return [vMM(vMM(vRx(a[0]), vRz(a[1])), vRy(a[2])), a[3]];
 }
 function caraCorpo(now) {
-  if (!CARA.bracos) { if (player.braco) player.braco = null; return; }
+  if (!CARA.bracos) { if (player.braco) player.braco = null; if (player.mao) player.mao = null; return; }
   if (!CARA.pose) { caraPoseCarrega(); return; }
   const v = CARA.vid; if (!v || v.readyState < 2 || now - CARA.poseT < 66) return; CARA.poseT = now;
-  let A = null; try { const r = CARA.pose.detectForVideo(v, now); if (r && r.worldLandmarks && r.worldLandmarks[0]) A = caraPoseBracos(r.worldLandmarks[0], r.landmarks && r.landmarks[0]); } catch (e) {}
-  if (A) { CARA.poseSeen = now; caraBracoSet(player, A); }
+  let A = null, r_ = null; try { const r = r_ = CARA.pose.detectForVideo(v, now); if (r && r.worldLandmarks && r.worldLandmarks[0]) A = caraPoseBracos(r.worldLandmarks[0], r.landmarks && r.landmarks[0]); } catch (e) {}
+  if (A) { CARA.poseSeen = now; caraBracoSet(player, A);
+    const Wm = caraPoseMaos(r_.worldLandmarks[0], r_.landmarks && r_.landmarks[0], A);
+    const D = CARA.dedos ? caraDedos(v, now, r_.landmarks && r_.landmarks[0]) : null;
+    caraMaoSet(player, [0, 1].map(i => Wm[i] || D && D[i] ? { w: Wm[i], c: D && D[i] } : null)); }
 }
+// ---- mãos: pulso (pontos da mão do corpo: pulso, base do indicador, do mindinho e polegar) e dedos (HandLandmarker, botão 🖐) ----
+// pulso: direção da mão e da palma levadas para o quadro do antebraço do boneco (R = Rx(sw)·Rz(θ)·Ry(tw)·Rx(el)); parado = mão para baixo
+// (−y) com a palma para dentro (−sd em x). No 3D vira a rotação do osso Hand (D = antebraço · W · ajuste de repouso); no de cubinhos não há mão.
+// dedos: dobra de cada dedo (média dos ângulos das juntas, rad) → o `curl` do l3dDraw. Qual mão é qual: a mais perto do pulso do corpo.
+CARA.dedos = (() => { try { return localStorage.getItem('mdc_cara_dedos') === '1'; } catch (e) { return false; } })();
+CARA.hand = null; CARA.handLoad = false; CARA.handErr = false; CARA.handT = 0; CARA.handSeen = 0; CARA.handLast = null;
+async function caraMaoCarrega() {
+  if (CARA.hand || CARA.handLoad) return; CARA.handLoad = true;
+  try { const { mp, fs } = await caraLib();
+    const opt = d => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d }, runningMode: 'VIDEO', numHands: 2 });
+    try { CARA.hand = await mp.HandLandmarker.createFromOptions(fs, opt('GPU')); } catch (e) { CARA.hand = await mp.HandLandmarker.createFromOptions(fs, opt('CPU')); }
+  } catch (e) { console.warn('mãos', e); CARA.handErr = true; caraAviso('🖐 Não consegui carregar a captura dos dedos.'); }
+}
+const cv3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cr: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  n: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, ang: (a, b) => { const l = Math.hypot(...a) * Math.hypot(...b) || 1; return Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / l))); } };
+function caraPoseMaos(W, V, A) {
+  const P = i => [W[i].x, -W[i].y, -W[i].z], vis = i => (V ? V[i] : W[i]).visibility ?? 1, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const X = cv3.n(cv3.sub(P(11), P(12))), up = cv3.sub(mid(P(11), P(12)), vis(23) > 0.3 && vis(24) > 0.3 ? mid(P(23), P(24)) : [mid(P(11), P(12))[0], mid(P(11), P(12))[1] - 0.5, mid(P(11), P(12))[2]]);
+  const Y = cv3.n(cv3.sub(up, X.map(x => x * cv3.dot(up, X)))), Z = cv3.cr(X, Y), loc = v => [cv3.dot(v, X), cv3.dot(v, Y), cv3.dot(v, Z)];
+  return [[16, 18, 20, -1, 0], [15, 17, 19, 1, 1]].map(([w, pk, ix, sd, i]) => {   // [direita, esquerda]
+    const a = A[i]; if (!a || vis(w) < 0.5 || vis(pk) < 0.3 || vis(ix) < 0.3) return null;
+    const pw = P(w), pi = cv3.sub(P(ix), pw), pp = cv3.sub(P(pk), pw), h = cv3.n(loc(cv3.sub(mid(P(ix), P(pk)), pw)));
+    const nb = cv3.n(loc(sd < 0 ? cv3.cr(pi, pp) : cv3.cr(pp, pi)));
+    const Rf = vMM(vMM(vMM(vRx(a[0]), vRz(a[1])), vRy(a[2])), vRx(a[3])), T = v => [Rf[0] * v[0] + Rf[3] * v[1] + Rf[6] * v[2], Rf[1] * v[0] + Rf[4] * v[1] + Rf[7] * v[2], Rf[2] * v[0] + Rf[5] * v[1] + Rf[8] * v[2]];
+    return [...T(h), ...T(nb)]; });
+}
+function caraDedos(v, now, PL) {   // [direita, esquerda]: 5 dobras (polegar..mindinho) ou null
+  if (!CARA.hand) { caraMaoCarrega(); return CARA.handLast; }
+  if (now - CARA.handT < 80) return CARA.handLast; CARA.handT = now;
+  let out = [null, null];
+  try { const r = CARA.hand.detectForVideo(v, now + 0.5);
+    (r && r.worldLandmarks || []).forEach((L, k) => { const im = r.landmarks && r.landmarks[k]; let side;
+      if (PL && im) { const d = j => Math.hypot(PL[j].x - im[0].x, PL[j].y - im[0].y); side = d(16) < d(15) ? 0 : 1; }
+      else { const lb = r.handedness && r.handedness[k] && r.handedness[k][0] && r.handedness[k][0].categoryName; side = lb === 'Left' ? 0 : 1; }   // sem corpo: o MediaPipe acha que a imagem está espelhada
+      const p = j => [L[j].x, L[j].y, L[j].z], c = [];
+      for (const [a, b2, c2, d2] of [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]]) {
+        const v0 = cv3.sub(p(a), p(0)), v1 = cv3.sub(p(b2), p(a)), v2 = cv3.sub(p(c2), p(b2)), v3 = cv3.sub(p(d2), p(c2));
+        c.push(a === 1 ? (cv3.ang(v1, v2) + cv3.ang(v2, v3)) / 2 : (cv3.ang(v0, v1) + cv3.ang(v1, v2) + cv3.ang(v2, v3)) / 3); }
+      out[side] = c; });
+    if (out[0] || out[1]) CARA.handSeen = now;
+  } catch (e) {}
+  return (CARA.handLast = out);
+}
+function caraMaoSet(p, M_) {   // suaviza e guarda em p.mao ({ w: [mão xyz, palma xyz] no antebraço, c: [5 dobras] })
+  const now = performance.now(), O = p.mao && now - p.mao.t < 700 ? p.mao.a : [null, null], lerp = (o, n) => !n ? null : !o ? n.slice() : o.map((x, j) => x + (n[j] - x) * 0.5);
+  p.mao = { t: now, a: [0, 1].map(i => { const n = M_[i], o = O[i]; return n ? { w: lerp(o && o.w, n.w), c: lerp(o && o.c, n.c) } : null; }) };
+}
+function caraMao(p, right) {   // para o l3dDraw: { W: rotação do pulso no antebraço, c: dobras } ou null
+  const B = p.mao; if (!B || p.car || p.sit || performance.now() - B.t > 700) return null;
+  const m = B.a[right ? 0 : 1]; if (!m) return null; let W = null;
+  if (m.w) { const sd = right ? -1 : 1, h = cv3.n(m.w.slice(0, 3)); let n = m.w.slice(3, 6); n = cv3.n(cv3.sub(n, h.map(x => x * cv3.dot(n, h)))); const b = cv3.cr(h, n);
+    const hr = [0, -1, 0], nr = [-sd, 0, 0], br = cv3.cr(hr, nr), Bm = [h, n, b], Br = [hr, nr, br];
+    W = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(q => { const i = (q / 3) | 0, j = q % 3; return Bm[0][i] * Br[0][j] + Bm[1][i] * Br[1][j] + Bm[2][i] * Br[2][j]; }); }
+  return { W, c: m.c }; }
 function caraBracoTx(now) {   // manda os meus braços para quem está vendo (pelo canal de dados do WebRTC, ~15 por segundo)
   if (now - CARA.sendT < 66) return; CARA.sendT = now;
-  const B = player.braco && now - player.braco.t < 700 ? player.braco.a : null, msg = JSON.stringify(B ? B.map(a => a && a.map(x => Math.round(x * 100) / 100)) : 0);
+  const r2 = a => a && a.map(x => Math.round(x * 100) / 100), B = player.braco && now - player.braco.t < 700 ? player.braco.a : null, Mo = player.mao && now - player.mao.t < 700 ? player.mao.a : null;
+  const msg = JSON.stringify(B ? { b: B.map(r2), m: Mo ? Mo.map(m => m && { w: r2(m.w), c: r2(m.c) }) : 0 } : 0);
   for (const C of CARA.pcs.values()) if (C.role === 'b' && C.dc && C.dc.readyState === 'open') { try { C.dc.send(msg); } catch (e) {} }
 }
 function caraBracoRx(uid, d) {
   let A; try { A = JSON.parse(d); } catch (e) { return; }
   const o = (caraOutros().find(([k]) => k === uid) || [])[1]; if (!o) return;
-  if (!Array.isArray(A)) { o.braco = null; return; }
-  const ok = a => Array.isArray(a) && a.length === 4 && a.every(x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 7);
+  const Mo = A && !Array.isArray(A) && typeof A === 'object' ? A.m : null; if (A && !Array.isArray(A) && typeof A === 'object') A = A.b;
+  if (!Array.isArray(A)) { o.braco = null; o.mao = null; return; }
+  const num = (a, n) => Array.isArray(a) && a.length === n && a.every(x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 7), ok = a => num(a, 4);
   caraBracoSet(o, [ok(A[0]) ? A[0] : null, ok(A[1]) ? A[1] : null]);
+  if (Array.isArray(Mo)) caraMaoSet(o, [0, 1].map(i => { const m = Mo[i]; if (!m || typeof m !== 'object') return null; const w = num(m.w, 6) ? m.w : null, c = num(m.c, 5) ? m.c : null; return w || c ? { w, c } : null; }));
+  else o.mao = null;
 }
+window.__caraMaoTest = M_ => { for (let i = 0; i < 4; i++) caraMaoSet(player, M_); return player.mao; };
 window.__caraPoseTest = W => { const A = caraPoseBracos(W); caraBracoSet(player, A); caraBracoSet(player, A); caraBracoSet(player, A); caraBracoSet(player, A); return A; };
 // ---- botão ----
 const caraB = document.createElement('button'); caraB.id = 'btnCara'; caraB.className = 'tbtn'; caraB.setAttribute('aria-label', 'Minha cara na câmera');
@@ -364,11 +426,11 @@ caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:5
   + '<span>larg.</span><button class="tbtn aj1" data-c="w" data-d="-0.04" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="w" data-d="0.04" style="padding:1px 4px">+</button>'
   + '<span>alt.</span><button class="tbtn aj1" data-c="dy" data-d="-0.02" style="padding:1px 4px">▲</button><button class="tbtn aj1" data-c="dy" data-d="0.02" style="padding:1px 4px">▼</button></div>'
   + '<div class="ajv" style="margin-top:2px;opacity:.8"></div><button class="tbtn aj0" style="width:100%;margin-top:2px;padding:1px 2px;font-size:10px">PADRÃO</button></div>'
-  + '<button class="tbtn br" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button><div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
+  + '<button class="tbtn br" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button><button class="tbtn dd" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button><div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
 document.body.appendChild(caraP);
 // tocar na prévia minimiza/abre a telinha (só a bolinha do rosto fica); guardado em mdc_cara_min
 CARA.min = (() => { try { return localStorage.getItem('mdc_cara_min') === '1'; } catch (e) { return false; } })();
-function caraMin() { caraP.querySelectorAll('.st,.zm,.md,.br,.bs,.aj').forEach(x => { x.style.display = CARA.min ? 'none' : (x.classList.contains('zm') ? '' : 'block'); });
+function caraMin() { caraP.querySelectorAll('.st,.zm,.md,.br,.bs,.aj,.dd').forEach(x => { x.style.display = CARA.min ? 'none' : (x.classList.contains('zm') ? '' : 'block'); });
   const c = caraP.querySelector('.cv'); c.style.width = CARA.min ? '40px' : '64px'; c.style.height = CARA.min ? '50px' : '80px'; c.style.marginBottom = CARA.min ? '0' : '3px';
   caraP.style.padding = CARA.min ? '3px' : '4px'; caraP.title = CARA.min ? 'Toque para abrir as opções da câmera' : 'Toque no rosto para minimizar'; }
 caraP.querySelector('.cv').style.cursor = 'pointer';
@@ -382,6 +444,8 @@ const caraAjK = () => { const k = MY_CHAR; return CARA_ROSTO[k] && CARA.modo !==
 caraP.querySelectorAll('.aj1').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (k) caraAjMuda(k, b.dataset.c, +b.dataset.d); }));
 caraP.querySelector('.aj0').addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; delete CARA.aj[k]; try { localStorage.setItem('mdc_cara_aj', JSON.stringify(CARA.aj)); } catch (e_) {} });
 caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
+caraP.querySelector('.dd').addEventListener('click', e => { e.stopPropagation(); CARA.dedos = !CARA.dedos; try { localStorage.setItem('mdc_cara_dedos', CARA.dedos ? '1' : '0'); } catch (e_) {}
+  if (CARA.dedos) caraAviso('🖐 Dedos ligados: mostre as mãos de perto para a câmera, com boa luz (só nos personagens 3D).'); else CARA.handLast = null; });
 caraP.querySelector('.br').addEventListener('click', e => { e.stopPropagation(); CARA.bracos = !CARA.bracos; try { localStorage.setItem('mdc_cara_bracos', CARA.bracos ? '1' : '0'); } catch (e_) {}
   if (CARA.bracos) caraAviso('🙆 Braços ligados: fique da cintura para cima na frente da câmera (celular apoiado ou webcam, a 1–2 m).'); });
 setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
@@ -390,6 +454,7 @@ setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? ''
     if (k) { const A = caraAj(k); caraP.querySelector('.ajv').textContent = 'zoom ' + CARA.zoom.toFixed(2) + ' · t ' + A.s.toFixed(2) + ' · l ' + A.w.toFixed(2) + ' · a ' + A.dy.toFixed(2); } }
   caraP.querySelector('.md').textContent = CARA.modo === 'oval' ? '🎭 OVAL' : '🎭 NO ROSTO';
   caraP.querySelector('.br').textContent = CARA.bracos ? '🙆 BRAÇOS: SIM' : '🙆 BRAÇOS: NÃO'; caraP.querySelector('.br').style.borderColor = CARA.bracos ? '#5ad16b' : '';
+  { const dd = caraP.querySelector('.dd'); dd.style.display = CARA.min || !CARA.bracos ? 'none' : 'block'; dd.textContent = '🖐 DEDOS: ' + (CARA.dedos ? (CARA.hand ? (performance.now() - CARA.handSeen < 1000 ? 'SIM ✓' : 'SIM (mostre as mãos)') : CARA.handErr ? 'SEM CAPTURA' : 'SIM (carregando)') : 'NÃO'); dd.style.borderColor = CARA.dedos ? '#5ad16b' : ''; }
   caraP.querySelector('.bs').textContent = !CARA.bracos ? '' : CARA.pose ? (performance.now() - CARA.poseSeen < 1000 ? 'corpo ✓' : 'mostre os ombros') : CARA.poseErr ? 'sem captura' : 'carregando…';
   caraP.querySelector('.st').textContent = CARA.det ? (performance.now() - CARA.seen < 1500 ? 'rosto ✓' : 'procurando…') : CARA.detErr ? 'sem detector' : 'carregando…'; }, 300);
 caraB.addEventListener('click', e => { e.stopPropagation(); if (CARA.on) caraDesliga(); else caraLiga(); });
