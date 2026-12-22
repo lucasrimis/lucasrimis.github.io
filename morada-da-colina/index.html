@@ -10575,10 +10575,10 @@ function roadGraph() {   // grafo das ruas (sem calçadas/trilhas)
   const node = p => { const k = key(p); if (!nodes.has(k)) nodes.set(k, { k, x: p[0], z: p[1], e: [] }); return nodes.get(k); };
   for (const r of W.roads) {
     if (r.t === 'footway' || r.dirt) continue;
-    for (let i = 0; i < r.pts.length - 1; i++) { const a = node(r.pts[i]), b = node(r.pts[i + 1]); if (a === b) continue; const L = Math.hypot(a.x - b.x, a.z - b.z); a.e.push({ n: b, L }); b.e.push({ n: a, L }); }
+    for (let i = 0; i < r.pts.length - 1; i++) { const a = node(r.pts[i]), b = node(r.pts[i + 1]); if (a === b) continue; const L = Math.hypot(a.x - b.x, a.z - b.z); a.e.push({ n: b, L, t: r.t }); b.e.push({ n: a, L, t: r.t }); }
   }
   // liga as ruas que terminam no meio de outra (cruzamento em T): divide o trecho da outra rua ali e junta
-  const link = (a, b) => { if (a === b || a.e.some(e => e.n === b)) return; const L = Math.hypot(a.x - b.x, a.z - b.z); a.e.push({ n: b, L }); b.e.push({ n: a, L }); };
+  const link = (a, b, t) => { if (a === b || a.e.some(e => e.n === b)) return; const L = Math.hypot(a.x - b.x, a.z - b.z); a.e.push({ n: b, L, t }); b.e.push({ n: a, L, t }); };   // t: tipo da rua (residential, secondary...)
   const unlink = (a, b) => { a.e = a.e.filter(e => e.n !== b); b.e = b.e.filter(e => e.n !== a); };
   const splitAt = (x, z, maxD, skip) => {   // ponto mais perto numa rua (a menos de maxD): devolve um nó ali (novo, dividindo o trecho, ou um que já existe)
     let best = null;
@@ -10587,7 +10587,7 @@ function roadGraph() {   // grafo das ruas (sem calçadas/trilhas)
     if (!best) return null;
     const { a, b, px, pz } = best;
     if (Math.hypot(px - a.x, pz - a.z) < 1) return a; if (Math.hypot(px - b.x, pz - b.z) < 1) return b;
-    const m = node([px, pz]); unlink(a, b); link(a, m); link(m, b); return m;
+    const t = (a.e.find(e => e.n === b) || {}).t, m = node([px, pz]); unlink(a, b); link(a, m, t); link(m, b, t); return m;
   };
   for (const n of [...nodes.values()]) if (n.e.length === 1) { const m = splitAt(n.x, n.z, 3, n); if (m) link(n, m); }
   ROAD_G = [...nodes.values()]; ROAD_G.splitAt = splitAt; return ROAD_G;
@@ -10597,10 +10597,14 @@ function rideRoute(seed) {   // sai da guarita, passeia ~1 km pelas ruas (mesmo 
   const G = roadGraph(), park = PORTELA_PARK; if (!park || !G.length) return null;
   let st = G[0], bd = 1e9; for (const n of G) { const d = Math.hypot(n.x - park.x, n.z - park.z); if (d < bd && n.e.length) { bd = d; st = n; } }
   if (bd > 4) { const m = G.splitAt(park.x, park.z, 60, null); if (m) { st = m; if (!G.includes(m)) G.push(m); } }   // começa na rua em frente à guarita (não num cruzamento longe)
+  // só dentro do bairro: ruas residenciais (nada de Av. Darcy Ribeiro, acessos, ruas de serviço ou as vias do outro lado) e com casas em volta
+  // (pelo menos 3 casas a menos de 60 m: corta o pedaço da Av. Antenor O'Reilly que sai para oeste e as ruas do outro lado da avenida)
+  const inB = n => { if (n.inB === undefined) { let c = 0; for (const h of W.houses) if (Math.abs(h[0] - n.x) < 60 && Math.abs(h[1] - n.z) < 60 && Math.hypot(h[0] - n.x, h[1] - n.z) < 60 && ++c >= 3) break; n.inB = c >= 3; } return n.inB; };
+  const okE = (a, e) => (e.t === undefined || e.t === 'residential') && inB(a) && inB(e.n), E_ = n => n.e.filter(e => okE(n, e));
   let rs = seed * 9301 + 49297; const rnd = () => (rs = (rs * 9301 + 49297) % 233280) / 233280;
   const path = [st], seen = new Set([st]); let cur = st, prev = null, len = 0;
   for (let it = 0; it < 400 && len < 520; it++) {
-    let opts = cur.e.filter(e => e.n !== prev); if (!opts.length) opts = cur.e;
+    let opts = E_(cur).filter(e => e.n !== prev); if (!opts.length) opts = E_(cur); if (!opts.length) break;
     const fresh = opts.filter(e => !seen.has(e.n)), pick = (fresh.length ? fresh : opts)[Math.floor(rnd() * (fresh.length ? fresh : opts).length)];
     prev = cur; cur = pick.n; len += pick.L; path.push(cur); seen.add(cur);
   }
@@ -10609,7 +10613,7 @@ function rideRoute(seed) {   // sai da guarita, passeia ~1 km pelas ruas (mesmo 
   while (todo.size) {
     let u = null, du = 1e18; for (const n of todo) { const d = dist.get(n); if (d < du) { du = d; u = n; } }
     todo.delete(u); if (u === st) break;
-    for (const e of u.e) { const nd = du + e.L; if (nd < (dist.has(e.n) ? dist.get(e.n) : 1e18)) { dist.set(e.n, nd); from.set(e.n, u); todo.add(e.n); } }
+    for (const e of E_(u)) { const nd = du + e.L; if (nd < (dist.has(e.n) ? dist.get(e.n) : 1e18)) { dist.set(e.n, nd); from.set(e.n, u); todo.add(e.n); } }
   }
   let back = [];
   if (dist.has(st)) { for (let n = st; n && n !== cur; n = from.get(n)) back.push(n); back.reverse(); }
@@ -13464,7 +13468,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261222103615";
+  const BUILD = "v20261222105347";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
