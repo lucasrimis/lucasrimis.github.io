@@ -51,8 +51,8 @@ function caraRecorta() {
   let alvo = null;
   if (CARA.det && now - CARA.detT > 66) { CARA.detT = now;
     try { const r = CARA.det.detectForVideo(v, now), d = r && r.detections && r.detections[0];
-      if (d && d.boundingBox) { const b = d.boundingBox, s = Math.max(b.width, b.height * 0.85) * 1.75; alvo = [b.originX + b.width / 2, b.originY + b.height * 0.42, s]; CARA.seen = now; } } catch (e) {} }
-  if (!alvo && (!CARA.det || now - CARA.seen > 1500) && (!CARA.box || !CARA.det)) alvo = [vw / 2, vh * 0.46, Math.min(vw * 0.75, vh * 0.68)];   // sem detector (ou perdeu o rosto): meio da imagem
+      if (d && d.boundingBox) { const b = d.boundingBox, s = Math.max(b.height, b.width * 1.05) * 1.22; alvo = [b.originX + b.width / 2, b.originY + b.height * 0.44, s];   // só do queixo até a testa (a caixa do detector vai das sobrancelhas ao queixo) CARA.seen = now; } } catch (e) {} }
+  if (!alvo && (!CARA.det || now - CARA.seen > 1500) && (!CARA.box || !CARA.det)) alvo = [vw / 2, vh * 0.46, Math.min(vw * 0.55, vh * 0.5)];   // sem detector (ou perdeu o rosto): meio da imagem
   if (alvo) CARA.box = CARA.box ? CARA.box.map((x, i) => x + (alvo[i] - x) * 0.35) : alvo;
   if (!CARA.box) return;
   const [cx, cy, s] = CARA.box, w = s * CARA_W / CARA_H * 1.0, h = s;
