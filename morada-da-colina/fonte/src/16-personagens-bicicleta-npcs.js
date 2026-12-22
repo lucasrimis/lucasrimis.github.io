@@ -183,9 +183,8 @@ function buildPlayerVox(B, p, look, sk, SKN) {
       const k = Math.min(1, (sw - 0.8) / 1.2); erz += sd * 1.05 * k; el = Math.min(el, 1.5 - 0.9 * k); }
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
-    const CB = armed || bib ? null : caraBraco(p, sd);   // captura de movimento pela câmera (18d): [giro do braço, cotovelo]
-    const ua = vX(tor, [sd * 4.5, 6, 0], CB ? CB[0] : vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
-    const fa = vX(ua, [0, -4.5, 0], vRx(CB ? CB[1] : el));
+    const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
+    const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
@@ -404,10 +403,8 @@ function l3dDraw(B, T, out, p, bike, M) {
     LeftUpLeg: g('Lthigh'), LeftLeg: g('Lshin'), LeftFoot: g('Lfoot'), LeftToeBase: g('Lfoot'), RightUpLeg: g('Rthigh'), RightLeg: g('Rshin'), RightFoot: g('Rfoot'), RightToeBase: g('Rfoot') };
   // mãos: dedos meio dobrados (relaxados); no gesto "salve" a mão direita fecha e só o dedo do meio fica em pé, com as costas da mão para a frente
   const EM = p.car || p.sit ? null : emoteOf(p), salve = EM && EM.k === 'salve' ? EM.f : 0, grip = bike ? 1 : 0;
-  const CM = [caraMao(p, false), caraMao(p, true)];   // captura das mãos pela câmera (18d): pulso e dobra de cada dedo
-  const curl = (gr, sg) => { const right = gr >= 16, f = gr & 15, cm = CM[right ? 1 : 0];
+  const curl = (gr, sg) => { const right = gr >= 16, f = gr & 15;
     let c = f === 1 ? 0.18 : 0.28 + 0.05 * sg; if (grip) c = f === 1 ? 0.5 : 1.0;
-    else if (cm && cm.c && cm.c[f - 1] !== undefined) c = Math.max(0, Math.min(1.7, cm.c[f - 1] * (f === 1 ? 0.8 : 1)));
     if (right && salve) c = c + ((f === 3 ? 0 : f === 1 ? 0.85 : sg === 1 ? 1.45 : 1.35) - c) * salve;
     return c; };
   const twist = salve ? M.aa([0, 1, 0], (1.45 - Math.PI) * salve) : null;   // meia volta a mais: as costas da mão (não a palma) para quem olha
@@ -417,7 +414,6 @@ function l3dDraw(B, T, out, p, bike, M) {
     const nm = M.names[j]; let D;
     if (M.fgr[j]) D = vMM(M.D[M.par[j]], M.aa(M.fax[j], curl(M.fgr[j], M.seg[j])));
     else if (twist && nm === 'RightHand') D = vMM(drive[nm], vMM(twist, M.align[j]));
-    else if ((nm === 'LeftHand' || nm === 'RightHand') && !grip && CM[nm === 'RightHand' ? 1 : 0] && CM[nm === 'RightHand' ? 1 : 0].W) D = vMM(vMM(drive[nm], CM[nm === 'RightHand' ? 1 : 0].W), M.align[j]);
     else D = vMM(drive[nm] || I3, M.align[j]);
     if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); }
     M.D[j] = D;
@@ -568,9 +564,8 @@ function rigVox(B, p, Pt, shX) {
     if (BK) { sw = BK.sw; el = BK.el; }
     let erz = 0; if (!armed) [sw, el, erz] = emoteArm(EM, sd, sw, el);
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
-    const CB = armed ? null : caraBraco(p, sd);   // captura de movimento pela câmera (18d)
-    const ua = vX(tor, [sd * shX, 6, 0], CB ? CB[0] : vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
-    const fa = vX(ua, [0, -4.5, 0], vRx(CB ? CB[1] : el));
+    const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
+    const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
