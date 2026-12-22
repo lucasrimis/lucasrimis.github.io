@@ -183,8 +183,9 @@ function buildPlayerVox(B, p, look, sk, SKN) {
       const k = Math.min(1, (sw - 0.8) / 1.2); erz += sd * 1.05 * k; el = Math.min(el, 1.5 - 0.9 * k); }
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
-    const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
-    const fa = vX(ua, [0, -4.5, 0], vRx(el));
+    const CB = armed || bib ? null : caraBraco(p, sd);   // captura de movimento pela câmera (18d): [giro do braço, cotovelo]
+    const ua = vX(tor, [sd * 4.5, 6, 0], CB ? CB[0] : vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
+    const fa = vX(ua, [0, -4.5, 0], vRx(CB ? CB[1] : el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
@@ -564,8 +565,9 @@ function rigVox(B, p, Pt, shX) {
     if (BK) { sw = BK.sw; el = BK.el; }
     let erz = 0; if (!armed) [sw, el, erz] = emoteArm(EM, sd, sw, el);
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
-    const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
-    const fa = vX(ua, [0, -4.5, 0], vRx(el));
+    const CB = armed ? null : caraBraco(p, sd);   // captura de movimento pela câmera (18d)
+    const ua = vX(tor, [sd * shX, 6, 0], CB ? CB[0] : vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
+    const fa = vX(ua, [0, -4.5, 0], vRx(CB ? CB[1] : el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
