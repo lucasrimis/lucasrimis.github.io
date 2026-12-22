@@ -10900,7 +10900,7 @@ caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:5
   + '<span>tam.</span><button class="tbtn aj1" data-c="s" data-d="-0.04" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="s" data-d="0.04" style="padding:1px 4px">+</button>'
   + '<span>larg.</span><button class="tbtn aj1" data-c="w" data-d="-0.04" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="w" data-d="0.04" style="padding:1px 4px">+</button>'
   + '<span>alt.</span><button class="tbtn aj1" data-c="dy" data-d="-0.02" style="padding:1px 4px">▲</button><button class="tbtn aj1" data-c="dy" data-d="0.02" style="padding:1px 4px">▼</button></div>'
-  + '<button class="tbtn aj0" style="width:100%;margin-top:2px;padding:1px 2px;font-size:10px">PADRÃO</button></div>'
+  + '<div class="ajv" style="margin-top:2px;opacity:.8"></div><button class="tbtn aj0" style="width:100%;margin-top:2px;padding:1px 2px;font-size:10px">PADRÃO</button></div>'
   + '<button class="tbtn br" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button><div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
 document.body.appendChild(caraP);
 // tocar na prévia minimiza/abre a telinha (só a bolinha do rosto fica); guardado em mdc_cara_min
@@ -10923,7 +10923,8 @@ caraP.querySelector('.br').addEventListener('click', e => { e.stopPropagation();
   if (CARA.bracos) caraAviso('🙆 Braços ligados: fique da cintura para cima na frente da câmera (celular apoiado ou webcam, a 1–2 m).'); });
 setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
   const h = caraP.querySelector('.cv'); if (CARA.cv.parentNode !== h) { CARA.cv.style.cssText = 'width:100%;height:100%;display:block'; h.appendChild(CARA.cv); }
-  { const aj = caraP.querySelector('.aj'); aj.style.display = !CARA.min && caraAjK() ? 'block' : 'none'; }
+  { const aj = caraP.querySelector('.aj'), k = caraAjK(); aj.style.display = !CARA.min && k ? 'block' : 'none';
+    if (k) { const A = caraAj(k); caraP.querySelector('.ajv').textContent = 'zoom ' + CARA.zoom.toFixed(2) + ' · t ' + A.s.toFixed(2) + ' · l ' + A.w.toFixed(2) + ' · a ' + A.dy.toFixed(2); } }
   caraP.querySelector('.md').textContent = CARA.modo === 'oval' ? '🎭 OVAL' : '🎭 NO ROSTO';
   caraP.querySelector('.br').textContent = CARA.bracos ? '🙆 BRAÇOS: SIM' : '🙆 BRAÇOS: NÃO'; caraP.querySelector('.br').style.borderColor = CARA.bracos ? '#5ad16b' : '';
   caraP.querySelector('.bs').textContent = !CARA.bracos ? '' : CARA.pose ? (performance.now() - CARA.poseSeen < 1000 ? 'corpo ✓' : 'mostre os ombros') : CARA.poseErr ? 'sem captura' : 'carregando…';
@@ -13914,7 +13915,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261222170536";
+  const BUILD = "v20261222171038";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
