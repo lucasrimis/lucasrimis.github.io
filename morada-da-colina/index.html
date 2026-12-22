@@ -10840,6 +10840,14 @@ caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:5
   + '<button class="tbtn md" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
   + '<button class="tbtn br" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button><div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
 document.body.appendChild(caraP);
+// tocar na prévia minimiza/abre a telinha (só a bolinha do rosto fica); guardado em mdc_cara_min
+CARA.min = (() => { try { return localStorage.getItem('mdc_cara_min') === '1'; } catch (e) { return false; } })();
+function caraMin() { caraP.querySelectorAll('.st,.zm,.md,.br,.bs').forEach(x => { x.style.display = CARA.min ? 'none' : (x.classList.contains('zm') ? '' : 'block'); });
+  const c = caraP.querySelector('.cv'); c.style.width = CARA.min ? '40px' : '64px'; c.style.height = CARA.min ? '50px' : '80px'; c.style.marginBottom = CARA.min ? '0' : '3px';
+  caraP.style.padding = CARA.min ? '3px' : '4px'; caraP.title = CARA.min ? 'Toque para abrir as opções da câmera' : 'Toque no rosto para minimizar'; }
+caraP.querySelector('.cv').style.cursor = 'pointer';
+caraP.querySelector('.cv').addEventListener('click', e => { e.stopPropagation(); CARA.min = !CARA.min; try { localStorage.setItem('mdc_cara_min', CARA.min ? '1' : '0'); } catch (e_) {} caraMin(); });
+caraMin();
 caraP.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); caraP.addEventListener('mousedown', e => e.stopPropagation());
 caraP.querySelectorAll('.zm').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); CARA.zoom = Math.max(0.6, Math.min(2.5, Math.round((CARA.zoom * (+b.dataset.d > 0 ? 1.15 : 1 / 1.15)) * 100) / 100));
   try { localStorage.setItem('mdc_cara_zoom', String(CARA.zoom)); } catch (e_) {} if (CARA.box && !CARA.det) CARA.box = null; }));
@@ -13834,7 +13842,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261222142917";
+  const BUILD = "v20261222151708";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
