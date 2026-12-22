@@ -6,7 +6,7 @@
 // (pedido de quem quer ver, com a oferta) e sinal/<para>/<de>/b (resposta de quem transmite). Ninguém grava nada.
 const CARA = { on: false, st: null, vid: null, cv: null, cx: null, out: null, det: null, detLoad: false, detErr: false, detT: 0, box: null, seen: 0,
   faces: new Map(), pcs: new Map(), live: new Set(), net: null, N: null, tick: 0, q: new Map(), slots: [] };
-const CARA_VE = 0.36, CARA_VM = 0.68, CARA_W = 128, CARA_H = 160, CARA_SLOTS = 8, CARA_PERTO = 60, CARA_LONGE = 80;
+const CARA_VE = 0.344, CARA_VM = 0.749, CARA_W = 128, CARA_H = 160, CARA_SLOTS = 8, CARA_PERTO = 60, CARA_LONGE = 80;
 const CARA_ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
 // TURN (retransmissão quando a conexão direta não passa): credenciais do Cloudflare pela função mdc-turn (Cloudflare Pages); sem ela, só STUN
 let CARA_ICEP = null, CARA_ICET = 0;
@@ -99,8 +99,9 @@ function faceMark(p, Tb, runs, M, s3) {
 // entre o queixo e as sobrancelhas, perto do meio). A cada quadro os cantos seguem o osso da cabeça (J + D·(c − repouso)).
 // rosto de cada 3D medido na malha + textura (só os triângulos de pele virados para a frente presos na cabeça; queixo com barba entra;
 // careca: altura no máximo 1,3x a largura) — [centro x, centro y, largura, altura, linha dos olhos, linha da boca] no repouso.
-// Olhos e boca (marcados nas fotos de frente do rosto de cada um) encaixam com os da pessoa: o recorte da câmera põe os olhos dela em
-// CARA_VE e a boca em CARA_VM da altura, e a caixa do personagem faz o mesmo com os dele. O Lucas 3D ficou como estava (pedido do Lucas). Ver CLAUDE.md (como refazer).
+// O recorte da câmera vai do queixo à testa da pessoa (pelos olhos e boca do detector: testa = olhos − 0,85·d, queixo = boca + 0,62·d,
+// d = olhos→boca; olhos em CARA_VE e boca em CARA_VM do recorte) e cai inteiro na caixa queixo→testa do personagem (largura do rosto dele).
+// O Lucas 3D ficou como estava (pedido do Lucas). Olhos/boca de cada personagem ficam guardados na tabela (não usados agora). Ver CLAUDE.md (como refazer).
 const CARA_ROSTO = { lucas3d: [0.0019, 1.5968, 0.2094, 0.2616], kiko3d: [-0.0003, 0.8728, 0.1236, 0.1521, 0.8808, 0.8345], camila3d: [-0.0028, 0.8883, 0.1113, 0.1438, 0.9024, 0.8631], carlos3d: [0.0155, 1.3946, 0.5935, 0.5827, 1.4252, 1.2009], miguel3d: [0.0011, 0.8475, 0.1328, 0.1408, 0.8633, 0.8169], manoel3d: [-0.0005, 0.8797, 0.1367, 0.1356, 0.8958, 0.8536], biblia3d: [0.0008, 0.8422, 0.1446, 0.1526, 0.8678, 0.8128] };
 function cara3dRosto(M) {
   if (M.face !== undefined) return M.face;
@@ -130,8 +131,7 @@ function cara3dRosto(M) {
   F.tz = zf; F.tw = Math.min((x1 - x0) * 0.8, hh * 0.85); F.th = F.tw * CARA_H / CARA_W; F.tcy = y0 + hh * 0.46; F.tcx = cx; F.tb = (x1 - x0) * 0.6;
   if (RT) { F.tw = RT[2] * 1.12; F.th = RT[3] * 1.12; F.tcy = RT[1]; F.tcx = RT[0]; }
   F.fe = [F.tcx, F.tcy, 2 / F.tw, 2 / F.th];   // elipse do rosto (onde o vídeo aparece inteiro; some na borda)
-  if (RT && RT.length >= 6) { const hb = (RT[4] - RT[5]) / (CARA_VM - CARA_VE), top = RT[4] + CARA_VE * hb;   // caixa pelos olhos e boca
-    F.th = hb; F.tw = Math.max(hb * CARA_W / CARA_H, RT[2] * 1.05); F.tcy = top - hb / 2; F.fe = [RT[0], RT[1], 2 / (RT[2] * 1.14), 2 / (RT[3] * 1.14)]; }   // pintado: caixa 12% maior que o rosto; a borda some de 84% a 100% do raio   // modo textura: caixa do rosto inteiro
+  if (RT && RT.length >= 6) { F.tw = RT[2]; F.th = RT[3]; F.tcy = RT[1]; F.tcx = RT[0]; F.fe = [RT[0], RT[1], 2 / (RT[2] * 1.14), 2 / (RT[3] * 1.14)]; }   // do queixo à testa do personagem = do queixo à testa no recorte   // pintado: caixa 12% maior que o rosto; a borda some de 84% a 100% do raio   // modo textura: caixa do rosto inteiro
   return (M.face = F);
 }
 function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
