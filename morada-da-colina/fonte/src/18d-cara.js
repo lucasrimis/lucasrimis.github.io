@@ -93,7 +93,15 @@ function cara3dRosto(M) {
   for (const v of V) { const x = M.P[v * 3], y = M.P[v * 3 + 1], z = M.P[v * 3 + 2]; if (y > ya && y < yb && Math.abs(x - cx) < (x1 - x0) * 0.3) zf = Math.max(zf, z); }
   if (zf < -1e8 || !(hh > 0)) return (M.face = null);
   const w = Math.min((x1 - x0) * 0.86, hh * 0.82), h = Math.min(w * CARA_H / CARA_W, hh * 1.02);
-  return (M.face = { j: hj, cx, cy: y0 + hh * 0.47, w, h, z: zf + hh * 0.025 });
+  // curva: as laterais vão para trás, mas nunca para dentro do que está na frente da cabeça naquela coluna (hastes dos óculos, orelhas)
+  const F = { j: hj, cx, cy: y0 + hh * 0.47, w, h, z: zf + hh * 0.025, n: 8, zc: [] }, mg = hh * 0.03;
+  for (let i = 0; i <= F.n; i++) { const u = i / F.n, x = F.cx - w / 2 + w * u, e = 2 * u - 1, hv = h / 2 * Math.sqrt(Math.max(0, 1 - e * e)) + h * 0.06;
+    let zp = -1e9; for (const v of V) { const vx = M.P[v * 3], vy = M.P[v * 3 + 1]; if (Math.abs(vx - x) < w / F.n && Math.abs(vy - F.cy) < hv) zp = Math.max(zp, M.P[v * 3 + 2]); }
+    F.zp = F.zp || []; F.zp.push(zp + mg); }
+  // uma curva só (lisa): a mais funda que ainda passa na frente do miolo do rosto (|e| ≤ 0,7: olhos, lentes dos óculos); no máximo 30% da largura
+  let k = 0.3; for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; if (e * e > 0.01 && e * e <= 0.5 && F.zp[i] > -1e8) k = Math.min(k, (F.z - F.zp[i]) / (w * e * e)); }
+  k = Math.max(0, k); for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; F.zc.push(F.z - k * w * e * e); }
+  return (M.face = F);
 }
 function faceMark3d(p, M, o, ax, ay, az, f) {
   const key = caraKey(p); if (!key) return; const F = cara3dRosto(M); if (!F) return;
@@ -101,8 +109,8 @@ function faceMark3d(p, M, o, ax, ay, az, f) {
   const P = (x, y, zz) => { const dx = x - b[0], dy = y - b[1], dz = zz - b[2];
     const X = J[0] + D[0] * dx + D[1] * dy + D[2] * dz, Y = J[1] + D[3] * dx + D[4] * dy + D[5] * dz, Z = J[2] + D[6] * dx + D[7] * dy + D[8] * dz;
     return [o[0] + (ax[0] * Z + ay[0] * Y - az[0] * X) * f, o[1] + (ax[1] * Z + ay[1] * Y - az[1] * X) * f, o[2] + (ax[2] * Z + ay[2] * Y - az[2] * X) * f]; };
-  const n = 8, top = [], bot = [];   // curvado: as laterais vão para trás (abraça o rosto), como uma máscara
-  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - F.w / 2 + F.w * u, z = F.z - F.w * 0.3 * (2 * u - 1) * (2 * u - 1); top.push(P(x, F.cy + F.h / 2, z)); bot.push(P(x, F.cy - F.h / 2, z)); }
+  const n = F.n, top = [], bot = [];   // curvado: as laterais vão para trás (abraça o rosto), como uma máscara (F.zc)
+  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - F.w / 2 + F.w * u, z = F.zc[i]; top.push(P(x, F.cy + F.h / 2, z)); bot.push(P(x, F.cy - F.h / 2, z)); }
   CARA.q.set(key, { n, top, bot });
 }
 // ---- desenho: oval com o vídeo na frente da cabeça (depois da cena, antes do pós-processamento) ----
