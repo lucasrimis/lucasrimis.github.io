@@ -167,6 +167,54 @@
           "f": {
             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99"
           }
+        },
+        "cara": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          "$uid": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['t'])",
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$outro": {
+              ".validate": "false"
+            }
+          }
+        },
+        "sinal": {
+          "$to": {
+            ".read": "auth != null && auth.uid === $to",
+            "$from": {
+              ".write": "auth != null && ((auth.uid === $from && auth.token.firebase.sign_in_provider !== 'anonymous') || (auth.uid === $to && !newData.exists()))",
+              "v": {
+                ".validate": "newData.hasChildren(['s','o'])",
+                "s": {
+                  ".validate": "newData.isString() && newData.val().length <= 16"
+                },
+                "o": {
+                  ".validate": "newData.isString() && newData.val().length <= 12000"
+                },
+                "$outro": {
+                  ".validate": "false"
+                }
+              },
+              "b": {
+                ".validate": "newData.hasChildren(['s','a'])",
+                "s": {
+                  ".validate": "newData.isString() && newData.val().length <= 16"
+                },
+                "a": {
+                  ".validate": "newData.isString() && newData.val().length <= 12000"
+                },
+                "$outro": {
+                  ".validate": "false"
+                }
+              },
+              "$outro": {
+                ".validate": "false"
+              }
+            }
+          }
         }
       }
     },
@@ -297,6 +345,54 @@
       },
       "f": {
         ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99"
+      }
+    },
+    "cara": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      "$uid": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['t'])",
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "$outro": {
+          ".validate": "false"
+        }
+      }
+    },
+    "sinal": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && ((auth.uid === $from && auth.token.firebase.sign_in_provider !== 'anonymous') || (auth.uid === $to && !newData.exists()))",
+          "v": {
+            ".validate": "newData.hasChildren(['s','o'])",
+            "s": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "o": {
+              ".validate": "newData.isString() && newData.val().length <= 12000"
+            },
+            "$outro": {
+              ".validate": "false"
+            }
+          },
+          "b": {
+            ".validate": "newData.hasChildren(['s','a'])",
+            "s": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "a": {
+              ".validate": "newData.isString() && newData.val().length <= 12000"
+            },
+            "$outro": {
+              ".validate": "false"
+            }
+          },
+          "$outro": {
+            ".validate": "false"
+          }
+        }
       }
     }
   }

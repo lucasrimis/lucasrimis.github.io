@@ -7,7 +7,7 @@ const LOOKS = [
 const LOOK_CSS = ['#f2c230', '#2f7fd6', '#d9493a', '#3fa85a', '#9b5cc8', '#f08a2a', '#f2f2f2', '#1f2a3a'];
 let MY_LOOK = LOOKS[0];
 window.__net = (function () {
-  const N = { online: false, others: new Map(), uid: null, name: '', look: 0, db: null, offset: 0 };
+  const N = { online: false, others: new Map(), uid: null, name: '', look: 0, db: null, offset: 0 }; CARA.N = N;   // a câmera ao vivo (18d) usa
   const $ = id => document.getElementById(id);
   const lobby = $('lobby'), nameIn = $('lobbyName'), sw = $('lobbySwatches'), msgEl = $('lobbyMsg');
   try { if (sessionStorage.getItem('mdc_kick')) { sessionStorage.removeItem('mdc_kick'); setTimeout(() => { msgEl.textContent = 'Você entrou com a sua conta em outro aparelho. Seu progresso e sua posição foram salvos.'; }, 300); } } catch (e) {}
@@ -91,7 +91,7 @@ window.__net = (function () {
     const upsert = s => {
       if (s.key === N.uid) return; const v = s.val(); if (!v || typeof v.x !== 'number') return;
       let o = N.others.get(s.key);
-      if (!o) { o = { x: v.x, z: v.z, a: v.a || 0, walk: 0, speed: 0, car: false, el: document.createElement('div') }; o.el.className = 'lbl player'; lblLayer.appendChild(o.el); N.others.set(s.key, o); if (N.online) sys((v.n || '?') + (N.base ? ' entrou na sala' : ' entrou no bairro')); }
+      if (!o) { o = { uid: s.key, x: v.x, z: v.z, a: v.a || 0, walk: 0, speed: 0, car: false, el: document.createElement('div') }; o.el.className = 'lbl player'; lblLayer.appendChild(o.el); N.others.set(s.key, o); if (N.online) sys((v.n || '?') + (N.base ? ' entrou na sala' : ' entrou no bairro')); }
       if (o.tt !== undefined && v.tt && v.tt !== o.tt) H.onTaunt(s.key, o);
       o.ap = typeof v.ap === 'number' ? v.ap : 0;
       if (o.sh !== undefined && v.sh && v.sh !== o.sh) H.onShot(s.key, o, v.sh);
@@ -308,6 +308,7 @@ window.__net = (function () {
   const nameOf = uid => uid === N.uid ? N.name : ((N.others.get(uid) || {}).n || '?');
   const toastEl = $('toast');
   let toastT = null;
+  CARA.toast = (m, ms) => toast(m, ms);
   function toast(m, ms) { toastEl.textContent = m; toastEl.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => toastEl.style.display = 'none', ms || 2600); }
   H.present = () => [N.uid, ...[...N.others].filter(([, o]) => !o.stale).map(([u]) => u)];
   H.phase = () => {

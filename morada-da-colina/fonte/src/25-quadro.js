@@ -182,6 +182,7 @@ function frame_() {
   if (!PORT && !SER) { const bm = expoBichosLonge(); if (bm) { bindMain(bm); gl.drawArrays(gl.TRIANGLES, 0, bm.n); } }   // bichos do parque de exposições parados de longe
   if (skyMB.n && !PORT) { gl.uniform1f(U.uFade, SKYMSG ? 1 - (SKYMSG.fade || 0) : 1); bindMain({ vbo: skyMVBO, n: skyMB.n }); gl.drawArrays(gl.TRIANGLES, 0, skyMB.n); }
   if (!PORT && !SER) { bindMain(farM); gl.drawArrays(gl.TRIANGLES, 0, farM.n); }
+  caraFrame(); CARA_GL.draw(VP, 1);   // rostos da câmera na frente das cabeças
   telaoFrame(VP, dt); if (!PORT && TELAO.ifr && TELAO.vis) TEL_HOLE.draw(VP, TELAO.cn);   // buraco do telão: o vídeo aparece por trás
   gl.colorMask(true, true, true, true);
   if (POSTON) POST.draw(CAM_N, 2600);
