@@ -434,6 +434,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
+  faceMark3d(p, M, o, ax, ay, az, f);   // câmera ligada: rosto na frente do rosto do modelo (18d)
   const sl0 = M.UV ? skinSlot(M) : -1;
   if (GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB) {
     if (!M.gpu) M.gpu = skinUpload(M);
@@ -571,7 +572,7 @@ function rigVox(B, p, Pt, shX) {
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (!Pt.pose3d) vxFeet(p, T, !!BK);
-  faceMark(p, T, head, hdM, Pt.pose3d ? L3D_ALT : 0);
+  if (!Pt.pose3d) faceMark(p, T, head, hdM);   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }

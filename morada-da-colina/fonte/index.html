@@ -8670,6 +8670,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
+  faceMark3d(p, M, o, ax, ay, az, f);   // câmera ligada: rosto na frente do rosto do modelo (18d)
   const sl0 = M.UV ? skinSlot(M) : -1;
   if (GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB) {
     if (!M.gpu) M.gpu = skinUpload(M);
@@ -8807,7 +8808,7 @@ function rigVox(B, p, Pt, shX) {
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (!Pt.pose3d) vxFeet(p, T, !!BK);
-  faceMark(p, T, head, hdM, Pt.pose3d ? L3D_ALT : 0);
+  if (!Pt.pose3d) faceMark(p, T, head, hdM);   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }
@@ -10567,7 +10568,36 @@ function faceMark(p, Tb, runs, M, s3) {
   const K = s3 || 1, W = (x, y, z) => [Tb.ax[0] * z + Tb.ay[0] * y - Tb.az[0] * x, Tb.ax[1] * z + Tb.ay[1] * y - Tb.az[1] * x, Tb.ax[2] * z + Tb.ay[2] * y - Tb.az[2] * x];
   const P = (x, y) => { const l = vMV(M.R, [x, y, zf]), m = [(M.t[0] + l[0]) * VX, (M.t[1] + l[1]) * VX, (M.t[2] + l[2]) * VX], o = W(...m); return [Tb.o[0] + o[0] * K, Tb.o[1] + o[1] * K, Tb.o[2] + o[2] * K]; };
   // canto de cima à esquerda da imagem = lado direito do personagem (x−): quem olha de frente vê a pessoa como a câmera vê
-  CARA.q.set(key, [P(cx - w / 2, cy + h / 2), P(cx + w / 2, cy + h / 2), P(cx + w / 2, cy - h / 2), P(cx - w / 2, cy - h / 2)]);
+  CARA.q.set(key, { n: 1, top: [P(cx - w / 2, cy + h / 2), P(cx + w / 2, cy + h / 2)], bot: [P(cx - w / 2, cy - h / 2), P(cx + w / 2, cy - h / 2)] });
+}
+// 3D: o retângulo do rosto sai da própria malha, uma vez por modelo (repouso em pose T, olhando para +z): vértices presos no osso da
+// cabeça (e nos de dentro dela, olhos/topo); largura e altura pelo contorno, e o plano na ponta do nariz (o mais à frente na faixa
+// entre o queixo e as sobrancelhas, perto do meio). A cada quadro os cantos seguem o osso da cabeça (J + D·(c − repouso)).
+function cara3dRosto(M) {
+  if (M.face !== undefined) return M.face;
+  const hj = M.id('Head'); if (hj < 0 || !M.P || !M.JI) return (M.face = null);
+  const dentro = new Set(M.names.map((n, j) => /Head|Eye/i.test(n) ? j : -1).filter(j => j >= 0)); dentro.add(hj);
+  const V = []; for (let v = 0; v < M.nV; v++) { let bw = 0, bj = -1; for (let i = 0; i < 4; i++) { const w = M.JW[v * 4 + i]; if (w > bw) { bw = w; bj = M.JI[v * 4 + i]; } } if (bw >= 128 && dentro.has(bj)) V.push(v); }
+  if (V.length < 20) return (M.face = null);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const v of V) { const x = M.P[v * 3], y = M.P[v * 3 + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  // só a parte da frente da cabeça (rosto, testa, franja): cabelo comprido caído atrás não conta na altura
+  let zm = -1e9; for (const v of V) zm = Math.max(zm, M.P[v * 3 + 2]);
+  const zc = zm - (x1 - x0) * 0.45; y0 = 1e9; y1 = -1e9; for (const v of V) if (M.P[v * 3 + 2] > zc) { const y = M.P[v * 3 + 1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const hh = y1 - y0, cx = (x0 + x1) / 2, ya = y0 + hh * 0.1, yb = y0 + hh * 0.7; let zf = -1e9;
+  for (const v of V) { const x = M.P[v * 3], y = M.P[v * 3 + 1], z = M.P[v * 3 + 2]; if (y > ya && y < yb && Math.abs(x - cx) < (x1 - x0) * 0.3) zf = Math.max(zf, z); }
+  if (zf < -1e8 || !(hh > 0)) return (M.face = null);
+  const w = Math.min((x1 - x0) * 0.86, hh * 0.82), h = Math.min(w * CARA_H / CARA_W, hh * 1.02);
+  return (M.face = { j: hj, cx, cy: y0 + hh * 0.47, w, h, z: zf + hh * 0.025 });
+}
+function faceMark3d(p, M, o, ax, ay, az, f) {
+  const key = caraKey(p); if (!key) return; const F = cara3dRosto(M); if (!F) return;
+  const D = M.D[F.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[F.j] || M.bp[F.j], b = M.bp[F.j];
+  const P = (x, y, zz) => { const dx = x - b[0], dy = y - b[1], dz = zz - b[2];
+    const X = J[0] + D[0] * dx + D[1] * dy + D[2] * dz, Y = J[1] + D[3] * dx + D[4] * dy + D[5] * dz, Z = J[2] + D[6] * dx + D[7] * dy + D[8] * dz;
+    return [o[0] + (ax[0] * Z + ay[0] * Y - az[0] * X) * f, o[1] + (ax[1] * Z + ay[1] * Y - az[1] * X) * f, o[2] + (ax[2] * Z + ay[2] * Y - az[2] * X) * f]; };
+  const n = 8, top = [], bot = [];   // curvado: as laterais vão para trás (abraça o rosto), como uma máscara
+  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - F.w / 2 + F.w * u, z = F.z - F.w * 0.3 * (2 * u - 1) * (2 * u - 1); top.push(P(x, F.cy + F.h / 2, z)); bot.push(P(x, F.cy - F.h / 2, z)); }
+  CARA.q.set(key, { n, top, bot });
 }
 // ---- desenho: oval com o vídeo na frente da cabeça (depois da cena, antes do pós-processamento) ----
 const CARA_GL = (() => {
@@ -10581,7 +10611,8 @@ const CARA_GL = (() => {
   return { draw(VP, k) {
     if (!CARA.q.size) return;
     const D = []; for (const [key, c] of CARA.q) { const f = CARA.faces.get(key); if (!f || f.slot < 0 || !f.ok) continue; const s = f.slot;
-      const v = (i, u, t) => D.push(...c[i], u, t, s); v(0, 0, 0); v(1, 1, 0); v(2, 1, 1); v(0, 0, 0); v(2, 1, 1); v(3, 0, 1); }
+      for (let i = 0; i < c.n; i++) { const u0 = i / c.n, u1 = (i + 1) / c.n, A = c.top[i], Bq = c.top[i + 1], C = c.bot[i + 1], Dq = c.bot[i];
+        D.push(...A, u0, 0, s, ...Bq, u1, 0, s, ...C, u1, 1, s, ...A, u0, 0, s, ...C, u1, 1, s, ...Dq, u0, 1, s); } }
     CARA.q.clear(); if (!D.length) return;
     gl.activeTexture(gl.TEXTURE0 + UNIT); const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
     if (!tex) { tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, CARA_W * CARA_SLOTS, CARA_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -13662,7 +13693,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261222111724";
+  const BUILD = "v20261222113051";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
