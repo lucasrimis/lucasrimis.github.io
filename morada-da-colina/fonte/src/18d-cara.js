@@ -98,9 +98,11 @@ function cara3dRosto(M) {
   for (let i = 0; i <= F.n; i++) { const u = i / F.n, x = F.cx - w / 2 + w * u, e = 2 * u - 1, hv = h / 2 * Math.sqrt(Math.max(0, 1 - e * e)) + h * 0.06;
     let zp = -1e9; for (const v of V) { const vx = M.P[v * 3], vy = M.P[v * 3 + 1]; if (Math.abs(vx - x) < w / F.n && Math.abs(vy - F.cy) < hv) zp = Math.max(zp, M.P[v * 3 + 2]); }
     F.zp = F.zp || []; F.zp.push(zp + mg); }
-  // uma curva só (lisa): a mais funda que ainda passa na frente do miolo do rosto (|e| ≤ 0,7: olhos, lentes dos óculos); no máximo 30% da largura
-  let k = 0.3; for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; if (e * e > 0.01 && e * e <= 0.5 && F.zp[i] > -1e8) k = Math.min(k, (F.z - F.zp[i]) / (w * e * e)); }
-  k = Math.max(0, k); for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; F.zc.push(F.z - k * w * e * e); }
+  // a curva fica sempre (30% da largura para trás nas pontas); se algo do rosto passaria na frente dela (lentes dos óculos), o oval todo vai
+  // um pouco para a frente e cresce junto, para continuar cobrindo o rosto visto de frente
+  let dz = 0; for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; if (F.zp[i] > -1e8) dz = Math.max(dz, F.zp[i] - (F.z - 0.3 * w * e * e)); }
+  dz = Math.min(dz, hh * 0.3); const g = 1 + dz / Math.max(1e-6, hh) * 0.6; F.w *= g; F.h *= g; F.z += dz;
+  for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; F.zc.push(F.z - 0.3 * F.w * e * e); }
   return (M.face = F);
 }
 function faceMark3d(p, M, o, ax, ay, az, f) {
