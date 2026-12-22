@@ -311,7 +311,9 @@
   .lbl.emo.au{font-size:12px;color:#6a3f24;padding:1px 5px}
   .lbl.emo{font-family:system-ui,sans-serif;font-size:22px;background:#fffbea;color:#b5532f;border:3px solid #0d1018;padding:2px 8px;box-shadow:3px 3px 0 rgba(0,0,0,.35);font-weight:bold}
   #emoBar{position:fixed;right:84px;bottom:calc(240px + env(safe-area-inset-bottom));display:none;gap:8px;z-index:6;background:rgba(22,26,38,.85);border:3px solid #0d1018;padding:8px}
-  #emoBar.on{display:flex}
+  #emoBar.on{display:flex} #emoBar{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 108px - env(safe-area-inset-right));box-sizing:border-box}   /* tela estreita: os emotes quebram em mais linhas em vez de sair da tela */
+  @media (max-width:520px){ #emoBar.on{display:grid;grid-template-columns:repeat(3,auto)} #emoBar{gap:6px;padding:6px} #emoBar button{width:58px;height:58px;font-size:25px} }
+  @media (pointer:coarse) and (orientation:landscape) and (max-height:560px){ #emoBar{right:calc(124px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom))} }
   #emoBar button{font-size:28px;width:64px;height:64px;border:3px solid #0d1018;background:#fffbea;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
   #emoBar button span{font-family:'Silkscreen',monospace;font-size:9px;color:#1a1f2e}
   .lbl.dog{border-color:#ffd65a;color:#fff3c4;font-size:12px}
@@ -13879,7 +13881,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261222153811";
+  const BUILD = "v20261222160051";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
