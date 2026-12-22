@@ -33,7 +33,7 @@ void main(){
  if(fl<0.012&&bayer(gl_FragCoord.xy)>=uFade)discard;
  float pid=floor(fl*255.0+0.5);
  bool skin=pid>241.5&&pid<246.5;if(skin)base=pid<242.5?texture2D(uSkin,vUV).rgb:pid<243.5?texture2D(uSkin2,vUV).rgb:pid<244.5?texture2D(uSkin3,vUV).rgb:pid<245.5?texture2D(uSkin4,vUV).rgb:texture2D(uSkin5,vUV).rgb;
- float fW=0.0;if(vFc.z>0.001){vec2 fq=(vFc.xy-0.5)*2.0;fW=vFc.z*(1.0-smoothstep(0.5,1.0,dot(fq,fq)));if(fW>0.001)base=mix(base,texture2D(uFA,vec2((uFS+clamp(vFc.x,0.0,1.0))/8.0,clamp(vFc.y,0.0,1.0))).rgb,fW);}   // câmera ligada: o rosto ao vivo pintado na malha do 3D (18d)
+ float fW=0.0;if(vFc.z>0.001){vec2 fq=(vFc.xy-0.5)*2.0;fW=vFc.z*(1.0-smoothstep(0.7,1.0,dot(fq,fq)));if(fW>0.001)base=mix(base,texture2D(uFA,vec2((uFS+clamp(vFc.x,0.0,1.0))/8.0,clamp(vFc.y,0.0,1.0))).rgb,fW);}   // câmera ligada: o rosto ao vivo pintado na malha do 3D (18d)
  if(pid>230.5&&pid<241.5){
   vec2 t2=vec2(-N.z,N.x);float tl=length(t2);t2=tl>0.01?t2/tl:vec2(1.0,0.0);
   float pu=dot(vW.xz,t2),pv=vW.y;if(abs(N.y)>0.92){pu=vW.x;pv=vW.z;}

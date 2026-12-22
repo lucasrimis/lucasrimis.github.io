@@ -93,6 +93,9 @@ function faceMark(p, Tb, runs, M, s3) {
 // 3D: o retângulo do rosto sai da própria malha, uma vez por modelo (repouso em pose T, olhando para +z): vértices presos no osso da
 // cabeça (e nos de dentro dela, olhos/topo); largura e altura pelo contorno, e o plano na ponta do nariz (o mais à frente na faixa
 // entre o queixo e as sobrancelhas, perto do meio). A cada quadro os cantos seguem o osso da cabeça (J + D·(c − repouso)).
+// rosto de cada 3D medido na malha + textura (só os triângulos de pele virados para a frente presos na cabeça; queixo com barba entra;
+// careca: altura no máximo 1,3x a largura) — [centro x, centro y, largura, altura] no repouso. Ver CLAUDE.md (como refazer).
+const CARA_ROSTO = { lucas3d: [0.0019, 1.5968, 0.2094, 0.2616], kiko3d: [-0.0003, 0.8728, 0.1236, 0.1521], camila3d: [-0.0028, 0.8883, 0.1113, 0.1438], carlos3d: [0.0155, 1.3946, 0.5935, 0.5827], miguel3d: [0.0011, 0.8475, 0.1328, 0.1408], manoel3d: [-0.0005, 0.8797, 0.1367, 0.1356], biblia3d: [0.0008, 0.8422, 0.1446, 0.1526] };
 function cara3dRosto(M) {
   if (M.face !== undefined) return M.face;
   const hj = M.id('Head'); if (hj < 0 || !M.P || !M.JI) return (M.face = null);
@@ -106,9 +109,10 @@ function cara3dRosto(M) {
   const hh = y1 - y0, cx = (x0 + x1) / 2, ya = y0 + hh * 0.1, yb = y0 + hh * 0.7; let zf = -1e9;
   for (const v of V) { const x = M.P[v * 3], y = M.P[v * 3 + 1], z = M.P[v * 3 + 2]; if (y > ya && y < yb && Math.abs(x - cx) < (x1 - x0) * 0.3) zf = Math.max(zf, z); }
   if (zf < -1e8 || !(hh > 0)) return (M.face = null);
-  const w = Math.min((x1 - x0) * 0.86, hh * 0.82), h = Math.min(w * CARA_H / CARA_W, hh * 1.02);
+  const RT = CARA_ROSTO[M.key]; let w = Math.min((x1 - x0) * 0.86, hh * 0.82), h = Math.min(w * CARA_H / CARA_W, hh * 1.02);
+  if (RT) { w = RT[2] * 1.04; h = RT[3] * 1.04; }   // medido: o oval cobre o rosto todo
   // curva: as laterais vão para trás, mas nunca para dentro do que está na frente da cabeça naquela coluna (hastes dos óculos, orelhas)
-  const F = { j: hj, cx, cy: y0 + hh * 0.47, w, h, z: zf + hh * 0.025, n: 8, zc: [] }, mg = hh * 0.03;
+  const F = { j: hj, cx: RT ? RT[0] : cx, cy: RT ? RT[1] : y0 + hh * 0.47, w, h, z: zf + hh * 0.025, n: 8, zc: [] }, mg = hh * 0.03;
   for (let i = 0; i <= F.n; i++) { const u = i / F.n, x = F.cx - w / 2 + w * u, e = 2 * u - 1, hv = h / 2 * Math.sqrt(Math.max(0, 1 - e * e)) + h * 0.06;
     let zp = -1e9; for (const v of V) { const vx = M.P[v * 3], vy = M.P[v * 3 + 1]; if (Math.abs(vx - x) < w / F.n && Math.abs(vy - F.cy) < hv) zp = Math.max(zp, M.P[v * 3 + 2]); }
     F.zp = F.zp || []; F.zp.push(zp + mg); }
@@ -117,14 +121,15 @@ function cara3dRosto(M) {
   let dz = 0; for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; if (F.zp[i] > -1e8) dz = Math.max(dz, F.zp[i] - (F.z - 0.3 * w * e * e)); }
   dz = Math.min(dz, hh * 0.3); const g = 1 + dz / Math.max(1e-6, hh) * 0.6; F.w *= g; F.h *= g; F.z += dz;
   for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; F.zc.push(F.z - 0.3 * F.w * e * e); }
-  F.tz = zf; F.tw = Math.min((x1 - x0) * 0.8, hh * 0.85); F.th = F.tw * CARA_H / CARA_W; F.tcy = y0 + hh * 0.46; F.tb = (x1 - x0) * 0.6;   // modo textura: caixa do rosto inteiro
+  F.tz = zf; F.tw = Math.min((x1 - x0) * 0.8, hh * 0.85); F.th = F.tw * CARA_H / CARA_W; F.tcy = y0 + hh * 0.46; F.tcx = cx; F.tb = (x1 - x0) * 0.6;
+  if (RT) { F.tw = RT[2] * 1.12; F.th = RT[3] * 1.12; F.tcy = RT[1]; F.tcx = RT[0]; }   // pintado: caixa 12% maior que o rosto; a borda some de 84% a 100% do raio   // modo textura: caixa do rosto inteiro
   return (M.face = F);
 }
 function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
   const key = caraKey(p); if (!key) return null; const F = cara3dRosto(M); if (!F) return null;
   const fa = CARA.faces.get(key);
   if (gpu && CARA_UNIT >= 0 && CARA.modo !== 'oval') { if (!fa || !fa.ok || fa.slot < 0) return null;   // pintado na malha: o shader projeta de frente (repouso) na caixa do rosto
-    return { fc: [F.cx - F.tw / 2, F.tcy + F.th / 2, F.tw, F.th], fz: [F.tz, F.tb, fa.slot] }; }
+    return { fc: [F.tcx - F.tw / 2, F.tcy + F.th / 2, F.tw, F.th], fz: [F.tz, F.tb, fa.slot] }; }
   const D = M.D[F.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[F.j] || M.bp[F.j], b = M.bp[F.j];
   const P = (x, y, zz) => { const dx = x - b[0], dy = y - b[1], dz = zz - b[2];
     const X = J[0] + D[0] * dx + D[1] * dy + D[2] * dz, Y = J[1] + D[3] * dx + D[4] * dy + D[5] * dz, Z = J[2] + D[6] * dx + D[7] * dy + D[8] * dz;

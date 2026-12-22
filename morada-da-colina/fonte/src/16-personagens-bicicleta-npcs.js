@@ -212,7 +212,7 @@ function skinSlot(M) {
   if (SKIN_OWN[i]) SKIN_OWN[i].slot = -1; SKIN_OWN[i] = M; SKIN_TEX[i] = M.tex; M.slot = i; return i;
 }
 function m3dGet(k) {
-  return M3D[k] || (M3D[k] = { ok: false, st: 0, PT: null,
+  return M3D[k] || (M3D[k] = { key: k, ok: false, st: 0, PT: null,
     load() {
       if (this.st) return; this.st = 1;
       const v = '?v=' + (M3D_V[k] || '0');
