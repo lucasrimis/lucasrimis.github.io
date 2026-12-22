@@ -103,6 +103,13 @@ function faceMark(p, Tb, runs, M, s3) {
 // d = olhos→boca; olhos em CARA_VE e boca em CARA_VM do recorte) e cai inteiro na caixa queixo→testa do personagem (largura do rosto dele).
 // O Lucas 3D ficou como estava (pedido do Lucas). Olhos/boca de cada personagem ficam guardados na tabela (não usados agora). Ver CLAUDE.md (como refazer).
 const CARA_ROSTO = { lucas3d: [0.0019, 1.5968, 0.2094, 0.2616], kiko3d: [-0.0003, 0.8728, 0.1236, 0.1521, 0.8808, 0.8345], camila3d: [-0.0028, 0.8883, 0.1113, 0.1438, 0.9024, 0.8631], carlos3d: [0.0155, 1.3946, 0.5935, 0.5827, 1.4252, 1.2009], miguel3d: [0.0011, 0.8475, 0.1328, 0.1408, 0.8633, 0.8169], manoel3d: [-0.0005, 0.8797, 0.1367, 0.1356, 0.8958, 0.8536], biblia3d: [0.0008, 0.8422, 0.1446, 0.1526, 0.8678, 0.8128] };
+// ajuste fino do rosto pintado, por personagem 3D: s = tamanho, w = largura, dy = desce (fração da altura). Padrões acertados pelos prints
+// do Lucas; o − / + da prévia guarda o de cada personagem no aparelho (mdc_cara_aj) e vale para esse personagem de todo mundo que você vê.
+const CARA_AJ0 = { kiko3d: { s: 1.14, w: 1.04, dy: 0.08 }, miguel3d: { s: 1.18, w: 1.08, dy: 0.03 }, camila3d: { s: 0.86, w: 0.88, dy: 0 } };
+CARA.aj = (() => { try { return JSON.parse(localStorage.getItem('mdc_cara_aj') || '{}') || {}; } catch (e) { return {}; } })();
+function caraAj(k) { const a = CARA.aj[k] || CARA_AJ0[k] || {}; return { s: a.s || 1, w: a.w || 1, dy: a.dy || 0 }; }
+function caraAjMuda(k, campo, d) { const a = caraAj(k); a[campo] = Math.round((a[campo] + d) * 100) / 100; a.s = Math.max(0.5, Math.min(2, a.s)); a.w = Math.max(0.6, Math.min(1.6, a.w)); a.dy = Math.max(-0.4, Math.min(0.4, a.dy));
+  CARA.aj[k] = a; try { localStorage.setItem('mdc_cara_aj', JSON.stringify(CARA.aj)); } catch (e) {} }
 function cara3dRosto(M) {
   if (M.face !== undefined) return M.face;
   const hj = M.id('Head'); if (hj < 0 || !M.P || !M.JI) return (M.face = null);
@@ -138,7 +145,9 @@ function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
   const key = caraKey(p); if (!key) return null; const F = cara3dRosto(M); if (!F) return null;
   const fa = CARA.faces.get(key);
   if (gpu && CARA_UNIT >= 0 && CARA.modo !== 'oval') { if (!fa || !fa.ok || fa.slot < 0) return null;   // pintado na malha: o shader projeta de frente (repouso) na caixa do rosto
-    return { fc: [F.tcx - F.tw / 2, F.tcy + F.th / 2, F.tw, F.th], fz: [F.tz, F.tb, fa.slot], fe: F.fe }; }
+    const A = caraAj(M.key), tw = F.tw * A.s * A.w, th = F.th * A.s, tcy = F.tcy - A.dy * F.th, k = A.s;   // ajuste fino por personagem (− / + na prévia)
+    const fe = [F.fe[0], F.fe[1] - A.dy * F.th, F.fe[2] / (k * A.w), F.fe[3] / k];
+    return { fc: [F.tcx - tw / 2, tcy + th / 2, tw, th], fz: [F.tz, F.tb, fa.slot], fe }; }
   const D = M.D[F.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[F.j] || M.bp[F.j], b = M.bp[F.j];
   const P = (x, y, zz) => { const dx = x - b[0], dy = y - b[1], dz = zz - b[2];
     const X = J[0] + D[0] * dx + D[1] * dy + D[2] * dz, Y = J[1] + D[3] * dx + D[4] * dy + D[5] * dz, Z = J[2] + D[6] * dx + D[7] * dy + D[8] * dz;
@@ -349,11 +358,17 @@ caraP.style.cssText = 'display:none';   // estilo no CSS do template (#caraPrev)
 caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:50%;overflow:hidden;margin:0 auto 3px"></div><div class="st" style="font-size:10px;opacity:.85;margin-bottom:3px"></div>'
   + '<button class="tbtn zm" data-d="-1" style="padding:2px 8px;font-size:14px">−</button> <button class="tbtn zm" data-d="1" style="padding:2px 8px;font-size:14px">+</button>'
   + '<button class="tbtn md" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
+  + '<div class="aj" style="margin-top:4px;font-size:10px;line-height:1.2"><div>ROSTO NO PERSONAGEM</div>'
+  + '<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:2px;align-items:center;margin-top:2px">'
+  + '<span>tam.</span><button class="tbtn aj1" data-c="s" data-d="-0.04" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="s" data-d="0.04" style="padding:1px 4px">+</button>'
+  + '<span>larg.</span><button class="tbtn aj1" data-c="w" data-d="-0.04" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="w" data-d="0.04" style="padding:1px 4px">+</button>'
+  + '<span>alt.</span><button class="tbtn aj1" data-c="dy" data-d="-0.02" style="padding:1px 4px">▲</button><button class="tbtn aj1" data-c="dy" data-d="0.02" style="padding:1px 4px">▼</button></div>'
+  + '<button class="tbtn aj0" style="width:100%;margin-top:2px;padding:1px 2px;font-size:10px">PADRÃO</button></div>'
   + '<button class="tbtn br" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button><div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
 document.body.appendChild(caraP);
 // tocar na prévia minimiza/abre a telinha (só a bolinha do rosto fica); guardado em mdc_cara_min
 CARA.min = (() => { try { return localStorage.getItem('mdc_cara_min') === '1'; } catch (e) { return false; } })();
-function caraMin() { caraP.querySelectorAll('.st,.zm,.md,.br,.bs').forEach(x => { x.style.display = CARA.min ? 'none' : (x.classList.contains('zm') ? '' : 'block'); });
+function caraMin() { caraP.querySelectorAll('.st,.zm,.md,.br,.bs,.aj').forEach(x => { x.style.display = CARA.min ? 'none' : (x.classList.contains('zm') ? '' : 'block'); });
   const c = caraP.querySelector('.cv'); c.style.width = CARA.min ? '40px' : '64px'; c.style.height = CARA.min ? '50px' : '80px'; c.style.marginBottom = CARA.min ? '0' : '3px';
   caraP.style.padding = CARA.min ? '3px' : '4px'; caraP.title = CARA.min ? 'Toque para abrir as opções da câmera' : 'Toque no rosto para minimizar'; }
 caraP.querySelector('.cv').style.cursor = 'pointer';
@@ -363,11 +378,15 @@ caraP.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }
 caraP.querySelectorAll('.zm').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); CARA.zoom = Math.max(0.6, Math.min(2.5, Math.round((CARA.zoom * (+b.dataset.d > 0 ? 1.15 : 1 / 1.15)) * 100) / 100));
   try { localStorage.setItem('mdc_cara_zoom', String(CARA.zoom)); } catch (e_) {} if (CARA.box && !CARA.det) CARA.box = null; }));
 CARA.modo = (() => { try { return localStorage.getItem('mdc_cara_modo') === 'oval' ? 'oval' : 'pele'; } catch (e) { return 'pele'; } })();   // pele = pintado no rosto do personagem; oval = máscara oval na frente
+const caraAjK = () => { const k = MY_CHAR; return CARA_ROSTO[k] && CARA.modo !== 'oval' ? k : null; };
+caraP.querySelectorAll('.aj1').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (k) caraAjMuda(k, b.dataset.c, +b.dataset.d); }));
+caraP.querySelector('.aj0').addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; delete CARA.aj[k]; try { localStorage.setItem('mdc_cara_aj', JSON.stringify(CARA.aj)); } catch (e_) {} });
 caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
 caraP.querySelector('.br').addEventListener('click', e => { e.stopPropagation(); CARA.bracos = !CARA.bracos; try { localStorage.setItem('mdc_cara_bracos', CARA.bracos ? '1' : '0'); } catch (e_) {}
   if (CARA.bracos) caraAviso('🙆 Braços ligados: fique da cintura para cima na frente da câmera (celular apoiado ou webcam, a 1–2 m).'); });
 setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
   const h = caraP.querySelector('.cv'); if (CARA.cv.parentNode !== h) { CARA.cv.style.cssText = 'width:100%;height:100%;display:block'; h.appendChild(CARA.cv); }
+  { const aj = caraP.querySelector('.aj'); aj.style.display = !CARA.min && caraAjK() ? 'block' : 'none'; }
   caraP.querySelector('.md').textContent = CARA.modo === 'oval' ? '🎭 OVAL' : '🎭 NO ROSTO';
   caraP.querySelector('.br').textContent = CARA.bracos ? '🙆 BRAÇOS: SIM' : '🙆 BRAÇOS: NÃO'; caraP.querySelector('.br').style.borderColor = CARA.bracos ? '#5ad16b' : '';
   caraP.querySelector('.bs').textContent = !CARA.bracos ? '' : CARA.pose ? (performance.now() - CARA.poseSeen < 1000 ? 'corpo ✓' : 'mostre os ombros') : CARA.poseErr ? 'sem captura' : 'carregando…';
