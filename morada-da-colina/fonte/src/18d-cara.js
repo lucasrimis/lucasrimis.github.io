@@ -51,11 +51,11 @@ function caraRecorta() {
   let alvo = null;
   if (CARA.det && now - CARA.detT > 66) { CARA.detT = now;
     try { const r = CARA.det.detectForVideo(v, now), d = r && r.detections && r.detections[0];
-      if (d && d.boundingBox) { const b = d.boundingBox, s = Math.max(b.height, b.width * 1.05) * 1.22; alvo = [b.originX + b.width / 2, b.originY + b.height * 0.44, s];   // só do queixo até a testa (a caixa do detector vai das sobrancelhas ao queixo) CARA.seen = now; } } catch (e) {} }
-  if (!alvo && (!CARA.det || now - CARA.seen > 1500) && (!CARA.box || !CARA.det)) alvo = [vw / 2, vh * 0.46, Math.min(vw * 0.55, vh * 0.5)];   // sem detector (ou perdeu o rosto): meio da imagem
+      if (d && d.boundingBox) { const b = d.boundingBox, s = Math.max(b.height, b.width * 1.05) * 1.1 / CARA.zoom; alvo = [b.originX + b.width / 2, b.originY + b.height * 0.45, s]; CARA.seen = now; } } catch (e) {} }   // só do queixo até a testa (a caixa do detector vai das sobrancelhas ao queixo)
+  if (!alvo && (!CARA.det || now - CARA.seen > 1500) && (!CARA.box || !CARA.det)) alvo = [vw / 2, vh * 0.45, Math.min(vw * 0.45, vh * 0.38) / CARA.zoom];   // sem detector (ou perdeu o rosto): meio da imagem
   if (alvo) CARA.box = CARA.box ? CARA.box.map((x, i) => x + (alvo[i] - x) * 0.35) : alvo;
   if (!CARA.box) return;
-  const [cx, cy, s] = CARA.box, w = s * CARA_W / CARA_H * 1.0, h = s;
+  const [cx, cy, s] = CARA.box, h = Math.min(s, vh, vw * CARA_H / CARA_W), w = h * CARA_W / CARA_H;
   CARA.cx.drawImage(v, cx - w / 2, cy - h / 2, w, h, 0, 0, CARA_W, CARA_H);
 }
 // ---- onde o rosto vai: chamado ao montar o boneco (Tb = frame do personagem, runs = peça da cabeça, M = transformação dela) ----
@@ -216,6 +216,19 @@ caraB.style.cssText = 'position:fixed;right:118px;top:40px;z-index:8;font-size:2
 document.body.appendChild(caraB);
 function caraBtn() { caraB.style.display = CONTA_OK ? '' : 'none'; caraB.innerHTML = CARA.on ? '📷<span style="font-size:11px;color:#ff5a4e;margin-left:4px;vertical-align:middle">● ' + (CARA.net ? 'AO VIVO' : 'LIGADA') + '</span>' : '📷';
   caraB.title = CARA.on ? 'Desligar a câmera (sua cara no personagem)' : 'Ligar a câmera: seu rosto no personagem, ao vivo para quem está logado'; caraB.style.borderColor = CARA.on ? '#ff5a4e' : ''; }
+// enquanto liga: prévia do que a câmera está pegando + zoom (− / +, guardado no aparelho) e se o rosto está sendo achado
+CARA.zoom = Math.max(0.6, Math.min(2.5, +(localStorage.getItem('mdc_cara_zoom') || 1) || 1));
+const caraP = document.createElement('div'); caraP.id = 'caraPrev';
+caraP.style.cssText = 'position:fixed;right:118px;top:84px;z-index:8;display:none;background:rgba(20,22,30,.85);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff';
+caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:50%;overflow:hidden;margin:0 auto 3px"></div><div class="st" style="font-size:10px;opacity:.85;margin-bottom:3px"></div>'
+  + '<button class="tbtn zm" data-d="-1" style="padding:2px 8px;font-size:14px">−</button> <button class="tbtn zm" data-d="1" style="padding:2px 8px;font-size:14px">+</button>';
+document.body.appendChild(caraP);
+caraP.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); caraP.addEventListener('mousedown', e => e.stopPropagation());
+caraP.querySelectorAll('.zm').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); CARA.zoom = Math.max(0.6, Math.min(2.5, Math.round((CARA.zoom * (+b.dataset.d > 0 ? 1.15 : 1 / 1.15)) * 100) / 100));
+  try { localStorage.setItem('mdc_cara_zoom', String(CARA.zoom)); } catch (e_) {} if (CARA.box && !CARA.det) CARA.box = null; }));
+setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
+  const h = caraP.querySelector('.cv'); if (CARA.cv.parentNode !== h) { CARA.cv.style.cssText = 'width:100%;height:100%;display:block'; h.appendChild(CARA.cv); }
+  caraP.querySelector('.st').textContent = CARA.det ? (performance.now() - CARA.seen < 1500 ? 'rosto ✓' : 'procurando…') : CARA.detErr ? 'sem detector' : 'carregando…'; }, 300);
 caraB.addEventListener('click', e => { e.stopPropagation(); if (CARA.on) caraDesliga(); else caraLiga(); });
 caraB.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 setInterval(() => { const s = CONTA_OK ? '' : 'none'; if (caraB.style.display !== s) caraBtn(); }, 1000);
