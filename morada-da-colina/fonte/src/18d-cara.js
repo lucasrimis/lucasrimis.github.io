@@ -8,6 +8,16 @@ const CARA = { on: false, st: null, vid: null, cv: null, cx: null, out: null, de
   faces: new Map(), pcs: new Map(), live: new Set(), net: null, N: null, tick: 0, q: new Map(), slots: [] };
 const CARA_W = 128, CARA_H = 160, CARA_SLOTS = 8, CARA_PERTO = 60, CARA_LONGE = 80;
 const CARA_ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+// TURN (retransmissão quando a conexão direta não passa): credenciais do Cloudflare pela função mdc-turn (Cloudflare Pages); sem ela, só STUN
+let CARA_ICEP = null, CARA_ICET = 0;
+function caraIceCfg() {
+  if (CARA_ICEP && Date.now() - CARA_ICET < 6 * 3600e3) return CARA_ICEP; CARA_ICET = Date.now();
+  CARA_ICEP = Promise.race([fetch('https://morada-da-colina.pages.dev/mdc-turn/').then(r => r.json()), new Promise(res => setTimeout(() => res(null), 3500))])
+    .then(d => { const ok = d && Array.isArray(d.iceServers) && d.iceServers.length; CARA.turn = ok ? 'sim' : 'não (' + ((d && d.error) || 'sem resposta') + ')'; if (!ok) CARA_ICET = Date.now() - 6 * 3600e3 + 60e3;
+      return ok ? { iceServers: [...CARA_ICE.iceServers, ...d.iceServers] } : CARA_ICE; })
+    .catch(e => { CARA.turn = 'não (' + (e.message || e) + ')'; CARA_ICET = Date.now() - 6 * 3600e3 + 60e3; return CARA_ICE; });
+  return CARA_ICEP;
+}
 const CARA_MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 function caraSlot(key) { let i = CARA.slots.indexOf(key); if (i >= 0) return i; i = CARA.slots.findIndex(k => !k); if (i < 0 && CARA.slots.length < CARA_SLOTS) i = CARA.slots.length; if (i < 0) return -1; CARA.slots[i] = key; return i; }
 function caraSolta(key) { const f = CARA.faces.get(key); if (f) { if (f.vid) { f.vid.srcObject = null; f.vid.remove(); } CARA.faces.delete(key); } const i = CARA.slots.indexOf(key); if (i >= 0) CARA.slots[i] = null; }
@@ -164,7 +174,9 @@ function caraFecha(key, falhou) { const C = CARA.pcs.get(key); if (!C) return; C
   if (falhou && C.role === 'v' && !C.avisou && !(CARA.falhaAviso || {})[C.uid]) { (CARA.falhaAviso = CARA.falhaAviso || {})[C.uid] = 1; caraAviso('📷 Não consegui conectar ao vídeo de ' + caraNome(C.uid) + (C.ans ? ': a rede bloqueou a conexão direta (comum em 4G e redes de empresa).' : ': não veio resposta. Ele está com a versão nova do jogo?')); } CARA.pcs.delete(key); try { C.pc.close(); } catch (e) {} if (C.role === 'v') { caraSolta(C.uid); if (falhou) CARA.falha.set(C.uid, performance.now()); } }
 CARA.falha = new Map();
 async function caraVer(uid) {   // eu quero ver a cara de uid
-  const s = Math.random().toString(36).slice(2, 10), pc = new RTCPeerConnection(CARA_ICE), key = 'v:' + uid, C = { pc, s, uid, role: 'v', t0: performance.now() };
+  const key = 'v:' + uid, ph = { pc: { close() {}, connectionState: 'ice', iceConnectionState: '' }, uid, role: 'v', t0: performance.now(), wait: true }; CARA.pcs.set(key, ph);
+  const cfg = await caraIceCfg(); if (CARA.pcs.get(key) !== ph) return;
+  const s = Math.random().toString(36).slice(2, 10), pc = new RTCPeerConnection(cfg), C = { pc, s, uid, role: 'v', t0: performance.now() };
   CARA.pcs.set(key, C);
   pc.addTransceiver('video', { direction: 'recvonly' });
   try { C.dc = pc.createDataChannel('bracos', { ordered: false, maxRetransmits: 0 }); C.dc.onmessage = e => caraBracoRx(uid, e.data); } catch (e) {}
@@ -183,7 +195,9 @@ async function caraPedido(from, d) {   // alguém quer ver a minha cara
   CARA.diag.push('pedido de ' + String(from).slice(0, 5) + (CARA.on ? '' : ' (câmera desligada)'));
   if (!CARA.on || !CARA.out || !d || typeof d.o !== 'string' || typeof d.s !== 'string') return;
   const key = 'b:' + from, old = CARA.pcs.get(key); if (old && old.s === d.s) return; if (old) caraFecha(key);
-  const pc = new RTCPeerConnection(CARA_ICE), C = { pc, s: d.s, uid: from, role: 'b' }; CARA.pcs.set(key, C);
+  const ph = { pc: { close() {} }, s: d.s, uid: from, role: 'b' }; CARA.pcs.set(key, ph);
+  const cfg = await caraIceCfg(); if (CARA.pcs.get(key) !== ph) return;
+  const pc = new RTCPeerConnection(cfg), C = { pc, s: d.s, uid: from, role: 'b' }; CARA.pcs.set(key, C);
   for (const t of CARA.out.getVideoTracks()) pc.addTrack(t, CARA.out);
   pc.ondatachannel = e => { C.dc = e.channel; };
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') caraFecha(key); };
@@ -222,7 +236,7 @@ window.__caraTestNet = id => { const ch = new BroadcastChannel('mdc_cara'), live
   caraRede({ pres(on) { ch.postMessage({ t: 'pres', id, on }); }, send(to, kind, d) { ch.postMessage({ t: 'sig', to, from: id, kind, d }); }, close() { ch.close(); } });
   ch.postMessage({ t: 'pres', id, on: CARA.on, ask: true }); };
 CARA.diag = []; { const push = CARA.diag.push.bind(CARA.diag); CARA.diag.push = (...a) => { const r_ = push(...a.map(x => new Date().toTimeString().slice(0, 8) + ' ' + x)); if (CARA.diag.length > 40) CARA.diag.splice(0, CARA.diag.length - 40); return r_; }; }
-window.__caraDiag = () => ({ rede: !!CARA.net, camera: CARA.on, conta: CONTA_OK, ligadas: [...CARA.live], conexoes: [...CARA.pcs.entries()].map(([k, C]) => k + ' ' + C.pc.connectionState + '/' + C.pc.iceConnectionState + (C.ans ? ' resp' : '')), rostos: [...CARA.faces.keys()], log: CARA.diag.slice(-15) });
+window.__caraDiag = () => ({ turn: CARA.turn || '?', rede: !!CARA.net, camera: CARA.on, conta: CONTA_OK, ligadas: [...CARA.live], conexoes: [...CARA.pcs.entries()].map(([k, C]) => k + ' ' + C.pc.connectionState + '/' + C.pc.iceConnectionState + (C.ans ? ' resp' : '')), rostos: [...CARA.faces.keys()], log: CARA.diag.slice(-15) });
 if (/[?&]caradebug/.test(location.search)) { const d = document.createElement('pre'); d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:30;max-width:70vw;max-height:45vh;overflow:auto;background:rgba(0,0,0,.75);color:#9f9;font:11px monospace;padding:6px;margin:0;pointer-events:none';
   document.body.appendChild(d); setInterval(() => { try { const g = window.__caraDiag(); d.textContent = JSON.stringify(Object.assign({}, g, { log: undefined }), null, 1) + '\n' + g.log.join('\n'); } catch (e) {} }, 1000); }
 window.__cara = CARA; window.__caraLiga = caraLiga; window.__caraDesliga = caraDesliga;
