@@ -435,9 +435,9 @@ function l3dDraw(B, T, out, p, bike, M) {
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
-  faceMark3d(p, M, o, ax, ay, az, f);   // câmera ligada: rosto na frente do rosto do modelo (18d)
-  const sl0 = M.UV ? skinSlot(M) : -1;
-  if (GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB) {
+  const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
+  const FC = faceMark3d(p, M, o, ax, ay, az, f, gpuSk);   // câmera ligada: rosto pintado na malha (placa) ou oval na frente do rosto (18d)
+  if (gpuSk) {
     if (!M.gpu) M.gpu = skinUpload(M);
     const G = p.gB || (p.gB = new Float32Array(SKB * 12)), c0 = [-az[0] * f, -az[1] * f, -az[2] * f], c1 = [ay[0] * f, ay[1] * f, ay[2] * f], c2 = [ax[0] * f, ax[1] * f, ax[2] * f];
     for (let j = 0; j < M.names.length; j++) { const D = M.D[j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[j] || M.bp[j], b = M.bp[j];
@@ -445,7 +445,7 @@ function l3dDraw(B, T, out, p, bike, M) {
       for (let r = 0; r < 3; r++) { const o4 = j * 12 + r * 4;
         G[o4] = c0[r] * D[0] + c1[r] * D[3] + c2[r] * D[6]; G[o4 + 1] = c0[r] * D[1] + c1[r] * D[4] + c2[r] * D[7]; G[o4 + 2] = c0[r] * D[2] + c1[r] * D[5] + c2[r] * D[8];
         G[o4 + 3] = o[r] + c0[r] * t0 + c1[r] * t1 + c2[r] * t2; } }
-    SKINQ.push({ M, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0 }); return; }
+    SKINQ.push({ M, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0, fc: FC && FC.fc, fz: FC && FC.fz }); return; }
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
     for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;

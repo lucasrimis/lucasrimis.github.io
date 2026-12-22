@@ -6572,12 +6572,12 @@ vec3 skP(vec4 q,vec3 n,out vec3 on){vec3 sp=vec3(0.0),sn=vec3(0.0);for(int i=0;i
  int j=int((i==0?aJ.x:i==1?aJ.y:i==2?aJ.z:aJ.w)+0.5)*3;vec4 r0=uB[j],r1=uB[j+1],r2=uB[j+2];sp+=w*vec3(dot(r0,q),dot(r1,q),dot(r2,q));sn+=w*vec3(dot(r0.xyz,n),dot(r1.xyz,n),dot(r2.xyz,n));}
  on=normalize(sn);return sp;}` : '';
 const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute float aX;uniform mat4 uVP;uniform mat4 uSVP;uniform float uSNo;
-varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;
+varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;varying vec3 vFc;uniform vec4 uFc;uniform vec3 uFz;
 uniform float uT;uniform vec3 uPl;uniform float uGR;${SKD}
-void main(){vec3 p=aP;vec3 nn=aN;vec4 cc=aC;${GPU_SKIN ? 'if(uSk>0.5){p=skP(vec4(aP,1.0),aN,nn);if(uSkF>0.0)cc.a=uSkF/255.0;}else ' : ''}if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
+void main(){vFc=vec3(0.0);vec3 p=aP;vec3 nn=aN;vec4 cc=aC;${GPU_SKIN ? 'if(uSk>0.5){p=skP(vec4(aP,1.0),aN,nn);if(uSkF>0.0)cc.a=uSkF/255.0;if(uFz.z>=0.0)vFc=vec3((aP.x-uFc.x)/uFc.z,(uFc.y-aP.y)/uFc.w,smoothstep(0.12,0.5,aN.z)*smoothstep(uFz.x-uFz.y,uFz.x-uFz.y*0.55,aP.z));}else ' : ''}if(aC.a>0.965&&aC.a<0.99){float rf=uGR*(0.45+0.55*(1.0-clamp(aN.x*4.0,0.0,1.0)));float k=1.0-smoothstep(rf*0.6,rf,length(aP.xz-uPl.xz));p.y-=(1.0-k)*1.15;
  if(aC.a>0.976){p.x+=sin(uT*2.1+aP.x*0.7+aP.z*0.4)*0.05+sin(uT*3.7+aP.z*1.3)*0.02;p.z+=sin(uT*1.7+aP.z*0.6)*0.04;}}
 vN=nn;vC=cc;vW=p;vUV=vec2(aC.r*65280.0+aX,aC.g*65280.0+aC.b*255.0)/65535.0;vS=uSVP*vec4(p+nn*uSNo,1.0);gl_Position=uVP*vec4(p,1.0);}`;
-const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;uniform vec4 uSkA;uniform float uSkB;
+const FS = `precision highp float;varying vec3 vN;varying vec4 vC;varying vec3 vW;varying vec4 vS;varying vec2 vUV;varying vec3 vFc;uniform sampler2D uFA;uniform float uFS;uniform sampler2D uSkin;uniform sampler2D uSkin2;uniform sampler2D uSkin3;uniform sampler2D uSkin4;uniform sampler2D uSkin5;uniform vec4 uSkA;uniform float uSkB;
 uniform sampler2D uSM;uniform float uGfx;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogR;uniform float uT;uniform float uLv;uniform float uShadowOn;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform vec3 uTint;uniform float uNight;uniform vec4 uLamp[8];uniform float uFade;uniform float uWin;
 uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;uniform vec4 uFt[12];
@@ -6593,6 +6593,7 @@ void main(){
  if(fl<0.012&&bayer(gl_FragCoord.xy)>=uFade)discard;
  float pid=floor(fl*255.0+0.5);
  bool skin=pid>241.5&&pid<246.5;if(skin)base=pid<242.5?texture2D(uSkin,vUV).rgb:pid<243.5?texture2D(uSkin2,vUV).rgb:pid<244.5?texture2D(uSkin3,vUV).rgb:pid<245.5?texture2D(uSkin4,vUV).rgb:texture2D(uSkin5,vUV).rgb;
+ float fW=0.0;if(vFc.z>0.001){vec2 fq=(vFc.xy-0.5)*2.0;fW=vFc.z*(1.0-smoothstep(0.5,1.0,dot(fq,fq)));if(fW>0.001)base=mix(base,texture2D(uFA,vec2((uFS+clamp(vFc.x,0.0,1.0))/8.0,clamp(vFc.y,0.0,1.0))).rgb,fW);}   // câmera ligada: o rosto ao vivo pintado na malha do 3D (18d)
  if(pid>230.5&&pid<241.5){
   vec2 t2=vec2(-N.z,N.x);float tl=length(t2);t2=tl>0.01?t2/tl:vec2(1.0,0.0);
   float pu=dot(vW.xz,t2),pv=vW.y;if(abs(N.y)>0.92){pu=vW.x;pv=vW.z;}
@@ -6626,7 +6627,7 @@ void main(){
   col=base*(amb*0.9*uAmbC+uSunC*vec3(1.07,1.0,0.88)*dif*1.06);
   float rim=pow(1.0-max(dot(N,V),0.0),3.0)*max(dot(-V,uL)*0.6+0.4,0.0)*sh;col+=base*uSunC*rim*0.32;
   float lum=dot(col,vec3(0.299,0.587,0.114));col=max(mix(vec3(lum),col,1.2),0.0);
-  if(skin){float lit=pid<242.5?uSkA.x:pid<243.5?uSkA.y:pid<244.5?uSkA.z:pid<245.5?uSkA.w:uSkB;vec3 Ls=uSunC*vec3(1.07,1.0,0.88)*1.06;col=base*mix(amb*0.9*uAmbC+Ls*0.56,amb*0.9*uAmbC+Ls*difR,lit)+base*uSunC*rim*0.18;}   // pele com textura: foto (já tem luz e sombra) leva só um toque da luz do jogo (lit 0,35); textura só de cor (L3D4) leva a luz inteira, sem faixas
+  if(skin){float lit=pid<242.5?uSkA.x:pid<243.5?uSkA.y:pid<244.5?uSkA.z:pid<245.5?uSkA.w:uSkB;lit=mix(lit,0.4,fW);vec3 Ls=uSunC*vec3(1.07,1.0,0.88)*1.06;col=base*mix(amb*0.9*uAmbC+Ls*0.56,amb*0.9*uAmbC+Ls*difR,lit)+base*uSunC*rim*0.18;}   // pele com textura: foto (já tem luz e sombra) leva só um toque da luz do jogo (lit 0,35); textura só de cor (L3D4) leva a luz inteira, sem faixas
  } else {
   dif=floor(dif*3.0+0.6)/3.0;
   amb=mix(vec3(0.40,0.38,0.40),vec3(0.56,0.63,0.78),N.y*0.5+0.5);
@@ -6666,6 +6667,9 @@ const LOC = { aP: gl.getAttribLocation(PM, 'aP'), aN: gl.getAttribLocation(PM, '
 const SLOC = { aP: gl.getAttribLocation(PS, 'aP') };
 const SKL = GPU_SKIN ? { M: { aJ: gl.getAttribLocation(PM, 'aJ'), aWt: gl.getAttribLocation(PM, 'aWt'), uSk: gl.getUniformLocation(PM, 'uSk'), uSkF: gl.getUniformLocation(PM, 'uSkF'), uB: gl.getUniformLocation(PM, 'uB') },
   S: { aN: gl.getAttribLocation(PS, 'aN'), aJ: gl.getAttribLocation(PS, 'aJ'), aWt: gl.getAttribLocation(PS, 'aWt'), uSk: gl.getUniformLocation(PS, 'uSk'), uB: gl.getUniformLocation(PS, 'uB') } } : null;
+// rosto da câmera pintado na malha dos 3D (18d): atlas numa unidade de textura só dele (a 9ª; com só 8, fica o oval)
+const CARA_UNIT = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) > 8 ? 8 : -1;
+const UFC = { c: gl.getUniformLocation(PM, 'uFc'), z: gl.getUniformLocation(PM, 'uFz'), s: gl.getUniformLocation(PM, 'uFS'), a: gl.getUniformLocation(PM, 'uFA') };
 const SKINQ = [];   // personagens 3D deste quadro para desenhar com a pele na placa: { M, B (ossos), f (vaga da textura) }
 // desenha os personagens da fila: main = passe principal (senão, sombra). Malha de repouso de cada modelo fica na placa (M.gpu), só os ossos mudam
 function drawSkinQ(main) {
@@ -6674,11 +6678,12 @@ function drawSkinQ(main) {
   gl.uniform1f(L.uSk, 1);
   for (const q of SKINQ) { const G = q.M.gpu;
     gl.bindBuffer(gl.ARRAY_BUFFER, G.vbo); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 20, 0);
-    if (main) { gl.vertexAttribPointer(LOC.aN, 3, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(LOC.aC, 4, gl.UNSIGNED_BYTE, true, 20, 16); gl.vertexAttribPointer(LOC.aX, 1, gl.UNSIGNED_BYTE, false, 20, 15); gl.uniform1f(L.uSkF, q.f); }
+    if (main) { if (q.fc && CARA_UNIT >= 0) { gl.uniform1i(UFC.a, CARA_UNIT); gl.uniform4fv(UFC.c, q.fc); gl.uniform3f(UFC.z, q.fz[0], q.fz[1], q.fz[2]); gl.uniform1f(UFC.s, q.fz[2]); } else gl.uniform3f(UFC.z, 0, 1, -1);
+      gl.vertexAttribPointer(LOC.aN, 3, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(LOC.aC, 4, gl.UNSIGNED_BYTE, true, 20, 16); gl.vertexAttribPointer(LOC.aX, 1, gl.UNSIGNED_BYTE, false, 20, 15); gl.uniform1f(L.uSkF, q.f); }
     else if (L.aN >= 0) gl.vertexAttribPointer(L.aN, 3, gl.BYTE, true, 20, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, G.jvbo); if (L.aJ >= 0) gl.vertexAttribPointer(L.aJ, 4, gl.UNSIGNED_BYTE, false, 8, 0); if (L.aWt >= 0) gl.vertexAttribPointer(L.aWt, 4, gl.UNSIGNED_BYTE, true, 8, 4);
     gl.uniform4fv(L.uB, q.B); gl.drawArrays(gl.TRIANGLES, 0, G.n); if (main) { PERF.tri += G.n / 3; PERF.calls++; } }
-  gl.uniform1f(L.uSk, 0);
+  gl.uniform1f(L.uSk, 0); if (main) gl.uniform3f(UFC.z, 0, 1, -1);
   if (L.aJ >= 0) gl.disableVertexAttribArray(L.aJ); if (L.aWt >= 0) gl.disableVertexAttribArray(L.aWt); if (!main && L.aN >= 0) gl.disableVertexAttribArray(L.aN);
 }
 // malha de repouso do modelo na placa (uma vez): mesmos 20 bytes por vértice do resto do jogo + 8 bytes de ossos/pesos (outro buffer)
@@ -8671,9 +8676,9 @@ function l3dDraw(B, T, out, p, bike, M) {
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
-  faceMark3d(p, M, o, ax, ay, az, f);   // câmera ligada: rosto na frente do rosto do modelo (18d)
-  const sl0 = M.UV ? skinSlot(M) : -1;
-  if (GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB) {
+  const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
+  const FC = faceMark3d(p, M, o, ax, ay, az, f, gpuSk);   // câmera ligada: rosto pintado na malha (placa) ou oval na frente do rosto (18d)
+  if (gpuSk) {
     if (!M.gpu) M.gpu = skinUpload(M);
     const G = p.gB || (p.gB = new Float32Array(SKB * 12)), c0 = [-az[0] * f, -az[1] * f, -az[2] * f], c1 = [ay[0] * f, ay[1] * f, ay[2] * f], c2 = [ax[0] * f, ax[1] * f, ax[2] * f];
     for (let j = 0; j < M.names.length; j++) { const D = M.D[j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[j] || M.bp[j], b = M.bp[j];
@@ -8681,7 +8686,7 @@ function l3dDraw(B, T, out, p, bike, M) {
       for (let r = 0; r < 3; r++) { const o4 = j * 12 + r * 4;
         G[o4] = c0[r] * D[0] + c1[r] * D[3] + c2[r] * D[6]; G[o4 + 1] = c0[r] * D[1] + c1[r] * D[4] + c2[r] * D[7]; G[o4 + 2] = c0[r] * D[2] + c1[r] * D[5] + c2[r] * D[8];
         G[o4 + 3] = o[r] + c0[r] * t0 + c1[r] * t1 + c2[r] * t2; } }
-    SKINQ.push({ M, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0 }); return; }
+    SKINQ.push({ M, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0, fc: FC && FC.fc, fz: FC && FC.fz }); return; }
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
     for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;
@@ -10570,7 +10575,11 @@ function faceMark(p, Tb, runs, M, s3) {
   if (!bb || s3) bb = [-3.5, 3.5, 0, 8.5, -3.5, 3.6, 3.6];
   const hh = bb[3] - bb[2], w = Math.min(8, (bb[1] - bb[0]) * 0.94, hh * 0.85), h = Math.min(w * CARA_H / CARA_W, hh * 1.04), cx = (bb[0] + bb[1]) / 2, cy = bb[2] + hh * 0.5, zf = bb[6] + 0.2;
   const K = s3 || 1, W = (x, y, z) => [Tb.ax[0] * z + Tb.ay[0] * y - Tb.az[0] * x, Tb.ax[1] * z + Tb.ay[1] * y - Tb.az[1] * x, Tb.ax[2] * z + Tb.ay[2] * y - Tb.az[2] * x];
-  const P = (x, y) => { const l = vMV(M.R, [x, y, zf]), m = [(M.t[0] + l[0]) * VX, (M.t[1] + l[1]) * VX, (M.t[2] + l[2]) * VX], o = W(...m); return [Tb.o[0] + o[0] * K, Tb.o[1] + o[1] * K, Tb.o[2] + o[2] * K]; };
+  const P = (x, y, zz = zf) => { const l = vMV(M.R, [x, y, zz]), m = [(M.t[0] + l[0]) * VX, (M.t[1] + l[1]) * VX, (M.t[2] + l[2]) * VX], o = W(...m); return [Tb.o[0] + o[0] * K, Tb.o[1] + o[1] * K, Tb.o[2] + o[2] * K]; };
+  if (CARA.modo !== 'oval') {   // de cubinhos: a frente do cubo do rosto inteira (como uma TV), recorte do vídeo no formato dela
+    const rw = bb[1] - bb[0] - 0.1, rh = (bb[3] - bb[2]) * 0.78, y0 = bb[2] + 0.05, x0 = bb[0] + 0.05, z = bb[6] + 0.12, ar = rw / rh, av = CARA_W / CARA_H;
+    const uv = ar > av ? [0, 0.5 - 0.5 * av / ar, 1, 0.5 + 0.5 * av / ar] : [0.5 - 0.5 * ar / av, 0, 0.5 + 0.5 * ar / av, 1];
+    CARA.q.set(key, { n: 1, rect: true, uv, top: [P(x0, y0 + rh, z), P(x0 + rw, y0 + rh, z)], bot: [P(x0, y0, z), P(x0 + rw, y0, z)] }); return; }
   // canto de cima à esquerda da imagem = lado direito do personagem (x−): quem olha de frente vê a pessoa como a câmera vê
   CARA.q.set(key, { n: 1, top: [P(cx - w / 2, cy + h / 2), P(cx + w / 2, cy + h / 2)], bot: [P(cx - w / 2, cy - h / 2), P(cx + w / 2, cy - h / 2)] });
 }
@@ -10601,45 +10610,54 @@ function cara3dRosto(M) {
   let dz = 0; for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; if (F.zp[i] > -1e8) dz = Math.max(dz, F.zp[i] - (F.z - 0.3 * w * e * e)); }
   dz = Math.min(dz, hh * 0.3); const g = 1 + dz / Math.max(1e-6, hh) * 0.6; F.w *= g; F.h *= g; F.z += dz;
   for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; F.zc.push(F.z - 0.3 * F.w * e * e); }
+  F.tz = zf; F.tw = Math.min((x1 - x0) * 0.8, hh * 0.85); F.th = F.tw * CARA_H / CARA_W; F.tcy = y0 + hh * 0.46; F.tb = (x1 - x0) * 0.6;   // modo textura: caixa do rosto inteiro
   return (M.face = F);
 }
-function faceMark3d(p, M, o, ax, ay, az, f) {
-  const key = caraKey(p); if (!key) return; const F = cara3dRosto(M); if (!F) return;
+function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
+  const key = caraKey(p); if (!key) return null; const F = cara3dRosto(M); if (!F) return null;
+  const fa = CARA.faces.get(key);
+  if (gpu && CARA_UNIT >= 0 && CARA.modo !== 'oval') { if (!fa || !fa.ok || fa.slot < 0) return null;   // pintado na malha: o shader projeta de frente (repouso) na caixa do rosto
+    return { fc: [F.cx - F.tw / 2, F.tcy + F.th / 2, F.tw, F.th], fz: [F.tz, F.tb, fa.slot] }; }
   const D = M.D[F.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[F.j] || M.bp[F.j], b = M.bp[F.j];
   const P = (x, y, zz) => { const dx = x - b[0], dy = y - b[1], dz = zz - b[2];
     const X = J[0] + D[0] * dx + D[1] * dy + D[2] * dz, Y = J[1] + D[3] * dx + D[4] * dy + D[5] * dz, Z = J[2] + D[6] * dx + D[7] * dy + D[8] * dz;
     return [o[0] + (ax[0] * Z + ay[0] * Y - az[0] * X) * f, o[1] + (ax[1] * Z + ay[1] * Y - az[1] * X) * f, o[2] + (ax[2] * Z + ay[2] * Y - az[2] * X) * f]; };
   const n = F.n, top = [], bot = [];   // curvado: as laterais vão para trás (abraça o rosto), como uma máscara (F.zc)
   for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - F.w / 2 + F.w * u, z = F.zc[i]; top.push(P(x, F.cy + F.h / 2, z)); bot.push(P(x, F.cy - F.h / 2, z)); }
-  CARA.q.set(key, { n, top, bot });
+  CARA.q.set(key, { n, top, bot }); return null;
 }
 // ---- desenho: oval com o vídeo na frente da cabeça (depois da cena, antes do pós-processamento) ----
 const CARA_GL = (() => {
   const vs = 'attribute vec3 aP;attribute vec3 aT;uniform mat4 uVP;varying vec3 vT;void main(){vT=aT;gl_Position=uVP*vec4(aP,1.0);}';
-  const fs = 'precision mediump float;uniform sampler2D uA;uniform float uK;varying vec3 vT;void main(){vec2 q=(vT.xy-0.5)*2.0;float r=dot(q*vec2(1.0,1.0),q);if(r>1.0)discard;'
-    + 'vec3 c=texture2D(uA,vec2((vT.z+vT.x)/' + CARA_SLOTS + '.0,vT.y)).rgb;gl_FragColor=vec4(c*uK*mix(1.0,0.75,smoothstep(0.82,1.0,r)),1.0);}';
+  const fs = 'precision mediump float;uniform sampler2D uA;uniform float uK;varying vec3 vT;void main(){vec2 q=(vT.xy-0.5)*2.0;float rc=step(15.5,vT.z),sl=vT.z-16.0*rc;float r=dot(q,q);if(rc<0.5&&r>1.0)discard;'
+    + 'vec3 c=texture2D(uA,vec2((sl+vT.x)/' + CARA_SLOTS + '.0,vT.y)).rgb;gl_FragColor=vec4(c*uK*(rc>0.5?1.0:mix(1.0,0.75,smoothstep(0.82,1.0,r))),1.0);}';
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   const vb = gl.createBuffer(), aP = gl.getAttribLocation(p, 'aP'), aT = gl.getAttribLocation(p, 'aT'), uVP = gl.getUniformLocation(p, 'uVP'), uA = gl.getUniformLocation(p, 'uA'), uK = gl.getUniformLocation(p, 'uK');
-  let tex = null; const UNIT = 7;
-  return { draw(VP, k) {
-    if (!CARA.q.size) return;
-    const D = []; for (const [key, c] of CARA.q) { const f = CARA.faces.get(key); if (!f || f.slot < 0 || !f.ok) continue; const s = f.slot;
-      for (let i = 0; i < c.n; i++) { const u0 = i / c.n, u1 = (i + 1) / c.n, A = c.top[i], Bq = c.top[i + 1], C = c.bot[i + 1], Dq = c.bot[i];
-        D.push(...A, u0, 0, s, ...Bq, u1, 0, s, ...C, u1, 1, s, ...A, u0, 0, s, ...C, u1, 1, s, ...Dq, u0, 1, s); } }
-    CARA.q.clear(); if (!D.length) return;
-    gl.activeTexture(gl.TEXTURE0 + UNIT); const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
+  let tex = null; const UNIT = CARA_UNIT >= 0 ? CARA_UNIT : 7;
+  const atlas = () => { gl.activeTexture(gl.TEXTURE0 + UNIT); const prev = CARA_UNIT >= 0 ? null : gl.getParameter(gl.TEXTURE_BINDING_2D);
     if (!tex) { tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, CARA_W * CARA_SLOTS, CARA_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     for (const f of CARA.faces.values()) if (f.dirty && f.slot >= 0) { f.dirty = false; try { gl.texSubImage2D(gl.TEXTURE_2D, 0, f.slot * CARA_W, 0, gl.RGBA, gl.UNSIGNED_BYTE, f.src); } catch (e) {} }
+    return prev; };
+  return { draw(VP, k) {
+    if (CARA.faces.size && CARA_UNIT >= 0) { atlas(); gl.activeTexture(gl.TEXTURE0); }   // a unidade 9 fica com o atlas para o shader principal (rosto pintado nos 3D)
+    if (!CARA.q.size) return;
+    const D = []; for (const [key, c] of CARA.q) { const f = CARA.faces.get(key); if (!f || f.slot < 0 || !f.ok) continue; const s = f.slot;
+      if (c.rect) { const [a0, b0, a1, b1] = c.uv, S = s + 16, A = c.top[0], Bq = c.top[1], C = c.bot[1], Dq = c.bot[0];
+        D.push(...A, a0, b0, S, ...Bq, a1, b0, S, ...C, a1, b1, S, ...A, a0, b0, S, ...C, a1, b1, S, ...Dq, a0, b1, S); continue; }
+      for (let i = 0; i < c.n; i++) { const u0 = i / c.n, u1 = (i + 1) / c.n, A = c.top[i], Bq = c.top[i + 1], C = c.bot[i + 1], Dq = c.bot[i];
+        D.push(...A, u0, 0, s, ...Bq, u1, 0, s, ...C, u1, 1, s, ...A, u0, 0, s, ...C, u1, 1, s, ...Dq, u0, 1, s); } }
+    CARA.q.clear(); if (!D.length) return;
+    const prev = atlas();
     gl.useProgram(p); gl.uniformMatrix4fv(uVP, false, VP); gl.uniform1i(uA, UNIT); gl.uniform1f(uK, k);
     gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(D), gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(aT); gl.vertexAttribPointer(aT, 3, gl.FLOAT, false, 24, 12);
     gl.colorMask(true, true, true, false); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
     gl.drawArrays(gl.TRIANGLES, 0, D.length / 6);
-    gl.depthFunc(gl.LESS); gl.disableVertexAttribArray(aT); gl.bindTexture(gl.TEXTURE_2D, prev); gl.activeTexture(gl.TEXTURE0);
+    gl.depthFunc(gl.LESS); gl.disableVertexAttribArray(aT); if (CARA_UNIT < 0) gl.bindTexture(gl.TEXTURE_2D, prev); gl.activeTexture(gl.TEXTURE0);
   } };
 })();
 // ---- WebRTC (um para um) ----
@@ -10796,15 +10814,19 @@ const caraP = document.createElement('div'); caraP.id = 'caraPrev';
 caraP.style.cssText = 'position:fixed;right:118px;top:84px;z-index:8;display:none;background:rgba(20,22,30,.85);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff';
 caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:50%;overflow:hidden;margin:0 auto 3px"></div><div class="st" style="font-size:10px;opacity:.85;margin-bottom:3px"></div>'
   + '<button class="tbtn zm" data-d="-1" style="padding:2px 8px;font-size:14px">−</button> <button class="tbtn zm" data-d="1" style="padding:2px 8px;font-size:14px">+</button>'
+  + '<button class="tbtn md" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
   + '<button class="tbtn br" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button><div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
 document.body.appendChild(caraP);
 caraP.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); caraP.addEventListener('mousedown', e => e.stopPropagation());
 caraP.querySelectorAll('.zm').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); CARA.zoom = Math.max(0.6, Math.min(2.5, Math.round((CARA.zoom * (+b.dataset.d > 0 ? 1.15 : 1 / 1.15)) * 100) / 100));
   try { localStorage.setItem('mdc_cara_zoom', String(CARA.zoom)); } catch (e_) {} if (CARA.box && !CARA.det) CARA.box = null; }));
+CARA.modo = (() => { try { return localStorage.getItem('mdc_cara_modo') === 'oval' ? 'oval' : 'pele'; } catch (e) { return 'pele'; } })();   // pele = pintado no rosto do personagem; oval = máscara oval na frente
+caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
 caraP.querySelector('.br').addEventListener('click', e => { e.stopPropagation(); CARA.bracos = !CARA.bracos; try { localStorage.setItem('mdc_cara_bracos', CARA.bracos ? '1' : '0'); } catch (e_) {}
   if (CARA.bracos) caraAviso('🙆 Braços ligados: fique da cintura para cima na frente da câmera (celular apoiado ou webcam, a 1–2 m).'); });
 setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
   const h = caraP.querySelector('.cv'); if (CARA.cv.parentNode !== h) { CARA.cv.style.cssText = 'width:100%;height:100%;display:block'; h.appendChild(CARA.cv); }
+  caraP.querySelector('.md').textContent = CARA.modo === 'oval' ? '🎭 OVAL' : '🎭 NO ROSTO';
   caraP.querySelector('.br').textContent = CARA.bracos ? '🙆 BRAÇOS: SIM' : '🙆 BRAÇOS: NÃO'; caraP.querySelector('.br').style.borderColor = CARA.bracos ? '#5ad16b' : '';
   caraP.querySelector('.bs').textContent = !CARA.bracos ? '' : CARA.pose ? (performance.now() - CARA.poseSeen < 1000 ? 'corpo ✓' : 'mostre os ombros') : CARA.poseErr ? 'sem captura' : 'carregando…';
   caraP.querySelector('.st').textContent = CARA.det ? (performance.now() - CARA.seen < 1500 ? 'rosto ✓' : 'procurando…') : CARA.detErr ? 'sem detector' : 'carregando…'; }, 300);
@@ -13789,7 +13811,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261222120922";
+  const BUILD = "v20261222140826";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

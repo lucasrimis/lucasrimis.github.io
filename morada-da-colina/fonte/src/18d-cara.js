@@ -72,7 +72,11 @@ function faceMark(p, Tb, runs, M, s3) {
   if (!bb || s3) bb = [-3.5, 3.5, 0, 8.5, -3.5, 3.6, 3.6];
   const hh = bb[3] - bb[2], w = Math.min(8, (bb[1] - bb[0]) * 0.94, hh * 0.85), h = Math.min(w * CARA_H / CARA_W, hh * 1.04), cx = (bb[0] + bb[1]) / 2, cy = bb[2] + hh * 0.5, zf = bb[6] + 0.2;
   const K = s3 || 1, W = (x, y, z) => [Tb.ax[0] * z + Tb.ay[0] * y - Tb.az[0] * x, Tb.ax[1] * z + Tb.ay[1] * y - Tb.az[1] * x, Tb.ax[2] * z + Tb.ay[2] * y - Tb.az[2] * x];
-  const P = (x, y) => { const l = vMV(M.R, [x, y, zf]), m = [(M.t[0] + l[0]) * VX, (M.t[1] + l[1]) * VX, (M.t[2] + l[2]) * VX], o = W(...m); return [Tb.o[0] + o[0] * K, Tb.o[1] + o[1] * K, Tb.o[2] + o[2] * K]; };
+  const P = (x, y, zz = zf) => { const l = vMV(M.R, [x, y, zz]), m = [(M.t[0] + l[0]) * VX, (M.t[1] + l[1]) * VX, (M.t[2] + l[2]) * VX], o = W(...m); return [Tb.o[0] + o[0] * K, Tb.o[1] + o[1] * K, Tb.o[2] + o[2] * K]; };
+  if (CARA.modo !== 'oval') {   // de cubinhos: a frente do cubo do rosto inteira (como uma TV), recorte do vídeo no formato dela
+    const rw = bb[1] - bb[0] - 0.1, rh = (bb[3] - bb[2]) * 0.78, y0 = bb[2] + 0.05, x0 = bb[0] + 0.05, z = bb[6] + 0.12, ar = rw / rh, av = CARA_W / CARA_H;
+    const uv = ar > av ? [0, 0.5 - 0.5 * av / ar, 1, 0.5 + 0.5 * av / ar] : [0.5 - 0.5 * ar / av, 0, 0.5 + 0.5 * ar / av, 1];
+    CARA.q.set(key, { n: 1, rect: true, uv, top: [P(x0, y0 + rh, z), P(x0 + rw, y0 + rh, z)], bot: [P(x0, y0, z), P(x0 + rw, y0, z)] }); return; }
   // canto de cima à esquerda da imagem = lado direito do personagem (x−): quem olha de frente vê a pessoa como a câmera vê
   CARA.q.set(key, { n: 1, top: [P(cx - w / 2, cy + h / 2), P(cx + w / 2, cy + h / 2)], bot: [P(cx - w / 2, cy - h / 2), P(cx + w / 2, cy - h / 2)] });
 }
@@ -103,45 +107,54 @@ function cara3dRosto(M) {
   let dz = 0; for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; if (F.zp[i] > -1e8) dz = Math.max(dz, F.zp[i] - (F.z - 0.3 * w * e * e)); }
   dz = Math.min(dz, hh * 0.3); const g = 1 + dz / Math.max(1e-6, hh) * 0.6; F.w *= g; F.h *= g; F.z += dz;
   for (let i = 0; i <= F.n; i++) { const e = 2 * i / F.n - 1; F.zc.push(F.z - 0.3 * F.w * e * e); }
+  F.tz = zf; F.tw = Math.min((x1 - x0) * 0.8, hh * 0.85); F.th = F.tw * CARA_H / CARA_W; F.tcy = y0 + hh * 0.46; F.tb = (x1 - x0) * 0.6;   // modo textura: caixa do rosto inteiro
   return (M.face = F);
 }
-function faceMark3d(p, M, o, ax, ay, az, f) {
-  const key = caraKey(p); if (!key) return; const F = cara3dRosto(M); if (!F) return;
+function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
+  const key = caraKey(p); if (!key) return null; const F = cara3dRosto(M); if (!F) return null;
+  const fa = CARA.faces.get(key);
+  if (gpu && CARA_UNIT >= 0 && CARA.modo !== 'oval') { if (!fa || !fa.ok || fa.slot < 0) return null;   // pintado na malha: o shader projeta de frente (repouso) na caixa do rosto
+    return { fc: [F.cx - F.tw / 2, F.tcy + F.th / 2, F.tw, F.th], fz: [F.tz, F.tb, fa.slot] }; }
   const D = M.D[F.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[F.j] || M.bp[F.j], b = M.bp[F.j];
   const P = (x, y, zz) => { const dx = x - b[0], dy = y - b[1], dz = zz - b[2];
     const X = J[0] + D[0] * dx + D[1] * dy + D[2] * dz, Y = J[1] + D[3] * dx + D[4] * dy + D[5] * dz, Z = J[2] + D[6] * dx + D[7] * dy + D[8] * dz;
     return [o[0] + (ax[0] * Z + ay[0] * Y - az[0] * X) * f, o[1] + (ax[1] * Z + ay[1] * Y - az[1] * X) * f, o[2] + (ax[2] * Z + ay[2] * Y - az[2] * X) * f]; };
   const n = F.n, top = [], bot = [];   // curvado: as laterais vão para trás (abraça o rosto), como uma máscara (F.zc)
   for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - F.w / 2 + F.w * u, z = F.zc[i]; top.push(P(x, F.cy + F.h / 2, z)); bot.push(P(x, F.cy - F.h / 2, z)); }
-  CARA.q.set(key, { n, top, bot });
+  CARA.q.set(key, { n, top, bot }); return null;
 }
 // ---- desenho: oval com o vídeo na frente da cabeça (depois da cena, antes do pós-processamento) ----
 const CARA_GL = (() => {
   const vs = 'attribute vec3 aP;attribute vec3 aT;uniform mat4 uVP;varying vec3 vT;void main(){vT=aT;gl_Position=uVP*vec4(aP,1.0);}';
-  const fs = 'precision mediump float;uniform sampler2D uA;uniform float uK;varying vec3 vT;void main(){vec2 q=(vT.xy-0.5)*2.0;float r=dot(q*vec2(1.0,1.0),q);if(r>1.0)discard;'
-    + 'vec3 c=texture2D(uA,vec2((vT.z+vT.x)/' + CARA_SLOTS + '.0,vT.y)).rgb;gl_FragColor=vec4(c*uK*mix(1.0,0.75,smoothstep(0.82,1.0,r)),1.0);}';
+  const fs = 'precision mediump float;uniform sampler2D uA;uniform float uK;varying vec3 vT;void main(){vec2 q=(vT.xy-0.5)*2.0;float rc=step(15.5,vT.z),sl=vT.z-16.0*rc;float r=dot(q,q);if(rc<0.5&&r>1.0)discard;'
+    + 'vec3 c=texture2D(uA,vec2((sl+vT.x)/' + CARA_SLOTS + '.0,vT.y)).rgb;gl_FragColor=vec4(c*uK*(rc>0.5?1.0:mix(1.0,0.75,smoothstep(0.82,1.0,r))),1.0);}';
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   const vb = gl.createBuffer(), aP = gl.getAttribLocation(p, 'aP'), aT = gl.getAttribLocation(p, 'aT'), uVP = gl.getUniformLocation(p, 'uVP'), uA = gl.getUniformLocation(p, 'uA'), uK = gl.getUniformLocation(p, 'uK');
-  let tex = null; const UNIT = 7;
-  return { draw(VP, k) {
-    if (!CARA.q.size) return;
-    const D = []; for (const [key, c] of CARA.q) { const f = CARA.faces.get(key); if (!f || f.slot < 0 || !f.ok) continue; const s = f.slot;
-      for (let i = 0; i < c.n; i++) { const u0 = i / c.n, u1 = (i + 1) / c.n, A = c.top[i], Bq = c.top[i + 1], C = c.bot[i + 1], Dq = c.bot[i];
-        D.push(...A, u0, 0, s, ...Bq, u1, 0, s, ...C, u1, 1, s, ...A, u0, 0, s, ...C, u1, 1, s, ...Dq, u0, 1, s); } }
-    CARA.q.clear(); if (!D.length) return;
-    gl.activeTexture(gl.TEXTURE0 + UNIT); const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
+  let tex = null; const UNIT = CARA_UNIT >= 0 ? CARA_UNIT : 7;
+  const atlas = () => { gl.activeTexture(gl.TEXTURE0 + UNIT); const prev = CARA_UNIT >= 0 ? null : gl.getParameter(gl.TEXTURE_BINDING_2D);
     if (!tex) { tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, CARA_W * CARA_SLOTS, CARA_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     for (const f of CARA.faces.values()) if (f.dirty && f.slot >= 0) { f.dirty = false; try { gl.texSubImage2D(gl.TEXTURE_2D, 0, f.slot * CARA_W, 0, gl.RGBA, gl.UNSIGNED_BYTE, f.src); } catch (e) {} }
+    return prev; };
+  return { draw(VP, k) {
+    if (CARA.faces.size && CARA_UNIT >= 0) { atlas(); gl.activeTexture(gl.TEXTURE0); }   // a unidade 9 fica com o atlas para o shader principal (rosto pintado nos 3D)
+    if (!CARA.q.size) return;
+    const D = []; for (const [key, c] of CARA.q) { const f = CARA.faces.get(key); if (!f || f.slot < 0 || !f.ok) continue; const s = f.slot;
+      if (c.rect) { const [a0, b0, a1, b1] = c.uv, S = s + 16, A = c.top[0], Bq = c.top[1], C = c.bot[1], Dq = c.bot[0];
+        D.push(...A, a0, b0, S, ...Bq, a1, b0, S, ...C, a1, b1, S, ...A, a0, b0, S, ...C, a1, b1, S, ...Dq, a0, b1, S); continue; }
+      for (let i = 0; i < c.n; i++) { const u0 = i / c.n, u1 = (i + 1) / c.n, A = c.top[i], Bq = c.top[i + 1], C = c.bot[i + 1], Dq = c.bot[i];
+        D.push(...A, u0, 0, s, ...Bq, u1, 0, s, ...C, u1, 1, s, ...A, u0, 0, s, ...C, u1, 1, s, ...Dq, u0, 1, s); } }
+    CARA.q.clear(); if (!D.length) return;
+    const prev = atlas();
     gl.useProgram(p); gl.uniformMatrix4fv(uVP, false, VP); gl.uniform1i(uA, UNIT); gl.uniform1f(uK, k);
     gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(D), gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(aT); gl.vertexAttribPointer(aT, 3, gl.FLOAT, false, 24, 12);
     gl.colorMask(true, true, true, false); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
     gl.drawArrays(gl.TRIANGLES, 0, D.length / 6);
-    gl.depthFunc(gl.LESS); gl.disableVertexAttribArray(aT); gl.bindTexture(gl.TEXTURE_2D, prev); gl.activeTexture(gl.TEXTURE0);
+    gl.depthFunc(gl.LESS); gl.disableVertexAttribArray(aT); if (CARA_UNIT < 0) gl.bindTexture(gl.TEXTURE_2D, prev); gl.activeTexture(gl.TEXTURE0);
   } };
 })();
 // ---- WebRTC (um para um) ----
@@ -298,15 +311,19 @@ const caraP = document.createElement('div'); caraP.id = 'caraPrev';
 caraP.style.cssText = 'position:fixed;right:118px;top:84px;z-index:8;display:none;background:rgba(20,22,30,.85);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff';
 caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:50%;overflow:hidden;margin:0 auto 3px"></div><div class="st" style="font-size:10px;opacity:.85;margin-bottom:3px"></div>'
   + '<button class="tbtn zm" data-d="-1" style="padding:2px 8px;font-size:14px">−</button> <button class="tbtn zm" data-d="1" style="padding:2px 8px;font-size:14px">+</button>'
+  + '<button class="tbtn md" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
   + '<button class="tbtn br" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button><div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
 document.body.appendChild(caraP);
 caraP.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); caraP.addEventListener('mousedown', e => e.stopPropagation());
 caraP.querySelectorAll('.zm').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); CARA.zoom = Math.max(0.6, Math.min(2.5, Math.round((CARA.zoom * (+b.dataset.d > 0 ? 1.15 : 1 / 1.15)) * 100) / 100));
   try { localStorage.setItem('mdc_cara_zoom', String(CARA.zoom)); } catch (e_) {} if (CARA.box && !CARA.det) CARA.box = null; }));
+CARA.modo = (() => { try { return localStorage.getItem('mdc_cara_modo') === 'oval' ? 'oval' : 'pele'; } catch (e) { return 'pele'; } })();   // pele = pintado no rosto do personagem; oval = máscara oval na frente
+caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
 caraP.querySelector('.br').addEventListener('click', e => { e.stopPropagation(); CARA.bracos = !CARA.bracos; try { localStorage.setItem('mdc_cara_bracos', CARA.bracos ? '1' : '0'); } catch (e_) {}
   if (CARA.bracos) caraAviso('🙆 Braços ligados: fique da cintura para cima na frente da câmera (celular apoiado ou webcam, a 1–2 m).'); });
 setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
   const h = caraP.querySelector('.cv'); if (CARA.cv.parentNode !== h) { CARA.cv.style.cssText = 'width:100%;height:100%;display:block'; h.appendChild(CARA.cv); }
+  caraP.querySelector('.md').textContent = CARA.modo === 'oval' ? '🎭 OVAL' : '🎭 NO ROSTO';
   caraP.querySelector('.br').textContent = CARA.bracos ? '🙆 BRAÇOS: SIM' : '🙆 BRAÇOS: NÃO'; caraP.querySelector('.br').style.borderColor = CARA.bracos ? '#5ad16b' : '';
   caraP.querySelector('.bs').textContent = !CARA.bracos ? '' : CARA.pose ? (performance.now() - CARA.poseSeen < 1000 ? 'corpo ✓' : 'mostre os ombros') : CARA.poseErr ? 'sem captura' : 'carregando…';
   caraP.querySelector('.st').textContent = CARA.det ? (performance.now() - CARA.seen < 1500 ? 'rosto ✓' : 'procurando…') : CARA.detErr ? 'sem detector' : 'carregando…'; }, 300);
