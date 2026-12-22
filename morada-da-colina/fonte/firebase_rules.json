@@ -169,7 +169,7 @@
           }
         },
         "cara": {
-          ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          ".read": "auth != null",
           "$uid": {
             ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
             ".validate": "newData.hasChildren(['t'])",
@@ -185,7 +185,7 @@
           "$to": {
             ".read": "auth != null && auth.uid === $to",
             "$from": {
-              ".write": "auth != null && ((auth.uid === $from && auth.token.firebase.sign_in_provider !== 'anonymous') || (auth.uid === $to && !newData.exists()))",
+              ".write": "auth != null && (auth.uid === $from || (auth.uid === $to && !newData.exists()))",
               "v": {
                 ".validate": "newData.hasChildren(['s','o'])",
                 "s": {
@@ -199,7 +199,7 @@
                 }
               },
               "b": {
-                ".validate": "newData.hasChildren(['s','a'])",
+                ".validate": "newData.hasChildren(['s','a']) && auth.token.firebase.sign_in_provider !== 'anonymous'",
                 "s": {
                   ".validate": "newData.isString() && newData.val().length <= 16"
                 },
@@ -348,7 +348,7 @@
       }
     },
     "cara": {
-      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".read": "auth != null",
       "$uid": {
         ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
         ".validate": "newData.hasChildren(['t'])",
@@ -364,7 +364,7 @@
       "$to": {
         ".read": "auth != null && auth.uid === $to",
         "$from": {
-          ".write": "auth != null && ((auth.uid === $from && auth.token.firebase.sign_in_provider !== 'anonymous') || (auth.uid === $to && !newData.exists()))",
+          ".write": "auth != null && (auth.uid === $from || (auth.uid === $to && !newData.exists()))",
           "v": {
             ".validate": "newData.hasChildren(['s','o'])",
             "s": {
@@ -378,7 +378,7 @@
             }
           },
           "b": {
-            ".validate": "newData.hasChildren(['s','a'])",
+            ".validate": "newData.hasChildren(['s','a']) && auth.token.firebase.sign_in_provider !== 'anonymous'",
             "s": {
               ".validate": "newData.isString() && newData.val().length <= 16"
             },

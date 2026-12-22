@@ -227,10 +227,10 @@ function caraFrame() {
   if (CARA.on && !CONTA_OK) caraDesliga();
   if (now - CARA.tick < 1000) return; CARA.tick = now;
   const N = CARA.N;
-  if (N && !window.__caraFake) { const quer = N.online && N.db && CONTA_OK && N.uid;
+  if (N && !window.__caraFake) { const quer = N.online && N.db && N.uid;   // todos assistem (até sem conta); só conta Google liga a câmera (caraLiga)
     if (quer && (!CARA.net || CARA.netUid !== N.base + '|' + N.uid)) { CARA.netUid = N.base + '|' + N.uid; caraRede(caraNetFirebase(N.db, N.base, N.uid)); }
     else if (!quer && CARA.net && CARA.netUid) { CARA.netUid = null; caraRede(null); } }
-  if (!CARA.net || !CONTA_OK) return;
+  if (!CARA.net) return;
   const perto = new Map(); for (const [k, o] of caraOutros()) if (o && typeof o.x === 'number') perto.set(k, Math.hypot(o.x - player.x, o.z - player.z));
   for (const uid of CARA.live) { const d = perto.get(uid), key = 'v:' + uid, C = CARA.pcs.get(key);
     if (d !== undefined && d < CARA_PERTO && !C && !(now - (CARA.falha.get(uid) || -1e9) < 12000)) caraVer(uid);
