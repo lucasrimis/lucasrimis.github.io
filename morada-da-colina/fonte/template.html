@@ -330,6 +330,38 @@
   #joy.run{border-color:#ffb347!important;background:rgba(255,160,60,.18)!important}
   @media (pointer:coarse){ #touch{display:block} #help .kb{display:none} #mini{width:118px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom))} #mini.big{width:min(86vw,60vh)} #hud{min-width:0;transform:scale(.85);transform-origin:0 0} #street{font-size:20px} #fps{display:none} #online{top:112px} #chatLog{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 160px)} #chatBox{bottom:auto;top:12px} #online #btnGear{position:static;font-size:18px;padding:4px 8px;margin-left:-4px} #gearPanel{left:12px;right:auto;top:160px} #room{top:8px;width:min(236px,58vw)} #roomList{max-height:22vh;font-size:16px} #roomCode{font-size:20px;letter-spacing:2px} #roomMsg{font-size:15px} body.hunting #hud{display:none} body.inroom #hud{display:none} body.hunting #online,body.inroom #online{top:10px} #room{top:62px} #huntHud{top:4px} #huntHud{top:6px;transform:translateX(-50%) scale(.85);transform-origin:50% 0} #blind .b2{font-size:72px} #chatHist{bottom:calc(12px + env(safe-area-inset-bottom));max-height:52vh} }
   @media (pointer:fine){ #help .tc{display:none} }
+  /* ---- arrumação da tela para qualquer tamanho (celular em pé/deitado, tablet, computador) ---- */
+  #btnCara{position:fixed;right:118px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
+  #caraPrev{position:fixed;right:118px;top:84px;z-index:8;background:rgba(20,22,30,.88);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff;max-width:132px}
+  #toast{width:max-content;max-width:min(92vw,560px);box-sizing:border-box;line-height:1.25}
+  body.inlobby #help,body.inlobby #btnCara,body.inlobby #caraPrev{display:none!important}
+  #lobby .lcol,#lobby .rcol{min-width:0}
+  @media (pointer:coarse) and (orientation:portrait){
+    #btnAlbum{right:10px;top:calc(10px + env(safe-area-inset-top))}
+    #btnCara{right:10px;top:calc(58px + env(safe-area-inset-top))} #btnCara .lb{display:none}
+    #caraPrev{right:78px;top:calc(160px + env(safe-area-inset-top))}
+    #hud{max-width:calc((100vw - 84px) / .85);overflow:hidden} #hud #street{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #help{max-width:calc(100vw - 186px);font-size:15px;box-sizing:border-box}
+    #toast{top:58%;left:12px;transform:none;max-width:calc(100vw - 96px);font-size:17px}
+  }
+  @media (pointer:coarse) and (orientation:landscape){
+    #btnAlbum{right:calc(10px + env(safe-area-inset-right));top:10px}
+    #btnCara{right:calc(62px + env(safe-area-inset-right));top:10px}
+    #caraPrev{right:calc(62px + env(safe-area-inset-right));top:58px}
+  }
+  @media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
+    #mini{width:96px;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
+    #tbtns{flex-direction:row-reverse;align-items:flex-end;right:calc(124px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
+    #hud{transform:scale(.72)} #online{top:84px} #gearPanel{top:128px}
+    #help{font-size:15px;max-width:300px}
+    #toast{top:40%;font-size:16px;max-width:calc(100vw - 380px)}
+    #caraPrev .cv{width:52px!important;height:65px!important} #caraPrev{max-width:120px}
+  }
+  @media (orientation:landscape) and (max-height:560px){
+    #lobby .box{width:min(860px,96vw);display:flex;gap:18px;align-items:flex-start;padding:12px 16px}
+    #lobby .lcol,#lobby .rcol{flex:1}
+    #lobby .rcol #shirtWrap label:first-child{margin-top:0}
+  }
 </style>
 </head>
 <body>
@@ -430,11 +462,11 @@
 <div id="chatHist" class="panel"><div class="hd"><span>MENSAGENS</span><button class="tbtn" id="chatHistClose">✕</button></div><div id="chatHistList"></div></div>
 <div id="chatBox"><button class="tbtn" id="chatHistBtn" title="Histórico">☰</button><input id="chatIn" maxlength="120" placeholder="Fale algo… (Enter envia)" autocomplete="off"><button class="tbtn" id="chatSend">ENVIAR</button></div>
 <div id="lobby"><div class="panel box">
-  <div class="t">MORADA DA COLINA</div><div class="s">RESENDE · RJ · PIXEL 3D</div>
+  <div class="lcol"><div class="t">MORADA DA COLINA</div><div class="s">RESENDE · RJ · PIXEL 3D</div>
   <label id="lobbyNameLbl">SEU NOME</label><div class="nickrow"><input id="lobbyName" maxlength="16" placeholder="Ex.: Lucas" autocomplete="off"><button class="tbtn" id="nickEdit" style="display:none">TROCAR</button></div>
   <div id="nickNote"></div>
-  <label>PERSONAGEM</label><div id="charPick"></div>
-  <div id="shirtWrap"><label>COR DA CAMISA</label><div id="lobbySwatches"></div></div>
+  <label>PERSONAGEM</label><div id="charPick"></div></div>
+  <div class="rcol"><div id="shirtWrap"><label>COR DA CAMISA</label><div id="lobbySwatches"></div></div>
   <div id="lobbyMain">
   <div class="row"><button class="tbtn big" id="btnOnline">PASSEAR ONLINE</button><button class="tbtn big alt" id="btnSolo">JOGAR SOZINHO</button></div>
   <div class="row"><button class="tbtn big hunt" id="btnHunt">🎭 ESCONDE-ESCONDE</button></div>
@@ -452,7 +484,7 @@
   <div class="row" style="margin-top:4px"><input id="roomIn" maxlength="6" placeholder="ABCDEF" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="tbtn big" id="btnJoin" style="flex:0 0 96px">ENTRAR</button></div>
   <div class="row"><button class="tbtn big alt" id="btnBack">VOLTAR</button></div>
   </div>
-  <div id="lobbyMsg"></div>
+  <div id="lobbyMsg"></div></div>
 </div></div>
 <div id="load"><div id="ldS" aria-hidden="true">
   <div class="sb" style="top:250px;height:90px;background:#2a2547"></div><div class="sb" style="top:340px;height:60px;background:#4a2f55"></div>

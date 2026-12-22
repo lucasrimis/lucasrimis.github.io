@@ -324,14 +324,14 @@ function caraBracoRx(uid, d) {
 window.__caraPoseTest = W => { const A = caraPoseBracos(W); caraBracoSet(player, A); caraBracoSet(player, A); caraBracoSet(player, A); caraBracoSet(player, A); return A; };
 // ---- botão ----
 const caraB = document.createElement('button'); caraB.id = 'btnCara'; caraB.className = 'tbtn'; caraB.setAttribute('aria-label', 'Minha cara na câmera');
-caraB.style.cssText = 'position:fixed;right:118px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1;display:none';
+caraB.style.cssText = 'display:none';   // lugar e tamanho no CSS do template (#btnCara), muda com a tela
 document.body.appendChild(caraB);
-function caraBtn() { caraB.style.display = CONTA_OK ? '' : 'none'; caraB.innerHTML = CARA.on ? '📷<span style="font-size:11px;color:#ff5a4e;margin-left:4px;vertical-align:middle">● ' + (CARA.net ? 'AO VIVO' : 'LIGADA') + '</span>' : '📷';
+function caraBtn() { caraB.style.display = CONTA_OK ? '' : 'none'; caraB.innerHTML = CARA.on ? '📷<span style="font-size:11px;color:#ff5a4e;margin-left:4px;vertical-align:middle">●<span class="lb"> ' + (CARA.net ? 'AO VIVO' : 'LIGADA') + '</span></span>' : '📷';
   caraB.title = CARA.on ? 'Desligar a câmera (sua cara no personagem)' : 'Ligar a câmera: seu rosto no personagem, ao vivo para quem está logado'; caraB.style.borderColor = CARA.on ? '#ff5a4e' : ''; }
 // enquanto liga: prévia do que a câmera está pegando + zoom (− / +, guardado no aparelho) e se o rosto está sendo achado
 CARA.zoom = Math.max(0.6, Math.min(2.5, +(localStorage.getItem('mdc_cara_zoom') || 1) || 1));
 const caraP = document.createElement('div'); caraP.id = 'caraPrev';
-caraP.style.cssText = 'position:fixed;right:118px;top:84px;z-index:8;display:none;background:rgba(20,22,30,.85);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff';
+caraP.style.cssText = 'display:none';   // estilo no CSS do template (#caraPrev)
 caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:50%;overflow:hidden;margin:0 auto 3px"></div><div class="st" style="font-size:10px;opacity:.85;margin-bottom:3px"></div>'
   + '<button class="tbtn zm" data-d="-1" style="padding:2px 8px;font-size:14px">−</button> <button class="tbtn zm" data-d="1" style="padding:2px 8px;font-size:14px">+</button>'
   + '<button class="tbtn md" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
