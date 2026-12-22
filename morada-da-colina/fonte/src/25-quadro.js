@@ -199,6 +199,7 @@ function frame_() {
   for (const n of NPCS) {
     const q = xform(VP, [n.x, n.y + (n.style === 'note' ? 0.9 : 2.45), n.z]);
     if (!n.el) { n.el = document.createElement('div'); n.el.className = 'bubble' + (n.style === 'caudinho' ? ' mad' : n.style === 'note' ? ' note' : ''); document.getElementById('labels').appendChild(n.el); }
+    if (n.style !== 'note') n.el.classList.toggle('mad', n.style === 'caudinho' || !!(n.rline && n.react && n.react.mad));   // ofendido: balão vermelho
     if (n.show && q[3] > 0) { n.el.style.display = 'block'; { const ln = n.rline || n.line; if (n.el.dataset.l !== ln) { n.el.dataset.l = ln; n.el.innerHTML = (n.name ? '<b>' + n.name + ':</b> ' : '') + ln; } } n.el.style.transform = `translate(${(q[0] * 0.5 + 0.5) * innerWidth}px,${(-q[1] * 0.5 + 0.5) * innerHeight}px) translate(-50%,-115%)`; }
     else n.el.style.display = 'none';
   }

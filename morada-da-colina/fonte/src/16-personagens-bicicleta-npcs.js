@@ -18,6 +18,7 @@ function emoteArm(E, sd, sw, el) {   // devolve [sw, el, rz extra]
   if (!E) return [sw, el, 0]; const t = E.t, f = E.f, L = (a, b) => a + (b - a) * f;
   if (E.k === 'acenar') return sd < 0 ? [L(sw, 2.75), L(el, 0.35 + 0.45 * Math.sin(t * 11)), sd * 0.35 * f] : [sw, el, 0];
   if (E.k === 'salve') return sd < 0 ? [L(sw, 1.3 + 0.06 * Math.sin(t * 7)), L(el, 1.55), sd * 0.5 * f] : [sw, el, 0];   // braço para a frente, antebraço em pé, dedo do meio levantado
+  if (E.k === 'bronca') return sd < 0 ? [L(sw, 1.5), L(el, 0.3 + 0.35 * Math.abs(Math.sin(t * 9))), sd * 0.12 * f] : [L(sw, 0.3), L(el, 1.95), sd * 0.95 * f];   // NPC ofendido: dedo apontando e sacudindo, a outra mão na cintura
   if (E.k === 'rir') return [L(sw, 0.55), L(el, 1.75), -sd * 0.1 * f];
   if (E.k === 'dancar') return [L(sw, 2.3 + 0.6 * Math.sin(t * 8 + (sd > 0 ? Math.PI : 0))), L(el, 0.9), sd * 0.4 * f];
   if (E.k === 'gol' || E.k === 'cesta2' || E.k === 'cesta3') return [L(sw, 2.85 + 0.15 * Math.sin(t * 9 + sd)), L(el, 0.25), sd * 0.3 * f];   // braços para cima comemorando

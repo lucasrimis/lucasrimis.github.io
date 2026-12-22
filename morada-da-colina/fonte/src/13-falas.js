@@ -170,7 +170,11 @@ function caudCasa(n) {
 // reações: o que cada gesto provoca no Portela (e no Caudinho)
 const NPC_REACT = {
   acenar: { pose: 'acenar', p: nm => [`Ô${nm ? ', ' + nm : ''}! 👋`, 'Opa, opa! Tchau, tchau! 👋', 'Tô te vendo aí! 👋'], c: () => ['Tá acenando por quê? Viu o Kiko?'] },
-  salve: { pose: 'salve', p: nm => [`Salve, salve${nm ? ', ' + nm : ''}! 🖕`, 'Respeito, meu chapa! 🖕', 'Salve! Aqui é tudo família 🖕'], c: () => ['Salve! Mas e o Kiko, cadê? 🖕'] },
+  // dedo do meio: ofende. Quanto mais repete, mais bravo; depois fica de mal um tempo (NPC_MAL) e não responde gesto nenhum com simpatia
+  salve: { pose: 'bronca', mad: true, p: (nm, k) => k < 2 ? [`Ô${nm ? ', ' + nm : ''}! Que falta de educação é essa?! 😠`, 'Isso é jeito de tratar os mais velhos?! 😠', 'Ah, não! Aqui no bairro não tem disso não! 😠', 'Mas que falta de respeito! 😠']
+      : k < 3 ? ['De novo?! Vou contar pra sua mãe! 😡', `Tá abusado${nm ? ', ' + nm : ''}! Mais uma e eu te dou um puxão de orelha! 😡`, 'Duas vezes?! Na minha frente?! 😡']
+      : ['Chega! Não falo mais com você! 😤', 'Vai pra casa, que eu tô de mal! 😤', 'Nem olho mais na sua cara! 😤'],
+    c: k => k < 2 ? ['Tá me xingando, é?! Eu já tô bravo, não me provoca! 😡', 'Ô, abusado! Vem aqui que eu te mostro! 😡'] : ['Agora eu fiquei bravo DE VERDADE! 🤬', 'Vou te pegar junto com o Kiko! 🤬'] },
   rir: { pose: 'rir', p: () => ['Kkkkk tá rindo de quê?', 'Kkkk você é figura, hein!'], c: () => ['Tá rindo? Eu não tô achando graça nenhuma!'] },
   dancar: { pose: 'dancar', p: () => ['Ihh, olha o pé de valsa! 💃', 'Isso aí, dança mesmo! No meu tempo era forró!'], c: () => ['Dançando enquanto o Kiko tá solto por aí...'] },
   gol: { pose: 'gol', p: () => ['GOOOL! Golaço!', 'Isso que é jogador!'], c: () => ['Gol? Queria era pegar o Kiko!'] },
@@ -179,11 +183,16 @@ const NPC_REACT = {
   bike: { pose: null, p: nm => [`Devagar com essa bicicleta${nm ? ', ' + nm : ''}!`, 'Ô, ô! Aqui não é pista de corrida não!'], c: () => ['Opa! Quase me atropela!'] },
   sino: { pose: 'acenar', p: () => ['Tô ouvindo, tô ouvindo! 😄', 'Trim-trim pra você também!'], c: () => ['Que barulho é esse?!'] },
 };
+const NPC_MAL = 60, NPC_MAL_L = { p: ['Hmpf. Depois daquele gesto? Nem vem. 😒', 'Não tô falando com você. 😒', 'Ainda tô chateado, viu? 😒'], c: ['Ainda tô bravo com você! 😠'] };
 function npcReact(n, k, who) {
   const R = NPC_REACT[k]; if (!R) return; const now = performance.now() / 1000;
-  if (n.react && now - n.react.t0 < 2.5) return;   // ainda respondendo ao último
-  const cau = n.style === 'caudinho', lines = cau ? R.c() : R.p(nomeDe(who));
-  n.react = { k, pose: cau || n.walking || n.riding || n.mountK !== undefined ? null : R.pose, t0: now + 0.5, d: 3.4, line: pickL(lines) };
+  if (n.react && now - n.react.t0 < 2.5 && !(R.mad && !n.react.mad)) return;   // ainda respondendo ao último (o dedo do meio corta a resposta simpática)
+  const cau = n.style === 'caudinho', parado = !(cau || n.walking || n.riding || n.mountK !== undefined);
+  if (R.mad) { n.malN = n.malT && now - n.malT < NPC_MAL ? (n.malN || 0) + 1 : 1; n.malT = now; }
+  else if (n.malT && now - n.malT < NPC_MAL && k !== 'bike') {   // de mal: qualquer outro gesto leva cara feia
+    n.react = { k, mad: true, pose: null, t0: now + 0.5, d: 3, line: pickL(cau ? NPC_MAL_L.c : NPC_MAL_L.p) }; return; }
+  const lines = cau ? R.c(n.malN || 0) : R.p(nomeDe(who), n.malN || 0);
+  n.react = { k, mad: !!R.mad, pose: parado ? R.pose : null, t0: now + (R.mad ? 0.3 : 0.5), d: R.mad ? 4 : 3.4, line: pickL(lines) };
 }
 // gestos e campainha dos jogadores perto do NPC (inclui quem está online)
 function npcWatch(n, dd) {
@@ -201,7 +210,7 @@ function npcWatch(n, dd) {
 function npcReactArms(n, arms) {
   const R = n.react; if (!R || !R.pose) return arms;
   const now = performance.now() / 1000, e = now - R.t0; if (e < 0 || e > R.d) return arms;
-  const f = Math.max(0, Math.min(1, e / 0.3, (R.d - e) / 0.3)), E = { k: R.pose, t: e, f }, one = R.pose === 'acenar' || R.pose === 'salve';
+  const f = Math.max(0, Math.min(1, e / 0.3, (R.d - e) / 0.3)), E = { k: R.pose, t: e, f }, one = R.pose === 'acenar';
   return [-1, 1].map((sd, i) => {
     const a = arms[i]; if (one && sd > 0) return a;
     const [sw, el, erz] = emoteArm(E, sd, a[0], a[1]);
