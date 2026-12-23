@@ -156,7 +156,8 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
   out.push([torso, tor]);
-  const hd = vX(tor, [0, 8, 0], vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));
+  const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
+  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));
   if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
   out.push([head, hd]);
   for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
@@ -199,7 +200,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // senta, pedala e faz emotes igual aos outros personagens.
 const M3D_V = __M3DV__;   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
 const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos', biblia3d: 'biblia', camila3d: 'camila', miguel3d: 'miguel' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d', biblia: 'biblia3d', camila: 'camila3d', miguel: 'miguel3d' };   // personagem de cubinhos <-> versão 3D
-const M3D = {};
+const M3D = {}; window.__m3d = M3D;   // depuração
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
 const SKIN_TEX = [null, null, null, null, null], SKIN_OWN = [null, null, null, null, null];   // 5 vagas de pele (unidades 3 a 7, F_SKIN até F_SKIN + 4) e de quem é cada uma
 // Cada modelo 3D tem a sua textura (M.tex); as vagas vão para quem está sendo desenhado agora (WebGL garante só 8 unidades de textura).
@@ -542,7 +543,8 @@ function rigVox(B, p, Pt, shX) {
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
   out.push([torso, tor]);
-  const hdM = vX(tor, [0, 9, 0], vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));   // correndo: cabeça olha para a frente
+  const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
+  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));   // correndo: cabeça olha para a frente
   out.push([head, hdM]); if (glasses) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {

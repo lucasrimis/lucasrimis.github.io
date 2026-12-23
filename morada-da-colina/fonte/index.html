@@ -8431,7 +8431,8 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
   out.push([torso, tor]);
-  const hd = vX(tor, [0, 8, 0], vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));
+  const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
+  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));
   if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
   out.push([head, hd]);
   for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
@@ -8474,7 +8475,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // senta, pedala e faz emotes igual aos outros personagens.
 const M3D_V = {"biblia3d": "0c0a48807b", "camila3d": "b4fd76c84c", "carlos3d": "10f064e259", "kiko3d": "26f029a3ab", "lucas3d": "6a74e16227", "manoel3d": "7a99d783b0", "miguel3d": "84e546544b"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
 const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos', biblia3d: 'biblia', camila3d: 'camila', miguel3d: 'miguel' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d', biblia: 'biblia3d', camila: 'camila3d', miguel: 'miguel3d' };   // personagem de cubinhos <-> versão 3D
-const M3D = {};
+const M3D = {}; window.__m3d = M3D;   // depuração
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
 const SKIN_TEX = [null, null, null, null, null], SKIN_OWN = [null, null, null, null, null];   // 5 vagas de pele (unidades 3 a 7, F_SKIN até F_SKIN + 4) e de quem é cada uma
 // Cada modelo 3D tem a sua textura (M.tex); as vagas vão para quem está sendo desenhado agora (WebGL garante só 8 unidades de textura).
@@ -8817,7 +8818,8 @@ function rigVox(B, p, Pt, shX) {
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
   out.push([torso, tor]);
-  const hdM = vX(tor, [0, 9, 0], vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));   // correndo: cabeça olha para a frente
+  const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
+  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));   // correndo: cabeça olha para a frente
   out.push([head, hdM]); if (glasses) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {
@@ -10597,18 +10599,71 @@ function caraDesliga() {
   for (const k of [...CARA.pcs.keys()]) if (k.startsWith('b:')) caraFecha(k);
   caraSolta('me'); if (CARA.net) CARA.net.pres(false); caraBtn();
 }
+// ---- cabeça: o personagem vira a cabeça com a sua (botão 🙂 na telinha, mdc_cara_cabeca) ----
+// MediaPipe FaceLandmarker (478 pontos + matriz da pose da cabeça). A matriz dá para onde o rosto aponta (3ª coluna) e o "para cima" dele
+// (2ª coluna) no espaço da câmera (x direita da imagem, y para cima, z para a câmera): virar = atan2(fx, fz), olhar para cima = asin(fy),
+// inclinar = atan2(−ux, uy). Como a imagem é espelhada (selfie), virar para a sua direita vira o personagem para a direita dele
+// (vRy negativo); ↔ inverte se num aparelho sair ao contrário. CENTRAR guarda a posição atual como "olhando reto" (câmera de lado ou baixa).
+// Com ele ligado, os olhos (íris 468/473) e a boca (13/14) dele fazem também o recorte do rosto, e o FaceDetector fica parado.
+CARA.cabeca = (() => { try { return localStorage.getItem('mdc_cara_cabeca') === '1'; } catch (e) { return false; } })();
+CARA.cabInv = (() => { try { return localStorage.getItem('mdc_cara_cabinv') === '1'; } catch (e) { return false; } })();
+CARA.fl = null; CARA.flLoad = false; CARA.flErr = false; CARA.flT = 0; CARA.cab0 = null; CARA.cabSeen = 0; CARA.sendT = 0;
+async function caraFLCarrega() {
+  if (CARA.fl || CARA.flLoad) return; CARA.flLoad = true;
+  try { const { mp, fs } = await caraLib();
+    const opt = d => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: d }, runningMode: 'VIDEO', numFaces: 1, outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false });
+    try { CARA.fl = await mp.FaceLandmarker.createFromOptions(fs, opt('GPU')); } catch (e) { CARA.fl = await mp.FaceLandmarker.createFromOptions(fs, opt('CPU')); }
+  } catch (e) { console.warn('cabeça', e); CARA.flErr = true; caraAviso('🙂 Não consegui carregar o movimento da cabeça.'); }
+}
+function caraCabAng(m) {   // matriz 4x4 (coluna por coluna) → [virar, olhar p/ cima, inclinar] já no sentido do personagem
+  const fx = m[8], fy = m[9], fz = m[10], ux = m[4], uy = m[5], s = CARA.cabInv ? -1 : 1;
+  return [s * Math.atan2(fx, fz), Math.asin(Math.max(-1, Math.min(1, fy))), s * Math.atan2(-ux, uy)];
+}
+function caraCabecaFrame(v, now, vw, vh) {   // roda o FaceLandmarker; guarda a cabeça em player.cab e devolve o recorte (ou null)
+  if (now - CARA.flT < 66) return null; CARA.flT = now;
+  let r; try { r = CARA.fl.detectForVideo(v, now + 0.25); } catch (e) { return null; }
+  const L = r && r.faceLandmarks && r.faceLandmarks[0], M_ = r && r.facialTransformationMatrixes && r.facialTransformationMatrixes[0];
+  if (!L) return null; CARA.seen = now;
+  if (M_ && M_.data) { const a = caraCabAng(M_.data); if (!CARA.cab0) CARA.cab0 = a.slice(); CARA.cabSeen = now; caraCabSet(player, a.map((x, i) => x - CARA.cab0[i])); }
+  const P = i => L[i], eL = L.length > 473 ? P(468) : { x: (P(33).x + P(133).x) / 2, y: (P(33).y + P(133).y) / 2 }, eR = L.length > 473 ? P(473) : { x: (P(362).x + P(263).x) / 2, y: (P(362).y + P(263).y) / 2 };
+  const ex = (eL.x + eR.x) / 2 * vw, ey = (eL.y + eR.y) / 2 * vh, my = (P(13).y + P(14).y) / 2 * vh; if (!(my > ey)) return null;
+  const H = (my - ey) / (CARA_VM - CARA_VE) / CARA.zoom; return [ex, ey - CARA_VE * H + H / 2, H];
+}
+function caraCabSet(p, a) {   // suaviza e limita; p.cab = { t, a: [virar, cima, inclinar] }
+  const lim = [0.9, 0.6, 0.5], now = performance.now(), o = p.cab && now - p.cab.t < 700 ? p.cab.a : null;
+  const n = a.map((x, i) => Math.max(-lim[i], Math.min(lim[i], x)));
+  p.cab = { t: now, a: o ? o.map((x, i) => x + (n[i] - x) * 0.45) : n };
+}
+function caraCab(p) {   // para o 16: rotação da cabeça (no quadro do tronco) ou null
+  const C = p.cab; if (!C || performance.now() - C.t > 700) return null;
+  return vMM(vMM(vRy(C.a[0]), vRx(C.a[1])), vRz(C.a[2]));
+}
+function caraCabTx(now) {   // manda a minha cabeça para quem está vendo (canal de dados do WebRTC, ~15 por segundo)
+  if (now - CARA.sendT < 66) return; CARA.sendT = now;
+  const C = player.cab && now - player.cab.t < 700 ? player.cab.a : null, msg = JSON.stringify(C ? { h: C.map(x => Math.round(x * 100) / 100) } : 0);
+  for (const K of CARA.pcs.values()) if (K.role === 'b' && K.dc && K.dc.readyState === 'open') { try { K.dc.send(msg); } catch (e) {} }
+}
+function caraCabRx(uid, d) {
+  let A; try { A = JSON.parse(d); } catch (e) { return; }
+  const o = (caraOutros().find(([k]) => k === uid) || [])[1]; if (!o) return;
+  const h = A && A.h; if (!Array.isArray(h) || h.length !== 3 || !h.every(x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 2)) { o.cab = null; return; }
+  caraCabSet(o, h);
+}
+window.__caraCabTest = a => { for (let i = 0; i < 6; i++) caraCabSet(player, a); return player.cab; };
 function caraRecorta() {
   const v = CARA.vid; if (!v || v.readyState < 2 || !v.videoWidth) return;
   const vw = v.videoWidth, vh = v.videoHeight, now = performance.now();
   let alvo = null;
-  if (CARA.det && now - CARA.detT > 66) { CARA.detT = now;
+  if (CARA.cabeca && CARA.fl) { alvo = caraCabecaFrame(v, now, vw, vh); if (!alvo && now - CARA.seen < 1500) alvo = null; }
+  else if (CARA.det && now - CARA.detT > 66) { CARA.detT = now;
     try { const r = CARA.det.detectForVideo(v, now), d = r && r.detections && r.detections[0];
       const kp = d && d.keypoints;
       if (kp && kp.length >= 4 && kp[3].y > (kp[0].y + kp[1].y) / 2) {   // pelos olhos e pela boca: olhos em CARA_VE e boca em CARA_VM do recorte
         const ex = (kp[0].x + kp[1].x) / 2 * vw, ey = (kp[0].y + kp[1].y) / 2 * vh, my = kp[3].y * vh, H = (my - ey) / (CARA_VM - CARA_VE) / CARA.zoom;
         alvo = [ex, ey - CARA_VE * H + H / 2, H]; CARA.seen = now; }
       else if (d && d.boundingBox) { const b = d.boundingBox, s = Math.max(b.height, b.width * 1.05) * 1.1 / CARA.zoom; alvo = [b.originX + b.width / 2, b.originY + b.height * 0.45, s]; CARA.seen = now; } } catch (e) {} }   // só do queixo até a testa (a caixa do detector vai das sobrancelhas ao queixo)
-  if (!alvo && (!CARA.det || now - CARA.seen > 1500) && (!CARA.box || !CARA.det)) alvo = [vw / 2, vh * 0.45, Math.min(vw * 0.45, vh * 0.38) / CARA.zoom];   // sem detector (ou perdeu o rosto): meio da imagem
+  const temDet = CARA.det || (CARA.cabeca && CARA.fl);
+  if (!alvo && (!temDet || now - CARA.seen > 1500) && (!CARA.box || !temDet)) alvo = [vw / 2, vh * 0.45, Math.min(vw * 0.45, vh * 0.38) / CARA.zoom];   // sem detector (ou perdeu o rosto): meio da imagem
   if (alvo) CARA.box = CARA.box ? CARA.box.map((x, i) => x + (alvo[i] - x) * 0.35) : alvo;
   if (!CARA.box) return;
   const [cx, cy, s] = CARA.box, h = Math.min(s, vh, vw * CARA_H / CARA_W), w = h * CARA_W / CARA_H;
@@ -10744,6 +10799,7 @@ async function caraVer(uid) {   // eu quero ver a cara de uid
   const s = Math.random().toString(36).slice(2, 10), pc = new RTCPeerConnection(cfg), C = { pc, s, uid, role: 'v', t0: performance.now() };
   CARA.pcs.set(key, C);
   pc.addTransceiver('video', { direction: 'recvonly' });
+  try { C.dc = pc.createDataChannel('cabeca', { ordered: false, maxRetransmits: 0 }); C.dc.onmessage = e => caraCabRx(uid, e.data); } catch (e) {}
   pc.ontrack = e => { if (CARA.pcs.get(key) !== C) return;
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', '');
     v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0'; document.body.appendChild(v);
@@ -10763,6 +10819,7 @@ async function caraPedido(from, d) {   // alguém quer ver a minha cara
   const cfg = await caraIceCfg(); if (CARA.pcs.get(key) !== ph) return;
   const pc = new RTCPeerConnection(cfg), C = { pc, s: d.s, uid: from, role: 'b' }; CARA.pcs.set(key, C);
   for (const t of CARA.out.getVideoTracks()) pc.addTrack(t, CARA.out);
+  pc.ondatachannel = e => { C.dc = e.channel; };
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') caraFecha(key); };
   try { await pc.setRemoteDescription({ type: 'offer', sdp: d.o }); await pc.setLocalDescription(await pc.createAnswer()); await caraIce(pc);
     if (CARA.pcs.get(key) !== C || !CARA.net) return; CARA.net.send(from, 'b', { s: d.s, a: pc.localDescription.sdp });
@@ -10807,7 +10864,8 @@ window.__cara = CARA; window.__caraLiga = caraLiga; window.__caraDesliga = caraD
 function caraOutros() { const N = CARA.N, L = []; if (window.__caraFake) L.push(...window.__caraFake); if (N && N.others) for (const [k, o] of N.others) L.push([k, o]); return L; }
 function caraFrame() {
   const now = performance.now();
-  if (CARA.on) { caraRecorta(); const f = CARA.faces.get('me'); if (f) { f.dirty = true; f.ok = !!CARA.box; } }
+  if (CARA.on) { if (CARA.cabeca && !CARA.fl) caraFLCarrega(); if (!CARA.cabeca && player.cab) player.cab = null;
+    caraRecorta(); const f = CARA.faces.get('me'); if (f) { f.dirty = true; f.ok = !!CARA.box; } caraCabTx(now); }
   for (const [k, f] of CARA.faces) if (f.vid && f.vid.readyState >= 2 && f.vid.videoWidth && (!f.t || now - f.t > 60)) { f.t = now; f.cx.drawImage(f.vid, 0, 0, CARA_W, CARA_H); f.dirty = true; f.ok = true; }
   if (CARA.on && !CONTA_OK) caraDesliga();
   if (now - CARA.tick < 1000) return; CARA.tick = now;
@@ -10836,6 +10894,8 @@ caraP.style.cssText = 'display:none';   // estilo no CSS do template (#caraPrev)
 caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:50%;overflow:hidden;margin:0 auto 3px"></div><div class="st" style="font-size:10px;opacity:.85;margin-bottom:3px"></div>'
   + '<button class="tbtn zm" data-d="-1" style="padding:2px 8px;font-size:14px">−</button> <button class="tbtn zm" data-d="1" style="padding:2px 8px;font-size:14px">+</button>'
   + '<button class="tbtn md" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
+  + '<button class="tbtn cb" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
+  + '<div class="cbx" style="display:flex;gap:3px;margin-top:3px"><button class="tbtn cb0" style="flex:1;padding:1px 2px;font-size:10px">CENTRAR</button><button class="tbtn cbi" style="padding:1px 6px;font-size:10px" title="inverter o lado">↔</button></div>'
   + '<div class="aj" style="margin-top:4px;font-size:10px;line-height:1.2"><div>ROSTO NO PERSONAGEM</div>'
   + '<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:2px;align-items:center;margin-top:2px">'
   + '<span>tam.</span><button class="tbtn aj1" data-c="s" data-d="-0.08" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="s" data-d="0.08" style="padding:1px 4px">+</button>'
@@ -10846,7 +10906,7 @@ caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:5
 document.body.appendChild(caraP);
 // tocar na prévia minimiza/abre a telinha (só a bolinha do rosto fica); guardado em mdc_cara_min
 CARA.min = (() => { try { return localStorage.getItem('mdc_cara_min') === '1'; } catch (e) { return false; } })();
-function caraMin() { caraP.querySelectorAll('.st,.zm,.md,.aj').forEach(x => { x.style.display = CARA.min ? 'none' : (x.classList.contains('zm') ? '' : 'block'); });
+function caraMin() { caraP.querySelectorAll('.st,.zm,.md,.aj,.cb,.cbx').forEach(x => { x.style.display = CARA.min ? 'none' : (x.classList.contains('zm') ? '' : 'block'); });
   const c = caraP.querySelector('.cv'); c.style.width = CARA.min ? '40px' : '64px'; c.style.height = CARA.min ? '50px' : '80px'; c.style.marginBottom = CARA.min ? '0' : '3px';
   caraP.style.padding = CARA.min ? '3px' : '4px'; caraP.title = CARA.min ? 'Toque para abrir as opções da câmera' : 'Toque no rosto para minimizar'; }
 caraP.querySelector('.cv').style.cursor = 'pointer';
@@ -10861,11 +10921,17 @@ caraP.addEventListener('pointerdown', e => e.stopPropagation());
 caraP.querySelectorAll('.aj1').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; caraAjMuda(k, b.dataset.c, +b.dataset.d);
   const A = caraAj(k), F = (M3D[k] || {}).face; if (CARA.toast) CARA.toast('Rosto no ' + ((CHARS.find(c => c.k === k) || {}).n || k) + ': tamanho ' + A.s.toFixed(2) + ' · largura ' + A.w.toFixed(2) + ' · altura ' + A.dy.toFixed(2) + (F ? '' : ' (modelo ainda carregando)'), 1500); }));
 caraP.querySelector('.aj0').addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; delete CARA.aj[k]; try { localStorage.setItem('mdc_cara_aj', JSON.stringify(CARA.aj)); } catch (e_) {} });
+caraP.querySelector('.cb').addEventListener('click', e => { e.stopPropagation(); CARA.cabeca = !CARA.cabeca; CARA.cab0 = null; try { localStorage.setItem('mdc_cara_cabeca', CARA.cabeca ? '1' : '0'); } catch (e_) {}
+  if (CARA.cabeca) caraAviso('🙂 Cabeça ligada: olhe reto para a câmera por um segundo (é a posição de "olhando para a frente"); se ficar torto, toque em CENTRAR.'); });
+caraP.querySelector('.cb0').addEventListener('click', e => { e.stopPropagation(); CARA.cab0 = null; });
+caraP.querySelector('.cbi').addEventListener('click', e => { e.stopPropagation(); CARA.cabInv = !CARA.cabInv; CARA.cab0 = null; try { localStorage.setItem('mdc_cara_cabinv', CARA.cabInv ? '1' : '0'); } catch (e_) {} });
 caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
 setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
   const h = caraP.querySelector('.cv'); if (CARA.cv.parentNode !== h) { CARA.cv.style.cssText = 'width:100%;height:100%;display:block'; h.appendChild(CARA.cv); }
   { const aj = caraP.querySelector('.aj'), k = caraAjK(); aj.style.display = !CARA.min && k ? 'block' : 'none';
     if (k) { const A = caraAj(k); caraP.querySelector('.ajv').textContent = 'zoom ' + CARA.zoom.toFixed(2) + ' · t ' + A.s.toFixed(2) + ' · l ' + A.w.toFixed(2) + ' · a ' + A.dy.toFixed(2); } }
+  { const cb = caraP.querySelector('.cb'); cb.textContent = '🙂 CABEÇA: ' + (CARA.cabeca ? (CARA.fl ? (performance.now() - CARA.cabSeen < 1000 ? 'SIM ✓' : 'SIM (procurando)') : CARA.flErr ? 'SEM CAPTURA' : 'SIM (carregando)') : 'NÃO');
+    cb.style.borderColor = CARA.cabeca ? '#5ad16b' : ''; caraP.querySelector('.cbx').style.display = !CARA.min && CARA.cabeca ? 'flex' : 'none'; caraP.querySelector('.cbi').style.borderColor = CARA.cabInv ? '#5ad16b' : ''; }
   caraP.querySelector('.md').textContent = CARA.modo === 'oval' ? '🎭 OVAL' : '🎭 NO ROSTO';
   caraP.querySelector('.st').textContent = CARA.det ? (performance.now() - CARA.seen < 1500 ? 'rosto ✓' : 'procurando…') : CARA.detErr ? 'sem detector' : 'carregando…'; }, 300);
 caraB.addEventListener('click', e => { e.stopPropagation(); if (CARA.on) caraDesliga(); else caraLiga(); });
@@ -13854,7 +13920,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261223152846";
+  const BUILD = "v20261223222453";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
