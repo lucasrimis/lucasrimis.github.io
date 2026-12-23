@@ -10693,8 +10693,9 @@ function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
   const P = (x, y, zz) => { const dx = x - b[0], dy = y - b[1], dz = zz - b[2];
     const X = J[0] + D[0] * dx + D[1] * dy + D[2] * dz, Y = J[1] + D[3] * dx + D[4] * dy + D[5] * dz, Z = J[2] + D[6] * dx + D[7] * dy + D[8] * dz;
     return [o[0] + (ax[0] * Z + ay[0] * Y - az[0] * X) * f, o[1] + (ax[1] * Z + ay[1] * Y - az[1] * X) * f, o[2] + (ax[2] * Z + ay[2] * Y - az[2] * X) * f]; };
+  const A = caraAj(M.key), cyA = F.cy - A.dy * F.h, Fw = F.w * A.s * A.w, Fh = F.h * A.s;   // ajuste fino também no oval
   const n = F.n, top = [], bot = [];   // curvado: as laterais vão para trás (abraça o rosto), como uma máscara (F.zc)
-  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - F.w / 2 + F.w * u, z = F.zc[i]; top.push(P(x, F.cy + F.h / 2, z)); bot.push(P(x, F.cy - F.h / 2, z)); }
+  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - Fw / 2 + Fw * u, z = F.zc[i]; top.push(P(x, cyA + Fh / 2, z)); bot.push(P(x, cyA - Fh / 2, z)); }
   CARA.q.set(key, { n, top, bot }); return null;
 }
 // ---- desenho: oval com o vídeo na frente da cabeça (depois da cena, antes do pós-processamento) ----
@@ -10837,9 +10838,9 @@ caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:5
   + '<button class="tbtn md" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
   + '<div class="aj" style="margin-top:4px;font-size:10px;line-height:1.2"><div>ROSTO NO PERSONAGEM</div>'
   + '<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:2px;align-items:center;margin-top:2px">'
-  + '<span>tam.</span><button class="tbtn aj1" data-c="s" data-d="-0.04" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="s" data-d="0.04" style="padding:1px 4px">+</button>'
-  + '<span>larg.</span><button class="tbtn aj1" data-c="w" data-d="-0.04" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="w" data-d="0.04" style="padding:1px 4px">+</button>'
-  + '<span>alt.</span><button class="tbtn aj1" data-c="dy" data-d="-0.02" style="padding:1px 4px">▲</button><button class="tbtn aj1" data-c="dy" data-d="0.02" style="padding:1px 4px">▼</button></div>'
+  + '<span>tam.</span><button class="tbtn aj1" data-c="s" data-d="-0.08" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="s" data-d="0.08" style="padding:1px 4px">+</button>'
+  + '<span>larg.</span><button class="tbtn aj1" data-c="w" data-d="-0.08" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="w" data-d="0.08" style="padding:1px 4px">+</button>'
+  + '<span>alt.</span><button class="tbtn aj1" data-c="dy" data-d="-0.05" style="padding:1px 4px">▲</button><button class="tbtn aj1" data-c="dy" data-d="0.05" style="padding:1px 4px">▼</button></div>'
   + '<div class="ajv" style="margin-top:2px;opacity:.8"></div><button class="tbtn aj0" style="width:100%;margin-top:2px;padding:1px 2px;font-size:10px">PADRÃO</button></div>'
   + '<div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
 document.body.appendChild(caraP);
@@ -10855,7 +10856,8 @@ caraP.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }
 caraP.querySelectorAll('.zm').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); CARA.zoom = Math.max(0.6, Math.min(2.5, Math.round((CARA.zoom * (+b.dataset.d > 0 ? 1.15 : 1 / 1.15)) * 100) / 100));
   try { localStorage.setItem('mdc_cara_zoom', String(CARA.zoom)); } catch (e_) {} if (CARA.box && !CARA.det) CARA.box = null; }));
 CARA.modo = (() => { try { return localStorage.getItem('mdc_cara_modo') === 'oval' ? 'oval' : 'pele'; } catch (e) { return 'pele'; } })();   // pele = pintado no rosto do personagem; oval = máscara oval na frente
-const caraAjK = () => { const k = MY_CHAR; return CARA_ROSTO[k] && CARA.modo !== 'oval' ? k : null; };
+const caraAjK = () => { const k = MY_CHAR; return CARA_ROSTO[k] ? k : null; };
+caraP.addEventListener('pointerdown', e => e.stopPropagation());
 caraP.querySelectorAll('.aj1').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (k) caraAjMuda(k, b.dataset.c, +b.dataset.d); }));
 caraP.querySelector('.aj0').addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; delete CARA.aj[k]; try { localStorage.setItem('mdc_cara_aj', JSON.stringify(CARA.aj)); } catch (e_) {} });
 caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
@@ -13851,7 +13853,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261223144143";
+  const BUILD = "v20261223144848";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
