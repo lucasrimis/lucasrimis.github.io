@@ -77,7 +77,8 @@ function caraRecorta() {
   if (alvo) CARA.box = CARA.box ? CARA.box.map((x, i) => x + (alvo[i] - x) * 0.35) : alvo;
   if (!CARA.box) return;
   const [cx, cy, s] = CARA.box, h = Math.min(s, vh, vw * CARA_H / CARA_W), w = h * CARA_W / CARA_H;
-  CARA.cx.drawImage(v, cx - w / 2, cy - h / 2, w, h, 0, 0, CARA_W, CARA_H);
+  // espelhado, como uma selfie (pedido do Lucas): virou a cabeça para a direita, o rosto no personagem e na prévia vai para a direita da tela também
+  CARA.cx.setTransform(-1, 0, 0, 1, CARA_W, 0); CARA.cx.drawImage(v, cx - w / 2, cy - h / 2, w, h, 0, 0, CARA_W, CARA_H); CARA.cx.setTransform(1, 0, 0, 1, 0, 0);
 }
 // ---- onde o rosto vai: chamado ao montar o boneco (Tb = frame do personagem, runs = peça da cabeça, M = transformação dela) ----
 function caraKey(p) { const k = p === player ? 'me' : p.uid; return k && CARA.faces.has(k) ? k : null; }
