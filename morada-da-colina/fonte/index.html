@@ -10858,7 +10858,8 @@ caraP.querySelectorAll('.zm').forEach(b => b.addEventListener('click', e => { e.
 CARA.modo = (() => { try { return localStorage.getItem('mdc_cara_modo') === 'oval' ? 'oval' : 'pele'; } catch (e) { return 'pele'; } })();   // pele = pintado no rosto do personagem; oval = máscara oval na frente
 const caraAjK = () => { const k = MY_CHAR; return CARA_ROSTO[k] ? k : null; };
 caraP.addEventListener('pointerdown', e => e.stopPropagation());
-caraP.querySelectorAll('.aj1').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (k) caraAjMuda(k, b.dataset.c, +b.dataset.d); }));
+caraP.querySelectorAll('.aj1').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; caraAjMuda(k, b.dataset.c, +b.dataset.d);
+  const A = caraAj(k), F = (M3D[k] || {}).face; if (CARA.toast) CARA.toast('Rosto no ' + ((CHARS.find(c => c.k === k) || {}).n || k) + ': tamanho ' + A.s.toFixed(2) + ' · largura ' + A.w.toFixed(2) + ' · altura ' + A.dy.toFixed(2) + (F ? '' : ' (modelo ainda carregando)'), 1500); }));
 caraP.querySelector('.aj0').addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; delete CARA.aj[k]; try { localStorage.setItem('mdc_cara_aj', JSON.stringify(CARA.aj)); } catch (e_) {} });
 caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
 setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
@@ -13853,7 +13854,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261223144848";
+  const BUILD = "v20261223145639";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
