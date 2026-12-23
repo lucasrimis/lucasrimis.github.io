@@ -21,7 +21,12 @@ function caraIceCfg() {
 const CARA_MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 function caraSlot(key) { let i = CARA.slots.indexOf(key); if (i >= 0) return i; i = CARA.slots.findIndex(k => !k); if (i < 0 && CARA.slots.length < CARA_SLOTS) i = CARA.slots.length; if (i < 0) return -1; CARA.slots[i] = key; return i; }
 function caraSolta(key) { const f = CARA.faces.get(key); if (f) { if (f.vid) { f.vid.srcObject = null; f.vid.remove(); } CARA.faces.delete(key); } const i = CARA.slots.indexOf(key); if (i >= 0) CARA.slots[i] = null; }
-const caraAviso = m => { try { if (CARA.toast) CARA.toast(m, 5000); else console.log(m); } catch (e) { console.log(m); } };
+// avisos da câmera: somem no primeiro toque/clique/tecla depois de aparecer (pedido do Lucas), ou sozinhos em 5 s
+const caraAviso = m => { try { if (!CARA.toast) { console.log(m); return; } CARA.toast(m, 5000);
+  CARA.avisoT = performance.now(); (CARA.avisos = CARA.avisos || new Set()).add(m); } catch (e) { console.log(m); } };
+{ const fora = () => { const el = document.getElementById('toast'); if (!el || !CARA.avisos || performance.now() - (CARA.avisoT || 0) < 250) return;
+    if (el.style.display !== 'none' && CARA.avisos.has(el.textContent)) el.style.display = 'none'; };
+  for (const ev of ['pointerdown', 'touchstart', 'mousedown', 'keydown']) window.addEventListener(ev, fora, { capture: true, passive: true }); }
 // ---- câmera e recorte ----
 let CARA_LIB = null;
 const caraLib = () => CARA_LIB || (CARA_LIB = (async () => { const mp = await import(CARA_MP + '/vision_bundle.mjs'); return { mp, fs: await mp.FilesetResolver.forVisionTasks(CARA_MP + '/wasm') }; })());
