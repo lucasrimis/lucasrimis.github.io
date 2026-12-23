@@ -10606,7 +10606,7 @@ function caraDesliga() {
 // (vRy negativo); ↔ inverte se num aparelho sair ao contrário. CENTRAR guarda a posição atual como "olhando reto" (câmera de lado ou baixa).
 // Com ele ligado, os olhos (íris 468/473) e a boca (13/14) dele fazem também o recorte do rosto, e o FaceDetector fica parado.
 CARA.cabeca = (() => { try { return localStorage.getItem('mdc_cara_cabeca') === '1'; } catch (e) { return false; } })();
-CARA.cabInv = (() => { try { return localStorage.getItem('mdc_cara_cabinv') === '1'; } catch (e) { return false; } })();
+CARA.cabInv = (() => { try { return localStorage.getItem('mdc_cara_cabinv2') === '1'; } catch (e) { return false; } })();
 CARA.fl = null; CARA.flLoad = false; CARA.flErr = false; CARA.flT = 0; CARA.cab0 = null; CARA.cabSeen = 0; CARA.sendT = 0;
 async function caraFLCarrega() {
   if (CARA.fl || CARA.flLoad) return; CARA.flLoad = true;
@@ -10616,7 +10616,8 @@ async function caraFLCarrega() {
   } catch (e) { console.warn('cabeça', e); CARA.flErr = true; caraAviso('🙂 Não consegui carregar o movimento da cabeça.'); }
 }
 function caraCabAng(m) {   // matriz 4x4 (coluna por coluna) → [virar, olhar p/ cima, inclinar] já no sentido do personagem
-  const fx = m[8], fy = m[9], fz = m[10], ux = m[4], uy = m[5], s = CARA.cabInv ? -1 : 1;
+  // espelhado, como o vídeo (selfie): de frente para o personagem, virar/inclinar para a sua direita vai para a direita da tela também
+  const fx = m[8], fy = m[9], fz = m[10], ux = m[4], uy = m[5], s = CARA.cabInv ? 1 : -1;
   return [s * Math.atan2(fx, fz), Math.asin(Math.max(-1, Math.min(1, fy))), s * Math.atan2(-ux, uy)];
 }
 function caraCabecaFrame(v, now, vw, vh) {   // roda o FaceLandmarker; guarda a cabeça em player.cab e devolve o recorte (ou null)
@@ -10624,10 +10625,18 @@ function caraCabecaFrame(v, now, vw, vh) {   // roda o FaceLandmarker; guarda a 
   let r; try { r = CARA.fl.detectForVideo(v, now + 0.25); } catch (e) { return null; }
   const L = r && r.faceLandmarks && r.faceLandmarks[0], M_ = r && r.facialTransformationMatrixes && r.facialTransformationMatrixes[0];
   if (!L) return null; CARA.seen = now;
-  if (M_ && M_.data) { const a = caraCabAng(M_.data); if (!CARA.cab0) CARA.cab0 = a.slice(); CARA.cabSeen = now; caraCabSet(player, a.map((x, i) => x - CARA.cab0[i])); }
   const P = i => L[i], eL = L.length > 473 ? P(468) : { x: (P(33).x + P(133).x) / 2, y: (P(33).y + P(133).y) / 2 }, eR = L.length > 473 ? P(473) : { x: (P(362).x + P(263).x) / 2, y: (P(362).y + P(263).y) / 2 };
-  const ex = (eL.x + eR.x) / 2 * vw, ey = (eL.y + eR.y) / 2 * vh, my = (P(13).y + P(14).y) / 2 * vh; if (!(my > ey)) return null;
-  const H = (my - ey) / (CARA_VM - CARA_VE) / CARA.zoom; return [ex, ey - CARA_VE * H + H / 2, H];
+  const ex = (eL.x + eR.x) / 2 * vw, ey = (eL.y + eR.y) / 2 * vh, my = (P(13).y + P(14).y) / 2 * vh;
+  // recorte que acompanha a cabeça virando: o tamanho vem da distância entre os olhos corrigida pelo giro (de lado os olhos se aproximam,
+  // e olhando para cima/baixo a boca se aproxima dos olhos — por isso não serve olhos→boca); o centro vem da linha do meio do rosto
+  // (ponte do nariz, ponto 6). Na posição "olhando reto" (1º quadro, CENTRAR) guarda a proporção e o deslocamento.
+  const raw = M_ && M_.data ? [Math.atan2(M_.data[8], M_.data[10]), Math.asin(Math.max(-1, Math.min(1, M_.data[9])))] : [0, 0];
+  const de = Math.hypot((eL.x - eR.x) * vw, (eL.y - eR.y) * vh), c6 = { x: P(6).x * vw, y: P(6).y * vh };
+  if (!CARA.cab0 || !CARA.cabK) { if (!(my > ey) || !(de > 2)) return null; const Hf = (my - ey) / (CARA_VM - CARA_VE), cyF = ey - CARA_VE * Hf + Hf / 2;
+    CARA.cabK = { k: Hf / de, ox: (ex - c6.x) / Hf, oy: (cyF - c6.y) / Hf, raw }; }
+  if (M_ && M_.data) { const a = caraCabAng(M_.data); if (!CARA.cab0) CARA.cab0 = a.slice(); CARA.cabSeen = now; caraCabSet(player, a.map((x, i) => x - CARA.cab0[i])); }
+  const K = CARA.cabK, cy_ = Math.max(0.55, Math.cos(raw[0] - K.raw[0])), cp = Math.max(0.6, Math.cos(raw[1] - K.raw[1]));
+  const H = de / cy_ * K.k / CARA.zoom; return [c6.x + K.ox * H * cy_, c6.y + K.oy * H * cp, H];
 }
 function caraCabSet(p, a) {   // suaviza e limita; p.cab = { t, a: [virar, cima, inclinar] }
   const lim = [0.9, 0.6, 0.5], now = performance.now(), o = p.cab && now - p.cab.t < 700 ? p.cab.a : null;
@@ -10921,10 +10930,10 @@ caraP.addEventListener('pointerdown', e => e.stopPropagation());
 caraP.querySelectorAll('.aj1').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; caraAjMuda(k, b.dataset.c, +b.dataset.d);
   const A = caraAj(k), F = (M3D[k] || {}).face; if (CARA.toast) CARA.toast('Rosto no ' + ((CHARS.find(c => c.k === k) || {}).n || k) + ': tamanho ' + A.s.toFixed(2) + ' · largura ' + A.w.toFixed(2) + ' · altura ' + A.dy.toFixed(2) + (F ? '' : ' (modelo ainda carregando)'), 1500); }));
 caraP.querySelector('.aj0').addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; delete CARA.aj[k]; try { localStorage.setItem('mdc_cara_aj', JSON.stringify(CARA.aj)); } catch (e_) {} });
-caraP.querySelector('.cb').addEventListener('click', e => { e.stopPropagation(); CARA.cabeca = !CARA.cabeca; CARA.cab0 = null; try { localStorage.setItem('mdc_cara_cabeca', CARA.cabeca ? '1' : '0'); } catch (e_) {}
+caraP.querySelector('.cb').addEventListener('click', e => { e.stopPropagation(); CARA.cabeca = !CARA.cabeca; CARA.cab0 = null; CARA.cabK = null; try { localStorage.setItem('mdc_cara_cabeca', CARA.cabeca ? '1' : '0'); } catch (e_) {}
   if (CARA.cabeca) caraAviso('🙂 Cabeça ligada: olhe reto para a câmera por um segundo (é a posição de "olhando para a frente"); se ficar torto, toque em CENTRAR.'); });
-caraP.querySelector('.cb0').addEventListener('click', e => { e.stopPropagation(); CARA.cab0 = null; });
-caraP.querySelector('.cbi').addEventListener('click', e => { e.stopPropagation(); CARA.cabInv = !CARA.cabInv; CARA.cab0 = null; try { localStorage.setItem('mdc_cara_cabinv', CARA.cabInv ? '1' : '0'); } catch (e_) {} });
+caraP.querySelector('.cb0').addEventListener('click', e => { e.stopPropagation(); CARA.cab0 = null; CARA.cabK = null; });
+caraP.querySelector('.cbi').addEventListener('click', e => { e.stopPropagation(); CARA.cabInv = !CARA.cabInv; CARA.cab0 = null; CARA.cabK = null; try { localStorage.setItem('mdc_cara_cabinv2', CARA.cabInv ? '1' : '0'); } catch (e_) {} });
 caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
 setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
   const h = caraP.querySelector('.cv'); if (CARA.cv.parentNode !== h) { CARA.cv.style.cssText = 'width:100%;height:100%;display:block'; h.appendChild(CARA.cv); }
@@ -13920,7 +13929,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261223222453";
+  const BUILD = "v20261223223129";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
