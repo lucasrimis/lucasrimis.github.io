@@ -111,7 +111,7 @@ function faceMark(p, Tb, runs, M, s3) {
 const CARA_ROSTO = { lucas3d: [0.0019, 1.5968, 0.2094, 0.2616], kiko3d: [-0.0003, 0.8728, 0.1236, 0.1521, 0.8808, 0.8345], camila3d: [-0.0028, 0.8883, 0.1113, 0.1438, 0.9024, 0.8631], carlos3d: [0.0155, 1.3946, 0.5935, 0.5827, 1.4252, 1.2009], miguel3d: [0.0011, 0.8475, 0.1328, 0.1408, 0.8633, 0.8169], manoel3d: [-0.0005, 0.8797, 0.1367, 0.1356, 0.8958, 0.8536], biblia3d: [0.0008, 0.8422, 0.1446, 0.1526, 0.8678, 0.8128] };
 // ajuste fino do rosto pintado, por personagem 3D: s = tamanho, w = largura, dy = desce (fração da altura). Padrões acertados pelos prints
 // do Lucas; o − / + da prévia guarda o de cada personagem no aparelho (mdc_cara_aj) e vale para esse personagem de todo mundo que você vê.
-const CARA_AJ0 = { kiko3d: { s: 1.14, w: 1.04, dy: 0.08 }, miguel3d: { s: 1.18, w: 1.08, dy: 0.03 }, camila3d: { s: 0.86, w: 0.88, dy: 0 } };
+const CARA_AJ0 = {};   // (os padrões antigos compensavam um erro: o modelo não tinha `key` e a medida de CARA_ROSTO nunca era usada)
 CARA.aj = (() => { try { return JSON.parse(localStorage.getItem('mdc_cara_aj') || '{}') || {}; } catch (e) { return {}; } })();
 function caraAj(k) { const a = CARA.aj[k] || CARA_AJ0[k] || {}; return { s: a.s || 1, w: a.w || 1, dy: a.dy || 0 }; }
 function caraAjMuda(k, campo, d) { const a = caraAj(k); a[campo] = Math.round((a[campo] + d) * 100) / 100; a.s = Math.max(0.5, Math.min(2, a.s)); a.w = Math.max(0.6, Math.min(1.6, a.w)); a.dy = Math.max(-0.4, Math.min(0.4, a.dy));

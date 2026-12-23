@@ -274,7 +274,7 @@ function l3dParse(buf, slot) {
   const mk = k => ({ k });
   const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
     pose3d: (B, T, out, p, bike) => l3dDraw(B, T, out, p, bike, M) };
-  slot.PT = PT; slot.M = M; M.albedo = !!slot.albedo;
+  slot.PT = PT; slot.M = M; M.albedo = !!slot.albedo; M.key = slot.key;   // nome do personagem (o 18d usa para a medida do rosto e o ajuste fino)
 }
 function rotAA(a, ang) {   // rotação de ang radianos em volta do eixo a (matriz 3x3 por linhas)
   const [x, y, z] = a, c = Math.cos(ang), s = Math.sin(ang), C = 1 - c;
