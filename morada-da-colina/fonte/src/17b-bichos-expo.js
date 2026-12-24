@@ -156,7 +156,8 @@ function expoBichosFrame(B, dt) {
   const t = performance.now() / 1000, T = nowMs() / 1000, px = player.x, pz = player.z, perto = Math.abs(px + 40) < 470 && pz < -100 && pz > -1300;
   let key = '';
   for (let i = 0; i < EXPO_BICHOS.length; i++) { const b = EXPO_BICHOS[i], d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
-    if (!perto || d2 > 400 * 400) { b.modo = 0; continue; }
+    if (!perto || d2 > 400 * 400 || (NATAL.on && b.solto && b.idx === 2)) {   // no Natal a faixa do meio do cercado é das renas
+      b.modo = 0; continue; }
     if (!b.ok) { gadoInit(b); gadoPose(b, T, 10); }
     if (d2 > 45 * 45) { b.modo = 2; key += i + (d2 > 90 * 90 ? 'l' : 'p') + ','; continue; }   // longe: congelado
     b.modo = 1; gadoPose(b, T, Math.min(dt, 0.1)); gadoDraw(B, b, t, d2 > 22 * 22); }

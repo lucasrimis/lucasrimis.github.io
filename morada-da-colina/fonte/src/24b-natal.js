@@ -2,10 +2,11 @@
 // Natal de verão: nada de neve. Árvore e ceia no Parque Colina, Papai Noel de bermuda e chinelo com água de coco, presépio e Folia de Reis
 // na igreja, pisca-pisca nos muros e nos postes, guirlanda nos portões, gorro no Portela e no Caudinho, sino e fogos à meia-noite do jogo.
 // Liga e desliga sozinho pelo relógio do servidor, no horário de Brasília. Para ver fora da data: ?natal=1 (e ?natal=0 desliga).
-const NATAL_URL = (/[?&]natal=([01])/.exec(location.search) || [])[1];
+const NATAL_URL = (/[?&]natal=([01]|partida)/.exec(location.search) || [])[1];
 function natalOn() {
   if (window.__natal !== undefined) return !!window.__natal;   // testes
-  if (NATAL_URL) return NATAL_URL === '1';
+  if (NATAL_URL === '0') return false; if (NATAL_URL === '1') return true;
+  const T = natalPartT(); if (NATAL_URL === 'partida') return T < natalDur(); if (T >= 0 && T < natalDur()) return true;   // a despedida do Papai Noel, logo depois da meia-noite (24c)
   const d = new Date(nowMs() - 3 * 3600e3); return d.getUTCMonth() === 11 && (d.getUTCDate() === 24 || d.getUTCDate() === 25);
 }
 GLYPH.Z = ['111', '001', '010', '100', '111'];
@@ -51,9 +52,9 @@ function natalNoel(B, n, t) {
     b(-3, -1, 4, 5, 4, 4, D); b(1, 3, 4, 5, 4, 4, D); put(0, 5, 4, D); b(-4, -4, 5, 5, 1, 3, D); b(4, 4, 5, 5, 1, 3, D); put(-2, 5, 4, hex('#5a7f9c')); put(2, 5, 4, hex('#5a7f9c')); put(0, 3, 4, hex('#e08a68')); });   // óculos escuros
   NATAL.cabecas.add(head);
   const coco = vxPart('ntCoco', (b, put) => { b(-2, 2, 0, 3, -2, 2, hex('#4d9440')); b(-1, 1, 4, 4, -1, 1, hex('#efe8d2')); b(1, 1, 5, 7, 0, 0, hex('#ff6a5a')); put(2, 7, 0, hex('#ff6a5a')); });
-  const T = scaleT(frame(n.x, n.y, n.z, n.base), PSC * 1.04), oi = n.show ? Math.sin(t * 7) * 0.3 : 0, br = Math.sin(t * 1.5) * 0.08;
-  npcPose(B, T, Pt, head, { y: 12 + br, hy: -(n.look || 0), legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]],
-    arms: [[0.5, 1.2, 0.05], n.show ? [2.5, 0.5, 0.35 + oi, 0] : [-0.15, 1.9, 0.7, 1.2]], extra: [[coco, tor => vX(tor, [-4.5, 2, 8], NT_I)]] });
+  const T = scaleT(n.T || frame(n.x, n.y, n.z, n.base), PSC * 1.04), oi = n.show ? Math.sin(t * 7) * 0.3 : 0, br = Math.sin(t * 1.5) * 0.08;
+  npcPose(B, T, Pt, head, Object.assign({ y: 12 + br, hy: -(n.look || 0), legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]],
+    arms: [[0.5, 1.2, 0.05], n.show ? [2.5, 0.5, 0.35 + oi, 0] : [-0.15, 1.9, 0.7, 1.2]], extra: [[coco, tor => vX(tor, [-4.5, 2, 8], NT_I)]] }, n.pose || {}));   // n.pose: na partida (24c)
 }
 const NT_FOLIA = [hex('#2f63b8'), hex('#c9302c'), hex('#e2a92c')];
 function natalFoliao(B, n, t) {   // Folia de Reis: bandeira, sanfona, caixa e os palhaços mascarados
@@ -113,7 +114,7 @@ function natalMonta() {
       { const q = yawChild(T, 0.55, 0, 0.75, 0), D = hex('#3a3f46'); box(B, q, -0.16, 0.16, 0, 0.04, -0.16, 0.16, D, D); box(B, q, -0.02, 0.02, 0.04, 1.1, -0.02, 0.02, AL, AL); for (let k = 0; k < 10; k++) { const a0 = k / 10 * Math.PI * 2, a1 = (k + 1) / 10 * Math.PI * 2; beam(B, P(q, Math.cos(a0) * 0.27, 1.3 + Math.sin(a0) * 0.27, 0), P(q, Math.cos(a1) * 0.27, 1.3 + Math.sin(a1) * 0.27, 0), 0.025, AL); } box(B, q, -0.05, 0.05, 1.25, 1.35, -0.05, 0.12, D, D); NATAL.vent = q; }   // ventilador
       { const q = yawChild(T, 0.9, 0, -0.15, 0.5); box(B, q, -0.3, 0.3, 0, 0.62, -0.26, 0.26, hex('#a83228'), hex('#93291f')); box(B, q, -0.2, 0.2, 0.62, 0.76, -0.17, 0.17, hex('#a83228'), hex('#93291f')); box(B, q, -0.22, 0.22, 0.6, 0.65, -0.19, 0.19, NT_OURO, NT_OURO); }   // saco de presentes
       col(42.35, 16.9, 0.4); col(41.8, 16.1, 0.3); col(44.2, 16.5, 0.3);
-      gente({ u: 43.4, v: 15.9, a: -Math.PI / 2, name: 'Papai Noel', draw: natalNoel, says: ['Ho, ho, ho! Feliz Natal! Ô calor, hein?', 'Lá no Polo Norte eu uso casaco. Aqui em Resende é bermuda, chinelo e água de coco!', 'As renas ficaram na sombra. Trinta e tantos graus não é pra elas, não.', 'Já passou na mesa da ceia? Guardei um pedaço de panetone pra você. O de chocolate acabou.', 'Aqui quase ninguém tem chaminé, então eu entro é pelo portão mesmo. O Portela já me conhece!', 'Meia-noite tem fogos! Dos que não fazem barulho, pra não assustar os cachorros.'] }); }
+      gente({ u: 43.4, v: 15.9, a: -Math.PI / 2, name: 'Papai Noel', draw: natalNoel, says: ['Ho, ho, ho! Feliz Natal! Ô calor, hein?', 'Lá no Polo Norte eu uso casaco. Aqui em Resende é bermuda, chinelo e água de coco!', 'As renas estão descansando no cercado do Parque de Exposições, e o trenó está lá perto do telão.', 'Na virada do dia 25 pro 26, à meia-noite, eu parto de trenó. Vai lá se despedir!', 'Já passou na mesa da ceia? Guardei um pedaço de panetone pra você. O de chocolate acabou.', 'Aqui quase ninguém tem chaminé, então eu entro é pelo portão mesmo. O Portela já me conhece!', 'Meia-noite tem fogos! Dos que não fazem barulho, pra não assustar os cachorros.'] }); }
     // ---- mesa da ceia embaixo do varal de luzes ----
     { const T = em(42, 21.2), B = S(42, 21.2), WD = hex('#8a5f38'), nb = tp => natalB(tp, T.o[0], T.o[2]); natalMesa(B, nb('enfeite'), nb('brilho'), T);   // modelos no 24a
       const qs = [[-3, -1.75], [3, -1.75], [3, 1.75], [-3, 1.75]].map(([u, v]) => { box(B, T, u - 0.05, u + 0.05, 0, 3, v - 0.05, v + 0.05, WD, shade(WD, 0.85)); return P(T, u, 2.95, v); });
@@ -156,6 +157,7 @@ function natalMonta() {
       [[0.85, 4.35], [0.85, 5.15], [1.25, 5.15], [1.25, 4.35], [0.7, 4.35], [0.7, 4.2], [1.4, 4.2], [1.4, 4.35], [1.25, 4.35]]], CHAMA = [[1.05, 5.3], [0.88, 5.55], [1.05, 5.95], [1.22, 5.55], [1.05, 5.3]];
     for (const p of PROPS) { if (p.k !== 'poste') continue; const h = srand(Math.round(p.x * 5), Math.round(p.z * 5)); if (h > 0.55) continue; const T = frame(p.x, surfAt(p.x, p.z), p.z, p.a), i = Math.floor(h * 1000) % 3;
       beam(natalB('enfeite', p.x, p.z), P(T, 0.1, 5, 0), P(T, 0.8, 5, 0), 0.03, hex('#8a9096')); natalLinha(T, DES[i], 0, 0.17, [[NT_OURO], [NT_OURO, NT_CORES[0]], [NT_CORES[0], hex('#fff1e0')]][i]); if (i === 2) natalLinha(T, CHAMA, 0, 0.17, [NT_OURO]); } }
+  natalMontaTreno();   // cochos das renas, trenó e recados do Parque de Exposições (24c)
   for (const c of NATAL.pedacos.values()) { if (!c.B.n) continue; const m = weldUpload(c.B); m.simp = null; NATAL.malhas.push({ m, cx: c.cx, cz: c.cz, bb: c.B.bb || bbOf(c.B), nat: NT_R[c.tipo], tipo: c.tipo }); NATAL.tri += c.B.n / 3; }
   NATAL.pedacos.clear(); NATAL.ms = performance.now() - t0;
 }
@@ -201,12 +203,13 @@ function natalFaixa(txt, sub) {   // aviso grande no alto da tela, por alguns se
 function natalFrame(B, dt, t) {
   const on = natalOn(); if (on !== NATAL.on) { NATAL.on = on; if (on && !NATAL.feito) natalMonta(); if (!on) for (const n of NATAL.gente) if (n.el) n.el.style.display = 'none'; }
   if (!on) return; const agora = performance.now() / 1000, h = gameClock().h, jogando = document.getElementById('lobby').style.display === 'none';
-  if (jogando && !NATAL.oi && GUIDE.tour) { NATAL.oi = true; natalFaixa('🎄 FELIZ NATAL! 🎄', 'A ceia está na mesa do Parque Colina e o presépio está na igreja.'); }
+  if (jogando && !NATAL.oi && GUIDE.tour) { NATAL.oi = true; natalFaixa('🎄 FELIZ NATAL! 🎄', 'A ceia está na mesa do Parque Colina e o presépio está na igreja. As renas e o trenó estão no Parque de Exposições!'); }
   if (NATAL.h > 23 && h < 1 && jogando) { natalFaixa('🎆 MEIA-NOITE! FELIZ NATAL! 🎆', 'Olhe para o céu, em cima do Parque Colina!'); if (natalSom()) sndSino(AMB.ac.currentTime + 0.2, 1, 6); } NATAL.h = h;
-  for (const n of NATAL.gente) { const dx = player.x - n.x, dz = player.z - n.z, d = Math.hypot(dx, dz), ce = CAM_EYE || [player.x, 0, player.z];
+  natalPartidaFrame(B, t, jogando);
+  for (const n of NATAL.gente) { if (n.some) { n.show = false; continue; } const dx = player.x - n.x, dz = player.z - n.z, d = Math.hypot(dx, dz), ce = CAM_EYE || [player.x, 0, player.z];
     let q = d < 12 ? Math.atan2(dz, dx) - n.base : 0; while (q > Math.PI) q -= 2 * Math.PI; while (q < -Math.PI) q += 2 * Math.PI; n.look += (Math.max(-1.2, Math.min(1.2, q)) - n.look) * Math.min(1, dt * 4);
     const perto = d < n.r; if (perto && (!n.show || agora - n.falaT > 6)) { n.k = (n.k + 1) % n.says.length; n.line = n.says[n.k]; n.falaT = agora; } n.show = perto;
-    if (n.draw && Math.hypot(n.x - ce[0], n.z - ce[2]) < (LITE ? 70 : 130)) { if (d < 30) footMark(n.x, n.y, n.z, n.y); n.draw(B, n, t); } }
+    if (n.draw && (n.T || Math.hypot(n.x - ce[0], n.z - ce[2]) < (n.longe ? 260 : LITE ? 70 : 130))) { if (d < 30 && !n.T) footMark(n.x, n.y, n.z, n.y); n.draw(B, n, t); } }
   if (NATAL.vent && Math.hypot(NATAL.vent.o[0] - player.x, NATAL.vent.o[2] - player.z) < 40) for (let k = 0; k < 3; k++) { const a = t * 17 + k * 2.094, V = NATAL.vent; beam(B, P(V, 0, 1.3, -0.02), P(V, Math.cos(a) * 0.23, 1.3 + Math.sin(a) * 0.23, -0.02), 0.07, hex('#7fb2d6')); }   // pás do ventilador
   natalFogos(B, h); natalMusica();
 }
