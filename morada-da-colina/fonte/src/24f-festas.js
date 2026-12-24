@@ -32,9 +32,15 @@ for (const [k, g] of Object.entries({ 0: ['111', '101', '101', '101', '111'], 7:
 const FT_CORES = { anonovo: [hex('#ffd45a'), hex('#fff6dc'), hex('#ffe9a8'), hex('#e8f1ff'), hex('#ffc02e')], carnaval: ['#ff3f8e', '#ffd23f', '#2fd06a', '#2f9bff', '#a45bff'].map(hex), pascoa: ['#ff9ec4', '#8fd6ff', '#ffe27a', '#a9e88f', '#c9a5ff'].map(hex) };
 const FT_PRATA = hex('#dfe4ea'), FT_CHOC = hex('#5b3219'), FT_CHOC2 = hex('#754424'), FT_PALHA = hex('#efe3bf'), FT_PRETO = hex('#1c1410'), FT_ROSA = hex('#f3a6b8');
 
-// ---------------- chapéus: chapeuzinho dourado (Ano-Novo), panamá com fita e penas (Carnaval), orelhas de coelho (Páscoa) ----------------
-// As peças são em meios-cubinhos. y = 0 é o alto da cabeça (cone e orelhas) ou a linha da testa (panamá).
-function festaPecaCone(alt) { return vxPart('ftCone' + alt, b => { for (let k = 0; k < alt; k++) { const w = Math.round(5 * (1 - k / alt)); b(-w, w, k, k, -w, w, (x, y, z) => (x + y + z + 60) % 6 < 3 ? NT_OURO : NT_BRANCO); } for (const [x, z] of [[-5, -3], [-5, 0], [-5, 3], [5, -3], [5, 0], [5, 3], [-3, -5], [0, -5], [3, -5], [-3, 5], [0, 5], [3, 5]]) b(x, x, -1, -1, z, z, FT_PRATA); b(-1, 1, alt, alt + 2, -1, 1, FT_PRATA); b(-2, 2, alt + 1, alt + 1, 0, 0, NT_BRANCO); b(0, 0, alt + 1, alt + 1, -2, 2, NT_BRANCO); }); }
+// ---------------- chapéus: tiara com o ano que está chegando (Ano-Novo), panamá com fita e penas (Carnaval), orelhas de coelho (Páscoa) ----------------
+// As peças são em meios-cubinhos. y = 0 é o alto da cabeça (tiaras e orelhas) ou a linha da testa (panamá).
+const FT_NUM = ['0110100110011001100110010110', '0010011000100010001000100111', '0110100100010010010010001111', '1110000100010110000100011110', '1001100110011111000100010001', '1111100010001110000100011110', '0110100010001110100110010110', '1111000100010010010001000100', '0110100110010110100110010110', '0110100110010111000100010110'];   // algarismos de 4 x 7
+function festaPecaAno(w) {   // arco dourado e o ano em algarismos, lido de frente e de costas
+  const ano = String(viradaAno()); return vxPart('ftAno' + ano + '_' + w, b => { const AZ = hex('#1c2550'), L = []; [...ano].forEach((d, k) => [...FT_NUM[+d]].forEach((c, i) => { if (c === '1') L.push([k * 5 + i % 4 - 9, 9 - (i >> 2)]); }));
+    b(-w, w, 0, 1, -1, 1, NT_OURO); for (const s of [-w - 1, w + 1]) b(s, s, -7, 0, -1, 1, NT_OURO); for (const s of [-5, 5]) b(s, s, 1, 3, -1, 0, FT_PRATA);
+    for (const [x, y] of L) { b(x - 1, x + 1, y - 1, y + 1, 0, 0, AZ); b(-x - 1, -x + 1, y - 1, y + 1, -1, -1, AZ); } for (const [x, y] of L) { b(x, x, y, y, 1, 1, hex('#ffd23f')); b(-x, -x, y, y, -2, -2, hex('#ffd23f')); }
+    for (const [x, y] of [[-10, 10], [10, 10]]) for (const z of [0, -1]) { b(x - 1, x + 1, y, y, z, z, FT_PRATA); b(x, x, y - 1, y + 1, z, z, FT_PRATA); } });   // estrelinhas nas pontas
+}
 function festaPecaPanama(X0, X1, Z0, Z1) {
   return vxPart('ftPan' + [X0, X1, Z0, Z1].join('_'), b => { const c = (x, y, z) => (x + y * 2 + z + 90) % 4 ? FT_PALHA : hex('#dccb9c'), V = hex('#c4242c');
     b(X0 - 4, X1 + 4, -1, 0, Z0 - 2, Z1 + 2, c); b(X0 - 2, X1 + 2, -1, 0, Z0 - 4, Z1 + 4, c); for (const x of [X0 - 4, X1 + 4]) b(x, x, 1, 1, Z0 - 1, Z1 + 1, c);
@@ -44,41 +50,41 @@ function festaPecaPanama(X0, X1, Z0, Z1) {
 function festaPecaTiara(w) { return vxPart('ftTiara' + w, b => { b(-w, w, 0, 1, -1, 1, hex('#ff8fb4')); for (const s of [-w - 1, w + 1]) b(s, s, -7, 0, -1, 1, hex('#ff8fb4')); b(-1, 1, 2, 3, 0, 1, hex('#fff0f5')); b(-3, -2, 1, 4, 0, 1, hex('#ffc1d8')); b(2, 3, 1, 4, 0, 1, hex('#ffc1d8')); }); }
 const festaPecaOrelha = alt => vxPart('ftOrelha' + alt, b => { const F_ = (x, y, z) => (x * 5 + y * 3 + z * 7 + 90) % 6 ? NT_BRANCO : hex('#e6e0d6'); b(-1, 1, 0, 1, -1, 1, F_); b(-2, 2, 2, alt - 3, -1, 1, F_); b(-1, 1, alt - 2, alt, -1, 1, F_); b(-1, 1, 3, alt - 3, 2, 2, FT_ROSA); });
 const FT_ALTO = new Map();
+function festaAlto(head) {   // y: alto de verdade da cabeça (topete e botão do boné ficam dentro do enfeite); w: meia largura da tiara
+  let A = FT_ALTO.get(head); if (A) return A; let y = 14, w_ = 3; const cheio = h => { let n = 0; for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) if (head.some(q => q.y0 <= h && q.y1 >= h && q.x0 <= x && q.x1 >= x && q.z0 <= z && q.z1 >= z)) n++; return n >= 15; }; while (y > 5 && !cheio(y)) y--;
+  for (const q of head) if (q.y1 >= y - 3 && q.y0 <= y - 1 && q.z0 <= 0 && q.z1 >= 0) w_ = Math.max(w_, q.x1, -q.x0); FT_ALTO.set(head, A = { y: y + 1, w: w_ * 2 + 1 }); return A;
+}
 function festaChapeuVox(out, head, hd, sk, p) {   // personagens cúbicos; devolve a cabeça desenhada (cortada, no panamá)
   const t = performance.now() / 1000, w = Math.min(1, (p.speed || 0) / 4), bal = Math.sin((p.walk || 0) * 2 + 0.6) * 0.12 * w + Math.sin(t * 1.9 + (p.x || 0)) * 0.025, S = [0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5];
   if (FESTA.id === 'carnaval') { const yb = NT_GORRO_Y[sk] || 6, G = natalCorteCabeca(head, yb), [x0, x1, z0, z1] = G.e, i = out.findIndex(q => q[0] === head); if (i >= 0) out[i] = [G.corte, hd];
     const M = vX(hd, [0, yb, 0], S); M.fundo = true; out.push([festaPecaPanama(x0 * 2 - 1, x1 * 2 + 1, z0 * 2 - 1, z1 * 2 + 1), M]); return G.corte; }
-  let A = FT_ALTO.get(head); if (!A) { let y = 14, w_ = 3; const cheio = h => { let n = 0; for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) if (head.some(q => q.y0 <= h && q.y1 >= h && q.x0 <= x && q.x1 >= x && q.z0 <= z && q.z1 >= z)) n++; return n >= 15; }; while (y > 5 && !cheio(y)) y--;   // topo de verdade: topete e botão do boné ficam dentro do chapéu
-    for (const q of head) if (q.y1 >= y - 3 && q.y0 <= y - 1 && q.z0 <= 0 && q.z1 >= 0) w_ = Math.max(w_, q.x1, -q.x0); FT_ALTO.set(head, A = { y: y + 1, w: w_ * 2 + 1 }); }
+  const A = festaAlto(head);
   const M = vX(hd, [0, A.y, 0], S); M.fundo = true;
-  if (FESTA.id === 'anonovo') { const C = vX(M, [1, 0, 0], vMM(vRz(-0.13), vRx(bal * 0.3))); C.fundo = true; out.push([festaPecaCone(15), C]); return head; }
+  if (FESTA.id === 'anonovo') { out.push([festaPecaAno(A.w), M]); return head; }
   out.push([festaPecaTiara(A.w), M]); for (const s of [-1, 1]) { const O = vX(M, [s * 4, 1, 0], vMM(vRz(-s * 0.14 + bal * 0.6), vRx(bal * 1.3 - 0.1 * w))); O.fundo = true; out.push([festaPecaOrelha(17), O]); } return mascaraDe(p) ? mascaraVox(out, head, hd, sk) : head;
 }
 function festaChapeuLonge(B, Th, fh, p) {   // boneco simples de quem está longe
   const b = (a, c, d, e, f, g, k) => box(B, Th, a, c, d + fh, e + fh, f, g, k, k);
-  if (FESTA.id === 'anonovo') { b(-0.13, 0.13, 0.5, 0.62, -0.13, 0.13, NT_OURO); b(-0.09, 0.09, 0.62, 0.74, -0.09, 0.09, NT_BRANCO); b(-0.05, 0.05, 0.74, 0.88, -0.05, 0.05, NT_OURO); }
+  if (FESTA.id === 'anonovo') { b(-0.04, 0.04, 0.48, 0.52, -0.22, 0.22, NT_OURO); b(-0.025, 0.025, 0.52, 0.76, -0.27, 0.27, hex('#1c2550')); for (let k = 0; k < 4; k++) b(-0.035, 0.035, 0.56, 0.72, -0.235 + k * 0.125, -0.14 + k * 0.125, NT_OURO); }
   else if (FESTA.id === 'carnaval') { b(-0.36, 0.36, 0.33, 0.37, -0.36, 0.36, FT_PALHA); b(-0.24, 0.24, 0.37, 0.44, -0.24, 0.24, hex('#c4242c')); b(-0.22, 0.22, 0.44, 0.6, -0.22, 0.22, FT_PALHA); }
   else { for (const s of [-0.12, 0.12]) b(-0.04, 0.04, 0.5, 0.92, s - 0.055, s + 0.055, NT_BRANCO); if (p && mascaraDe(p)) mascaraLonge(B, Th, fh); }
 }
-function festaChapeuNpc() {   // Portela, Caudinho e companhia: por cima do boné, em cubinhos inteiros
-  if (FESTA.id === 'anonovo') return vxPart('ftNpcCone', b => { [3, 3, 2, 2, 1, 1, 0].forEach((w, k) => b(-w, w, 10 + k, 10 + k, -w, w, (x, y, z) => (x + y + z + 60) % 4 < 2 ? NT_OURO : NT_BRANCO)); b(0, 0, 17, 17, 0, 0, FT_PRATA); });
+function festaChapeuNpc(head, hd) {   // devolve [peça, posição]
+  if (FESTA.id === 'anonovo') { const A = festaAlto(head), M = vX(hd, [0, A.y, 0], [0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5]); M.fundo = true; return [festaPecaAno(A.w), M]; } return [festaChapeuNpcPeca(), hd];
+}
+function festaChapeuNpcPeca() {   // Portela, Caudinho e companhia: por cima do boné, em cubinhos inteiros
   if (FESTA.id === 'carnaval') return vxPart('ftNpcPan', b => { b(-6, 6, 8, 8, -5, 6, FT_PALHA); b(-5, 5, 8, 8, -6, 7, FT_PALHA); b(-5, 5, 9, 9, -5, 5, hex('#c4242c')); b(-4, 4, 10, 12, -4, 4, FT_PALHA); b(-6, -6, 9, 13, 0, 0, hex('#2fb35a')); b(-6, -6, 9, 14, 1, 1, NT_OURO); });
   return vxPart('ftNpcOre', b => { b(-4, 4, 10, 10, 0, 0, hex('#ff8fb4')); for (const s of [-2, 2]) { b(s - 1, s + 1, 10, 16, 0, 0, NT_BRANCO); b(s, s, 17, 17, 0, 0, NT_BRANCO); b(s, s, 11, 15, 1, 1, FT_ROSA); } });
 }
-const gorroAlto = small => FESTA.id === 'anonovo' ? small ? 0.17 : 0.24 : FESTA.id === 'pascoa' ? small ? 0.18 : 0.26 : FESTA.id || NATAL.on ? small ? 0.05 : 0.07 : 0;   // quanto a auréola do cão sobe por causa do chapéu
+const gorroAlto = small => FESTA.id === 'anonovo' ? small ? 0.13 : 0.19 : FESTA.id === 'pascoa' ? small ? 0.18 : 0.26 : FESTA.id || NATAL.on ? small ? 0.05 : 0.07 : 0;   // quanto a auréola do cão sobe por causa do chapéu
 function festaChapeuCao(B, T, base, bal) {   // T: frame do cão já na escala do chapéu; base: alto da cabeça
-  const L = []; if (FESTA.id === 'anonovo') L.push([festaPecaCone(11), base]); else if (FESTA.id === 'carnaval') L.push([festaPecaPanama(-4, 4, -4, 4), base]);
+  const L = []; if (FESTA.id === 'anonovo') L.push([festaPecaAno(4), vX(base, [0, 0, 4], [0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85])]); else if (FESTA.id === 'carnaval') L.push([festaPecaPanama(-4, 4, -4, 4), base]);
   else { L.push([festaPecaTiara(4), base]); for (const s of [-1, 1]) L.push([festaPecaOrelha(13), vX(base, [s * 3, 1, 0], vMM(vRz(-s * 0.16 + bal), vRx(bal)))]); }
   vxDraw(B, T, L);
 }
 // ---- 3D: mesma ideia, com acabamento realista; a forma sai das medidas da cabeça de cada modelo (chamado no natalGorro3dMalha) ----
 function festaMolde(o) {
   const { grade, tufo, rd, plano, cx, cz, R, m, alto, NL, nv, sm } = o, f = nv > 1, NU = f ? 48 : nv ? 28 : 14, dir = a => [Math.sin(a), Math.cos(a)], TAU = Math.PI * 2;
-  if (FESTA.id === 'anonovo') {   // cone de papel metalizado, com espiral, barra e pompom de franja
-    const H = R * 1.55, r0 = R * 0.56, NW = f ? 30 : nv ? 16 : 8, C = [cx + R * 0.1, plano(cz) + alto - R * 0.2, cz], ax = [0.15, 0.985, -0.08], at = (s, a, r) => { const [x, z] = dir(a); return [C[0] + ax[0] * H * s + x * r, C[1] + ax[1] * H * s - x * r * 0.15, C[2] + ax[2] * H * s + z * r]; };
-    grade(NU, NW, (i, j) => { const s = j / NW, a = i / NU * TAU; return { p: at(s, a, r0 * (1 - s) + R * 0.012), c: at(s - 0.12, 0, 0), g: 0, d: ((s * 3.2 + i / NU * 2) % 1 + 1) % 1 }; }, q => (q.d < 0.5 ? [236, 184, 62] : [246, 242, 232]).map(c => c * (0.9 + 0.1 * Math.cos(q.d * TAU * 2))));
-    if (nv) { for (let k = 0; k < (f ? 260 : 80); k++) { const a = ntR(k + 11) * TAU, b = Math.acos(1 - 2 * ntR(k + 500)), n = [Math.sin(a) * Math.sin(b), Math.cos(b), Math.cos(a) * Math.sin(b)], t = at(1, 0, 0); tufo([0, 1, 2].map(i => t[i] + n[i] * R * 0.1), n, R * 0.13, 0, k); }
-      for (let k = 0; k < (f ? 220 : 70); k++) { const a = k / (f ? 220 : 70) * TAU, [x, z] = dir(a); tufo(at(0.015, a, r0 + R * 0.01), [x, 0.1, z], R * 0.09, 0, k + 700); } } return; }
   if (FESTA.id === 'carnaval') {   // panamá de palha: aba com espessura, copa com vinco e fita vermelha
     const Hc = Math.max(alto + R * 0.08, R * 0.75), nc = f ? 12 : nv ? 8 : 4, nt = f ? 9 : nv ? 6 : 3, raio = (a, h) => { const k = Math.max(0, Math.min(NL, Math.floor(h / alto * NL))); return Math.max(h > alto ? 0 : rd(k, a), rd(0, a) * (1 - 0.16 * sm(h / Hc))) + m; };
     const palha = (q, i, j) => [226, 208, 160].map(c => c * (0.93 + ((i + j) % 2) * 0.05 + (ntR(i * 17 + j * 53) - 0.5) * 0.07));
@@ -86,7 +92,7 @@ function festaMolde(o) {
     grade(NU, 3, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), h = R * (0.02 + 0.1 * j), r = raio(a, h) + R * 0.022; return { p: [cx + x * r, plano(cz + z * r) + h, cz + z * r], c: [cx, plano(cz) + h, cz], g: 0 }; }, (q, i) => [178, 26, 34].map(c => c * (0.94 + (i % 2) * 0.05)));
     const nb = f ? 7 : nv ? 5 : 3; grade(NU, nb * 2, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), t = j <= nb ? j / nb : 2 - j / nb, g = j <= nb ? 1 : -1, r = rd(0, a) + m * 0.5 + R * 0.56 * t, y = plano(cz + z * (rd(0, a) + m)) + R * (0.13 * t * t * Math.abs(x) - 0.07 * t * t * Math.max(0, z) - 0.02 * t * Math.max(0, -z)); return { p: [cx + x * r, y + g * R * 0.016 * (j === nb ? 0 : 1), cz + z * r], c: [cx + x * r, y - g * R, cz + z * r], g: 0 }; }, palha); return; }
   if (o.masc) mascaraMolde(o);   // prêmio da caça aos ovos (24j)
-  const A = (rd(0, Math.PI / 2) + rd(0, -Math.PI / 2)) / 2 + m, Bh = alto + m, arco = q => [cx + A * Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** 0.8, plano(cz) + Bh * Math.max(0, Math.cos(q)) ** 0.8, cz], nr = f ? 28 : nv ? 16 : 8;   // tiara de pelúcia rosa e orelhas de coelho
+  const A = (rd(0, Math.PI / 2) + rd(0, -Math.PI / 2)) / 2 + m, Bh = alto + m, arco = q => [cx + A * Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** 0.8, plano(cz) + Bh * Math.max(0, Math.cos(q)) ** 0.8, cz], nr = f ? 28 : nv ? 16 : 8; if (FESTA.id === 'anonovo') { festaMoldeAno(o, arco, nr); return; }   // tiara de pelúcia rosa e orelhas de coelho
   grade(f ? 10 : 6, nr, (i, j) => { const q = (j / nr - 0.5) * 3.05, c = arco(q), a = i / (f ? 10 : 6) * TAU, r = R * 0.07; return { p: [c[0] + Math.sin(q) * Math.cos(a) * r, c[1] + Math.cos(q) * Math.cos(a) * r, c[2] + Math.sin(a) * r * 1.5], c, g: 0 }; }, (q, i, j) => [240, 140, 176].map(c => c * (0.95 + (ntR(i * 7 + j * 31) - 0.5) * 0.1)));
   const no = f ? 24 : nv ? 16 : 8, na = f ? 18 : nv ? 12 : 6; for (const s of [-1, 1]) { const b = arco(s * 0.42), L = R * 1.75, dobra = s > 0 ? 0.75 : 0, eixo = t => { const e = Math.max(0, t - 0.55); return [b[0] + L * (0.2 * s * t + 0.05 * s * t * t), b[1] - R * 0.04 + L * (t - dobra * e * e * 1.5), b[2] + L * dobra * e * 1.0 - L * 0.06 * t]; }, W_ = t => R * 0.3 * Math.max(0.05, Math.sin(Math.PI * (0.14 + 0.86 * t))) ** 0.65;
     const ponto = (a, t) => { const c = eixo(t); return [c[0] + Math.sin(a) * W_(t), c[1], c[2] + (Math.cos(a) > 0 ? 0.35 : 1) * Math.cos(a) * R * 0.1 * Math.min(1, W_(t) / (R * 0.18))]; };
@@ -94,19 +100,37 @@ function festaMolde(o) {
     if (f) for (let k = 0; k < 260; k++) { const t = 0.04 + ntR(k + 40) * 0.94, a = Math.PI * (0.45 + 1.1 * ntR(k + 900)), p = ponto(a, t), c = eixo(t), n = [p[0] - c[0], 0.1 * R, p[2] - c[2]], l = Math.hypot(...n) || 1; tufo(p, n.map(x => x / l), R * 0.055, t * t, k); } }
 }
 
+// tiara de Ano-Novo dos 3D: arco dourado, plaquinha de glitter azul-marinho e o ano em tubinhos dourados, na frente e atrás
+const FT_TRACO = [null, [[0.2, 1.3], [0.55, 1.7], [0.55, 0]], [[0.06, 1.25], [0.15, 1.55], [0.5, 1.7], [0.85, 1.55], [0.92, 1.2], [0.7, 0.8], [0.05, 0.03], [0.97, 0.03]], [[0.08, 1.5], [0.4, 1.7], [0.8, 1.58], [0.88, 1.25], [0.7, 0.98], [0.4, 0.9], [0.76, 0.8], [0.95, 0.5], [0.8, 0.12], [0.4, 0], [0.05, 0.2]], [[0.72, 0], [0.72, 1.7], [0.05, 0.55], [1, 0.55]], [[0.9, 1.7], [0.2, 1.7], [0.12, 0.95], [0.5, 1.08], [0.88, 0.85], [0.92, 0.45], [0.7, 0.08], [0.35, 0], [0.05, 0.2]], [[0.82, 1.62], [0.45, 1.5], [0.15, 1], [0.05, 0.5], [0.25, 0.08], [0.6, 0], [0.92, 0.3], [0.88, 0.7], [0.55, 0.92], [0.12, 0.65]], [[0.05, 1.7], [0.95, 1.7], [0.4, 0]], [[0.5, 0.9], [0.12, 1.25], [0.3, 1.65], [0.7, 1.65], [0.88, 1.25], [0.5, 0.9], [0.08, 0.5], [0.25, 0.05], [0.75, 0.05], [0.92, 0.5], [0.5, 0.9]]];
+FT_TRACO[0] = [...Array(17)].map((_, k) => [0.5 + 0.45 * Math.sin(k / 16 * 6.2832), 0.85 + 0.85 * Math.cos(k / 16 * 6.2832)]); FT_TRACO[9] = FT_TRACO[6].map(([x, y]) => [1 - x, 1.7 - y]);
+function festaMoldeAno(o, arco, nr) {
+  const { grade, nv, R, cx, cz } = o, f = nv > 1, TAU = Math.PI * 2, gl_ = (i, j, k) => ntR(i * 17 + j * 53 + k), ouro = (q, i, j) => { const k = gl_(i, j, 300); return [232, 180, 58].map((c, r) => (c + (k > 0.8 ? [22, 50, 110][r] : 0)) * (0.88 + 0.16 * k)); };
+  grade(f ? 10 : 6, nr, (i, j) => { const q = (j / nr - 0.5) * 3.05, c = arco(q), a = i / (f ? 10 : 6) * TAU, r = R * 0.045; return { p: [c[0] + Math.sin(q) * Math.cos(a) * r, c[1] + Math.cos(q) * Math.cos(a) * r, c[2] + Math.sin(a) * r * 2], c, g: 0 }; }, ouro);
+  const W_ = R * 1.12, H = R * 0.44, y0 = arco(0)[1] + H * 0.9, e = R * 0.045, th = f ? 48 : nv ? 24 : 12, nj = f ? 12 : nv ? 8 : 4, sp = (v, k) => Math.sign(v) * Math.abs(v) ** k;
+  grade(th, nj * 2, (i, j) => { const a = i / th * TAU, s = Math.max(0.01, j <= nj ? j / nj : 2 - j / nj), z = (j <= nj ? 1 : -1) * e * Math.sqrt(Math.max(0, 1 - s ** 6)), x = sp(Math.sin(a), 0.5) * W_ * s, y = sp(Math.cos(a), 0.5) * H * s; return { p: [cx + x, y0 + y, cz + z], c: [cx + x * 0.9, y0 + y * 0.9, cz], s, g: 0 }; }, (q, i, j) => { if (q.s > 0.93) return ouro(q, i, j); const k = gl_(i, j, 900); return k > 0.86 ? [120, 140, 200] : [26, 34, 78].map(c => c * (0.85 + 0.4 * k)); });
+  const ano = String(viradaAno()), dh = R * 0.35, dw = R * 0.37, dx = R * 0.5, r = R * 0.05, na = f ? 8 : nv ? 6 : 4;
+  for (const lado of nv ? [1, -1] : [1, -1]) [...ano].forEach((d, k) => { const L = FT_TRACO[+d], S = [0]; for (let i = 1; i < L.length; i++) S.push(S[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); const T = S[S.length - 1], n = f ? 40 : nv ? 22 : 12, em = t => { const q = Math.max(0, Math.min(1, t)) * T; let i = 1; while (i < L.length - 1 && S[i] < q) i++; const g = (q - S[i - 1]) / (S[i] - S[i - 1] || 1); return [L[i - 1][0] + (L[i][0] - L[i - 1][0]) * g, L[i - 1][1] + (L[i][1] - L[i - 1][1]) * g]; };
+    const X = u => lado * ((k - 1.5) * dx + (u - 0.5) * dw), Y = v => y0 + (v / 1.7 - 0.5) * dh * 1.75;
+    grade(na, n, (i, j) => { const t = j / n, p = em(t), a0 = em(t - 0.02), a1 = em(t + 0.02), tx = X(a1[0]) - X(a0[0]), ty = Y(a1[1]) - Y(a0[1]), l = Math.hypot(tx, ty) || 1, a = i / na * TAU, rr = r * (d === '0' ? 1 : Math.min(1, 0.02 + Math.sqrt(Math.min(t, 1 - t) * 14))), c = [cx + X(p[0]), Y(p[1]), cz + lado * (e + r * 0.45)]; return { p: [c[0] - ty / l * Math.cos(a) * rr, c[1] + tx / l * Math.cos(a) * rr, c[2] + Math.sin(a) * rr], c, g: 0 }; }, ouro); });
+}
+
 // ---------------- gente das festas (cubinhos): um molde só, com pele, cabelo, roupa, saia, chapéu, instrumento e gesto ----------------
-const FT_PELE = ['#6b4329', '#8a5a3c', '#c98d62', '#e0ad84', '#4f3020', '#b57a50'].map(hex);
+const FT_PELE = Array(6).fill(SKIN);   // a mesma pele do Morador (pedido do Lucas)
+// rosto do Morador (o mesmo desenho do buildPlayerVox): olhos lisos, rentes ao rosto; muda só o cabelo, o chapéu e a pintura
+function festaRosto(b, put, S, HR, corte) {
+  const S2 = shade(S, 0.85), BR = shade(HR, 0.8); b(-3, 3, 0, 7, -3, 3, S); b(-4, -4, 2, 3, -1, 0, S2); b(4, 4, 2, 3, -1, 0, S2);
+  for (const ex of [-2, 1]) { put(ex, 3, 3, hex('#ffffff')); put(ex + 1, 3, 3, hex('#1a1a1a')); b(ex, ex + 1, 4, 4, 3, 3, BR); } put(0, 2, 4, S2); b(-1, 1, 1, 1, 3, 3, hex('#6a3424'));
+  if (corte === 'careca' || corte === 'turbante') return;
+  if (corte === 'black') { for (let x = -4; x <= 4; x++) for (let z = -4; z <= 3; z++) for (let y = 5; y <= 9; y++) { const d = x * x / 20 + (z + 0.5) * (z + 0.5) / 16 + (y - 6) * (y - 6) / 10; if (d < 1.15 && !(z === 3 && y < 6) && ((x * 7 + y * 3 + z * 5) % 4 !== 0 || d < 0.8)) put(x, y, z, (x + y + z) % 3 ? HR : shade(HR, 1.25)); } return; }
+  b(-3, 3, 6, 7, -3, 3, HR); b(-3, 3, 4, 5, -3, -3, HR); b(-4, -4, 4, 6, -3, 2, HR); b(4, 4, 4, 6, -3, 2, HR); b(-3, 3, 5, 5, 3, 3, HR);
+  if (corte === 'longo') { b(-4, 4, -2, 6, -4, -4, HR); b(-4, -4, -2, 3, -3, -2, HR); b(4, 4, -2, 3, -3, -2, HR); } if (corte === 'coque') { b(-3, 3, 3, 6, -4, -4, HR); b(-1, 1, 7, 10, -4, -2, HR); }
+}
+const festaPintura = f => b => b(-3, 3, 2, 4, 3, 3, (x, y) => y === 3 && (x === -2 || x === 1) ? hex('#ffffff') : y === 3 && (x === -1 || x === 2) ? hex('#1a1a1a') : f(x, y));   // máscara pintada em volta dos olhos
 function festaCabeca(o) {
-  return vxPart('ftCab' + o.id, (b, put) => { const S = o.sk, S2 = shade(S, 0.85), C = o.cab || hex('#1c1410'), D = FT_PRETO;
-    b(-3, 3, 0, 7, -3, 3, S); b(-4, -4, 2, 4, -1, 0, S2); b(4, 4, 2, 4, -1, 0, S2);
-    if (o.corte === 'black') { b(-5, 5, 5, 10, -5, 3, C); b(-4, 4, 11, 12, -4, 2, C); b(-5, -4, 3, 5, -4, 1, C); b(4, 5, 3, 5, -4, 1, C); b(-3, 3, 3, 5, -5, -4, C); }
-    else if (o.corte === 'longo') { b(-4, 4, 7, 8, -4, 3, C); b(-4, 4, -2, 7, -4, -4, C); b(-4, -4, -1, 7, -3, 1, C); b(4, 4, -1, 7, -3, 1, C); b(-3, 3, 7, 7, 4, 4, C); }
-    else if (o.corte === 'coque') { b(-3, 3, 7, 8, -4, 3, C); b(-3, 3, 3, 7, -4, -4, C); b(-2, 2, 8, 11, -4, -1, C); }
-    else if (o.corte === 'turbante') { const W_ = o.turb || NT_BRANCO; b(-4, 4, 6, 9, -4, 4, W_); b(-3, 3, 10, 11, -3, 3, W_); b(-4, 4, 7, 7, 5, 5, o.tira || NT_OURO); b(-1, 1, 8, 11, 4, 5, W_); }
-    else if (o.corte !== 'careca') { b(-3, 3, 7, 8, -4, 3, C); b(-3, 3, 4, 7, -4, -4, C); b(-4, -4, 5, 7, -3, 1, C); b(4, 4, 5, 7, -3, 1, C); }
-    put(-2, 4, 4, D); put(2, 4, 4, D); put(0, 3, 4, S2); b(-1, 1, 1, 1, 4, 4, shade(S, 0.62)); if (o.brinco) { put(-5, 2, 0, NT_OURO); put(5, 2, 0, NT_OURO); }
-    if (o.rosto) b(-3, 3, 0, 7, 4, 4, (x, y) => (x === -2 || x === 2) && y === 4 ? D : y === 1 && Math.abs(x) < 2 ? hex('#c4242c') : o.lagrima && x === -2 && y === 3 ? hex('#2f7fe0') : NT_BRANCO);
-    if (o.adorno) o.adorno(b, put); });
+  return vxPart('ftCab' + o.id, (b, put) => { const S = o.sk, HR = o.cab || HAIR;
+    if (o.rosto) { festaRosto(b, put, NT_BRANCO, HR, o.corte); b(-1, 1, 1, 1, 3, 3, hex('#c4242c')); put(0, 2, 4, hex('#e2ded2')); if (o.lagrima) b(-2, -2, 1, 2, 3, 3, hex('#2f7fe0')); } else festaRosto(b, put, S, HR, o.corte);
+    if (o.corte === 'turbante') { const W_ = o.turb || NT_BRANCO; b(-4, 4, 5, 8, -4, 4, W_); b(-3, 3, 9, 10, -3, 3, W_); b(-4, 4, 6, 6, 5, 5, o.tira || NT_OURO); b(-1, 1, 7, 10, 4, 5, W_); }
+    if (o.brinco) { put(-4, 1, 0, NT_OURO); put(4, 1, 0, NT_OURO); } if (o.adorno) o.adorno(b, put); });
 }
 function festaCorpo(o) {
   const Pt = npcParts('ftC' + o.id, { skin: o.sk, shirt: o.top === undefined ? NT_BRANCO : o.top, sleeve: o.manga, pants: o.calca || NT_BRANCO, belt: o.cinto || o.calca || NT_BRANCO, shorts: o.short, shoe: o.pe || hex('#e8e4da'), slipper: o.chinelo });
@@ -124,7 +148,8 @@ const FT_TOCA = {   // instrumento: [peça, posição no tronco, gesto dos braç
 };
 const festaBat = () => nowMs() / 1000 * 13.6;   // compasso comum: 130 batidas por minuto, igual para todos
 function festaPessoa(B, n, t) {   // n.o: aparência; n.o.faz: gesto; n.d: metros andados (anda); n.vel: 0 parado .. 1
-  const o = n.o, q = Math.sin(festaBat() / 2 + (o.fase || 0)), q2 = Math.sin(festaBat() + (o.fase || 0)), T = scaleT(frame(n.x, n.y, n.z, n.base + (n.gira || 0)), PSC * (o.esc || 1)), Pt = n.Pt || (n.Pt = festaCorpo(o)), head = n.cab || (n.cab = festaCabeca(o));
+  const o = n.o, q = Math.sin(festaBat() / 2 + (o.fase || 0)), q2 = Math.sin(festaBat() + (o.fase || 0)), T = scaleT(frame(n.x, n.y, n.z, n.base + (n.gira || 0)), PSC * (o.esc || 1)), Pt = n.Pt || (n.Pt = festaCorpo(o)), head = n.cab || (n.cab = festaCabeca(o)); if (FESTA.id === 'anonovo' && !NATAL.cabecas.has(head)) NATAL.cabecas.add(head);   // no Ano-Novo os convidados também usam a tiara
+ 
   const vel = n.vel || 0, w = (n.d || 0) * 3.1 + (o.fase || 0), s = Math.sin(w), c = Math.cos(w), pose = { y: 12 + Math.abs(q) * 0.3, twist: 0, hy: -(n.look || 0), legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]], arms: [[0.15 + q * 0.12, 0.35, 0.08], [0.15 - q * 0.12, 0.35, 0.08]], extra: [], lean: 0, hp: 0 };
   if (vel) { pose.y = 12 + Math.abs(c) * 0.4; pose.legs = [[s * 0.42, 0.12 + Math.max(0, c) * 0.55, 0], [-s * 0.42, 0.12 + Math.max(0, -c) * 0.55, 0]]; pose.arms = [[-s * 0.4, 0.4, 0.08], [s * 0.4, 0.4, 0.08]]; }
   if (o.faz === 'samba' || o.faz === 'pula') { const a = o.faz === 'pula' ? 1.6 : 0.5; pose.y = 12 + Math.abs(q2) * a; pose.twist = q * 0.35; pose.legs = [[Math.max(0, q2) * 0.5, Math.max(0, q2) * 0.9, 0], [Math.max(0, -q2) * 0.5, Math.max(0, -q2) * 0.9, 0]]; pose.arms = o.faz === 'pula' ? [[2.6 + q * 0.2, 0.4, 0.35], [2.6 - q * 0.2, 0.4, 0.35]] : [[1.5 + q * 0.5, 0.6, 0.6], [1.5 - q * 0.5, 0.6, 0.6]]; }

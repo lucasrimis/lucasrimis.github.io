@@ -20,6 +20,10 @@ Mesma ideia do Natal (`natal.md`): ligam e desligam sozinhas todo ano, no horár
 
 - `24j-mascara-coelho.js` — prêmio de quem acha os 28 ovos (20 coloridos + 8 dourados): máscara de coelho até a Páscoa acabar. Cúbica (placa na medida do rosto; nariz e óculos ficam guardados) ou realista nos 3D (`mascaraMolde`). Sai com a câmera ligada, para o rosto aparecer. Os outros veem pelo campo `mo` (0 ou 1) do jogador, que as regras do Firebase já aceitam (`$outro`).
 
+## Decisões do Lucas (não desfazer)
+- Gente das festas (Carnaval, Ano-Novo e Páscoa, inclusive os bonecos gigantes): o rosto e a pele do Morador (`festaRosto`, `SKIN`), com olhos lisos, rentes ao rosto. Nunca olhos saltados. Muda só cabelo, roupa, chapéu e pintura.
+- Ano-Novo: tiara com o ano que está chegando (`festaPecaAno`; nos 3D, `festaMoldeAno`), e não chapeuzinho. Todos usam: jogadores, Portela, Caudinho, convidados e cães. O ano sai de `viradaAno()` e se lê de frente e de costas.
+
 ## Cuidados
 - O Natal divide funções com as festas (`natalMuroPt`, `natalPortaoT`, `natalGenteFrame`, `natalFogosNoCeu`, `natalCorteCabeca`): mexeu numa, confira o outro.
 - Bloco e coelho usam o caminho do Papai Noel (`NTP_CAM`): se mudar muros ou portões entre os dois parques, refaça.
