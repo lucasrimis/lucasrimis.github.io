@@ -23,7 +23,7 @@ Aqui ficam só as regras essenciais. Antes de mudar algo de um assunto abaixo, l
 - `telao.md` — vídeo do YouTube no telão do palco, fitas VHS.
 - `camera-rosto.md` — rosto da câmera no personagem, cabeça, vídeo ao vivo (WebRTC).
 - `tela-controle.md` — botões e HUD em cada tamanho de tela, controle de videogame.
-- `natal.md` — Natal brasileiro, só em 24 e 25 de dezembro (`24a-natal-modelos.js`, `24b-natal.js`, `24c-natal-treno.js`).
+- `natal.md` — Natal brasileiro, só em 24 e 25 de dezembro (`24a-natal-modelos.js`, `24b-natal.js`, `24c-natal-treno.js`, `24d-natal-chegada.js`).
 
 ## Publicar (toda mudança)
 ```

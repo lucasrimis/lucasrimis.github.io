@@ -25,7 +25,7 @@ function portelaLines(n) {
   M.n = (M.n || 0) + 1; M.day = X.day; M.real = now; npcMemSave();
   // 2) o que está acontecendo agora (mais importante primeiro)
   const C = [];
-  if (natalOn()) C.push(pickL(['Feliz Natal! Já foi ver a árvore e a mesa da ceia lá no Parque Colina?', 'Tá um calorão pra usar esse gorro, mas é Natal, né?', 'A Folia de Reis tá tocando lá no presépio da igreja. Vai lá ver!', 'Hoje o Papai Noel passou aqui na guarita de bermuda e chinelo. Liberei a entrada na hora!']));
+  if (natalOn()) C.push(pickL(['Feliz Natal! Já foi ver a árvore e a mesa da ceia lá no Parque Colina?', 'Tá um calorão pra usar esse gorro, mas é Natal, né?', 'A Folia de Reis tá tocando lá no presépio da igreja. Vai lá ver!', natalChegou() ? 'Vi o Papai Noel correndo por aí de bermuda e chinelo. Liberei a entrada na hora!' : 'O Papai Noel chega hoje ao meio-dia, de trenó, lá no Parque de Exposições. Já liberei a entrada!']));
   if (X.rain > 0.25) C.push(pickL(['Vixe, olha essa chuva! Vem pra debaixo da guarita.', 'Chuva boa pras plantas, ruim pra quem tá na rua, né?']));
   else if (X.wet > 0.3) C.push('Choveu, hein? Cuidado que a rua fica escorregando.');
   else if (X.cloud > 0.45) C.push('Tá com cara de que vai chover, viu?');

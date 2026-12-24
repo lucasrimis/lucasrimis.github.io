@@ -3,17 +3,21 @@
 // Na virada de 25 para 26 (T = segundos desde a meia-noite de Brasília, igual para todos): o Papai Noel corre do Parque Colina até o parque,
 // as renas saem pela porteira e se arrumam no trenó, ele embarca, decola, passa por cima do bairro e some no céu. Só então o Natal desliga.
 // Para ver fora da data: ?natal=partida (começa 8 s depois de entrar no jogo). Testes: window.__natalPart = T (parado naquele segundo).
-const NTP = { t0: 0, ant: null, rota: null, voo: null, mov: [], luz: null, sino: 0, noel: null, nota: null };
+const NTP = { t0: 0, ant: null, rota: null, voo: null, mov: [], luz: null, sino: 0, noel: null, casa: null, nota: null, nTreno: null, nVazio: null, renaPerto: -1, rotaL: 0, chao: 0 };
 const NTP_T = { corre: 4, vel: 4.4, solta: 74, passo: 1.6, trote: 3.4, sobe: 129, parte: 142 };   // tempos da partida (s) e velocidades (m/s)
 const NTP_X = 10, NTP_Z = -716;   // onde o trenó fica, virado para o leste (+x)
 const NTP_CAM = [[144.3, -333.5], [144, -331], [131, -335], [121, -361], [140, -391], [165, -417], [171, -427], [169, -429], [8, -474], [-16, -498], [-1, -704], [8, -713]];   // caminho livre (achado com A* no freeAt) do Parque Colina até o trenó
+for (let i = 1; i < NTP_CAM.length; i++) NTP.rotaL += Math.hypot(NTP_CAM[i][0] - NTP_CAM[i - 1][0], NTP_CAM[i][1] - NTP_CAM[i - 1][1]);   // tamanho do caminho (m)
 const NTP_VOO = [[NTP_X, 0, NTP_Z], [35, 0, NTP_Z], [58, 2.5, NTP_Z], [82, 14, -713], [112, 32, -690], [135, 46, -635], [147, 52, -550], [150, 52, -440], [143, 50, -335], [108, 58, -255], [40, 75, -232], [-40, 105, -290], [-75, 150, -385], [-25, 210, -480], [60, 290, -520], [130, 390, -530]];   // x, altura, z
-function natalVoo() {   // curva suave pelos pontos, medida em metros
-  if (NTP.voo) return NTP.voo; const Q = NTP_VOO, p = [], cum = [0];
+function natalCurva(Q) {   // curva suave pelos pontos, medida em metros
+  const p = [], cum = [0];
   for (let i = 0; i < Q.length - 1; i++) { const a = Q[Math.max(0, i - 1)], b = Q[i], c = Q[i + 1], d = Q[Math.min(Q.length - 1, i + 2)];
-    for (let k = 0; k < 24; k++) { const t = k / 24; p.push([0, 1, 2].map(j => i === 0 ? b[j] + (c[j] - b[j]) * t : 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))); } }
+    for (let k = 0; k < 24; k++) { const t = k / 24; p.push([0, 1, 2].map(j => i === 0 ? b[j] + (c[j] - b[j]) * t : 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))); p[p.length - 1][1] = Math.max(0, p[p.length - 1][1]); } }
   p.push(Q[Q.length - 1]); for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]));
-  const L = cum[cum.length - 1], V = 25, A = 4, tA = V / A, dA = V * V / (2 * A);   // acelera até 25 m/s
+  return { p, cum, L: cum[cum.length - 1] };
+}
+function natalVoo() {
+  if (NTP.voo) return NTP.voo; const { p, cum, L } = natalCurva(NTP_VOO), V = 25, A = 4, tA = V / A, dA = V * V / (2 * A);   // acelera até 25 m/s
   return NTP.voo = { p, cum, L, d: t => t <= 0 ? 0 : t < tA ? A * t * t / 2 : dA + (t - tA) * V, fim: NTP_T.parte + tA + (L - dA) / V };
 }
 const natalDur = () => natalVoo().fim + 5;
@@ -26,12 +30,13 @@ function natalPartT() {   // segundos desde a partida (negativo: ainda não cheg
 // hora do céu e do relógio da tela na partida: anoitece enquanto o Papai Noel corre até o trenó, fica noite até ele sumir e volta em 25 s à hora de verdade.
 // Só o céu muda: a rotina dos moradores e dos bichos continua no gameClock (no horário de Brasília, a meia-noite de verdade cai ao meio-dia do jogo).
 function natalCeuH(h) {
+  if (NATAL_URL === 'chegada') return (12 + Math.max(0, natalChegT()) / 60) % 24;   // demonstração: céu de meio-dia, como na chegada de verdade
   const T = natalPartT(), D = natalDur(); if (!(T > 0 && T < D + 25)) return h;
   const h0 = ((h - T / 60) % 24 + 24) % 24; if (h0 >= 19.3 || h0 < 1.2) return h;   // já é noite do começo ao fim
   const k = T < D ? sm01(T / 45) : 1 - sm01((T - D) / 25), alvo = h0 < 8 ? -3.5 : 20.5; return ((h + (alvo - h) * k) % 24 + 24) % 24;
 }
-function natalPonto(d) {   // ponto do voo a d metros da largada e o frame inclinado na direção dele
-  const V = natalVoo(), n = V.p.length; let a = 0, b = n - 1; const q = Math.max(0, Math.min(V.L - 0.01, d)); while (b - a > 1) { const m = (a + b) >> 1; if (V.cum[m] <= q) a = m; else b = m; }
+function natalPonto(d, V = natalVoo()) {   // ponto do voo a d metros da largada e o frame inclinado na direção dele
+  const n = V.p.length; let a = 0, b = n - 1; const q = Math.max(0, Math.min(V.L - 0.01, d)); while (b - a > 1) { const m = (a + b) >> 1; if (V.cum[m] <= q) a = m; else b = m; }
   const A = V.p[a], C = V.p[a + 1], l = V.cum[a + 1] - V.cum[a], f = (d - V.cum[a]) / l, t0 = V.p[Math.max(0, a - 1)], t1 = V.p[Math.min(n - 1, a + 2)], tx = t1[0] - t0[0], ty = t1[1] - t0[1], tz = t1[2] - t0[2], h = Math.hypot(tx, tz) || 1, L = Math.hypot(h, ty);
   const ax = [tx / L, ty / L, tz / L], az = [-tz / h, 0, tx / h], ay = [az[1] * ax[2] - az[2] * ax[1], az[2] * ax[0] - az[0] * ax[2], az[0] * ax[1] - az[1] * ax[0]];
   return { o: [A[0] + (C[0] - A[0]) * f, NTP.chao + A[1] + (C[1] - A[1]) * f, A[2] + (C[2] - A[2]) * f], ax, ay, az };
@@ -88,6 +93,7 @@ function natalRenaCerca(i, sec) {   // i: 0 e 1 são as mais perto da porteira (
 }
 const natalAntes = i => 3.1 + (3 - (i >> 1)) * 2.4;   // metros da rena até o trenó, já arreada (0 e 1 = par da frente)
 function natalRenaEm(i, T, sec) {   // onde está a rena i no segundo T da partida: { F: frame, + pose }
+  const C = natalChegT(); if (C < natalChegDur()) { const r = natalRenaCheg(i, C, sec); if (r || C < 0) return r; }   // dia 24: ainda chegando (24d)
   const Ts = natalCerca(), lado = i % 2 ? 1 : -1, sai = NTP_T.solta + (i >> 1) * NTP_T.passo * 2 + (i % 2) * NTP_T.passo, sx = NTP_X + natalAntes(i), sz = NTP_Z + lado * 0.62;
   if (T >= NTP_T.parte) { const V = natalVoo(), d = V.d(T - NTP_T.parte), F = natalPonto(d + natalAntes(i)); F.o = P(F, 0, 0, lado * 0.62); return { F, am: Math.min(1, 0.45 + d / 40), ph: d * 0.42 + i * 0.5, pesc: 0.85, voo: true, arreada: true }; }
   if (T < sai) { if (!Ts) return null; const q = natalRenaCerca(i, sec); return Object.assign(q, { F: yawChild(Ts, q.u, 0.02, q.v, q.h) }); }
@@ -96,15 +102,19 @@ function natalRenaEm(i, T, sec) {   // onde está a rena i no segundo T da parti
   const d = (T - sai) * NTP_T.trote; if (d >= L) return { F: frame(sx, NTP.chao, sz, 0), am: 0, ph: 0, pesc: 0.6 + Math.sin(sec * 0.9 + i) * 0.08, yaw: Math.sin(sec * 0.6 + i * 2) * 0.25, arreada: true };
   const p = caudAt(R, d), a = caudAt(R, Math.max(0, d - 0.8)), b = caudAt(R, Math.min(L, d + 0.8)); return { F: frame(p.x, floorAt(p.x, p.z) + 0.02, p.z, Math.atan2(b.z - a.z, b.x - a.x)), am: 0.95, ph: d * 2.6, pesc: 0.7, anda: true };
 }
+const ntFala = (n, says) => { if (n.says !== says) { n.says = says; n.k = -1; n.falaT = -99; } };
+const NT_SACO = () => [vxPart('ntSaco', b => { const J = hex('#a83228'), J2 = hex('#93291f'); b(-4, 4, 0, 7, -7, -2, (x, y, z) => ntRC(x, y, z) < 0.25 ? J2 : J); b(-3, 3, 8, 8, -6, -3, J); b(-1, 1, 9, 9, -5, -3, NT_OURO); b(-2, 2, 10, 10, -6, -3, J); }), tor => vX(tor, [0, 0, 0], NT_I)];   // saco nas costas
+function natalNoelCorre(n, R, d) {   // correndo a d metros do começo do caminho R
+  const L = NTP.rotaL, p = caudAt(R, d), a = caudAt(R, Math.max(0, d - 0.7)), b = caudAt(R, Math.min(L, d + 0.7)), w = d * 2.1, s = Math.sin(w), c = Math.cos(w); n.x = p.x; n.z = p.z; n.y = floorAt(p.x, p.z); n.base = Math.atan2(b.z - a.z, b.x - a.x);
+  n.pose = { y: 12 + Math.abs(c) * 0.9, lean: 0.16, hy: 0, legs: [[s * 0.85, 0.25 + Math.max(0, c) * 1.2, 0], [-s * 0.85, 0.25 + Math.max(0, -c) * 1.2, 0]], arms: [[-s * 0.9, 1.4, 0.08], [s * 0.35 + 1.2, 1.6, 0.05]], extra: [NT_SACO()] };
+}
 // ---- Papai Noel na partida: acena, corre com o saco nas costas, sobe no trenó e vai embora ----
 const NTP_FALA = { tchau: ['Acabou o Natal, pessoal! Vou buscar as renas no Parque de Exposições. Vem comigo!'], corre: ['Ufa! Correr de chinelo não é fácil!', 'Bora, que as renas estão me esperando!'], sobe: ['Tudo pronto! Segura aí, renas!'], voa: ['Ho, ho, ho! Tchau, Morada da Colina! Até o ano que vem!'] };
 function natalNoelParte(T, t, F) {   // F: frame do trenó
-  const n = NTP.noel; if (!n) return; const fala = k => { if (n.says !== NTP_FALA[k]) { n.says = NTP_FALA[k]; n.k = -1; n.falaT = -99; } }; n.T = null; n.longe = true; n.r = 14;
-  const saco = [vxPart('ntSaco', b => { const J = hex('#a83228'), J2 = hex('#93291f'); b(-4, 4, 0, 7, -7, -2, (x, y, z) => ntRC(x, y, z) < 0.25 ? J2 : J); b(-3, 3, 8, 8, -6, -3, J); b(-1, 1, 9, 9, -5, -3, NT_OURO); b(-2, 2, 10, 10, -6, -3, J); }), tor => vX(tor, [0, 0, 0], NT_I)];
-  const L = NTP.rotaL, d = Math.min(L, Math.max(0, (T - NTP_T.corre) * NTP_T.vel)), senta = { y: 1, twist: 0, legs: [[1.45, 1.35, 0], [1.45, 1.35, 0]] };
+  const n = NTP.noel; if (!n) return; const fala = k => ntFala(n, NTP_FALA[k]); n.T = null; n.longe = true; n.r = 14;
+  const saco = NT_SACO(), L = NTP.rotaL, d = Math.min(L, Math.max(0, (T - NTP_T.corre) * NTP_T.vel)), senta = { y: 1, twist: 0, legs: [[1.45, 1.35, 0], [1.45, 1.35, 0]] };
   if (T < NTP_T.corre) { fala('tchau'); n.pose = { arms: [[0.4, 1.2, 0.1], [2.6, 0.4, 0.3 + Math.sin(t * 8) * 0.35, 0]], extra: [saco] }; return; }
-  if (d < L) { fala('corre'); const p = caudAt(NTP_CAM, d), a = caudAt(NTP_CAM, Math.max(0, d - 0.7)), b = caudAt(NTP_CAM, Math.min(L, d + 0.7)), w = d * 2.1, s = Math.sin(w), c = Math.cos(w); n.x = p.x; n.z = p.z; n.y = floorAt(p.x, p.z); n.base = Math.atan2(b.z - a.z, b.x - a.x);
-    n.pose = { y: 12 + Math.abs(c) * 0.9, lean: 0.16, hy: 0, legs: [[s * 0.85, 0.25 + Math.max(0, c) * 1.2, 0], [-s * 0.85, 0.25 + Math.max(0, -c) * 1.2, 0]], arms: [[-s * 0.9, 1.4, 0.08], [s * 0.35 + 1.2, 1.6, 0.05]], extra: [saco] }; return; }
+  if (d < L) { fala('corre'); natalNoelCorre(n, NTP_CAM, d); return; }
   const f = sm01((T - NTP_T.sobe) / 2), S0 = [8, NTP.chao, -713]; if (f <= 0) { fala('sobe'); n.x = S0[0]; n.z = S0[2]; n.y = S0[1]; n.base = -0.9; n.pose = { arms: [[2.6, 0.4, 0.3 + Math.sin(t * 8) * 0.35, 0], [0.4, 1.2, 0.1]], extra: [saco] }; return; }
   const as = P(F, -0.28, 0.98, 0), o = [0, 1, 2].map(i => S0[i] + (as[i] - S0[i]) * f); if (f < 1) o[1] += Math.sin(f * Math.PI) * 0.7;
   n.x = o[0]; n.y = o[1]; n.z = o[2]; n.T = { o, ax: F.ax, ay: F.ay, az: F.az }; const ac = T > NTP_T.parte - 7 && T < NTP_T.parte - 1.5 || T > NTP_T.parte + 9, voa = T >= NTP_T.parte; if (voa) n.r = 75; fala(voa ? 'voa' : 'sobe');
@@ -113,7 +123,7 @@ function natalNoelParte(T, t, F) {   // F: frame do trenó
 const NTP_AVISO = [[-600, '🎅 FALTAM 10 MINUTOS!', 'À meia-noite o Papai Noel parte de trenó, no Parque de Exposições.'], [0, '🎅 O PAPAI NOEL VAI PARTIR!', 'Ele está correndo para o Parque de Exposições. Siga o velhinho!'], [NTP_T.solta, '🦌 AS RENAS SAÍRAM DO CERCADO!', 'Elas vão se arrumar no trenó, entre os ônibus e o telão.'], [NTP_T.parte, '🛷 HO, HO, HO! LÁ VAI ELE!', 'Olhe para o céu: ele vai passar por cima do bairro!']];
 const NTP_NOMES = ['Corredora', 'Dançarina', 'Empinadora', 'Raposa', 'Cometa', 'Cupido', 'Trovão', 'Relâmpago'];
 function natalMontaTreno() {   // junto com o natalMonta: cochos das renas, palha no trenó, luz e recados
-  NTP.chao = floorAt(NTP_X, NTP_Z) + 0.02; NTP.noel = NATAL.gente.find(n => n.draw === natalNoel) || null; NTP.rotaL = 0; for (let i = 1; i < NTP_CAM.length; i++) NTP.rotaL += Math.hypot(NTP_CAM[i][0] - NTP_CAM[i - 1][0], NTP_CAM[i][1] - NTP_CAM[i - 1][1]);
+  NTP.chao = floorAt(NTP_X, NTP_Z) + 0.02; NTP.noel = NATAL.gente.find(n => n.draw === natalNoel) || null; NTP.casa = NTP.noel && { x: NTP.noel.x, y: NTP.noel.y, z: NTP.noel.z, base: NTP.noel.base, r: NTP.noel.r, says: NTP.noel.says };
   const Ts = natalCerca(), MD = hex('#7d5230'), MD2 = hex('#5f3d22');
   if (Ts) for (const u of NTP_COCHO) { const T = yawChild(Ts, u, 0, 0, 0), q = natalB('solido', T.o[0], T.o[2]);   // cocho de madeira com capim, cenoura e milho
     for (const a of [-0.8, 0.8]) for (const b of [-0.45, 0.45]) box(q, T, a - 0.05, a + 0.05, 0, 0.3, b - 0.05, b + 0.05, MD2, MD2); box(q, T, -0.95, 0.95, 0.25, 0.32, -0.6, 0.6, MD, MD2); for (const s of [-1, 1]) { box(q, T, -0.95, 0.95, 0.32, 0.52, s * 0.6 - 0.04, s * 0.6 + 0.04, MD, MD2); box(q, T, s * 0.93 - 0.04, s * 0.93 + 0.04, 0.32, 0.52, -0.6, 0.6, MD, MD2); }
@@ -124,31 +134,33 @@ function natalMontaTreno() {   // junto com o natalMonta: cochos das renas, palh
   NATAL.luz.push(NTP.luz = { w: 0.7, x: NTP_X + 2, z: NTP_Z, q: [NTP_X + 2, NTP.chao + 3.4, NTP_Z] });
   const nota = (x, y, z, r, says) => { const n = { name: '', style: 'note', look: 0, r, k: -1, x, y, z, base: 0, says }; NATAL.gente.push(n); return n; };
   NTP.nTreno = nota(NTP_X, NTP.chao + 1.2, NTP_Z, 4.2, ['O trenó do Papai Noel, estacionado sem multa entre os ônibus e o telão.', 'No saco tem bola, pipa e ursinho. O resto ele já entregou!', 'Placa NOEL 25. Na virada do dia 25 para o 26, à meia-noite, ele decola daqui.']);
+  if (NTP.casa) NTP.nVazio = nota(NTP.casa.x, NTP.casa.y + 0.6, NTP.casa.z, 5, ['Guarda-sol, cadeira de praia e ventilador: tudo pronto para o Papai Noel.', 'Ele chega de trenó no dia 24, ao meio-dia, lá no Parque de Exposições!']);
   NTP.nota = nota(0, -99, 0, 2.6, ['']); NTP.renaPerto = -1;
 }
 function natalPartidaFrame(B, t, jogando) {   // antes da gente do Natal, a cada quadro
-  const T = natalPartT(), sec = nowMs() / 1000, V = natalVoo(), ce = CAM_EYE || [player.x, 0, player.z], longe = LITE ? 120 : 230, d = V.d(T - NTP_T.parte), voa = T >= NTP_T.parte, foi = T >= V.fim; NTP.mov = [];
-  const F = voa ? natalPonto(d) : frame(NTP_X, NTP.chao, NTP_Z, 0);
-  { const L = NTP.luz, q = P(F, 4.5, 3.4, voa ? 1.5 : 0); if (voa) { L.x = d < 160 ? q[0] : 1e6; L.z = q[2]; L.q = q; } }   // a luz dos lampiões acompanha o trenó na decolagem (lá no alto sai, para não apagar um poste da rua)
-  if (T >= 0) natalNoelParte(T, t, F); if (NTP.noel) NTP.noel.some = foi; if (T >= NTP_T.sobe) NTP.nTreno.r = 0;
+  const T = natalPartT(), sec = nowMs() / 1000, V = natalVoo(), ce = CAM_EYE || [player.x, 0, player.z], longe = LITE ? 120 : 230, d = V.d(T - NTP_T.parte), parte = T >= NTP_T.parte, foi = T >= V.fim; NTP.mov = [];
+  const C = natalChegT(), VC = natalVooCheg(), cheg = C < natalChegDur(), vem = C >= 0 && C < VC.pousa, voa = parte || vem, fora = foi || C < 0, dc0 = VC.d(C);   // cheg: dia 24, ainda chegando (24d)
+  const F = parte ? natalPonto(d) : vem ? natalPonto(dc0, VC) : frame(NTP_X, NTP.chao, NTP_Z, 0);
+  { const L = NTP.luz, q = P(F, voa ? 4.5 : 2, 3.4, voa ? 1.5 : 0); L.x = !fora && (!voa || (vem ? VC.Ls - dc0 : d) < 160) ? q[0] : 1e6; L.z = q[2]; L.q = q; }   // a luz dos lampiões acompanha o trenó na decolagem e no pouso (lá no alto sai, para não apagar um poste da rua)
+  if (T >= 0) natalNoelParte(T, t, F); else if (cheg) natalNoelChega(C, t, F); else natalNoelCasa(); if (NTP.noel) NTP.noel.some = fora; NTP.nTreno.r = T >= NTP_T.sobe || C < VC.pousa ? 0 : 4.2; if (NTP.nVazio) NTP.nVazio.r = C < 0 ? 5 : 0;
+  if (jogando) natalChegAvisos(C, F);
   if (jogando) { for (const [q, a, b] of NTP_AVISO) if (NTP.ant !== null && NTP.ant < q && T >= q && T - q < 3) natalFaixa(a, b);
     if (NTP.ant !== null && NTP.ant < NTP_T.parte - 5 && T >= NTP_T.parte - 5 && T < NTP_T.parte) floatTxt(F.o[0], F.o[1] + 3, F.o[2], 'HO! HO! HO!', 4);
     if (NTP.ant !== null && NTP.ant < V.fim && foi && T < V.fim + 3) natalFaixa('✨ ATÉ O ANO QUE VEM! ✨', 'O Papai Noel sumiu no céu. Feliz Ano-Novo!'); }
   NTP.ant = T;
   let perto = null, pd = 2.6, guizo = 0, onde = null; const arreio = [[], []];
-  if (!foi) for (let i = 0; i < 8; i++) { const r = natalRenaEm(i, T, sec); if (!r) continue; const o = r.F.o, dc = Math.hypot(o[0] - ce[0], o[2] - ce[2]), dp = Math.hypot(o[0] - player.x, o[2] - player.z);
+  if (!fora) for (let i = 0; i < 8; i++) { const r = natalRenaEm(i, T, sec); if (!r) continue; const o = r.F.o, dc = Math.hypot(o[0] - ce[0], o[2] - ce[2]), dp = Math.hypot(o[0] - player.x, o[2] - player.z);
     if (r.arreada) arreio[i % 2][i >> 1] = P(r.F, 0.3, 1.0, 0); if (r.anda || r.voo) guizo++; if (!onde || dp < onde[1]) onde = [o, dp];
     if (!voa) { NTP.mov.push([o[0], o[2], 0.55]); const c = P(r.F, 0.6, 0, 0); NTP.mov.push([c[0], c[2], 0.35]); if (dp < pd) { pd = dp; perto = [i, o]; } if (dp < 30) footMark(o[0], o[1], o[2], o[1]); }
     if (voa || dc < longe) natalRena(B, r.F, i, r); }
-  if (!voa) for (const u of [-0.9, 0, 0.9]) NTP.mov.push([NTP_X + u, NTP_Z, 0.75]);
-  if (!foi && (voa || Math.hypot(F.o[0] - ce[0], F.o[2] - ce[2]) < longe * 1.4)) { natalTreno(B, F);
-    for (const s of [0, 1]) { let a = P(F, 0.95, 0.95, s ? 0.4 : -0.4); if (T > NTP_T.sobe + 2 && arreio[s][3]) beam(B, P(F, 0.12, 1.42, s ? 0.2 : -0.2), P(F, 1.02, 1.42, s ? 0.3 : -0.3), 0.02, hex('#5f3d22')); for (let k = 3; k >= 0; k--) if (arreio[s][k]) { beam(B, a, arreio[s][k], 0.028, hex('#5f3d22')); a = arreio[s][k]; } } }
+  if (!voa && !fora) for (const u of [-0.9, 0, 0.9]) NTP.mov.push([NTP_X + u, NTP_Z, 0.75]);
+  if (!fora && (voa || Math.hypot(F.o[0] - ce[0], F.o[2] - ce[2]) < longe * 1.4)) { natalTreno(B, F);
+    for (const s of [0, 1]) { let a = P(F, 0.95, 0.95, s ? 0.4 : -0.4); if ((T > NTP_T.sobe + 2 || C < VC.pousa + NTC.desce) && arreio[s][3]) beam(B, P(F, 0.12, 1.42, s ? 0.2 : -0.2), P(F, 1.02, 1.42, s ? 0.3 : -0.3), 0.02, hex('#5f3d22')); for (let k = 3; k >= 0; k--) if (arreio[s][k]) { beam(B, a, arreio[s][k], 0.028, hex('#5f3d22')); a = arreio[s][k]; } } }
   if (perto) { const [i, o] = perto, n = NTP.nota; n.x = o[0]; n.y = o[1] + 1.1; n.z = o[2]; n.r = 3; if (NTP.renaPerto !== i) { NTP.renaPerto = i; n.k = -1; n.falaT = -99; n.says = ['Essa é a rena ' + NTP_NOMES[i] + '.', ['Ela estranhou o calor, mas adorou o capim daqui.', 'Rena também gosta de cenoura e de milho.', 'Ela fez amizade com os cavalos do parque.', 'Descansando: ainda falta a volta para casa!'][i % 4]]; } } else { NTP.nota.r = 0; NTP.renaPerto = -1; }
-  if (voa) {   // rastro de luz dourada atrás do trenó e o brilho em que ele some
-    const PS = 0.045, tv = T - NTP_T.parte, cub = (p, s, c) => box(B, frame(p[0], p[1], p[2], 0), -s, s, -s, s, -s, s, c, c, F_GLOW, true);
-    for (let k = Math.floor(tv / PS) - (LITE ? 40 : 80); k <= tv / PS; k++) { if (k < 0) continue; const e = tv - k * PS, dk = V.d(k * PS), r = j => srand(k, 700 + j) - 0.5; if (dk > V.L || dk < 12) continue; const Q = natalPonto(dk), vida = 1 - e / (81 * PS); if (vida <= 0) continue;
+  if (parte || C >= 0 && C < VC.pousa + 4) {   // rastro de luz dourada atrás do trenó e o brilho em que ele some (ou aparece, na chegada)
+    const PS = 0.045, W_ = parte ? V : VC, tv = parte ? T - NTP_T.parte : C, cub = (p, s, c) => box(B, frame(p[0], p[1], p[2], 0), -s, s, -s, s, -s, s, c, c, F_GLOW, true);
+    for (let k = Math.floor(tv / PS) - (LITE ? 40 : 80); k <= tv / PS; k++) { if (k < 0) continue; const e = tv - k * PS, dk = W_.d(k * PS), r = j => srand(k, 700 + j) - 0.5; if (parte ? dk > V.L || dk < 12 : dk > VC.Ls - 12) continue; const Q = natalPonto(dk, W_), vida = 1 - e / (81 * PS); if (vida <= 0) continue;
       cub([Q.o[0] + r(1) * (1 + e), Q.o[1] + 0.3 + r(2) * (1 + e) - e * e * 0.35, Q.o[2] + r(3) * (1 + e)], (0.07 + Q.o[1] * 0.0011) * vida, k % 3 ? NT_OURO : k % 2 ? NT_BRANCO : hex('#ffe2a0')); }
-    const e = T - V.fim; if (e > -0.6 && e < 4) { const q = natalPonto(V.L).o, R = 26 * Math.sin(Math.min(1, (e + 0.6) / 4.6) * Math.PI); for (const D of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) for (let k = -6; k <= 6; k++) { const f = k / 6; cub([0, 1, 2].map(j => q[j] + D[j] * f * R), R * 0.075 * (1.15 - Math.abs(f)), Math.abs(k) < 2 ? NT_BRANCO : NT_OURO); } } }
+    const e = parte ? T - V.fim : C - 0.6; if (e > -0.6 && e < 4) { const q = natalPonto(parte ? V.L : 0, W_).o, R = 26 * Math.sin(Math.min(1, (e + 0.6) / 4.6) * Math.PI); for (const D of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) for (let k = -6; k <= 6; k++) { const f = k / 6; cub([0, 1, 2].map(j => q[j] + D[j] * f * R), R * 0.075 * (1.15 - Math.abs(f)), Math.abs(k) < 2 ? NT_BRANCO : NT_OURO); } } }
   if (guizo && onde && onde[1] < 130 && natalSom()) { const k = Math.floor(sec / 0.27); if (k !== NTP.sino) { NTP.sino = k; const o = onde[0], out = ambAt(Math.hypot(onde[1], o[1] - LIS.y), ambPanOf(o[0], o[2], o[1]), 0.55), t0 = AMB.ac.currentTime + 0.02; for (const f of [2350, 3120, 4180]) tone(t0 + Math.random() * 0.03, 0.16, [f * (0.98 + Math.random() * 0.04)], 0.05, out, { at: 0.003 }); } }   // guizos
 }
-window.__natalTreno = { NTP, NTP_T, voo: natalVoo, ponto: natalPonto, renaEm: natalRenaEm, cam: NTP_CAM };
