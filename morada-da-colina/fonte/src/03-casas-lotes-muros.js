@@ -455,7 +455,7 @@ function houseV2(h) {
         for (let u = u0 + 1.3; u < u1 - 0.6; u += 2.6) for (let j = 0, y = y0 + 0.6; y < top - 0.4; j++, y += 0.3) { const ww = j % 2 ? 0.16 : 0.26; slab(D, Tm, u - ww, u + ww, y + 0.03, y + 0.27, vm + 0.12, vm + 0.14, CV2.white); }
       }
       if (mh >= 1.5 && u1 - u0 > 2) { const um = (u0 + u1) / 2, c = P(Tm, um, 0, vm), sw = P(Tm, um, 0, vm + 1.3), ax = Tm.ax;   // topo do muro (coruja) e calçada em frente (rato)
-        MUROS.push({ x: c[0], z: c[2], y: top, face: Math.atan2(sw[2] - c[2], sw[0] - c[0]), sx: sw[0], sz: sw[2], ax: ax[0], az: ax[2] }); }
+        MUROS.push({ x: c[0], z: c[2], y: top, face: Math.atan2(sw[2] - c[2], sw[0] - c[0]), sx: sw[0], sz: sw[2], ax: ax[0], az: ax[2], L: u1 - u0 }); }
     }
     maskRect(Tm, u0, u1, vm - 0.15, vm + 0.15);
     return { y0, hm };
@@ -515,7 +515,7 @@ function houseV2(h) {
         if (mh >= 1.5) for (const S_ of R.steps) { const j = Math.floor((S_.j0 + S_.j1 + 1) / 2), A = R.pts[j], Bq = R.pts[Math.min(R.pts.length - 1, j + 1)], len = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]) || 1;
           let sl = 0; for (let k = S_.j0; k <= S_.j1; k++) sl += Math.hypot(R.pts[k + 1][0] - R.pts[k][0], R.pts[k + 1][1] - R.pts[k][1]); if (sl < 2) continue;
           const c = [(A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2], sw = [c[0] + T0.az[0] * 1.3, c[1] + T0.az[2] * 1.3];
-          MUROS.push({ x: c[0], z: c[1], y: S_.top, face: Math.atan2(sw[1] - c[1], sw[0] - c[0]), sx: sw[0], sz: sw[1], ax: (Bq[0] - A[0]) / len, az: (Bq[1] - A[1]) / len }); } }
+          MUROS.push({ x: c[0], z: c[1], y: S_.top, face: Math.atan2(sw[1] - c[1], sw[0] - c[0]), sx: sw[0], sz: sw[1], ax: (Bq[0] - A[0]) / len, az: (Bq[1] - A[1]) / len, pts: R.pts.slice(S_.j0, S_.j1 + 2) }); } }
       return last; };
     const L = gap0 > mu0 + 0.3, R = gap1 < mu1 - 0.3;   // (os muros em si são feitos depois, todos juntos: ver 'muros de todos os terrenos')
     // chão no vão do portão: em descida o portão desce até o ponto mais baixo (sem ficar flutuando) e o topo fica no nível do lado mais alto
@@ -777,7 +777,7 @@ for (const h of W.houses) {
       for (const u of [u0, u1]) box(B, T0, u - 0.18, u + 0.18, y0, yt + 0.12, mv - 0.18, mv + 0.18, mcol, mcol);
     } else box(B, T0, u0, u1, Math.min(lo, ha) - 0.6, Math.max(ha, hb) + mh, mv - 0.12, mv + 0.12, hex('#e2ddd2'), mcol);
     if (!(real && (hf & 2)) && mh >= 1.5 && u1 - u0 > 2) { const um = (u0 + u1) / 2, c = P(T0, um, 0, mv), sw = P(T0, um, 0, mv + sg * 1.3), ax = T0.ax;   // topo do muro (coruja) e calçada em frente (rato)
-      MUROS.push({ x: c[0], z: c[2], y: Math.max(ha, hb) + mh, face: Math.atan2(sw[2] - c[2], sw[0] - c[0]), sx: sw[0], sz: sw[2], ax: ax[0], az: ax[2] }); }
+      MUROS.push({ x: c[0], z: c[2], y: Math.max(ha, hb) + mh, face: Math.atan2(sw[2] - c[2], sw[0] - c[0]), sx: sw[0], sz: sw[2], ax: ax[0], az: ax[2], L: u1 - u0 }); }
     maskRect(T0, u0, u1, mv - 0.15, mv + 0.15);
   };
   const condo = (hf & 32) !== 0;
@@ -914,7 +914,7 @@ if (CASAS2 && HOUSE_WALLS.length) {
       else if (street && hw.fs.mh >= 1.5) for (const S_ of RB.steps) { let sl = 0; for (let k = S_.j0; k <= S_.j1; k++) sl += Math.hypot(RB.pts[k + 1][0] - RB.pts[k][0], RB.pts[k + 1][1] - RB.pts[k][1]); if (sl < 2) continue;
         const j = Math.floor((S_.j0 + S_.j1 + 1) / 2), A = RB.pts[j], Bq = RB.pts[Math.min(RB.pts.length - 1, j + 1)], len = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]) || 1, c = [(A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2];
         let nx = -(Bq[1] - A[1]) / len, nz = (Bq[0] - A[0]) / len; if (fieldE(c[0] + nx * 0.5, c[1] + nz * 0.5) > fieldE(c[0] - nx * 0.5, c[1] - nz * 0.5)) { nx = -nx; nz = -nz; }
-        const sw = [c[0] + nx * 1.3, c[1] + nz * 1.3]; MUROS.push({ x: c[0], z: c[1], y: S_.top, face: Math.atan2(sw[1] - c[1], sw[0] - c[0]), sx: sw[0], sz: sw[1], ax: (Bq[0] - A[0]) / len, az: (Bq[1] - A[1]) / len }); } } }
+        const sw = [c[0] + nx * 1.3, c[1] + nz * 1.3]; MUROS.push({ x: c[0], z: c[1], y: S_.top, face: Math.atan2(sw[1] - c[1], sw[0] - c[0]), sx: sw[0], sz: sw[1], ax: (Bq[0] - A[0]) / len, az: (Bq[1] - A[1]) / len, pts: RB.pts.slice(S_.j0, S_.j1 + 2) }); } } }
   window.__wallLines = [lines.length, nWall, nSeg];
 }
 

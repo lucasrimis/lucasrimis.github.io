@@ -255,7 +255,8 @@ function portelaUpdate(n) {
   n.hd = (n.hd === undefined ? hd : n.hd) + dh * 0.15; n.ped = sd / 0.9; n.mountK = undefined; n.riding = true; n.says = RIDE_SAYS;
 }
 const PORTELA_O = { skin: P_SKIN, shirt: P_SHIRT, sleeve: P_SHIRT, pants: P_PANTS, belt: hex('#2a2a2a'), buckle: hex('#c9b46a'), shoe: P_SHOE, pocket: true };
-function portelaHead(capa) {   // cabelo grisalho, bigode grisalho, boné azul-marinho com botão amarelo (com a capa: capuz por cima)
+function portelaHead(capa) { const c = portelaCabeca(capa); if (!capa) NATAL.cabecas.add(c); return c; }   // (no Natal, gorro por cima do boné)
+function portelaCabeca(capa) {   // cabelo grisalho, bigode grisalho, boné azul-marinho com botão amarelo (com a capa: capuz por cima)
   return vxPart(capa ? 'hdPortelaC' : 'hdPortela2', (b, put) => {
     const S = P_SKIN, S2 = shade(P_SKIN, 0.85), G = P_HAIR, C = P_CAP;
     b(-3, 3, 0, 7, -3, 3, S); b(-4, -4, 2, 4, -1, 0, S2); b(4, 4, 2, 4, -1, 0, S2);

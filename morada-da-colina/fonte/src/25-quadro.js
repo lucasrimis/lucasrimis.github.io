@@ -69,7 +69,7 @@ function frame_() {
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
   gate489Frame(dynB, dt); gate9Frame(dynB, dt); casaCaudFrame(dynB); gate389gFrame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000); bichosPop(dynB, dt); expoBichosFrame(dynB, dt);
-  beagleFrame(dynB, dt, t);
+  beagleFrame(dynB, dt, t); natalFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
   petFrame(dynB, dt);
@@ -137,7 +137,7 @@ function frame_() {
     gl.useProgram(PS); gl.uniformMatrix4fv(SU.uSVP, false, SVP);
     gl.enableVertexAttribArray(SLOC.aP);
     const lim = SR * 1.45 + 75;
-    for (const c of meshes) { if (c.det || c.lod === 2 || Math.abs(c.cx - sc[0]) > lim || Math.abs(c.cz - sc[2]) > lim) continue; if (c.lod === 1 && Math.hypot(c.cx - eye[0], c.cz - eye[2]) > LOD_R()) continue; if (!boxVisible(SVP, c.bb)) continue; bindShadow(c.m); drawM(c.m); PERF.stri += c.m.n / 3; }
+    for (const c of natalMalhas(true)) { if (c.det || c.lod === 2 || Math.abs(c.cx - sc[0]) > lim || Math.abs(c.cz - sc[2]) > lim) continue; if (c.lod === 1 && Math.hypot(c.cx - eye[0], c.cz - eye[2]) > LOD_R()) continue; if (!boxVisible(SVP, c.bb)) continue; bindShadow(c.m); drawM(c.m); PERF.stri += c.m.n / 3; }
     bindShadow(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); drawSkinQ(false);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -167,9 +167,9 @@ function frame_() {
   if (F2B) { bindMain(dynM); gl.drawArrays(gl.TRIANGLES, 0, dynM.n); drawSkinQ(true); }
   const vis = fogR[1] + 80, VIS = [];
   const fwx = -Math.sin(cam.yaw), fwz = -Math.cos(cam.yaw);
-  if (!PORT) for (const c of meshes) {
+  if (!PORT) for (const c of natalMalhas(false)) {
     const b = c.bb, nx = Math.max(b[0], Math.min(eye[0], b[3])), nz = Math.max(b[2], Math.min(eye[2], b[5]));
-    if (Math.hypot(nx - eye[0], nz - eye[2]) > (c.det ? (LITE ? 45 : 75) : vis)) continue;
+    if (Math.hypot(nx - eye[0], nz - eye[2]) > (c.nat ? Math.min(vis, LITE ? c.nat * 0.5 : c.nat) : c.det ? (LITE ? 45 : 75) : vis)) continue;
     if (c.lod) { const near = Math.hypot(c.cx - eye[0], c.cz - eye[2]) <= LOD_R(); if ((c.lod === 1) !== near) continue; }
     if (!boxVisible(VP, b)) continue;
     c.dd = Math.hypot(nx - eye[0], nz - eye[2]); VIS.push(c);
@@ -197,7 +197,7 @@ function frame_() {
     if (show) { p.el.style.display = 'block'; p.el.style.transform = `translate(${(q[0] * 0.5 + 0.5) * innerWidth}px,${(-q[1] * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; }
     else p.el.style.display = 'none';
   }
-  for (const n of NPCS) {
+  for (const n of NATAL.on ? NPCS.concat(NATAL.gente) : NPCS) {
     const q = xform(VP, [n.x, n.y + (n.style === 'note' ? 0.9 : 2.45), n.z]);
     if (!n.el) { n.el = document.createElement('div'); n.el.className = 'bubble' + (n.style === 'caudinho' ? ' mad' : n.style === 'note' ? ' note' : ''); document.getElementById('labels').appendChild(n.el); }
     if (n.style !== 'note') n.el.classList.toggle('mad', n.style === 'caudinho' || !!(n.rline && n.react && n.react.mad));   // ofendido: balão vermelho

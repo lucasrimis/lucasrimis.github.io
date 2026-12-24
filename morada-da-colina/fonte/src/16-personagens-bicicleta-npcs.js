@@ -835,7 +835,7 @@ function npcPose(B, T, Pt, head, pose) {   // pose: y, lean, legs [[hip,knee,ank
   const tor = vX(root, [0, 3, 0], vRx(-(pose.lean || 0)));
   out.push([Pt.torso, tor]);
   const hdM = vX(tor, [0, 8, 0], vMM(vRy(pose.hy || 0), vRx(pose.hp || 0)));
-  out.push([head, hdM]);
+  out.push([head, hdM]); if (NATAL.on && NATAL.cabecas.has(head)) out.push([natalGorro(), hdM]);   // gorro de Natal
   if (pose.halo) {   // auréola dourada flutuando sobre a cabeça (como a dos cães)
     const q = vMV(hdM.R, [0, 14, 0]).map((v, i) => v + hdM.t[i]), c = [0, 1, 2].map(i => T.o[i] + (T.ax[i] * q[2] + T.ay[i] * q[1] - T.az[i] * q[0]) * VX);
     const tt = nowMs() / 1000; c[1] += Math.sin(tt * 2.4) * 0.03;
@@ -867,6 +867,7 @@ function buildCaudinho(B, n, t) {   // sem camisa, short azul de elástico branc
     b(-1, 1, 3, 3, 4, 4, S); put(0, 2, 4, S2);   // nariz
     b(-1, 1, 1, 1, 3, 3, M); put(-2, 0, 3, M); put(2, 0, 3, M);   // boca virada para baixo
   });
+  NATAL.cabecas.add(head);
   const cross = vxPart('crossCaud', b => { b(-4, 3, 3, 3, 2, 3, C_SKIN); b(-3, 4, 4, 4, 2, 3, shade(C_SKIN, 0.93)); b(-5, -5, 3, 4, 2, 3, shade(C_SKIN, 0.86)); b(5, 5, 4, 5, 2, 3, shade(C_SKIN, 0.86)); });   // antebraços cruzados no peito
   const up = vxPart('nuaCaudX', b => b(-1, 0, -4, 0, -1, 1, C_SKIN));
   const S = n.cs, st = S ? S.st : 'idle', now = performance.now() / 1000;

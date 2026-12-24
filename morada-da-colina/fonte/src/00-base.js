@@ -164,6 +164,7 @@ function srand(a, b) { let h = Math.imul((a | 0) + 0x9e3779b9, 2654435761) ^ Mat
 // todos os jogadores que o mundo enxerga (eu + os do online): cães, portões, carros e NPCs reagem ao mais perto
 function allPlayers() { const L = [player], o = window.__net && window.__net.othersList && window.__net.othersList(); if (o) for (const p of o) L.push(p); return L; }
 function nearestP(x, z) { let b = player, bd = 1e9; for (const p of allPlayers()) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return { p: b, d: bd }; }
+const NATAL = { on: false, feito: false, pedacos: new Map(), malhas: [], gente: [], luz: [], col: [], cabecas: new Set(), tri: 0, ms: 0, h: 12, oi: false, estouro: 0, compasso: -1, fxT: 0, igreja: null, vent: null };   // Natal brasileiro, 24 e 25/12 (24b)
 let WORLD_PUPPET = false;   // online e outro jogador é o "dono" do mundo: aqui só mostramos o que ele manda
 function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0); const day = Math.floor(sec / DAY_SEC); return { day, h: (sec - day * DAY_SEC) / 60, sec, dayStart: day * DAY_SEC }; }
 let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra: o sol nasce e se põe atrás dele

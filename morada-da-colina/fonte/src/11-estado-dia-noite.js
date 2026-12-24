@@ -91,9 +91,9 @@ function drawSky(B, eye, S) {   // sol, lua, estrelas e luz dos postes
 }
 function lampState(S, cx, cz) {   // os 8 postes de luz mais próximos acendem a rua em volta
   const out = new Float32Array(32); if (S.night < 0.01) return out;
-  const L = []; for (const p of PROPS) if (p.k === 'luminaria' || p.k === 'poste') L.push(p); for (const p of XLIGHTS) L.push(p);
+  const L = []; for (const p of PROPS) if (p.k === 'luminaria' || p.k === 'poste') L.push(p); for (const p of XLIGHTS) L.push(p); if (NATAL.on) L.push(...NATAL.luz);
   L.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
-  for (let i = 0; i < Math.min(8, L.length); i++) { const p = L[i], T = p.q ? null : frame(p.x, surfAt(p.x, p.z), p.z, p.a), q = p.q ? p.q : p.k === 'poste' ? P(T, 2.7, 7.2, 0) : P(T, 1.75, 6.3, 0); out.set([q[0], q[1], q[2], 1.0], i * 4); }
+  for (let i = 0; i < Math.min(8, L.length); i++) { const p = L[i], T = p.q ? null : frame(p.x, surfAt(p.x, p.z), p.z, p.a), q = p.q ? p.q : p.k === 'poste' ? P(T, 2.7, 7.2, 0) : P(T, 1.75, 6.3, 0); out.set([q[0], q[1], q[2], p.w || 1.0], i * 4); }
   return out;
 }
 const player = { x: W.spawn[0], z: W.spawn[1], a: 0, va: 0, walk: 0, speed: 0, car: false, cv: 0, jy: 0, jv: 0, jt: 0, land: 0 };

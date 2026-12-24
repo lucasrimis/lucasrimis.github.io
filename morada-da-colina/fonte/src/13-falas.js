@@ -25,6 +25,7 @@ function portelaLines(n) {
   M.n = (M.n || 0) + 1; M.day = X.day; M.real = now; npcMemSave();
   // 2) o que está acontecendo agora (mais importante primeiro)
   const C = [];
+  if (natalOn()) C.push(pickL(['Feliz Natal! Já foi ver a árvore e a mesa da ceia lá no Parque Colina?', 'Tá um calorão pra usar esse gorro, mas é Natal, né?', 'A Folia de Reis tá tocando lá no presépio da igreja. Vai lá ver!', 'Hoje o Papai Noel passou aqui na guarita de bermuda e chinelo. Liberei a entrada na hora!']));
   if (X.rain > 0.25) C.push(pickL(['Vixe, olha essa chuva! Vem pra debaixo da guarita.', 'Chuva boa pras plantas, ruim pra quem tá na rua, né?']));
   else if (X.wet > 0.3) C.push('Choveu, hein? Cuidado que a rua fica escorregando.');
   else if (X.cloud > 0.45) C.push('Tá com cara de que vai chover, viu?');
@@ -52,6 +53,7 @@ function caudinhoLines(n) {
   const kk = X.others.find(p => p.k === 'kiko' || p.k === 'kiko3d' || /kiko/i.test(p.n || ''));
   if (kk) L.push('Peraí... o Kiko tá aqui no bairro?! Onde ele tá?');
   L.push(n.says && n.says[0] || 'Sabe onde está o Kiko?');
+  if (natalOn()) L.push(pickL(['Hoje é Natal, então eu perdoo o Kiko. Mentira, não perdoo não.', 'Pedi pro Papai Noel me trazer o Kiko embrulhado pra presente.']));
   if (X.rain > 0.25) L.push('Nem essa chuva vai salvar o Kiko.');
   if (X.h >= 19 || X.h < 5) L.push('De noite esse Kiko some... mas uma hora ele aparece.');
   L.push(pickL([`Se você${nm ? ', ' + nm + ',' : ''} vir o Kiko, me avisa, hein!`, 'Ele roubou a lâmpada de novo, você acredita?', 'Eu tô calmo. Eu tô MUITO calmo.']));
