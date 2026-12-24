@@ -13,6 +13,10 @@
 - O saco de presentes ao lado do guarda-sol (`NATAL.saco`) só aparece com o Papai Noel ali, porque ele chega e parte com o saco nas costas.
 - Ver a partida fora da data: `?natal=partida` (começa 8 s depois de entrar). Testes: `window.__natalPart = T` congela naquele segundo; `window.__natalTreno`.
 - Em `vxPart`, peça espelhada com `s * n` precisa de x0 <= x1: use `ntVx`, que ordena.
+- Jogadores: gorro em todos os personagens (`src/24e-natal-gorros.js`, pedido do Lucas): cúbicos com gorro em cubinhos, 3D com gorro realista, cada um na medida da cabeça.
+  - Cúbicos: `natalGorroVox` mede a peça da cabeça na altura da barra (`NT_GORRO_Y`, em cubinhos) e corta o cabelo/boné dali para cima, para nada atravessar; devolve a cabeça cortada, usada no `faceMark` para o rosto da câmera ficar abaixo da barra. A cabeça 2x do Carlos escala sozinha. De longe (45 m+), `natalGorroLonge`.
+  - 3D: `natalGorro3dMalha` monta o gorro em volta dos vértices da cabeça do modelo em repouso (cabelo junto); `NT_G3D[k].y` = altura da barra na testa (fração do rosto de `CARA_ROSTO`). Personagem 3D novo: precisa estar em `CARA_ROSTO`. Três níveis de detalhe pela distância, guardados na placa (`natalGorroGpu`, pele de 2 ossos: cabeça e ponta que balança) e desenhados pela `SKINQ`. Não reenviar a malha a cada quadro. 7 gorros = ~0,5 ms por quadro.
+  - `M.fundo` no `vxDraw`: desenha também a face de baixo dos cubinhos.
 - Cães: gorro de Papai Noel em todas as raças (`natalGorroCao`, medidas por raça em `NT_GORRO_CAO`); a ponta com pompom balança no passo e a auréola sobe um pouco para não atravessar o gorro.
 - Meia-noite do jogo (a cada 24 min): faixa, 6 badaladas (Missa do Galo) e fogos em cima do Parque Colina; na virada de verdade de 24 para 25, 3 minutos de fogos. Os fogos são sem estampido (por causa dos cachorros). Com chuva forte não tem fogos.
 - Música: "Noite Feliz" (domínio público) feita com osciladores, perto da Folia, no mesmo ponto para todos. Não usar gravação nem música com direitos.

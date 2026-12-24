@@ -192,7 +192,8 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxFeet(p, T, !!BK);
-  vxDraw(B, T, out); faceMark(p, T, head, hd);   // câmera ligada: rosto na frente da cabeça (18d)
+  const hdc = NATAL.on ? natalGorroVox(out, head, hd, sk, p) : head;   // gorro de Papai Noel (24e); o rosto da câmera fica abaixo da barra
+  vxDraw(B, T, out); faceMark(p, T, hdc, hd);   // câmera ligada: rosto na frente da cabeça (18d)
 }
 // ================= Lucas 3D (low poly, gerado no Meshy a partir da imagem do Lucas) =================
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
@@ -436,6 +437,7 @@ function l3dDraw(B, T, out, p, bike, M) {
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
   const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
+  if (NATAL.on) natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk);   // gorro de Papai Noel realista (24e)
   const FC = faceMark3d(p, M, o, ax, ay, az, f, gpuSk);   // câmera ligada: rosto pintado na malha (placa) ou oval na frente do rosto (18d)
   if (gpuSk) {
     if (!M.gpu) M.gpu = skinUpload(M);
@@ -574,7 +576,8 @@ function rigVox(B, p, Pt, shX) {
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (!Pt.pose3d) vxFeet(p, T, !!BK);
-  if (!Pt.pose3d) faceMark(p, T, head, hdM);   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
+  const hdc = NATAL.on && !Pt.pose3d ? natalGorroVox(out, head, hdM, BASE_OF_3D[charOf(p)] || charOf(p) || 'lucas', p) : head;   // gorro de Papai Noel (24e)
+  if (!Pt.pose3d) faceMark(p, T, hdc, hdM);   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }
@@ -796,6 +799,7 @@ function buildPlayer(B, p, look) {
   if (sk === 'miguel') { box(B, Th, 0.2, 0.21, 0.135, 0.18, 0.05, 0.12, HAIR, HAIR); box(B, Th, 0.2, 0.212, 0.18, 0.205, 0.04, 0.13, SKN, hex('#5a3622')); }   // olho direito caído, com pálpebra pesada
   else box(B, Th, 0.2, 0.21, 0.19, 0.25, 0.05, 0.12, HAIR, HAIR);
   if (sk === 'kiko') box(B, Th, 0.2, 0.205, 0.33, 0.36, -0.14, 0.14, hex('#c99a74'), hex('#c99a74'));   // ruguinha da testa
+  if (NATAL.on) natalGorroLonge(B, Th, fh);
   if (sk === 'manoel') {   // cogumelo saindo da calça
     box(B, Tb, 0.11, 0.25, 0.79, 0.85, -0.035, 0.035, hex('#efe6d2'), hex('#ded3bb'));            // talo
     box(B, Tb, 0.23, 0.33, 0.73, 0.91, -0.1, 0.1, hex('#d23a2e'), hex('#b52f25'));                 // chapéu vermelho
@@ -907,6 +911,7 @@ function buildBotico(B, n, t) {
     b(-3, 3, 0, 1, 3, 3, G); b(-3, -3, 2, 3, 3, 3, G); b(3, 3, 2, 3, 3, 3, G); b(-2, 2, -1, -1, 1, 3, G);   // barba grisalha
     b(-1, 1, 1, 1, 3, 3, hex('#5a2a22'));   // boca
   });
+  NATAL.cabecas.add(head);
   // saco de estopa nas costas, preso pela mão no ombro direito
   const sack = vxPart('sackBotico', (b, put) => { const S1 = BOT_SACK, S2 = shade(BOT_SACK, 0.84), S3 = shade(BOT_SACK, 0.7);
     b(-3, 3, -7, 1, -3, 3, (x, y, z) => (x + y + z) % 3 === 0 ? S2 : S1); b(-2, 2, 2, 2, -2, 2, S1); b(-1, 1, 3, 4, -1, 1, S3);   // bojo, boca amarrada e nó
