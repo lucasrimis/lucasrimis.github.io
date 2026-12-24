@@ -839,7 +839,7 @@ function npcPose(B, T, Pt, head, pose) {   // pose: y, lean, legs [[hip,knee,ank
   const tor = vX(root, [0, 3, 0], vRx(-(pose.lean || 0)));
   out.push([Pt.torso, tor]);
   const hdM = vX(tor, [0, 8, 0], vMM(vRy(pose.hy || 0), vRx(pose.hp || 0)));
-  out.push([head, hdM]); if ((NATAL.on || FESTA.id) && NATAL.cabecas.has(head)) out.push(FESTA.id ? festaChapeuNpc(head, hdM) : [natalGorro(), hdM]);   // gorro de Natal
+  out.push([head, hdM]); if ((NATAL.on || FESTA.id) && NATAL.cabecas.has(head)) out.push(...(FESTA.id ? festaChapeuNpc(head, hdM) : [[natalGorro(), hdM]]));   // gorro de Natal
   if (pose.halo) {   // auréola dourada flutuando sobre a cabeça (como a dos cães)
     const q = vMV(hdM.R, [0, 14, 0]).map((v, i) => v + hdM.t[i]), c = [0, 1, 2].map(i => T.o[i] + (T.ax[i] * q[2] + T.ay[i] * q[1] - T.az[i] * q[0]) * VX);
     const tt = nowMs() / 1000; c[1] += Math.sin(tt * 2.4) * 0.03;

@@ -22,6 +22,7 @@ Mesma ideia do Natal (`natal.md`): ligam e desligam sozinhas todo ano, no horár
 
 ## Decisões do Lucas (não desfazer)
 - Gente das festas (Carnaval, Ano-Novo e Páscoa, inclusive os bonecos gigantes): o rosto e a pele do Morador (`festaRosto`, `SKIN`), com olhos lisos, rentes ao rosto. Nunca olhos saltados. Muda só cabelo, roupa, chapéu e pintura.
+- Carnaval: chapéu de bobo da corte como o da foto que ele mandou (faixa amarela com estrela e hexágono roxos, seis pontas verdes e roxas com bolinha amarela), e não o de palha: `festaBobo`; nos 3D, `festaMoldeBobo`. A gente do bloco e da escola de samba mantém o chapéu da fantasia.
 - Ano-Novo: tiara com o ano que está chegando (`festaPecaAno`; nos 3D, `festaMoldeAno`), e não chapeuzinho. Todos usam: jogadores, Portela, Caudinho, convidados e cães. O ano sai de `viradaAno()` e se lê de frente e de costas.
 
 ## Cuidados
