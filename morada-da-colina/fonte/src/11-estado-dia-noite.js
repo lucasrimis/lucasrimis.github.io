@@ -34,7 +34,7 @@ const MOON_N = 40, MOON_ALB = (() => { const N = MOON_N, A = new Float32Array(N 
     A[j * N + i] = Math.max(0.45, Math.min(1.02, a)); }
   return A; })();
 function skyState() {
-  const c = gameClock(), h = c.h;
+  const c = gameClock(), h = natalCeuH(c.h);   // (anoitece na partida do Papai Noel, 24c)
   const f = (h - 6) / 12;                                 // 0 = nascer (06:00), 1 = pôr (18:00)
   const e = -0.14 + Math.sin(Math.PI * f) * 1.38;          // altura do sol: sai de trás do pico e volta para trás dele
   const az = PEAK_A + 0.45 * Math.sin(2 * Math.PI * f);
