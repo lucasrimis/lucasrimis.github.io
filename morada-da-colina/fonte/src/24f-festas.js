@@ -1,9 +1,9 @@
 // ================= festas do ano: Ano-Novo, Carnaval e Páscoa (a mesma ideia do Natal, cada uma na sua data, todo ano) =================
 // Tudo sai do relógio do servidor, no horário de Brasília: Ano-Novo = 31/12 e 1º/1; Carnaval = do sábado à terça-feira (47 dias antes da Páscoa);
 // Páscoa = da Sexta-feira Santa ao domingo. Carnaval e Páscoa mudam de dia: a conta é a do calendário gregoriano (festaPascoaDia).
-// Para ver fora da data: ?festa=anonovo | virada | carnaval | desfile | pascoa | coelho (e ?festa=0 desliga). Testes: window.__festa = 'carnaval'.
-const FESTA_URL = (/[?&]festa=(0|anonovo|virada|carnaval|desfile|pascoa|coelho)\b/.exec(location.search) || [])[1];
-const FESTA_DE = { anonovo: 'anonovo', virada: 'anonovo', carnaval: 'carnaval', desfile: 'carnaval', pascoa: 'pascoa', coelho: 'pascoa' };
+// Para ver fora da data: ?festa=anonovo | virada | carnaval | desfile | pascoa | coelho | mascara (e ?festa=0 desliga). Testes: window.__festa = 'carnaval'.
+const FESTA_URL = (/[?&]festa=(0|anonovo|virada|carnaval|desfile|pascoa|coelho|mascara)\b/.exec(location.search) || [])[1];
+const FESTA_DE = { anonovo: 'anonovo', virada: 'anonovo', carnaval: 'carnaval', desfile: 'carnaval', pascoa: 'pascoa', coelho: 'pascoa', mascara: 'pascoa' };
 const DIA_MS = 864e5;
 function festaPascoaDia(y) {   // domingo de Páscoa do ano y, em dias desde 1970 (algoritmo de Meeus)
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = b >> 2, e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 19 * l) / 433), n = h + l - 7 * m;
@@ -52,13 +52,13 @@ function festaChapeuVox(out, head, hd, sk, p) {   // personagens cúbicos; devol
     for (const q of head) if (q.y1 >= y - 3 && q.y0 <= y - 1 && q.z0 <= 0 && q.z1 >= 0) w_ = Math.max(w_, q.x1, -q.x0); FT_ALTO.set(head, A = { y: y + 1, w: w_ * 2 + 1 }); }
   const M = vX(hd, [0, A.y, 0], S); M.fundo = true;
   if (FESTA.id === 'anonovo') { const C = vX(M, [1, 0, 0], vMM(vRz(-0.13), vRx(bal * 0.3))); C.fundo = true; out.push([festaPecaCone(15), C]); return head; }
-  out.push([festaPecaTiara(A.w), M]); for (const s of [-1, 1]) { const O = vX(M, [s * 4, 1, 0], vMM(vRz(-s * 0.14 + bal * 0.6), vRx(bal * 1.3 - 0.1 * w))); O.fundo = true; out.push([festaPecaOrelha(17), O]); } return head;
+  out.push([festaPecaTiara(A.w), M]); for (const s of [-1, 1]) { const O = vX(M, [s * 4, 1, 0], vMM(vRz(-s * 0.14 + bal * 0.6), vRx(bal * 1.3 - 0.1 * w))); O.fundo = true; out.push([festaPecaOrelha(17), O]); } return mascaraDe(p) ? mascaraVox(out, head, hd, sk) : head;
 }
-function festaChapeuLonge(B, Th, fh) {   // boneco simples de quem está longe
+function festaChapeuLonge(B, Th, fh, p) {   // boneco simples de quem está longe
   const b = (a, c, d, e, f, g, k) => box(B, Th, a, c, d + fh, e + fh, f, g, k, k);
   if (FESTA.id === 'anonovo') { b(-0.13, 0.13, 0.5, 0.62, -0.13, 0.13, NT_OURO); b(-0.09, 0.09, 0.62, 0.74, -0.09, 0.09, NT_BRANCO); b(-0.05, 0.05, 0.74, 0.88, -0.05, 0.05, NT_OURO); }
   else if (FESTA.id === 'carnaval') { b(-0.36, 0.36, 0.33, 0.37, -0.36, 0.36, FT_PALHA); b(-0.24, 0.24, 0.37, 0.44, -0.24, 0.24, hex('#c4242c')); b(-0.22, 0.22, 0.44, 0.6, -0.22, 0.22, FT_PALHA); }
-  else for (const s of [-0.12, 0.12]) b(-0.04, 0.04, 0.5, 0.92, s - 0.055, s + 0.055, NT_BRANCO);
+  else { for (const s of [-0.12, 0.12]) b(-0.04, 0.04, 0.5, 0.92, s - 0.055, s + 0.055, NT_BRANCO); if (p && mascaraDe(p)) mascaraLonge(B, Th, fh); }
 }
 function festaChapeuNpc() {   // Portela, Caudinho e companhia: por cima do boné, em cubinhos inteiros
   if (FESTA.id === 'anonovo') return vxPart('ftNpcCone', b => { [3, 3, 2, 2, 1, 1, 0].forEach((w, k) => b(-w, w, 10 + k, 10 + k, -w, w, (x, y, z) => (x + y + z + 60) % 4 < 2 ? NT_OURO : NT_BRANCO)); b(0, 0, 17, 17, 0, 0, FT_PRATA); });
@@ -85,6 +85,7 @@ function festaMolde(o) {
     grade(NU, nc + nt, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), s = Math.min(1, j / nc), e = Math.max(0, (j - nc) / nt), h = Hc * s, r = raio(a, h) * (1 - e), X = x * r, Z = z * r, vinco = e > 0 ? R * 0.17 * Math.exp(-((X / (R * 0.3)) ** 2)) * sm(e * 2.2) : 0; return { p: [cx + X, plano(cz + Z * (1 - s)) + h + (e > 0 ? R * 0.045 * Math.sin(Math.min(1, e * 2) * 1.57) : 0) - vinco, cz + Z], c: [cx, plano(cz) + Hc * 0.3, cz], g: 0 }; }, palha);
     grade(NU, 3, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), h = R * (0.02 + 0.1 * j), r = raio(a, h) + R * 0.022; return { p: [cx + x * r, plano(cz + z * r) + h, cz + z * r], c: [cx, plano(cz) + h, cz], g: 0 }; }, (q, i) => [178, 26, 34].map(c => c * (0.94 + (i % 2) * 0.05)));
     const nb = f ? 7 : nv ? 5 : 3; grade(NU, nb * 2, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), t = j <= nb ? j / nb : 2 - j / nb, g = j <= nb ? 1 : -1, r = rd(0, a) + m * 0.5 + R * 0.56 * t, y = plano(cz + z * (rd(0, a) + m)) + R * (0.13 * t * t * Math.abs(x) - 0.07 * t * t * Math.max(0, z) - 0.02 * t * Math.max(0, -z)); return { p: [cx + x * r, y + g * R * 0.016 * (j === nb ? 0 : 1), cz + z * r], c: [cx + x * r, y - g * R, cz + z * r], g: 0 }; }, palha); return; }
+  if (o.masc) mascaraMolde(o);   // prêmio da caça aos ovos (24j)
   const A = (rd(0, Math.PI / 2) + rd(0, -Math.PI / 2)) / 2 + m, Bh = alto + m, arco = q => [cx + A * Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** 0.8, plano(cz) + Bh * Math.max(0, Math.cos(q)) ** 0.8, cz], nr = f ? 28 : nv ? 16 : 8;   // tiara de pelúcia rosa e orelhas de coelho
   grade(f ? 10 : 6, nr, (i, j) => { const q = (j / nr - 0.5) * 3.05, c = arco(q), a = i / (f ? 10 : 6) * TAU, r = R * 0.07; return { p: [c[0] + Math.sin(q) * Math.cos(a) * r, c[1] + Math.cos(q) * Math.cos(a) * r, c[2] + Math.sin(a) * r * 1.5], c, g: 0 }; }, (q, i, j) => [240, 140, 176].map(c => c * (0.95 + (ntR(i * 7 + j * 31) - 0.5) * 0.1)));
   const no = f ? 24 : nv ? 16 : 8, na = f ? 18 : nv ? 12 : 6; for (const s of [-1, 1]) { const b = arco(s * 0.42), L = R * 1.75, dobra = s > 0 ? 0.75 : 0, eixo = t => { const e = Math.max(0, t - 0.55); return [b[0] + L * (0.2 * s * t + 0.05 * s * t * t), b[1] - R * 0.04 + L * (t - dobra * e * e * 1.5), b[2] + L * dobra * e * 1.0 - L * 0.06 * t]; }, W_ = t => R * 0.3 * Math.max(0.05, Math.sin(Math.PI * (0.14 + 0.86 * t))) ** 0.65;

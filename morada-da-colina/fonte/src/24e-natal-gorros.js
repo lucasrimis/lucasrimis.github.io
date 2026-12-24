@@ -23,13 +23,13 @@ function natalGorroVox(out, head, hd, sk, p) {
   M.fundo = J1.fundo = J2.fundo = true; out.push([base, M], [meio, J1], [fim, J2], [pom, { fundo: true, R: vMM(M.R, vRz(-bal)), t: vX(J2, [0, 8.5, 0], NT_I).t }]);   // pompom sempre de pé
   return G.corte;
 }
-function natalGorroLonge(B, Th, fh) {   // boneco simples de quem está longe
-  if (FESTA.id) { festaChapeuLonge(B, Th, fh); return; } const V = NT_VERM, W_ = NT_BRANCO; box(B, Th, -0.26, 0.25, 0.32 + fh, 0.45 + fh, -0.25, 0.25, W_, W_); box(B, Th, -0.23, 0.2, 0.45 + fh, 0.56 + fh, -0.22, 0.22, V, V); box(B, Th, -0.16, 0.13, 0.56 + fh, 0.68 + fh, -0.18, 0.13, V, V); box(B, Th, -0.09, 0.07, 0.58 + fh, 0.68 + fh, -0.31, -0.18, V, V); box(B, Th, -0.09, 0.07, 0.43 + fh, 0.58 + fh, -0.4, -0.26, W_, W_);
+function natalGorroLonge(B, Th, fh, p) {   // boneco simples de quem está longe
+  if (FESTA.id) { festaChapeuLonge(B, Th, fh, p); return; } const V = NT_VERM, W_ = NT_BRANCO; box(B, Th, -0.26, 0.25, 0.32 + fh, 0.45 + fh, -0.25, 0.25, W_, W_); box(B, Th, -0.23, 0.2, 0.45 + fh, 0.56 + fh, -0.22, 0.22, V, V); box(B, Th, -0.16, 0.13, 0.56 + fh, 0.68 + fh, -0.18, 0.13, V, V); box(B, Th, -0.09, 0.07, 0.58 + fh, 0.68 + fh, -0.31, -0.18, V, V); box(B, Th, -0.09, 0.07, 0.43 + fh, 0.58 + fh, -0.4, -0.26, W_, W_);
 }
 // ---- 3D: tecido com dobras, barra e pompom de pelúcia. A forma sai da malha de cada modelo (em repouso), por isso serve justo em cada cabeça e cabelo ----
 // y: altura da barra na testa (fração do rosto, a partir do queixo); inc: quanto desce até a nuca; m: folga
 const NT_G3D = { lucas3d: { y: 0.86 }, kiko3d: { y: 0.93 }, camila3d: { y: 0.93 }, carlos3d: { y: 0.93 }, miguel3d: { y: 0.9 }, manoel3d: { y: 0.93 }, biblia3d: { y: 0.93 } };
-function natalGorro3dMalha(M, nv) {   // nv: 2 = de pertinho, 1 = a alguns metros, 0 = longe
+function natalGorro3dMalha(M, nv, masc) {   // nv: 2 = de pertinho, 1 = a alguns metros, 0 = longe
   const fino = nv > 1, med = nv === 1;
   const hj = M.id('Head'), RT = CARA_ROSTO[M.key]; if (hj < 0 || !RT) return null;
   const dentro = new Set(M.names.map((n, j) => /Head|Eye/i.test(n) ? j : -1).filter(j => j >= 0)), cfg = Object.assign({ y: 0.93, inc: 0.2, m: 0.035 }, NT_G3D[M.key]), yf = RT[1] - RT[3] / 2 + RT[3] * cfg.y, V = [];
@@ -53,7 +53,7 @@ function natalGorro3dMalha(M, nv) {   // nv: 2 = de pertinho, 1 = a alguns metro
   const tufo = (p, n, t, g, i) => { const a = ntR(i + 7) * 6.283, l = Math.hypot(n[0], n[2]) || 1, u = [n[2] / l, 0, -n[0] / l], w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], c = PL.map(x => x * (0.86 + ntR(i + 3) * 0.16)), b = [0, 1, 2].map(k => u[k] * Math.cos(a) + w[k] * Math.sin(a)), q = [0, 1, 2].map(k => -u[k] * Math.sin(a) + w[k] * Math.cos(a));
     const f = s => [0, 1, 2].map(k => p[k] - n[k] * t * 0.25 + b[k] * t * 0.38 * s); ix.push(v(f(-1), n, c.map(x => x * 0.93), g), v(f(1), n, c.map(x => x * 0.93), g), v([0, 1, 2].map(k => p[k] + n[k] * t * 0.62 + q[k] * t * 0.75), n, c, g)); };
   const fim = () => ({ j: hj, R, n: pes.length, pos: new Float32Array(pos), nor: new Float32Array(nor), cor: new Uint8Array(cor.map(Math.round)), pes: new Float32Array(pes), ix: new Uint16Array(ix), S: new Float32Array(pes.length * 3), N: new Int8Array(pes.length * 3) });
-  if (FESTA.id) { festaMolde({ grade, tufo, rd, plano, cx, cz, R, m, alto, NL, nv, sm: sm01 }); return fim(); }   // chapéu das outras festas (24f)
+  if (FESTA.id) { festaMolde({ grade, tufo, rd, plano, cx, cz, R, m, alto, NL, nv, sm: sm01, masc, V, RT }); return fim(); }   // chapéu das outras festas (24f)
   // tecido: sobe rente à cabeça, afina, dobra para o lado esquerdo e cai
   const T1 = alto + R * 0.16, nu = fino ? 36 : med ? 24 : 14, n1 = fino ? 12 : med ? 8 : 5, n2 = fino ? 20 : med ? 14 : 8, P0 = [cx, plano(cz) + T1, cz], esp = [];
   { let x = P0[0], y = P0[1], z = P0[2]; const N = 60, L = R * 2.35; for (let k = 0; k <= N; k++) { const s = k / N, a = 0.25 + 2.65 * sm01(s * 1.25); esp.push({ p: [x, y, z], d: [Math.sin(a), Math.cos(a), -0.1 * s], s }); x += Math.sin(a) * L / N * (a > 1.9 ? 0.75 : 1.12); y += Math.cos(a) * L / N; z -= 0.12 * L / N * s; } }
@@ -81,7 +81,7 @@ function natalGorroGpu(G) {
   const jvbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jvbo); gl.bufferData(gl.ARRAY_BUFFER, J, gl.STATIC_DRAW); return { vbo, jvbo, n };
 }
 function natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk) {   // chamado no l3dDraw, com os ossos deste quadro prontos: segue o osso da cabeça
-  const ce = CAM_EYE || [player.x, 0, player.z], d = Math.hypot(o[0] - ce[0], o[2] - ce[2]), nv = d < (gpuSk ? 8 : 4) && !LITE ? 2 : d < 14 ? 1 : 0, ch = 'gorro' + nv + FESTA.id; if (M[ch] === undefined) M[ch] = natalGorro3dMalha(M, nv); const G = M[ch]; if (!G) return;
+  const ce = CAM_EYE || [player.x, 0, player.z], d = Math.hypot(o[0] - ce[0], o[2] - ce[2]), nv = d < (gpuSk ? 8 : 4) && !LITE ? 2 : d < 14 ? 1 : 0, masc = mascaraDe(p), ch = 'gorro' + nv + FESTA.id + (masc ? 'M' : ''); if (M[ch] === undefined) M[ch] = natalGorro3dMalha(M, nv, masc); const G = M[ch]; if (!G) return;
   const D = M.D[G.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[G.j] || M.bp[G.j], b = M.bp[G.j], t = performance.now() / 1000, w = Math.min(1, (p.speed || 0) / 4), sx = G.R * (Math.sin((p.walk || 0) * 2) * 0.13 * w + Math.sin(t * 1.8) * 0.02), sz = G.R * (-0.3 * w + Math.cos((p.walk || 0) * 2) * 0.06 * w), sy = G.R * Math.min(0.8, (p.jy || 0) * 0.7);
   const L = Math.hypot(ax[0], ax[1], ax[2]) || 1, mat = [0, 1, 2].map(r => [0, 1, 2].map(c => -az[r] * D[c] + ay[r] * D[3 + c] + ax[r] * D[6 + c])), org = [0, 1, 2].map(r => o[r] + (-az[r] * J[0] + ay[r] * J[1] + ax[r] * J[2]) * f), { pos, nor, cor, pes, ix, S, N } = G;
   if (gpuSk) { if (!G.gpu) G.gpu = natalGorroGpu(G); const Q = p.gG || (p.gG = new Float32Array(24));

@@ -8865,7 +8865,7 @@ function rigVox(B, p, Pt, shX) {
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
   const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));   // correndo: cabeça olha para a frente
-  out.push([head, hdM]); if (glasses) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
+  out.push([head, hdM]); if (glasses && !mascaraDe(p)) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {
     const q = sd < 0 ? ph : ph + Math.PI, ls = Math.sin(q);
@@ -9117,7 +9117,7 @@ function buildPlayer(B, p, look) {
   if (sk === 'miguel') { box(B, Th, 0.2, 0.21, 0.135, 0.18, 0.05, 0.12, HAIR, HAIR); box(B, Th, 0.2, 0.212, 0.18, 0.205, 0.04, 0.13, SKN, hex('#5a3622')); }   // olho direito caído, com pálpebra pesada
   else box(B, Th, 0.2, 0.21, 0.19, 0.25, 0.05, 0.12, HAIR, HAIR);
   if (sk === 'kiko') box(B, Th, 0.2, 0.205, 0.33, 0.36, -0.14, 0.14, hex('#c99a74'), hex('#c99a74'));   // ruguinha da testa
-  if (NATAL.on || FESTA.id) natalGorroLonge(B, Th, fh);
+  if (NATAL.on || FESTA.id) natalGorroLonge(B, Th, fh, p);
   if (sk === 'manoel') {   // cogumelo saindo da calça
     box(B, Tb, 0.11, 0.25, 0.79, 0.85, -0.035, 0.035, hex('#efe6d2'), hex('#ded3bb'));            // talo
     box(B, Tb, 0.23, 0.33, 0.73, 0.91, -0.1, 0.1, hex('#d23a2e'), hex('#b52f25'));                 // chapéu vermelho
@@ -11461,7 +11461,7 @@ window.__net = (function () {
       if (o.et !== undefined && v.et && v.et !== o.et && typeof v.em === 'string' && EMOTES[v.em]) { o.em = v.em; o.emT = performance.now(); }
       o.et = typeof v.et === 'number' ? v.et : 0;
       o.bp = v.bp === 'd' || v.bp === 'h' ? v.bp : ''; o.bl = Array.isArray(v.bl) && v.bl.length === 4 && v.bl.every(n => typeof n === 'number' && isFinite(n)) ? v.bl : null; if (!o.bl) o.blP = null;
-      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
+      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.mo = v.mo === 1 ? 1 : 0; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
       if (typeof v.ts === 'number') { const Bf = o.buf || (o.buf = []), last = Bf[Bf.length - 1];   // posições com hora: o desenho interpola entre elas
         if (!last || v.ts > last.ts) { const rt = Date.now() + N.offset - N.IDELAY, b4 = Bf.length ? N.interp(Bf, rt, o.a) : null;
           Bf.push({ ts: v.ts, x: v.x, z: v.z, a: v.a || 0, vx: typeof v.vx === 'number' ? v.vx : 0, vz: typeof v.vz === 'number' ? v.vz : 0 }); while (Bf.length > 30) Bf.shift();
@@ -11617,9 +11617,9 @@ window.__net = (function () {
       N.lpx = player.x; N.lpz = player.z; }
     const mvx = Math.hypot(N.pvx, N.pvz) < 0.15 || player.sit ? 0 : +N.pvx.toFixed(2), mvz = mvx === 0 ? 0 : +N.pvz.toFixed(2);
     if (N.online && (now - lastSend > 100 || (lastSent && (lastSent.vx || lastSent.vz) && !mvx && !mvz))) {
-      const st = Object.assign({ k: MY_CHAR || 'morador', vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0 }, H.fields());
+      const st = Object.assign({ k: MY_CHAR || 'morador', vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0, mo: mascaraMinha() ? 1 : 0 }, H.fields());
       const hk = JSON.stringify(H.fields());
-      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.k !== lastSent.k || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || st.ob !== lastSent.ob || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
+      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.k !== lastSent.k || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || st.ob !== lastSent.ob || st.mo !== lastSent.mo || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
       if (moved || now - lastSend > 5000) { N.force = false; const path = N.base + 'players/' + N.uid; st.t = firebase.database.ServerValue.TIMESTAMP; N.db.ref(path).update(st).catch(() => N.online && N.db.ref(path).set(N.full())); lastSent = Object.assign({ hk }, st); lastSend = now; }
     }
     const serverNow = Date.now() + N.offset;
@@ -14389,13 +14389,13 @@ function natalGorroVox(out, head, hd, sk, p) {
   M.fundo = J1.fundo = J2.fundo = true; out.push([base, M], [meio, J1], [fim, J2], [pom, { fundo: true, R: vMM(M.R, vRz(-bal)), t: vX(J2, [0, 8.5, 0], NT_I).t }]);   // pompom sempre de pé
   return G.corte;
 }
-function natalGorroLonge(B, Th, fh) {   // boneco simples de quem está longe
-  if (FESTA.id) { festaChapeuLonge(B, Th, fh); return; } const V = NT_VERM, W_ = NT_BRANCO; box(B, Th, -0.26, 0.25, 0.32 + fh, 0.45 + fh, -0.25, 0.25, W_, W_); box(B, Th, -0.23, 0.2, 0.45 + fh, 0.56 + fh, -0.22, 0.22, V, V); box(B, Th, -0.16, 0.13, 0.56 + fh, 0.68 + fh, -0.18, 0.13, V, V); box(B, Th, -0.09, 0.07, 0.58 + fh, 0.68 + fh, -0.31, -0.18, V, V); box(B, Th, -0.09, 0.07, 0.43 + fh, 0.58 + fh, -0.4, -0.26, W_, W_);
+function natalGorroLonge(B, Th, fh, p) {   // boneco simples de quem está longe
+  if (FESTA.id) { festaChapeuLonge(B, Th, fh, p); return; } const V = NT_VERM, W_ = NT_BRANCO; box(B, Th, -0.26, 0.25, 0.32 + fh, 0.45 + fh, -0.25, 0.25, W_, W_); box(B, Th, -0.23, 0.2, 0.45 + fh, 0.56 + fh, -0.22, 0.22, V, V); box(B, Th, -0.16, 0.13, 0.56 + fh, 0.68 + fh, -0.18, 0.13, V, V); box(B, Th, -0.09, 0.07, 0.58 + fh, 0.68 + fh, -0.31, -0.18, V, V); box(B, Th, -0.09, 0.07, 0.43 + fh, 0.58 + fh, -0.4, -0.26, W_, W_);
 }
 // ---- 3D: tecido com dobras, barra e pompom de pelúcia. A forma sai da malha de cada modelo (em repouso), por isso serve justo em cada cabeça e cabelo ----
 // y: altura da barra na testa (fração do rosto, a partir do queixo); inc: quanto desce até a nuca; m: folga
 const NT_G3D = { lucas3d: { y: 0.86 }, kiko3d: { y: 0.93 }, camila3d: { y: 0.93 }, carlos3d: { y: 0.93 }, miguel3d: { y: 0.9 }, manoel3d: { y: 0.93 }, biblia3d: { y: 0.93 } };
-function natalGorro3dMalha(M, nv) {   // nv: 2 = de pertinho, 1 = a alguns metros, 0 = longe
+function natalGorro3dMalha(M, nv, masc) {   // nv: 2 = de pertinho, 1 = a alguns metros, 0 = longe
   const fino = nv > 1, med = nv === 1;
   const hj = M.id('Head'), RT = CARA_ROSTO[M.key]; if (hj < 0 || !RT) return null;
   const dentro = new Set(M.names.map((n, j) => /Head|Eye/i.test(n) ? j : -1).filter(j => j >= 0)), cfg = Object.assign({ y: 0.93, inc: 0.2, m: 0.035 }, NT_G3D[M.key]), yf = RT[1] - RT[3] / 2 + RT[3] * cfg.y, V = [];
@@ -14419,7 +14419,7 @@ function natalGorro3dMalha(M, nv) {   // nv: 2 = de pertinho, 1 = a alguns metro
   const tufo = (p, n, t, g, i) => { const a = ntR(i + 7) * 6.283, l = Math.hypot(n[0], n[2]) || 1, u = [n[2] / l, 0, -n[0] / l], w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], c = PL.map(x => x * (0.86 + ntR(i + 3) * 0.16)), b = [0, 1, 2].map(k => u[k] * Math.cos(a) + w[k] * Math.sin(a)), q = [0, 1, 2].map(k => -u[k] * Math.sin(a) + w[k] * Math.cos(a));
     const f = s => [0, 1, 2].map(k => p[k] - n[k] * t * 0.25 + b[k] * t * 0.38 * s); ix.push(v(f(-1), n, c.map(x => x * 0.93), g), v(f(1), n, c.map(x => x * 0.93), g), v([0, 1, 2].map(k => p[k] + n[k] * t * 0.62 + q[k] * t * 0.75), n, c, g)); };
   const fim = () => ({ j: hj, R, n: pes.length, pos: new Float32Array(pos), nor: new Float32Array(nor), cor: new Uint8Array(cor.map(Math.round)), pes: new Float32Array(pes), ix: new Uint16Array(ix), S: new Float32Array(pes.length * 3), N: new Int8Array(pes.length * 3) });
-  if (FESTA.id) { festaMolde({ grade, tufo, rd, plano, cx, cz, R, m, alto, NL, nv, sm: sm01 }); return fim(); }   // chapéu das outras festas (24f)
+  if (FESTA.id) { festaMolde({ grade, tufo, rd, plano, cx, cz, R, m, alto, NL, nv, sm: sm01, masc, V, RT }); return fim(); }   // chapéu das outras festas (24f)
   // tecido: sobe rente à cabeça, afina, dobra para o lado esquerdo e cai
   const T1 = alto + R * 0.16, nu = fino ? 36 : med ? 24 : 14, n1 = fino ? 12 : med ? 8 : 5, n2 = fino ? 20 : med ? 14 : 8, P0 = [cx, plano(cz) + T1, cz], esp = [];
   { let x = P0[0], y = P0[1], z = P0[2]; const N = 60, L = R * 2.35; for (let k = 0; k <= N; k++) { const s = k / N, a = 0.25 + 2.65 * sm01(s * 1.25); esp.push({ p: [x, y, z], d: [Math.sin(a), Math.cos(a), -0.1 * s], s }); x += Math.sin(a) * L / N * (a > 1.9 ? 0.75 : 1.12); y += Math.cos(a) * L / N; z -= 0.12 * L / N * s; } }
@@ -14447,7 +14447,7 @@ function natalGorroGpu(G) {
   const jvbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jvbo); gl.bufferData(gl.ARRAY_BUFFER, J, gl.STATIC_DRAW); return { vbo, jvbo, n };
 }
 function natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk) {   // chamado no l3dDraw, com os ossos deste quadro prontos: segue o osso da cabeça
-  const ce = CAM_EYE || [player.x, 0, player.z], d = Math.hypot(o[0] - ce[0], o[2] - ce[2]), nv = d < (gpuSk ? 8 : 4) && !LITE ? 2 : d < 14 ? 1 : 0, ch = 'gorro' + nv + FESTA.id; if (M[ch] === undefined) M[ch] = natalGorro3dMalha(M, nv); const G = M[ch]; if (!G) return;
+  const ce = CAM_EYE || [player.x, 0, player.z], d = Math.hypot(o[0] - ce[0], o[2] - ce[2]), nv = d < (gpuSk ? 8 : 4) && !LITE ? 2 : d < 14 ? 1 : 0, masc = mascaraDe(p), ch = 'gorro' + nv + FESTA.id + (masc ? 'M' : ''); if (M[ch] === undefined) M[ch] = natalGorro3dMalha(M, nv, masc); const G = M[ch]; if (!G) return;
   const D = M.D[G.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[G.j] || M.bp[G.j], b = M.bp[G.j], t = performance.now() / 1000, w = Math.min(1, (p.speed || 0) / 4), sx = G.R * (Math.sin((p.walk || 0) * 2) * 0.13 * w + Math.sin(t * 1.8) * 0.02), sz = G.R * (-0.3 * w + Math.cos((p.walk || 0) * 2) * 0.06 * w), sy = G.R * Math.min(0.8, (p.jy || 0) * 0.7);
   const L = Math.hypot(ax[0], ax[1], ax[2]) || 1, mat = [0, 1, 2].map(r => [0, 1, 2].map(c => -az[r] * D[c] + ay[r] * D[3 + c] + ax[r] * D[6 + c])), org = [0, 1, 2].map(r => o[r] + (-az[r] * J[0] + ay[r] * J[1] + ax[r] * J[2]) * f), { pos, nor, cor, pes, ix, S, N } = G;
   if (gpuSk) { if (!G.gpu) G.gpu = natalGorroGpu(G); const Q = p.gG || (p.gG = new Float32Array(24));
@@ -14460,9 +14460,9 @@ function natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk) {   // chamado no l3dDra
 // ================= festas do ano: Ano-Novo, Carnaval e Páscoa (a mesma ideia do Natal, cada uma na sua data, todo ano) =================
 // Tudo sai do relógio do servidor, no horário de Brasília: Ano-Novo = 31/12 e 1º/1; Carnaval = do sábado à terça-feira (47 dias antes da Páscoa);
 // Páscoa = da Sexta-feira Santa ao domingo. Carnaval e Páscoa mudam de dia: a conta é a do calendário gregoriano (festaPascoaDia).
-// Para ver fora da data: ?festa=anonovo | virada | carnaval | desfile | pascoa | coelho (e ?festa=0 desliga). Testes: window.__festa = 'carnaval'.
-const FESTA_URL = (/[?&]festa=(0|anonovo|virada|carnaval|desfile|pascoa|coelho)\b/.exec(location.search) || [])[1];
-const FESTA_DE = { anonovo: 'anonovo', virada: 'anonovo', carnaval: 'carnaval', desfile: 'carnaval', pascoa: 'pascoa', coelho: 'pascoa' };
+// Para ver fora da data: ?festa=anonovo | virada | carnaval | desfile | pascoa | coelho | mascara (e ?festa=0 desliga). Testes: window.__festa = 'carnaval'.
+const FESTA_URL = (/[?&]festa=(0|anonovo|virada|carnaval|desfile|pascoa|coelho|mascara)\b/.exec(location.search) || [])[1];
+const FESTA_DE = { anonovo: 'anonovo', virada: 'anonovo', carnaval: 'carnaval', desfile: 'carnaval', pascoa: 'pascoa', coelho: 'pascoa', mascara: 'pascoa' };
 const DIA_MS = 864e5;
 function festaPascoaDia(y) {   // domingo de Páscoa do ano y, em dias desde 1970 (algoritmo de Meeus)
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = b >> 2, e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 19 * l) / 433), n = h + l - 7 * m;
@@ -14511,13 +14511,13 @@ function festaChapeuVox(out, head, hd, sk, p) {   // personagens cúbicos; devol
     for (const q of head) if (q.y1 >= y - 3 && q.y0 <= y - 1 && q.z0 <= 0 && q.z1 >= 0) w_ = Math.max(w_, q.x1, -q.x0); FT_ALTO.set(head, A = { y: y + 1, w: w_ * 2 + 1 }); }
   const M = vX(hd, [0, A.y, 0], S); M.fundo = true;
   if (FESTA.id === 'anonovo') { const C = vX(M, [1, 0, 0], vMM(vRz(-0.13), vRx(bal * 0.3))); C.fundo = true; out.push([festaPecaCone(15), C]); return head; }
-  out.push([festaPecaTiara(A.w), M]); for (const s of [-1, 1]) { const O = vX(M, [s * 4, 1, 0], vMM(vRz(-s * 0.14 + bal * 0.6), vRx(bal * 1.3 - 0.1 * w))); O.fundo = true; out.push([festaPecaOrelha(17), O]); } return head;
+  out.push([festaPecaTiara(A.w), M]); for (const s of [-1, 1]) { const O = vX(M, [s * 4, 1, 0], vMM(vRz(-s * 0.14 + bal * 0.6), vRx(bal * 1.3 - 0.1 * w))); O.fundo = true; out.push([festaPecaOrelha(17), O]); } return mascaraDe(p) ? mascaraVox(out, head, hd, sk) : head;
 }
-function festaChapeuLonge(B, Th, fh) {   // boneco simples de quem está longe
+function festaChapeuLonge(B, Th, fh, p) {   // boneco simples de quem está longe
   const b = (a, c, d, e, f, g, k) => box(B, Th, a, c, d + fh, e + fh, f, g, k, k);
   if (FESTA.id === 'anonovo') { b(-0.13, 0.13, 0.5, 0.62, -0.13, 0.13, NT_OURO); b(-0.09, 0.09, 0.62, 0.74, -0.09, 0.09, NT_BRANCO); b(-0.05, 0.05, 0.74, 0.88, -0.05, 0.05, NT_OURO); }
   else if (FESTA.id === 'carnaval') { b(-0.36, 0.36, 0.33, 0.37, -0.36, 0.36, FT_PALHA); b(-0.24, 0.24, 0.37, 0.44, -0.24, 0.24, hex('#c4242c')); b(-0.22, 0.22, 0.44, 0.6, -0.22, 0.22, FT_PALHA); }
-  else for (const s of [-0.12, 0.12]) b(-0.04, 0.04, 0.5, 0.92, s - 0.055, s + 0.055, NT_BRANCO);
+  else { for (const s of [-0.12, 0.12]) b(-0.04, 0.04, 0.5, 0.92, s - 0.055, s + 0.055, NT_BRANCO); if (p && mascaraDe(p)) mascaraLonge(B, Th, fh); }
 }
 function festaChapeuNpc() {   // Portela, Caudinho e companhia: por cima do boné, em cubinhos inteiros
   if (FESTA.id === 'anonovo') return vxPart('ftNpcCone', b => { [3, 3, 2, 2, 1, 1, 0].forEach((w, k) => b(-w, w, 10 + k, 10 + k, -w, w, (x, y, z) => (x + y + z + 60) % 4 < 2 ? NT_OURO : NT_BRANCO)); b(0, 0, 17, 17, 0, 0, FT_PRATA); });
@@ -14544,6 +14544,7 @@ function festaMolde(o) {
     grade(NU, nc + nt, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), s = Math.min(1, j / nc), e = Math.max(0, (j - nc) / nt), h = Hc * s, r = raio(a, h) * (1 - e), X = x * r, Z = z * r, vinco = e > 0 ? R * 0.17 * Math.exp(-((X / (R * 0.3)) ** 2)) * sm(e * 2.2) : 0; return { p: [cx + X, plano(cz + Z * (1 - s)) + h + (e > 0 ? R * 0.045 * Math.sin(Math.min(1, e * 2) * 1.57) : 0) - vinco, cz + Z], c: [cx, plano(cz) + Hc * 0.3, cz], g: 0 }; }, palha);
     grade(NU, 3, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), h = R * (0.02 + 0.1 * j), r = raio(a, h) + R * 0.022; return { p: [cx + x * r, plano(cz + z * r) + h, cz + z * r], c: [cx, plano(cz) + h, cz], g: 0 }; }, (q, i) => [178, 26, 34].map(c => c * (0.94 + (i % 2) * 0.05)));
     const nb = f ? 7 : nv ? 5 : 3; grade(NU, nb * 2, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), t = j <= nb ? j / nb : 2 - j / nb, g = j <= nb ? 1 : -1, r = rd(0, a) + m * 0.5 + R * 0.56 * t, y = plano(cz + z * (rd(0, a) + m)) + R * (0.13 * t * t * Math.abs(x) - 0.07 * t * t * Math.max(0, z) - 0.02 * t * Math.max(0, -z)); return { p: [cx + x * r, y + g * R * 0.016 * (j === nb ? 0 : 1), cz + z * r], c: [cx + x * r, y - g * R, cz + z * r], g: 0 }; }, palha); return; }
+  if (o.masc) mascaraMolde(o);   // prêmio da caça aos ovos (24j)
   const A = (rd(0, Math.PI / 2) + rd(0, -Math.PI / 2)) / 2 + m, Bh = alto + m, arco = q => [cx + A * Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** 0.8, plano(cz) + Bh * Math.max(0, Math.cos(q)) ** 0.8, cz], nr = f ? 28 : nv ? 16 : 8;   // tiara de pelúcia rosa e orelhas de coelho
   grade(f ? 10 : 6, nr, (i, j) => { const q = (j / nr - 0.5) * 3.05, c = arco(q), a = i / (f ? 10 : 6) * TAU, r = R * 0.07; return { p: [c[0] + Math.sin(q) * Math.cos(a) * r, c[1] + Math.cos(q) * Math.cos(a) * r, c[2] + Math.sin(a) * r * 1.5], c, g: 0 }; }, (q, i, j) => [240, 140, 176].map(c => c * (0.95 + (ntR(i * 7 + j * 31) - 0.5) * 0.1)));
   const no = f ? 24 : nv ? 16 : 8, na = f ? 18 : nv ? 12 : 6; for (const s of [-1, 1]) { const b = arco(s * 0.42), L = R * 1.75, dobra = s > 0 ? 0.75 : 0, eixo = t => { const e = Math.max(0, t - 0.55); return [b[0] + L * (0.2 * s * t + 0.05 * s * t * t), b[1] - R * 0.04 + L * (t - dobra * e * e * 1.5), b[2] + L * dobra * e * 1.0 - L * 0.06 * t]; }, W_ = t => R * 0.3 * Math.max(0.05, Math.sin(Math.PI * (0.14 + 0.86 * t))) ** 0.65;
@@ -14861,9 +14862,10 @@ function coelhoT() {
   if (window.__coelho !== undefined) return window.__coelho; const e = festaDemoT('coelho'); if (e !== null) return e; if (FESTA_URL || window.__festa !== undefined) return -1e6; return nowMs() / 1000 - (festaPascoaDia(festaAno()) * 86400 + 13 * 3600);
 }
 const pqDomingo = () => FESTA_URL || window.__festa !== undefined ? coelhoT() > -1e5 : festaHoje() === festaPascoaDia(festaAno());
-function pqGuarda() { try { localStorage.setItem('mdc_ovos', JSON.stringify({ y: festaAno(), a: [...PSQ.achou] })); } catch (e) { /* sem armazenamento: a caça vale só para esta visita */ } }
+const pqChave = () => FESTA_URL || window.__festa !== undefined ? 'mdc_ovos_teste' : 'mdc_ovos';   // a caça de teste (?festa=…) não gasta os ovos da Páscoa de verdade
+function pqGuarda() { try { localStorage.setItem(pqChave(), JSON.stringify({ y: festaAno(), a: [...PSQ.achou] })); } catch (e) { /* sem armazenamento: a caça vale só para esta visita */ } }
 function pqOvos() {   // sorteia os lugares: calçada, ao lado dos portões, longe uns dos outros
-  if (PSQ.ovos) return; const y = festaAno(), L = []; let g = null; try { g = JSON.parse(localStorage.getItem('mdc_ovos') || 'null'); } catch (e) { g = null; } PSQ.achou = new Set(g && g.y === y && Array.isArray(g.a) ? g.a.filter(i => Number.isInteger(i) && i >= 0 && i < OVOS_N + OVOS_D) : []);
+  if (PSQ.ovos) return; const y = festaAno(), L = []; let g = null; try { g = JSON.parse(localStorage.getItem(pqChave()) || 'null'); } catch (e) { g = null; } PSQ.achou = new Set(g && g.y === y && Array.isArray(g.a) ? g.a.filter(i => Number.isInteger(i) && i >= 0 && i < OVOS_N + OVOS_D) : []);
   const C = HOUSE_WALLS.map((hw, i) => [srand(i + 17, y), hw]).sort((a, b) => a[0] - b[0]); for (const [, hw] of C) { if (L.length >= OVOS_N) break; const T = natalPortaoT(hw, 1); if (!T) continue; const p = P(T, srand(Math.round(T.o[0]), y) < 0.5 ? 1.9 : -1.9, 0, 0.3); if (!freeAt(p[0], p[2], 0.3) || L.some(q => Math.hypot(q[0] - p[0], q[2] - p[2]) < 38)) continue; L.push([p[0], floorAt(p[0], p[2]), p[2]]); } PSQ.ovos = L;
   PSQ.dour = [...Array(OVOS_D)].map((_, i) => { const d = NTP.rotaL * (i + 0.7) / OVOS_D, a = caudAt(NTP_CAM, d); for (const s of [1.1, -1.1, 0.6, -0.6, 0]) { const x = a.x - Math.sin(a.a) * s, z = a.z + Math.cos(a.a) * s; if (freeAt(x, z, 0.3) || !s) return { x, z, y: floorAt(x, z), d }; } return { x: a.x, z: a.z, y: 0, d }; });
 }
@@ -14914,7 +14916,7 @@ function pascoaMonta(C) {
   { const O = []; for (let k = 0; k <= 14; k++) { const a = k / 14 * Math.PI * 2; O.push([1.05 + Math.cos(a) * 0.42, 5.1 + Math.sin(a) * (Math.sin(a) > 0 ? 0.68 : 0.5)]); } const CO = [[0.7, 4.7], [0.62, 5.0], [0.78, 5.25], [0.72, 5.95], [0.9, 5.95], [1.0, 5.3], [1.1, 5.3], [1.2, 5.95], [1.38, 5.95], [1.32, 5.25], [1.48, 5.0], [1.4, 4.7], [1.05, 4.55], [0.7, 4.7]]; festaPostes([[[O, cs], [[[0.64, 5.1], [1.46, 5.1]], [NT_OURO]]], [[CO, [NT_BRANCO, cs[0]]]]]); }
 }
 // ---- a cada quadro ----
-const PQ_FALA = { casa: ['Feliz Páscoa! Escondi ' + OVOS_N + ' ovos pelas calçadas do bairro. Procure ao lado dos portões!', 'Já achei cenoura, já achei alface. Quem não me acha é o Caudinho!', 'Coelho não bota ovo, eu sei. Eu só faço a entrega!', 'No domingo, às 10h da manhã, eu saio pulando até o Parque de Exposições com os ovos dourados. Vem atrás!'], sai: ['Hora dos ovos dourados! Vem pulando comigo!'], chega: ['Ufa! Deixei ' + OVOS_D + ' ovos dourados pelo caminho. Já achou todos?'], volta: ['Agora é voltar pra toca. As cenouras não se comem sozinhas!'] };
+const PQ_FALA = { casa: ['Feliz Páscoa! Escondi ' + OVOS_N + ' ovos pelas calçadas do bairro. Procure ao lado dos portões!', 'Quem achar todos os ovos, contando os dourados, ganha uma máscara de coelho igual à minha cara!', 'Já achei cenoura, já achei alface. Quem não me acha é o Caudinho!', 'Coelho não bota ovo, eu sei. Eu só faço a entrega!', 'No domingo, às 10h da manhã, eu saio pulando até o Parque de Exposições com os ovos dourados. Vem atrás!'], sai: ['Hora dos ovos dourados! Vem pulando comigo!'], chega: ['Ufa! Deixei ' + OVOS_D + ' ovos dourados pelo caminho. Já achou todos?'], volta: ['Agora é voltar pra toca. As cenouras não se comem sozinhas!'] };
 function pascoaFrame(B, dt, t, jogando) {
   const T = coelhoT(), n = PSQ.coelho, sec = nowMs() / 1000, ce = CAM_EYE || [player.x, 0, player.z], dur = NTP.rotaL / PQ_VEL; if (!n) return;
   if (jogando) { if (PSQ.T > -1e5 && PSQ.T < -600 && T >= -600 && T < -597) natalFaixa('🐰 FALTAM 10 MINUTOS!', 'Às 10h o coelho sai do Parque Colina com os ovos dourados.'); if (PSQ.T < 0 && T >= 0 && T < 3) natalFaixa('🥚 LÁ VAI O COELHO! 🥚', 'Siga o coelho: ele deixa ' + OVOS_D + ' ovos dourados até o Parque de Exposições!'); } PSQ.T = T;
@@ -14929,10 +14931,62 @@ function pascoaFrame(B, dt, t, jogando) {
     for (let k = 0; k < 9; k++) { const v = -0.45 + k * 0.1, y = 4.06 - 0.5 * (1 - (v + 0.05) ** 2 / 0.2025); box(B, q, 0.13, 0.17, y - 0.2, y + 0.03, v, v + 0.1, k % 2 ? c : c2, k % 2 ? c : c2, 0, true); } }
   // ---- ovos escondidos e dourados ----
   const tira = (i, x, y, z, ouro) => { PSQ.achou.add(i); pqGuarda(); const q = [...PSQ.achou].filter(k => ouro ? k >= OVOS_N : k < OVOS_N).length, tot = ouro ? OVOS_D : PSQ.ovos.length; floatTxt(x, y + 1.4, z, (ouro ? '🌟 ' : '🥚 ') + q + '/' + tot, 2.4); if (natalSom()) [660, 880, 1100].forEach((f, k) => tone(AMB.ac.currentTime + 0.01 + k * 0.09, 0.22, [f * (ouro ? 1.25 : 1)], 0.16, AMB.bus, { at: 0.005, type: 'triangle' }));
-    if (q === tot) natalFaixa(ouro ? '🌟 TODOS OS OVOS DOURADOS! 🌟' : '🥚 VOCÊ ACHOU TODOS OS OVOS! 🥚', ouro ? 'O coelho está impressionado com você!' : 'Você conhece cada calçada do bairro. Feliz Páscoa!'); };
+    if (pqFalta() <= 0) natalFaixa('🐰 VOCÊ GANHOU A MÁSCARA DE COELHO! 🐰', 'Você achou os ' + (PSQ.ovos.length + OVOS_D) + ' ovos! A máscara é sua até a Páscoa acabar.');
+    else if (q === tot) natalFaixa(ouro ? '🌟 TODOS OS OVOS DOURADOS! 🌟' : '🥚 TODOS OS OVOS COLORIDOS! 🥚', ouro ? 'Ache também os ' + OVOS_N + ' coloridos das calçadas para ganhar a máscara de coelho!' : 'Agora faltam os ' + OVOS_D + ' dourados, que o coelho deixa no domingo às 10h. Quem achar todos ganha uma máscara de coelho!'); };
   const ovo = (i, x, y, z, ouro) => { if (PSQ.achou.has(i)) return; const dp = Math.hypot(x - player.x, z - player.z); if (jogando && dp < 1.35 && Math.abs(y - (player.y === undefined ? y : player.y)) < 3) { tira(i, x, y, z, ouro); return; } if (Math.hypot(x - ce[0], z - ce[2]) > 90) return; const F = frame(x, y + 0.16 + Math.sin(t * 2 + i) * 0.04, z, t * 0.9 + i), c = ouro ? NT_OURO : FT_CORES.pascoa[i % 5], c2 = ouro ? NT_BRANCO : FT_CORES.pascoa[(i + 2) % 5], fl = ouro ? F_GLOW : F_PLAIN; [0.08, 0.12, 0.14, 0.14, 0.12, 0.09, 0.05].forEach((r, k) => box(B, F, -r, r, k * 0.055, (k + 1) * 0.055, -r, r, k === 2 || k === 4 ? c2 : c, k === 2 || k === 4 ? c2 : c, fl, true));
     for (let k = 0; k < 3; k++) { const a = t * 1.6 + k * 2.09, s = 0.016 + 0.012 * Math.sin(t * 5 + k), q = P(F, Math.cos(a) * 0.3, 0.2 + Math.sin(t * 2 + k) * 0.16, Math.sin(a) * 0.3); box(B, frame(q[0], q[1], q[2], 0), -s, s, -s, s, -s, s, NT_QUENTE[0], NT_QUENTE[0], F_GLOW, true); } };
   PSQ.ovos.forEach((p, i) => ovo(i, p[0], p[1], p[2], false)); if (T >= 4) PSQ.dour.forEach((o, i) => { if (T - 4 > o.d / PQ_VEL) ovo(OVOS_N + i, o.x, o.y, o.z, true); });
+}
+// ================= máscara de coelho: prêmio de quem acha os 28 ovos da Páscoa (20 coloridos + 8 dourados); vale até a Páscoa acabar =================
+// Em cubinhos nos personagens cúbicos, realista nos 3D, na medida do rosto de cada um. Os outros jogadores veem (campo "mo" do jogador, 0 ou 1).
+// Com a câmera ligada ela sai, para o rosto aparecer. Para ver sem achar os ovos: ?festa=mascara
+const pqFalta = () => !PSQ.ovos || !PSQ.achou ? 99 : PSQ.ovos.length + OVOS_D - PSQ.achou.size;
+const mascaraMinha = () => FESTA.id === 'pascoa' && (FESTA_URL === 'mascara' || pqFalta() <= 0);
+function mascaraDe(p) { return FESTA.id === 'pascoa' && (p === player ? mascaraMinha() : p.mo === 1) && !caraKey(p); }
+
+// ---- cúbicos: placa em meios-cubinhos na frente do rosto; o que salta para a frente (nariz, óculos, bigode) fica guardado atrás dela ----
+const MASC_MED = new Map();
+function mascaraMedida(head, sk) {
+  let G = MASC_MED.get(head); if (G) return G; const yT = NT_GORRO_Y[sk] || 6, f = (x, y) => { let z = -99; for (const q of head) if (q.x0 <= x && q.x1 >= x && q.y0 <= y && q.y1 >= y) z = Math.max(z, q.z1); return z; };
+  const L = []; for (let x = -2; x <= 2; x++) for (let y = 1; y < yT; y++) L.push(f(x, y)); L.sort((a, b) => a - b); const zs = L[Math.floor(L.length * 0.4)], frente = x => { let n = 0; for (let y = 0; y < yT; y++) if (f(x, y) >= zs - 1) n++; return n > yT * 0.5; };
+  let x0 = -2, x1 = 2, y0 = 0; while (x0 > -9 && frente(x0 - 1)) x0--; while (x1 < 9 && frente(x1 + 1)) x1++; while (y0 > -4 && f(0, y0 - 1) >= zs - 1) y0--;
+  const corte = []; for (const q of head) { if (q.z1 <= zs || q.y0 >= yT) corte.push(q); else if (q.z0 <= zs) corte.push(Object.assign({}, q, { z1: zs })); }
+  MASC_MED.set(head, G = { corte, zs, x0, x1, y0, yT }); return G;
+}
+function mascaraPeca(X0, X1, H) {   // X em meios-cubinhos; y = 0 no queixo
+  return vxPart('pqMasc' + [X0, X1, H].join('_'), b => {
+    const m = (X0 + X1) / 2, W = (X1 - X0) / 2, ESC = hex('#241a22'), RS = hex('#f3a6b8'), RS2 = hex('#e8829c'), e0 = Math.max(2, Math.round(W * 0.3)), e1 = Math.max(e0 + 1, Math.round(W * 0.64)), y0 = Math.round(H * 0.5), y1 = Math.round(H * 0.76), s = Math.max(2, Math.round(W * 0.42)), sy = Math.round(H * 0.42);
+    const canto = (x, y) => { const d = W + 1 - Math.abs(x - m), a = y + 1, c = H - y; return d + a < 2 || d + c < 2; }, pelo = (x, y) => (x * 5 + y * 3 + 90) % 7 ? NT_BRANCO : hex('#e6e0d6');
+    const face = (x, y) => { const u = Math.abs(x - m); if (u > W || y < 0 || y > H - 1) return NT_OURO; if (u >= e0 && u <= e1 && y >= y0 && y <= y1) return y === y1 && u <= e0 + 0.5 ? NT_BRANCO : ESC; if (u > W * 0.62 && y >= y0 - 3 && y < y0 - 1) return RS; return pelo(x, y); };
+    for (let x = X0 - 1; x <= X1 + 1; x++) for (let y = -1; y <= H; y++) if (!canto(x, y)) { b(x, x, y, y, 1, 2, face(x, y)); if (Math.abs(x - m) > W || y < 0) b(x, x, y, y, -1, 0, hex('#d9a93a')); }
+    const c0 = Math.ceil(m - s), c1 = Math.floor(m + s), n0 = Math.ceil(m - 1), n1 = Math.floor(m + 1); b(c0, c1, 2, sy, 3, 3, pelo); b(c0 + 1, c1 - 1, 3, sy - 1, 4, 4, pelo);   // focinho, nariz, boca e dentes
+    b(n0, n1, sy - 1, sy, 5, 5, RS2); b(c0 + 1, c1 - 1, 2, 2, 3, 3, ESC); b(n0, n1, 0, 2, 3, 3, hex('#fffdf4')); if (c1 - c0 > 4) b(Math.round(m), Math.round(m), 3, sy - 2, 4, 4, RS);
+    for (const [k, l] of [[-1, 3], [1, 3]]) for (const y of [Math.round(H * 0.2), Math.round(H * 0.33)]) { const a = k < 0 ? c0 - l : c1 + 1; b(a, a + l - 1, y, y, 3, 3, hex('#8d8790')); }   // bigodes
+  });
+}
+function mascaraVox(out, head, hd, sk) {
+  const G = mascaraMedida(head, sk), i = out.findIndex(q => q[0] === head); if (i >= 0) out[i] = [G.corte, hd];
+  const M = vX(hd, [0, G.y0, G.zs], [0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5]); M.fundo = true; out.push([mascaraPeca(G.x0 * 2 - 1, G.x1 * 2 + 1, (G.yT - G.y0) * 2), M]); return G.corte;
+}
+function mascaraLonge(B, Th, fh) {   // boneco simples de quem está longe
+  box(B, Th, 0.2, 0.25, 0, 0.36 + fh * 0.6, -0.22, 0.22, NT_BRANCO, NT_BRANCO); box(B, Th, 0.25, 0.3, 0.04, 0.16, -0.09, 0.09, NT_BRANCO, NT_BRANCO); box(B, Th, 0.3, 0.32, 0.13, 0.17, -0.03, 0.03, FT_ROSA, FT_ROSA); for (const s of [-0.11, 0.11]) box(B, Th, 0.25, 0.262, 0.19, 0.28, s - 0.045, s + 0.045, FT_PRETO, FT_PRETO);
+}
+
+// ---- 3D: casca lisa, pintada, com borda dourada; a curva passa por fora de tudo o que há no rosto do modelo (nariz, óculos, bigode) ----
+function mascaraMolde(o) {   // V: vértices da cabeça em repouso; RT: medidas do rosto (CARA_ROSTO)
+  const { grade, tufo, nv, V, RT } = o, f = nv > 1, [cx, cy, w, h] = RT, yo = RT[4] || cy + h * 0.1, yb = RT[5] || cy - h * 0.24, hw = w * 0.57, hh = h * 0.53, ym = cy + h * 0.0, TAU = Math.PI * 2;
+  const ve = (yo - ym) / hh, vb = (yb - ym) / hh, vn = vb + (ve - vb) * 0.42, forma = (u, v) => -w * (0.4 * u * u + 0.1 * v * v) + w * 0.2 * Math.exp(-((u / 0.34) ** 2) - ((v - vn + 0.08) / 0.34) ** 2);
+  let A = -1e9; for (const q of V) { const u = (q[0] - cx) / hw, v = (q[1] - ym) / hh; if (u * u + v * v < 0.92) A = Math.max(A, q[2] - forma(u, v)); } A += w * 0.025;
+  const NU = f ? 88 : nv ? 44 : 20, NW = f ? 40 : nv ? 20 : 8, at = (u, v, d) => [cx + u * hw, ym + v * hh, A + forma(u, v) + d];
+  const tinta = q => { const u = q.u, v = q.v, a = Math.abs(u); if (q.s > 0.94) return [222, 170, 58]; const e = ((a - 0.41) / 0.175) ** 2 + ((v - ve) / 0.2) ** 2;
+    if (((a - 0.35) / 0.045) ** 2 + ((v - ve - 0.09) / 0.05) ** 2 < 1) return [250, 250, 250]; if (e < 1) return [30, 20, 28]; if (e < 1.55) return [236, 150, 174];
+    if ((a / 0.13) ** 2 + ((v - vn) / 0.075) ** 2 < 1) return [228, 104, 138]; const y = vn - v; if (a < 0.022 && y > 0 && y < 0.2) return [150, 90, 104];
+    if (a < 0.105 && y > 0.23 && y < 0.42) return a < 0.012 ? [190, 180, 170] : [255, 253, 244]; if (a < 0.3 && Math.abs(y - 0.2 + 0.5 * (a - 0.15) ** 2 * 4 - 0.03) < 0.025) return [150, 90, 104];
+    const c = Math.exp(-(((a - 0.62) / 0.17) ** 2) - ((v - vn) / 0.17) ** 2) * 0.75, k = 0.96 + (ntR(Math.round(u * 40) * 31 + Math.round(v * 40) * 17 + 5000) - 0.5) * 0.05; return [246, 242, 235].map((x, i) => (x + ([242, 158, 180][i] - x) * c) * k); };
+  grade(NU, NW + 3, (i, j) => { const a = i / NU * TAU, s = Math.max(0.004, Math.min(1, j / NW)), r = s * (1 + 0.05 * Math.cos(4 * a + Math.PI)), u = Math.sin(a) * r * (1 - 0.1 * Math.cos(a) * s), v = Math.cos(a) * r, k = Math.max(0, j - NW), g = k ? 1 + 0.03 * Math.sin(k / 3 * Math.PI) : 1; return { p: at(u * g, v * g, -w * 0.045 * k), c: [cx, ym, A - w], u, v, s: k ? 1 : s, g: 0 }; }, tinta);
+  if (!nv) return;
+  for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) { const P0 = [sd * 0.24, vn - 0.1 - k * 0.07], P1 = [sd * 0.98, vn + 0.1 - k * 0.17], n = f ? 10 : 5, ei = t => at(P0[0] + (P1[0] - P0[0]) * t, P0[1] + (P1[1] - P0[1]) * t - 0.05 * Math.sin(t * Math.PI), w * 0.09 * t); grade(4, n, (i, j) => { const t = j / n, c = ei(t), a = i / 4 * TAU, r = w * 0.006 * (1 - t * 0.7); return { p: [c[0], c[1] + Math.cos(a) * r, c[2] + Math.sin(a) * r], c, g: 0 }; }, () => [120, 112, 118]); }
+  if (f) for (let k = 0; k < 420; k++) { const a = ntR(k + 60) * TAU, s = 0.72 + ntR(k + 700) * 0.2, u = Math.sin(a) * s, v = Math.cos(a) * s; if (((Math.abs(u) - 0.41) / 0.26) ** 2 + ((v - ve) / 0.3) ** 2 < 1) continue; const n = [u * 0.7, v * 0.5, 0.75], l = Math.hypot(...n); tufo(at(u, v, 0), n.map(x => x / l), w * 0.035, 0, k); }   // pelinhos na testa e nas bochechas
 }
 function frame_() {
   const now = performance.now(); PERF.tri = PERF.calls = PERF.stri = 0;
@@ -15177,7 +15231,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261224162652";
+  const BUILD = "v20261224165854";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
