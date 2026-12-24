@@ -2,12 +2,13 @@
 let last = performance.now(), T0 = last, frames = 0, fpsT = 0, fps = 0;
 function step(dt) {
   // input vector
-  let ix = 0, iy = 0;
+  let ix = 0, iy = 0; gpadFrame(dt);   // controle de videogame (12b)
   if (keys.KeyW || keys.ArrowUp) iy += 1;
   if (keys.KeyS || keys.ArrowDown) iy -= 1;
   if (keys.KeyA || keys.ArrowLeft) ix -= 1;
   if (keys.KeyD || keys.ArrowRight) ix += 1;
   if (joy.id !== null) { ix += joy.dx; iy -= joy.dy; }
+  if (GPAD.on) { ix += GPAD.lx; iy -= GPAD.ly; }
   if (window.__hunt && window.__hunt.frozen()) { ix = 0; iy = 0; }
   const bolaKeys = !!(BOLA.held || bolaNear());   // com a bola (ou perto dela), E arremessa/chuta e Q solta: não giram a câmera
   if (keys.KeyQ && !bolaKeys) cam.yaw += dt * 1.8;
@@ -16,7 +17,7 @@ function step(dt) {
   if (keys.KeyF) cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, cam.pitch - dt);
   if (keys.Equal || keys.NumpadAdd) cam.dist = Math.max(7, cam.dist * (1 - dt));
   if (keys.Minus || keys.NumpadSubtract) cam.dist = Math.min(260, cam.dist * (1 + dt));
-  const jl = joy.id !== null ? Math.min(1, Math.hypot(joy.dx, joy.dy)) : 0;
+  const jl = Math.max(joy.id !== null ? Math.min(1, Math.hypot(joy.dx, joy.dy)) : 0, GPAD.on ? Math.min(1, Math.hypot(GPAD.lx, GPAD.ly)) : 0);
   const run = keys.ShiftLeft || keys.ShiftRight || jl > 0.82;
   player.running = run && (jl > 0.05 || ix || iy);
   if (player.onBus || player.busAnim) { ix = iy = 0; }
