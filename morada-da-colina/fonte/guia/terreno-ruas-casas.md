@@ -1,0 +1,12 @@
+# Terreno, ruas, calçadas, lotes, casas e muros
+
+- Terreno: `demRaw` (relevo + planos da AEDB/praça/parque), laço do `LAT` (malha de 2,5 m, `TS`; faixa de lote na altura da calçada; `BBX` evita testes caros longe do lago/riachos), `groundAt`, `buildTerrainMesh` (feita depois dos terrenos nivelados; cor por vértice misturando grama, terra de barranco, grama gasta na beira da rua e lama; duas versões por pedaço de 100 m em `TERRAIN_CH`: fina perto, a cada 2 nós longe, troca em `LOD_R`), `CT_H` (quadra da AEDB plana).
+- Ruas: `roadSurf`, `roadGrid`, `roadY`/`roadH` (alturas, cache RHG).
+- Calçada única: `// ---- calçada única e quadras` — mapa de distância `FG_E`/`FG_C` (grade 0,5 m, mínimo suave entre ruas), `fieldE`, `fieldEC`, `fieldSnap` (leva ponto para 14 cm da calçada), `fgCells`, `BLOCKS`/`blockAt` (quadras).
+- Lotes: `houseLot` (recorta a quadra; `deSpike`), `lotPrep`, `LM_LOTS` (áreas feitas à mão; `.mato = true` = vizinho faz muro), `PLOTS`/`plotAt` (platôs).
+- Casas: `houseV2` (guarda estilo de muro e portão em `HOUSE_WALLS`; `GPL` = posição do portão).
+- Muros: `// ---------------- muros de todos os terrenos, feitos juntos` (grade de 25 cm com os lotes, bordas viram linhas) e `wallRibbon`/`wallSteps` (muro contínuo em degraus). `DIVISA`/`addWall` guardam os segmentos.
+- Posto: `if (lm.type === 'posto')` — totem, bombas, caminhão 3/4, conveniência. `XLIGHTS` = luzes extras que acendem o chão à noite.
+- Postes e luminárias (`W.poles`, `W.lamps`): no começo do 04-postes, quem está a menos de 70 cm do asfalto de qualquer rua (segmentos do `roadGrid` + `fieldEC`) vai para o lugar mais perto fora dele, de preferência na calçada (`window.__postesMovidos`, `__postesLista` [antes x,z, depois x,z], `__postesFalta` = os que sobraram, hoje 0).
+- Pontos de ônibus: `busShelter` (00-base; abrigo com cobertura laranja, vidro, quadro de linhas inventadas, banco, placa azul com ônibus e luz à noite em `XLIGHTS`). Só um em frente à AEDB (o mais perto do bairro, `main`: é para onde a volta da Serrinha leva) e um na Av. Prof. Darcy Ribeiro na direção da igreja, na calçada do lado da igreja (06-aedb, achado pelo trecho da avenida mais perto e pela calçada com `isWalk`).
+- Colisão: muros/cercas finos do parque têm máscara de no mínimo 0,6 m (`wall` no 08b; a máscara é de 0,5 m por pixel e faixa fina deixava passar); a bicicleta anda em passinhos de 20 cm. Ninguém atravessa ninguém: no 21-loop o jogador é empurrado para fora de outros jogadores (online), moradores e bichos que estão se mexendo perto, sem entrar em parede.
