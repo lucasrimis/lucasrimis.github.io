@@ -192,7 +192,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxFeet(p, T, !!BK);
-  const hdc = NATAL.on ? natalGorroVox(out, head, hd, sk, p) : head;   // gorro de Papai Noel (24e); o rosto da câmera fica abaixo da barra
+  const hdc = NATAL.on || FESTA.id ? natalGorroVox(out, head, hd, sk, p) : head;   // gorro de Papai Noel (24e); o rosto da câmera fica abaixo da barra
   vxDraw(B, T, out); faceMark(p, T, hdc, hd);   // câmera ligada: rosto na frente da cabeça (18d)
 }
 // ================= Lucas 3D (low poly, gerado no Meshy a partir da imagem do Lucas) =================
@@ -437,7 +437,7 @@ function l3dDraw(B, T, out, p, bike, M) {
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
   const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
-  if (NATAL.on) natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk);   // gorro de Papai Noel realista (24e)
+  if (NATAL.on || FESTA.id) natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk);   // gorro de Papai Noel realista (24e)
   const FC = faceMark3d(p, M, o, ax, ay, az, f, gpuSk);   // câmera ligada: rosto pintado na malha (placa) ou oval na frente do rosto (18d)
   if (gpuSk) {
     if (!M.gpu) M.gpu = skinUpload(M);
@@ -576,7 +576,7 @@ function rigVox(B, p, Pt, shX) {
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (!Pt.pose3d) vxFeet(p, T, !!BK);
-  const hdc = NATAL.on && !Pt.pose3d ? natalGorroVox(out, head, hdM, BASE_OF_3D[charOf(p)] || charOf(p) || 'lucas', p) : head;   // gorro de Papai Noel (24e)
+  const hdc = (NATAL.on || FESTA.id) && !Pt.pose3d ? natalGorroVox(out, head, hdM, BASE_OF_3D[charOf(p)] || charOf(p) || 'lucas', p) : head;   // gorro de Papai Noel (24e)
   if (!Pt.pose3d) faceMark(p, T, hdc, hdM);   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
@@ -799,7 +799,7 @@ function buildPlayer(B, p, look) {
   if (sk === 'miguel') { box(B, Th, 0.2, 0.21, 0.135, 0.18, 0.05, 0.12, HAIR, HAIR); box(B, Th, 0.2, 0.212, 0.18, 0.205, 0.04, 0.13, SKN, hex('#5a3622')); }   // olho direito caído, com pálpebra pesada
   else box(B, Th, 0.2, 0.21, 0.19, 0.25, 0.05, 0.12, HAIR, HAIR);
   if (sk === 'kiko') box(B, Th, 0.2, 0.205, 0.33, 0.36, -0.14, 0.14, hex('#c99a74'), hex('#c99a74'));   // ruguinha da testa
-  if (NATAL.on) natalGorroLonge(B, Th, fh);
+  if (NATAL.on || FESTA.id) natalGorroLonge(B, Th, fh);
   if (sk === 'manoel') {   // cogumelo saindo da calça
     box(B, Tb, 0.11, 0.25, 0.79, 0.85, -0.035, 0.035, hex('#efe6d2'), hex('#ded3bb'));            // talo
     box(B, Tb, 0.23, 0.33, 0.73, 0.91, -0.1, 0.1, hex('#d23a2e'), hex('#b52f25'));                 // chapéu vermelho
@@ -839,7 +839,7 @@ function npcPose(B, T, Pt, head, pose) {   // pose: y, lean, legs [[hip,knee,ank
   const tor = vX(root, [0, 3, 0], vRx(-(pose.lean || 0)));
   out.push([Pt.torso, tor]);
   const hdM = vX(tor, [0, 8, 0], vMM(vRy(pose.hy || 0), vRx(pose.hp || 0)));
-  out.push([head, hdM]); if (NATAL.on && NATAL.cabecas.has(head)) out.push([natalGorro(), hdM]);   // gorro de Natal
+  out.push([head, hdM]); if ((NATAL.on || FESTA.id) && NATAL.cabecas.has(head)) out.push([FESTA.id ? festaChapeuNpc() : natalGorro(), hdM]);   // gorro de Natal
   if (pose.halo) {   // auréola dourada flutuando sobre a cabeça (como a dos cães)
     const q = vMV(hdM.R, [0, 14, 0]).map((v, i) => v + hdM.t[i]), c = [0, 1, 2].map(i => T.o[i] + (T.ax[i] * q[2] + T.ay[i] * q[1] - T.az[i] * q[0]) * VX);
     const tt = nowMs() / 1000; c[1] += Math.sin(tt * 2.4) * 0.03;

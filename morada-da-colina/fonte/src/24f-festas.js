@@ -1,0 +1,206 @@
+// ================= festas do ano: Ano-Novo, Carnaval e Páscoa (a mesma ideia do Natal, cada uma na sua data, todo ano) =================
+// Tudo sai do relógio do servidor, no horário de Brasília: Ano-Novo = 31/12 e 1º/1; Carnaval = do sábado à terça-feira (47 dias antes da Páscoa);
+// Páscoa = da Sexta-feira Santa ao domingo. Carnaval e Páscoa mudam de dia: a conta é a do calendário gregoriano (festaPascoaDia).
+// Para ver fora da data: ?festa=anonovo | virada | carnaval | desfile | pascoa | coelho (e ?festa=0 desliga). Testes: window.__festa = 'carnaval'.
+const FESTA_URL = (/[?&]festa=(0|anonovo|virada|carnaval|desfile|pascoa|coelho)\b/.exec(location.search) || [])[1];
+const FESTA_DE = { anonovo: 'anonovo', virada: 'anonovo', carnaval: 'carnaval', desfile: 'carnaval', pascoa: 'pascoa', coelho: 'pascoa' };
+const DIA_MS = 864e5;
+function festaPascoaDia(y) {   // domingo de Páscoa do ano y, em dias desde 1970 (algoritmo de Meeus)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = b >> 2, e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 19 * l) / 433), n = h + l - 7 * m;
+  const mes = Math.floor((n + 90) / 25), dia = (n + 33 * mes + 19) % 32; return Date.UTC(y, mes - 1, dia) / DIA_MS;
+}
+const festaHoje = () => Math.floor((nowMs() - 3 * 3600e3) / DIA_MS), festaAno = () => new Date(nowMs() - 3 * 3600e3).getUTCFullYear();   // dia e ano em Brasília
+function festaDoDia() {
+  const D = festaHoje(), y = festaAno(), P_ = festaPascoaDia(y), q = new Date(D * DIA_MS), m = q.getUTCMonth(), d = q.getUTCDate();
+  if (m === 11 && d === 31 || m === 0 && d === 1) return 'anonovo'; if (D >= P_ - 50 && D <= P_ - 47) return 'carnaval'; if (D >= P_ - 2 && D <= P_) return 'pascoa'; return '';
+}
+function festaQual() {
+  if (window.__festa !== undefined) return window.__festa || ''; if (FESTA_URL) return FESTA_DE[FESTA_URL] || '';
+  if (NATAL_URL || window.__natal !== undefined || window.__natalPart !== undefined || window.__natalCheg !== undefined) return ''; return festaDoDia();
+}
+function festaDemoT(qual) {   // segundos desde o começo da demonstração (8 s depois de entrar no jogo)
+  if (FESTA_URL !== qual) return null; if (!FESTA.t0) { if (document.getElementById('lobby').style.display !== 'none') return -1e6; FESTA.t0 = nowMs() + 8000; } return (nowMs() - FESTA.t0) / 1000;
+}
+const festaMeiaNoite = dia => dia * DIA_MS + 3 * 3600e3;   // instante da 0h de Brasília daquele dia
+// céu e relógio da tela: na virada do ano a meia-noite de verdade cai ao meio-dia do jogo, então o céu escurece só durante os fogos (24g)
+function festaCeuH(h) {
+  if (FESTA.id === 'pascoa' && FESTA_URL === 'coelho') return 10; if (FESTA.id === 'carnaval' && FESTA_URL === 'desfile') return 21;
+  if (FESTA.id !== 'anonovo') return h; const T = viradaT(), k = Math.min(sm01((T + 75) / 50), 1 - sm01((T - VIRADA_FIM) / 30)); if (k <= 0) return h;
+  const d = ((20.5 - h + 36) % 24) - 12; return (h + d * k + 24) % 24;
+}
+for (const [k, g] of Object.entries({ 0: ['111', '101', '101', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'], B: ['110', '101', '110', '101', '110'], C: ['111', '100', '100', '100', '111'], F: ['111', '100', '110', '100', '100'], I: ['111', '010', '010', '010', '111'], L: ['100', '100', '100', '100', '111'], M: ['101', '111', '111', '101', '101'], O: ['111', '101', '101', '101', '111'], P: ['111', '101', '111', '100', '100'], V: ['101', '101', '101', '101', '010'], 'Á': ['010', '101', '111', '101', '101'], ':': ['000', '010', '000', '010', '000'] })) if (!GLYPH[k]) GLYPH[k] = g;
+const FT_CORES = { anonovo: [hex('#ffd45a'), hex('#fff6dc'), hex('#ffe9a8'), hex('#e8f1ff'), hex('#ffc02e')], carnaval: ['#ff3f8e', '#ffd23f', '#2fd06a', '#2f9bff', '#a45bff'].map(hex), pascoa: ['#ff9ec4', '#8fd6ff', '#ffe27a', '#a9e88f', '#c9a5ff'].map(hex) };
+const FT_PRATA = hex('#dfe4ea'), FT_CHOC = hex('#5b3219'), FT_CHOC2 = hex('#754424'), FT_PALHA = hex('#efe3bf'), FT_PRETO = hex('#1c1410'), FT_ROSA = hex('#f3a6b8');
+
+// ---------------- chapéus: chapeuzinho dourado (Ano-Novo), panamá com fita e penas (Carnaval), orelhas de coelho (Páscoa) ----------------
+// As peças são em meios-cubinhos. y = 0 é o alto da cabeça (cone e orelhas) ou a linha da testa (panamá).
+function festaPecaCone(alt) { return vxPart('ftCone' + alt, b => { for (let k = 0; k < alt; k++) { const w = Math.round(5 * (1 - k / alt)); b(-w, w, k, k, -w, w, (x, y, z) => (x + y + z + 60) % 6 < 3 ? NT_OURO : NT_BRANCO); } for (const [x, z] of [[-5, -3], [-5, 0], [-5, 3], [5, -3], [5, 0], [5, 3], [-3, -5], [0, -5], [3, -5], [-3, 5], [0, 5], [3, 5]]) b(x, x, -1, -1, z, z, FT_PRATA); b(-1, 1, alt, alt + 2, -1, 1, FT_PRATA); b(-2, 2, alt + 1, alt + 1, 0, 0, NT_BRANCO); b(0, 0, alt + 1, alt + 1, -2, 2, NT_BRANCO); }); }
+function festaPecaPanama(X0, X1, Z0, Z1) {
+  return vxPart('ftPan' + [X0, X1, Z0, Z1].join('_'), b => { const c = (x, y, z) => (x + y * 2 + z + 90) % 4 ? FT_PALHA : hex('#dccb9c'), V = hex('#c4242c');
+    b(X0 - 4, X1 + 4, -1, 0, Z0 - 2, Z1 + 2, c); b(X0 - 2, X1 + 2, -1, 0, Z0 - 4, Z1 + 4, c); for (const x of [X0 - 4, X1 + 4]) b(x, x, 1, 1, Z0 - 1, Z1 + 1, c);
+    b(X0, X1, 1, 3, Z0, Z1, V); b(X0 + 1, X1 - 1, 4, 9, Z0 + 1, Z1 - 1, c); { const m = Math.round((X0 + X1) / 2); b(X0 + 1, m - 2, 10, 10, Z0 + 1, Z1 - 1, c); b(m + 2, X1 - 1, 10, 10, Z0 + 1, Z1 - 1, c); }
+    [[0, '#2fb35a', 13], [2, '#ffd23f', 16], [4, '#2f7fe0', 12]].forEach(([z, h, a]) => { b(X0 - 1, X0 - 1, 2, a, z - 1, z, hex(h)); b(X0 - 1, X0 - 1, a + 1, a + 1, z - 1, z - 1, hex(h)); }); });   // peninhas na fita
+}
+function festaPecaTiara(w) { return vxPart('ftTiara' + w, b => { b(-w, w, 0, 1, -1, 1, hex('#ff8fb4')); for (const s of [-w - 1, w + 1]) b(s, s, -7, 0, -1, 1, hex('#ff8fb4')); b(-1, 1, 2, 3, 0, 1, hex('#fff0f5')); b(-3, -2, 1, 4, 0, 1, hex('#ffc1d8')); b(2, 3, 1, 4, 0, 1, hex('#ffc1d8')); }); }
+const festaPecaOrelha = alt => vxPart('ftOrelha' + alt, b => { const F_ = (x, y, z) => (x * 5 + y * 3 + z * 7 + 90) % 6 ? NT_BRANCO : hex('#e6e0d6'); b(-1, 1, 0, 1, -1, 1, F_); b(-2, 2, 2, alt - 3, -1, 1, F_); b(-1, 1, alt - 2, alt, -1, 1, F_); b(-1, 1, 3, alt - 3, 2, 2, FT_ROSA); });
+const FT_ALTO = new Map();
+function festaChapeuVox(out, head, hd, sk, p) {   // personagens cúbicos; devolve a cabeça desenhada (cortada, no panamá)
+  const t = performance.now() / 1000, w = Math.min(1, (p.speed || 0) / 4), bal = Math.sin((p.walk || 0) * 2 + 0.6) * 0.12 * w + Math.sin(t * 1.9 + (p.x || 0)) * 0.025, S = [0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5];
+  if (FESTA.id === 'carnaval') { const yb = NT_GORRO_Y[sk] || 6, G = natalCorteCabeca(head, yb), [x0, x1, z0, z1] = G.e, i = out.findIndex(q => q[0] === head); if (i >= 0) out[i] = [G.corte, hd];
+    const M = vX(hd, [0, yb, 0], S); M.fundo = true; out.push([festaPecaPanama(x0 * 2 - 1, x1 * 2 + 1, z0 * 2 - 1, z1 * 2 + 1), M]); return G.corte; }
+  let A = FT_ALTO.get(head); if (!A) { let y = 14, w_ = 3; const cheio = h => { let n = 0; for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) if (head.some(q => q.y0 <= h && q.y1 >= h && q.x0 <= x && q.x1 >= x && q.z0 <= z && q.z1 >= z)) n++; return n >= 15; }; while (y > 5 && !cheio(y)) y--;   // topo de verdade: topete e botão do boné ficam dentro do chapéu
+    for (const q of head) if (q.y1 >= y - 3 && q.y0 <= y - 1 && q.z0 <= 0 && q.z1 >= 0) w_ = Math.max(w_, q.x1, -q.x0); FT_ALTO.set(head, A = { y: y + 1, w: w_ * 2 + 1 }); }
+  const M = vX(hd, [0, A.y, 0], S); M.fundo = true;
+  if (FESTA.id === 'anonovo') { const C = vX(M, [1, 0, 0], vMM(vRz(-0.13), vRx(bal * 0.3))); C.fundo = true; out.push([festaPecaCone(15), C]); return head; }
+  out.push([festaPecaTiara(A.w), M]); for (const s of [-1, 1]) { const O = vX(M, [s * 4, 1, 0], vMM(vRz(-s * 0.14 + bal * 0.6), vRx(bal * 1.3 - 0.1 * w))); O.fundo = true; out.push([festaPecaOrelha(17), O]); } return head;
+}
+function festaChapeuLonge(B, Th, fh) {   // boneco simples de quem está longe
+  const b = (a, c, d, e, f, g, k) => box(B, Th, a, c, d + fh, e + fh, f, g, k, k);
+  if (FESTA.id === 'anonovo') { b(-0.13, 0.13, 0.5, 0.62, -0.13, 0.13, NT_OURO); b(-0.09, 0.09, 0.62, 0.74, -0.09, 0.09, NT_BRANCO); b(-0.05, 0.05, 0.74, 0.88, -0.05, 0.05, NT_OURO); }
+  else if (FESTA.id === 'carnaval') { b(-0.36, 0.36, 0.33, 0.37, -0.36, 0.36, FT_PALHA); b(-0.24, 0.24, 0.37, 0.44, -0.24, 0.24, hex('#c4242c')); b(-0.22, 0.22, 0.44, 0.6, -0.22, 0.22, FT_PALHA); }
+  else for (const s of [-0.12, 0.12]) b(-0.04, 0.04, 0.5, 0.92, s - 0.055, s + 0.055, NT_BRANCO);
+}
+function festaChapeuNpc() {   // Portela, Caudinho e companhia: por cima do boné, em cubinhos inteiros
+  if (FESTA.id === 'anonovo') return vxPart('ftNpcCone', b => { [3, 3, 2, 2, 1, 1, 0].forEach((w, k) => b(-w, w, 10 + k, 10 + k, -w, w, (x, y, z) => (x + y + z + 60) % 4 < 2 ? NT_OURO : NT_BRANCO)); b(0, 0, 17, 17, 0, 0, FT_PRATA); });
+  if (FESTA.id === 'carnaval') return vxPart('ftNpcPan', b => { b(-6, 6, 8, 8, -5, 6, FT_PALHA); b(-5, 5, 8, 8, -6, 7, FT_PALHA); b(-5, 5, 9, 9, -5, 5, hex('#c4242c')); b(-4, 4, 10, 12, -4, 4, FT_PALHA); b(-6, -6, 9, 13, 0, 0, hex('#2fb35a')); b(-6, -6, 9, 14, 1, 1, NT_OURO); });
+  return vxPart('ftNpcOre', b => { b(-4, 4, 10, 10, 0, 0, hex('#ff8fb4')); for (const s of [-2, 2]) { b(s - 1, s + 1, 10, 16, 0, 0, NT_BRANCO); b(s, s, 17, 17, 0, 0, NT_BRANCO); b(s, s, 11, 15, 1, 1, FT_ROSA); } });
+}
+const gorroAlto = small => FESTA.id === 'anonovo' ? small ? 0.17 : 0.24 : FESTA.id === 'pascoa' ? small ? 0.18 : 0.26 : FESTA.id || NATAL.on ? small ? 0.05 : 0.07 : 0;   // quanto a auréola do cão sobe por causa do chapéu
+function festaChapeuCao(B, T, base, bal) {   // T: frame do cão já na escala do chapéu; base: alto da cabeça
+  const L = []; if (FESTA.id === 'anonovo') L.push([festaPecaCone(11), base]); else if (FESTA.id === 'carnaval') L.push([festaPecaPanama(-4, 4, -4, 4), base]);
+  else { L.push([festaPecaTiara(4), base]); for (const s of [-1, 1]) L.push([festaPecaOrelha(13), vX(base, [s * 3, 1, 0], vMM(vRz(-s * 0.16 + bal), vRx(bal)))]); }
+  vxDraw(B, T, L);
+}
+// ---- 3D: mesma ideia, com acabamento realista; a forma sai das medidas da cabeça de cada modelo (chamado no natalGorro3dMalha) ----
+function festaMolde(o) {
+  const { grade, tufo, rd, plano, cx, cz, R, m, alto, NL, nv, sm } = o, f = nv > 1, NU = f ? 48 : nv ? 28 : 14, dir = a => [Math.sin(a), Math.cos(a)], TAU = Math.PI * 2;
+  if (FESTA.id === 'anonovo') {   // cone de papel metalizado, com espiral, barra e pompom de franja
+    const H = R * 1.55, r0 = R * 0.56, NW = f ? 30 : nv ? 16 : 8, C = [cx + R * 0.1, plano(cz) + alto - R * 0.2, cz], ax = [0.15, 0.985, -0.08], at = (s, a, r) => { const [x, z] = dir(a); return [C[0] + ax[0] * H * s + x * r, C[1] + ax[1] * H * s - x * r * 0.15, C[2] + ax[2] * H * s + z * r]; };
+    grade(NU, NW, (i, j) => { const s = j / NW, a = i / NU * TAU; return { p: at(s, a, r0 * (1 - s) + R * 0.012), c: at(s - 0.12, 0, 0), g: 0, d: ((s * 3.2 + i / NU * 2) % 1 + 1) % 1 }; }, q => (q.d < 0.5 ? [236, 184, 62] : [246, 242, 232]).map(c => c * (0.9 + 0.1 * Math.cos(q.d * TAU * 2))));
+    if (nv) { for (let k = 0; k < (f ? 260 : 80); k++) { const a = ntR(k + 11) * TAU, b = Math.acos(1 - 2 * ntR(k + 500)), n = [Math.sin(a) * Math.sin(b), Math.cos(b), Math.cos(a) * Math.sin(b)], t = at(1, 0, 0); tufo([0, 1, 2].map(i => t[i] + n[i] * R * 0.1), n, R * 0.13, 0, k); }
+      for (let k = 0; k < (f ? 220 : 70); k++) { const a = k / (f ? 220 : 70) * TAU, [x, z] = dir(a); tufo(at(0.015, a, r0 + R * 0.01), [x, 0.1, z], R * 0.09, 0, k + 700); } } return; }
+  if (FESTA.id === 'carnaval') {   // panamá de palha: aba com espessura, copa com vinco e fita vermelha
+    const Hc = Math.max(alto + R * 0.08, R * 0.75), nc = f ? 12 : nv ? 8 : 4, nt = f ? 9 : nv ? 6 : 3, raio = (a, h) => { const k = Math.max(0, Math.min(NL, Math.floor(h / alto * NL))); return Math.max(h > alto ? 0 : rd(k, a), rd(0, a) * (1 - 0.16 * sm(h / Hc))) + m; };
+    const palha = (q, i, j) => [226, 208, 160].map(c => c * (0.93 + ((i + j) % 2) * 0.05 + (ntR(i * 17 + j * 53) - 0.5) * 0.07));
+    grade(NU, nc + nt, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), s = Math.min(1, j / nc), e = Math.max(0, (j - nc) / nt), h = Hc * s, r = raio(a, h) * (1 - e), X = x * r, Z = z * r, vinco = e > 0 ? R * 0.17 * Math.exp(-((X / (R * 0.3)) ** 2)) * sm(e * 2.2) : 0; return { p: [cx + X, plano(cz + Z * (1 - s)) + h + (e > 0 ? R * 0.045 * Math.sin(Math.min(1, e * 2) * 1.57) : 0) - vinco, cz + Z], c: [cx, plano(cz) + Hc * 0.3, cz], g: 0 }; }, palha);
+    grade(NU, 3, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), h = R * (0.02 + 0.1 * j), r = raio(a, h) + R * 0.022; return { p: [cx + x * r, plano(cz + z * r) + h, cz + z * r], c: [cx, plano(cz) + h, cz], g: 0 }; }, (q, i) => [178, 26, 34].map(c => c * (0.94 + (i % 2) * 0.05)));
+    const nb = f ? 7 : nv ? 5 : 3; grade(NU, nb * 2, (i, j) => { const a = i / NU * TAU, [x, z] = dir(a), t = j <= nb ? j / nb : 2 - j / nb, g = j <= nb ? 1 : -1, r = rd(0, a) + m * 0.5 + R * 0.56 * t, y = plano(cz + z * (rd(0, a) + m)) + R * (0.13 * t * t * Math.abs(x) - 0.07 * t * t * Math.max(0, z) - 0.02 * t * Math.max(0, -z)); return { p: [cx + x * r, y + g * R * 0.016 * (j === nb ? 0 : 1), cz + z * r], c: [cx + x * r, y - g * R, cz + z * r], g: 0 }; }, palha); return; }
+  const A = (rd(0, Math.PI / 2) + rd(0, -Math.PI / 2)) / 2 + m, Bh = alto + m, arco = q => [cx + A * Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** 0.8, plano(cz) + Bh * Math.max(0, Math.cos(q)) ** 0.8, cz], nr = f ? 28 : nv ? 16 : 8;   // tiara de pelúcia rosa e orelhas de coelho
+  grade(f ? 10 : 6, nr, (i, j) => { const q = (j / nr - 0.5) * 3.05, c = arco(q), a = i / (f ? 10 : 6) * TAU, r = R * 0.07; return { p: [c[0] + Math.sin(q) * Math.cos(a) * r, c[1] + Math.cos(q) * Math.cos(a) * r, c[2] + Math.sin(a) * r * 1.5], c, g: 0 }; }, (q, i, j) => [240, 140, 176].map(c => c * (0.95 + (ntR(i * 7 + j * 31) - 0.5) * 0.1)));
+  const no = f ? 24 : nv ? 16 : 8, na = f ? 18 : nv ? 12 : 6; for (const s of [-1, 1]) { const b = arco(s * 0.42), L = R * 1.75, dobra = s > 0 ? 0.75 : 0, eixo = t => { const e = Math.max(0, t - 0.55); return [b[0] + L * (0.2 * s * t + 0.05 * s * t * t), b[1] - R * 0.04 + L * (t - dobra * e * e * 1.5), b[2] + L * dobra * e * 1.0 - L * 0.06 * t]; }, W_ = t => R * 0.3 * Math.max(0.05, Math.sin(Math.PI * (0.14 + 0.86 * t))) ** 0.65;
+    const ponto = (a, t) => { const c = eixo(t); return [c[0] + Math.sin(a) * W_(t), c[1], c[2] + (Math.cos(a) > 0 ? 0.35 : 1) * Math.cos(a) * R * 0.1 * Math.min(1, W_(t) / (R * 0.18))]; };
+    grade(no, na, (i, j) => { const a = i / no * TAU, t = j / na; return { p: ponto(a, t), c: eixo(t), g: t * t, d: Math.cos(a) > 0.2 && Math.abs(Math.sin(a)) < 0.8 && t > 0.08 && t < 0.92 ? 1 : 0 }; }, (q, i, j) => (q.d ? [240, 168, 186] : [244, 240, 232]).map(c => c * (0.95 + (ntR(i * 13 + j * 7) - 0.5) * 0.08)));
+    if (f) for (let k = 0; k < 260; k++) { const t = 0.04 + ntR(k + 40) * 0.94, a = Math.PI * (0.45 + 1.1 * ntR(k + 900)), p = ponto(a, t), c = eixo(t), n = [p[0] - c[0], 0.1 * R, p[2] - c[2]], l = Math.hypot(...n) || 1; tufo(p, n.map(x => x / l), R * 0.055, t * t, k); } }
+}
+
+// ---------------- gente das festas (cubinhos): um molde só, com pele, cabelo, roupa, saia, chapéu, instrumento e gesto ----------------
+const FT_PELE = ['#6b4329', '#8a5a3c', '#c98d62', '#e0ad84', '#4f3020', '#b57a50'].map(hex);
+function festaCabeca(o) {
+  return vxPart('ftCab' + o.id, (b, put) => { const S = o.sk, S2 = shade(S, 0.85), C = o.cab || hex('#1c1410'), D = FT_PRETO;
+    b(-3, 3, 0, 7, -3, 3, S); b(-4, -4, 2, 4, -1, 0, S2); b(4, 4, 2, 4, -1, 0, S2);
+    if (o.corte === 'black') { b(-5, 5, 5, 10, -5, 3, C); b(-4, 4, 11, 12, -4, 2, C); b(-5, -4, 3, 5, -4, 1, C); b(4, 5, 3, 5, -4, 1, C); b(-3, 3, 3, 5, -5, -4, C); }
+    else if (o.corte === 'longo') { b(-4, 4, 7, 8, -4, 3, C); b(-4, 4, -2, 7, -4, -4, C); b(-4, -4, -1, 7, -3, 1, C); b(4, 4, -1, 7, -3, 1, C); b(-3, 3, 7, 7, 4, 4, C); }
+    else if (o.corte === 'coque') { b(-3, 3, 7, 8, -4, 3, C); b(-3, 3, 3, 7, -4, -4, C); b(-2, 2, 8, 11, -4, -1, C); }
+    else if (o.corte === 'turbante') { const W_ = o.turb || NT_BRANCO; b(-4, 4, 6, 9, -4, 4, W_); b(-3, 3, 10, 11, -3, 3, W_); b(-4, 4, 7, 7, 5, 5, o.tira || NT_OURO); b(-1, 1, 8, 11, 4, 5, W_); }
+    else if (o.corte !== 'careca') { b(-3, 3, 7, 8, -4, 3, C); b(-3, 3, 4, 7, -4, -4, C); b(-4, -4, 5, 7, -3, 1, C); b(4, 4, 5, 7, -3, 1, C); }
+    put(-2, 4, 4, D); put(2, 4, 4, D); put(0, 3, 4, S2); b(-1, 1, 1, 1, 4, 4, shade(S, 0.62)); if (o.brinco) { put(-5, 2, 0, NT_OURO); put(5, 2, 0, NT_OURO); }
+    if (o.rosto) b(-3, 3, 0, 7, 4, 4, (x, y) => (x === -2 || x === 2) && y === 4 ? D : y === 1 && Math.abs(x) < 2 ? hex('#c4242c') : o.lagrima && x === -2 && y === 3 ? hex('#2f7fe0') : NT_BRANCO);
+    if (o.adorno) o.adorno(b, put); });
+}
+function festaCorpo(o) {
+  const Pt = npcParts('ftC' + o.id, { skin: o.sk, shirt: o.top === undefined ? NT_BRANCO : o.top, sleeve: o.manga, pants: o.calca || NT_BRANCO, belt: o.cinto || o.calca || NT_BRANCO, shorts: o.short, shoe: o.pe || hex('#e8e4da'), slipper: o.chinelo });
+  if (o.veste) Pt.torso = vxPart('ftT' + o.id, b => { b(-3, 3, 0, 6, -1, 1, o.veste); b(-1, 1, 7, 7, -1, 1, o.sk); }); if (o.perna) { Pt.thigh = vxPart('ftX' + o.id, b => b(-1, 1, -6, -1, -1, 1, o.perna)); Pt.shin = vxPart('ftS' + o.id, b => b(-1, 1, -3, -1, -1, 1, o.perna)); } return Pt;
+}
+const FT_SAIA = (id, c1, c2, w0, w1, L) => vxPart('ftSaia' + id, b => { for (let k = 0; k < L; k++) { const w = Math.round(w0 + (w1 - w0) * k / (L - 1)), c = k % 3 === 2 ? c2 : c1; b(-w, w, -k, -k, -w + 2, w - 2, c); b(-w + 2, w - 2, -k, -k, -w, w, c); } });
+const FT_TOCA = {   // instrumento: [peça, posição no tronco, gesto dos braços(batida)]
+  surdo: [() => vxPart('ftSurdo', b => { b(-5, 5, -6, 3, -4, 4, (x, y) => y > 1 || y < -4 ? FT_PRATA : (x + 20) % 4 < 2 ? hex('#c4242c') : NT_BRANCO); b(-4, 4, -6, 3, -5, 5, (x, y) => y > 1 || y < -4 ? FT_PRATA : hex('#c4242c')); b(-4, 4, 4, 4, -4, 4, hex('#efe6cf')); }), [0, 0, 7], q => [[1.0 + Math.max(0, q) * 0.7, 0.8, 0.1, 0.3], [0.9, 0.9, 0.1, 0.35]]],
+  caixa: [() => vxPart('ftCaixaS', b => { b(-4, 4, -2, 1, -3, 3, (x, y) => y > 0 || y < -1 ? FT_PRATA : NT_OURO); b(-3, 3, 2, 2, -2, 2, hex('#efe6cf')); }), [0, 1, 6], q => [[0.75 + Math.max(0, q) * 0.4, 1.0, 0, 0.3], [0.75 + Math.max(0, -q) * 0.4, 1.0, 0, 0.3]]],
+  tamborim: [() => vxPart('ftTamb', b => { b(-2, 2, 0, 4, 0, 0, hex('#efe6cf')); b(-3, 3, 0, 4, -1, -1, NT_VERDE); }), [-3, 6, 7], q => [[1.7, 0.7, 0, 0.3], [1.3 + q * 0.35, 1.1, 0, 0.4]]],
+  pandeiro: [() => vxPart('ftPand', b => { b(-3, 3, 0, 6, 0, 0, hex('#efe6cf')); b(-3, 3, -1, -1, -1, 1, NT_OURO); b(-3, 3, 7, 7, -1, 1, NT_OURO); b(-4, -4, 0, 6, -1, 1, NT_OURO); b(4, 4, 0, 6, -1, 1, NT_OURO); }), [-4, 4, 7], q => [[1.3, 0.9, 0.1, 0.1], [1.1 + q * 0.3, 1.2, 0, 0.45]]],
+  chocalho: [() => vxPart('ftChoc', b => { b(-5, 5, 0, 0, 0, 0, FT_PRATA); b(-5, 5, 3, 3, 0, 0, FT_PRATA); for (let x = -4; x <= 4; x += 2) b(x, x, 1, 2, 0, 0, NT_OURO); }), [0, 9, 7], q => [[2.1 + q * 0.15, 0.7, 0, 0.15], [2.1 + q * 0.15, 0.7, 0, 0.15]]],
+  trompete: [() => vxPart('ftTromp', b => { b(0, 0, 0, 0, 0, 8, NT_OURO); b(-1, 1, -1, 1, 9, 10, NT_OURO); b(-1, 1, 1, 2, 3, 5, NT_OURO); }), [0, 9, 4], q => [[1.6, 1.0, 0, 0.35], [1.6, 1.0, 0, 0.35]]],
+  trombone: [() => vxPart('ftTromb', b => { b(-1, -1, 0, 0, 0, 13, NT_OURO); b(1, 1, 0, 0, -2, 7, NT_OURO); b(-1, 1, 0, 0, 13, 13, NT_OURO); b(0, 2, -1, 1, 8, 9, NT_OURO); }), [0, 9, 4], q => [[1.5 + q * 0.12, 0.7, 0, 0.3], [1.6, 1.1, 0, 0.35]]],
+};
+const festaBat = () => nowMs() / 1000 * 13.6;   // compasso comum: 130 batidas por minuto, igual para todos
+function festaPessoa(B, n, t) {   // n.o: aparência; n.o.faz: gesto; n.d: metros andados (anda); n.vel: 0 parado .. 1
+  const o = n.o, q = Math.sin(festaBat() / 2 + (o.fase || 0)), q2 = Math.sin(festaBat() + (o.fase || 0)), T = scaleT(frame(n.x, n.y, n.z, n.base + (n.gira || 0)), PSC * (o.esc || 1)), Pt = n.Pt || (n.Pt = festaCorpo(o)), head = n.cab || (n.cab = festaCabeca(o));
+  const vel = n.vel || 0, w = (n.d || 0) * 3.1 + (o.fase || 0), s = Math.sin(w), c = Math.cos(w), pose = { y: 12 + Math.abs(q) * 0.3, twist: 0, hy: -(n.look || 0), legs: [[0, 0.03, 0.03], [0, 0.03, 0.03]], arms: [[0.15 + q * 0.12, 0.35, 0.08], [0.15 - q * 0.12, 0.35, 0.08]], extra: [], lean: 0, hp: 0 };
+  if (vel) { pose.y = 12 + Math.abs(c) * 0.4; pose.legs = [[s * 0.42, 0.12 + Math.max(0, c) * 0.55, 0], [-s * 0.42, 0.12 + Math.max(0, -c) * 0.55, 0]]; pose.arms = [[-s * 0.4, 0.4, 0.08], [s * 0.4, 0.4, 0.08]]; }
+  if (o.faz === 'samba' || o.faz === 'pula') { const a = o.faz === 'pula' ? 1.6 : 0.5; pose.y = 12 + Math.abs(q2) * a; pose.twist = q * 0.35; pose.legs = [[Math.max(0, q2) * 0.5, Math.max(0, q2) * 0.9, 0], [Math.max(0, -q2) * 0.5, Math.max(0, -q2) * 0.9, 0]]; pose.arms = o.faz === 'pula' ? [[2.6 + q * 0.2, 0.4, 0.35], [2.6 - q * 0.2, 0.4, 0.35]] : [[1.5 + q * 0.5, 0.6, 0.6], [1.5 - q * 0.5, 0.6, 0.6]]; }
+  else if (o.faz === 'brinda') pose.arms = [[0.2, 0.5, 0.08], [1.7 + Math.max(0, Math.sin(t * 0.9 + (o.fase || 0))) * 0.7, 0.7, 0.05, 0.1]];
+  else if (o.faz === 'acena') pose.arms = [[0.3, 1.1, 0.1], [2.6, 0.4, 0.3 + Math.sin(t * 5 + (o.fase || 0)) * 0.35, 0]];
+  else if (o.faz === 'braco') pose.arms = [[1.1, 0.6, 0.9], [1.1, 0.6, 0.9]];
+  if (o.toca) { const [pc, ps, br] = FT_TOCA[o.toca]; pose.arms = br(q2); pose.extra.push([pc(), tor => vX(tor, ps, NT_I)]); }
+  if (o.saia) pose.extra.push([FT_SAIA(o.id, o.saia[0], o.saia[1], o.saia[2] || 4, o.saia[3] || 6, o.saia[4] || 9), tor => vX(tor, [0, 0, 0], NT_I)]);
+  if (o.mao) pose.extra.push(...o.mao(t, q, n)); if (n.pose) Object.assign(pose, n.pose); npcPose(B, T, Pt, head, pose);
+}
+// ---- circuito fechado: um grupo anda em fila por ele, sem começo nem fim; em(d) devolve a posição e a direção ----
+function festaCircuito(R) {
+  const Q = R.concat([R[0]]); let L = 0; for (let i = 1; i < Q.length; i++) L += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]);
+  const at = d => caudAt(Q, ((d % L) + L) % L); return { L, em: (d, lat, k) => { const a = at(d - (k || 0.9)), b = at(d + (k || 0.9)), h = Math.atan2(b.z - a.z, b.x - a.x), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2; return { x: x - Math.sin(h) * (lat || 0), z: z + Math.cos(h) * (lat || 0), a: h }; } };
+}
+// ---- peça grande e móvel (carro alegórico): malha guardada na placa uma vez, desenhada pela SKINQ com um osso só ----
+const FT_PECAS = new Map();
+function festaPeca(B, key, F, fill) {
+  let G = FT_PECAS.get(key); if (!G) { const b = new Builder(4096); fill(b, frame(0, 0, 0, 0)); FT_PECAS.set(key, G = { b, gpu: null }); }
+  if (GPU_SKIN && SKL) { if (!G.gpu) { const n = G.b.n, J = new Uint8Array(n * 8); for (let q = 0; q < n; q++) J[q * 8 + 4] = 255; const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, G.b.u.slice(0, n * 20), gl.STATIC_DRAW); const jvbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jvbo); gl.bufferData(gl.ARRAY_BUFFER, J, gl.STATIC_DRAW); G.gpu = { vbo, jvbo, n }; }
+    const Q = new Float32Array(24); for (let r = 0; r < 3; r++) { Q[r * 4] = F.ax[r]; Q[r * 4 + 1] = F.ay[r]; Q[r * 4 + 2] = F.az[r]; Q[r * 4 + 3] = F.o[r]; } SKINQ.push({ M: G, B: Q, f: 0 }); return; }
+  const s = G.b; for (let i = 0; i < s.n; i++) { const o = i * 5, k = i * 20 + 12; B.v(P(F, s.f[o], s.f[o + 1], s.f[o + 2]), N(F, s.b[k] / 127, s.b[k + 1] / 127, s.b[k + 2] / 127), [s.u[k + 4], s.u[k + 5], s.u[k + 6]], s.u[k + 7]); }
+}
+
+// ---------------- montagem: ferramentas comuns e enfeites de rua ----------------
+function festaCtx() {
+  const F = window.__pqF, lm = (W.landmarks || []).find(l => l.type === 'parque'); if (!F || !lm) return null;
+  const pos = (u, v) => { const p = F.WP(u, v); return { x: p[0], z: p[2], y: groundAt(p[0], p[2]) + 0.07 }; }, em = (u, v, a, h) => { const p = pos(u, v); return frame(p.x, p.y + (h || 0), p.z, lm.ang + (a || 0)); };
+  const nb = (tp, u, v) => { const p = F.WP(u, v); return natalB(tp, p[0], p[2]); }, col = (u, v, r) => { const p = F.WP(u, v); FESTA.D.col.push([p[0], p[2], r]); }, luz = (u, v, h, w) => { const p = pos(u, v); FESTA.D.luz.push({ w, x: p.x, z: p.z, q: [p.x, p.y + h, p.z] }); };
+  const gente = o => { const n = Object.assign({ name: '', style: '', look: 0, r: 5, k: -1, says: [''] }, o.x === undefined ? pos(o.u, o.v) : {}, o, { base: o.x === undefined ? lm.ang + (o.a || 0) : o.a || 0 }); FESTA.D.gente.push(n); return n; };
+  return { F, lm, em, pos, nb, col, luz, gente };
+}
+function festaMuros(chance, faz) {   // faz(pt, L, h): enfeite em cima do muro; pt(d) = ponto a d metros, do lado da rua
+  for (const m of MUROS) { const h = srand(Math.round(m.x * 3) + 11, Math.round(m.z * 3)); if (h > chance) continue; const M = natalMuroPt(m); if (M) faz(M.pt, M.L, h / chance); }
+}
+function festaPortoes(chance, faz) { for (const hw of HOUSE_WALLS) { const T = natalPortaoT(hw, chance); if (T) faz(natalB('enfeite', T.o[0], T.o[2]), T, srand(Math.round(T.o[0] * 5), Math.round(T.o[2] * 5))); } }
+function festaPostes(des) {   // desenhos de luz: des = [[pontos, cores], ...]
+  for (const p of PROPS) { if (p.k !== 'poste') continue; const h = srand(Math.round(p.x * 5) + 3, Math.round(p.z * 5)); if (h > 0.5) continue; const T = frame(p.x, surfAt(p.x, p.z), p.z, p.a), D = des[Math.floor(h * 1000) % des.length]; beam(natalB('enfeite', p.x, p.z), P(T, 0.1, 5, 0), P(T, 0.8, 5, 0), 0.03, hex('#8a9096')); for (const [pts, cs] of D) natalLinha(T, pts, 0, 0.17, cs); }
+}
+function festaEntrada(C, txt, fundo, letra, cores) {   // faixa em cima da entrada do Parque Colina
+  const [a, b_] = PARK_FILL.poly, vS = a[1] + (b_[1] - a[1]) * (47.5 - a[0]) / (b_[0] - a[0]), T = C.em(47.5, vS), B = C.nb('solido', 47.5, vS), L = txt.length * 4 - 1, px = Math.min(0.1, 4.4 / L);
+  box(B, T, -2.35, 2.35, 4.7, 5.5, -0.05, 0.05, fundo, fundo); for (const u of [-2.1, 2.1]) box(B, T, u - 0.04, u + 0.04, 4.2, 4.75, -0.04, 0.04, hex('#2f63a8'), hex('#2f63a8'));
+  for (const an of [0, Math.PI]) pixelText(B, C.em(47.5, vS, an), txt, -L * px / 2, 5.1 + px * 2.5, 0.06, px, letra); natalLinha(T, [[-2.35, 4.7], [2.35, 4.7], [2.35, 5.5], [-2.35, 5.5], [-2.35, 4.7]], 0, 0.25, cores); return { vS, T };
+}
+function festaBalao(B, T, u, y, v, c, s) { ntCubos(B, T, u, y, v, 0, s || 0.05, g => { const L = shade(c, 1.25); g.b(-2, 2, 1, 5, -2, 2, c); g.b(-3, 3, 2, 4, -1, 1, c); g.b(-1, 1, 2, 4, -3, 3, c); g.b(-1, 1, 0, 6, -1, 1, c); g.p(-2, 5, 2, L); g.p(-1, 5, 2, L); g.p(-2, 4, 2, L); }); }   // balão em cubinhos
+function festaVaral(C, u, v, a, lu, lv, h, cores) {   // quatro mastros com luzes por cima da mesa
+  const T = C.em(u, v, a), B = C.nb('solido', u, v), WD = hex('#8a5f38'), qs = [[-lu, -lv], [lu, -lv], [lu, lv], [-lu, lv]].map(([x, z]) => { box(B, T, x - 0.05, x + 0.05, 0, h + 0.05, z - 0.05, z + 0.05, WD, shade(WD, 0.85)); return P(T, x, h, z); });
+  for (let k = 0; k < 4; k++) natalFio(qs[k], qs[(k + 1) % 4], 0.3, 0.32, cores, 0.034); natalFio(qs[0], qs[2], 0.35, 0.32, cores, 0.034); natalFio(qs[1], qs[3], 0.35, 0.32, cores, 0.034); return T;
+}
+function festaMonta(id) {
+  const t0 = performance.now(), D = FESTA.D = { malhas: [], gente: [], luz: [], col: [], tri: 0, ms: 0 }; NATAL.pedacos.clear(); FESTA.dados[id] = D;
+  const C = festaCtx(); if (C) ({ anonovo: anoNovoMonta, carnaval: carnavalMonta, pascoa: pascoaMonta })[id](C);
+  for (const c of NATAL.pedacos.values()) { if (!c.B.n) continue; const m = weldUpload(c.B); m.simp = null; D.malhas.push({ m, cx: c.cx, cz: c.cz, bb: c.B.bb || bbOf(c.B), nat: NT_R[c.tipo], tipo: c.tipo }); D.tri += c.B.n / 3; } NATAL.pedacos.clear(); D.ms = performance.now() - t0;
+}
+// ---------------- música: melodia e baixo com osciladores, todo mundo no mesmo ponto da música ----------------
+const FT_NOTA = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, ftMel = s => s.split('|').map(c => c.trim().split(' ').map(q => { const [a, b] = q.split(':'); return [a === '-' ? 0 : FT_NOTA[a[0]] + (a[1] === '#' ? 1 : 0) + 12 * (+a[a.length - 1] + 1), +b]; }));
+const FT_ACORDE = { C: [48, 64, 67], G: [43, 62, 65], F: [41, 60, 65], A: [45, 60, 64], D: [50, 62, 65] };
+function festaToca(M, x, z, vol, alcance) {   // M: { mel, ac, TP (segundos por tempo), bt (tempos por compasso), pausa, tipo, marca }
+  if (!natalSom()) return; const d = Math.hypot(x - player.x, z - player.z); if (d > alcance) return;
+  const BAR = M.TP * M.bt, CIC = M.mel.length * BAR + M.pausa, s = nowMs() / 1000 - (M.t0 ? M.t0() : 0), pos = ((s % CIC) + CIC) % CIC, b = Math.floor((pos + 0.3) / BAR), id = Math.floor(s / CIC) * 1000 + b; if (b >= M.mel.length || id === M.marca) return; M.marca = id;
+  const ac = AMB.ac, t0 = Math.max(ac.currentTime + 0.02, ac.currentTime + b * BAR - pos), lp = ac.createBiquadFilter(), hz = m => 440 * Math.pow(2, (m - 69) / 12); lp.type = 'lowpass'; lp.frequency.value = M.brilho || 2200; lp.connect(ambAt(d, ambPanOf(x, z), vol));
+  let t = t0; for (const [m, q] of M.mel[b]) { const L = q * M.TP; if (m) for (const df of [0.997, 1.004]) tone(t, L * 0.92, [hz(m) * df], 0.15, lp, { type: M.tipo || 'sawtooth', at: 0.03, hold: 0.7 }); t += L; }
+  const A = FT_ACORDE[M.ac[b % M.ac.length]]; for (let k = 0; k < M.bt; k++) if (k % 2 === 0) tone(t0 + k * M.TP, M.TP * 0.8, [hz(A[0])], 0.24, lp, { type: 'triangle', at: 0.02 }); else for (const m of A.slice(1)) tone(t0 + k * M.TP, M.TP * 0.4, [hz(m)], 0.05, lp, { type: 'sawtooth', at: 0.02 });
+}
+function festaChiado(t, dur, f, vol, out) { const ac = AMB.ac, s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = AMB.noise; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 1.1; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(bp); bp.connect(g); g.connect(out); s.start(t, Math.random() * 2); s.stop(t + dur + 0.02); }
+let FT_BATUCA = -1;
+function festaBatucada(x, z, vol, alcance) {   // samba: surdo marcando, caixa, tamborim e chocalho, por semicolcheias
+  if (!natalSom()) return; const d = Math.hypot(x - player.x, z - player.z); if (d > alcance) return;
+  const BAR = Math.PI * 4 / 13.6 * 1, s = nowMs() / 1000, k = Math.floor((s + 0.25) / BAR); if (k === FT_BATUCA) return; FT_BATUCA = k; const t0 = Math.max(AMB.ac.currentTime + 0.02, AMB.ac.currentTime + k * BAR - s), S = BAR / 8, out = ambAt(d, ambPanOf(x, z), vol), TB = k % 2 ? [0, 2, 3, 5, 7] : [1, 3, 4, 6];
+  tone(t0, 0.3, [98, 82], 0.4, out, { at: 0.006 }); tone(t0 + S * 4, 0.42, [72, 56], 0.75, out, { at: 0.006 }); tone(t0 + S * 7, 0.18, [88, 74], 0.3, out, { at: 0.006 });
+  for (let i = 0; i < 8; i++) { festaChiado(t0 + i * S, 0.05, 6500, i % 2 ? 0.05 : 0.1, out); festaChiado(t0 + i * S, 0.07, 1900, i % 4 === 3 || i === 0 ? 0.2 : 0.07, out); } for (const i of TB) { tone(t0 + i * S, 0.05, [1150, 900], 0.13, out, { at: 0.002, type: 'triangle' }); festaChiado(t0 + i * S, 0.03, 3600, 0.12, out); }
+}
+// ---------------- a cada quadro ----------------
+const FT_OI = { anonovo: () => ['🥂 FELIZ ANO-NOVO! 🥂', 'A festa da virada é no Parque Colina: tem mesa, contagem regressiva e as sete ondas na piscina!'], carnaval: () => ['🎉 É CARNAVAL! 🎉', 'O Bloco da Colina está na rua, e a escola de samba desfila de noite no Parque de Exposições!'], pascoa: () => ['🐰 FELIZ PÁSCOA! 🐰', 'Tem ' + OVOS_N + ' ovos escondidos pelas calçadas do bairro. O coelho está no Parque Colina!'] };
+function festaFrame(B, dt, t) {
+  const id = festaQual(); if (id !== FESTA.id) { if (FESTA.D) for (const n of FESTA.D.gente) if (n.el) n.el.style.display = 'none'; FESTA.id = id; FESTA.mov = []; FESTA.ant = null; FESTA.oi = false; if (id) { if (FESTA.dados[id]) FESTA.D = FESTA.dados[id]; else festaMonta(id); } }
+  if (!id) return; const jogando = document.getElementById('lobby').style.display === 'none'; if (jogando && !FESTA.oi && GUIDE.tour) { FESTA.oi = true; natalFaixa(...FT_OI[id]()); }
+  FESTA.mov = []; ({ anonovo: anoNovoFrame, carnaval: carnavalFrame, pascoa: pascoaFrame })[id](B, dt, t, jogando); natalGenteFrame(FESTA.D.gente, B, dt, t);
+}
+window.__festas = { FESTA, pascoaDia: festaPascoaDia, doDia: festaDoDia };

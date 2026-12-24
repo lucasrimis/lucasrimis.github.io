@@ -30,6 +30,7 @@ function natalPartT() {   // segundos desde a partida (negativo: ainda não cheg
 // hora do céu e do relógio da tela na partida: anoitece enquanto o Papai Noel corre até o trenó, fica noite até ele sumir e volta em 25 s à hora de verdade.
 // Só o céu muda: a rotina dos moradores e dos bichos continua no gameClock (no horário de Brasília, a meia-noite de verdade cai ao meio-dia do jogo).
 function natalCeuH(h) {
+  if (FESTA.id) return festaCeuH(h);
   if (NATAL_URL === 'chegada') return (12 + Math.max(0, natalChegT()) / 60) % 24;   // demonstração: céu de meio-dia, como na chegada de verdade
   const T = natalPartT(), D = natalDur(); if (!(T > 0 && T < D + 25)) return h;
   const h0 = ((h - T / 60) % 24 + 24) % 24; if (h0 >= 19.3 || h0 < 1.2) return h;   // já é noite do começo ao fim

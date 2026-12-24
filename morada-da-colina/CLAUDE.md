@@ -24,6 +24,7 @@ Aqui ficam só as regras essenciais. Antes de mudar algo de um assunto abaixo, l
 - `camera-rosto.md` — rosto da câmera no personagem, cabeça, vídeo ao vivo (WebRTC).
 - `tela-controle.md` — botões e HUD em cada tamanho de tela, controle de videogame.
 - `natal.md` — Natal brasileiro, só em 24 e 25 de dezembro (`24a-natal-modelos.js`, `24b-natal.js`, `24c-natal-treno.js`, `24d-natal-chegada.js`, `24e-natal-gorros.js`).
+- `festas.md` — Ano-Novo, Carnaval e Páscoa, cada um só na sua data (`24f-festas.js`, `24g-ano-novo.js`, `24h-carnaval.js`, `24i-pascoa.js`).
 
 ## Publicar (toda mudança)
 ```

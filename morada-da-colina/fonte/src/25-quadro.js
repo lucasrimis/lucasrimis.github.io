@@ -69,7 +69,7 @@ function frame_() {
   gateFrame(dynB, dt);
   vhsFrame(dynB, t); photoFrame(dynB, t);
   gate489Frame(dynB, dt); gate9Frame(dynB, dt); casaCaudFrame(dynB); gate389gFrame(dynB, dt); aedbGatesFrame(dynB, dt); bolaFrame(dynB, dt); damaFrame(dynB, dt); if (SITIO_DATA) sitioFrame(dynB); busFrame(dynB, dt); bichosFrame(dynB, now / 1000); bichosPop(dynB, dt); expoBichosFrame(dynB, dt);
-  beagleFrame(dynB, dt, t); natalFrame(dynB, dt, t);
+  beagleFrame(dynB, dt, t); natalFrame(dynB, dt, t); festaFrame(dynB, dt, t);
   benchFrame();
   if (WORLD_PUPPET) worldPuppetFrame(dynB, dt, t); else dogsFrame(dynB, dt, t);
   petFrame(dynB, dt);
@@ -197,7 +197,7 @@ function frame_() {
     if (show) { p.el.style.display = 'block'; p.el.style.transform = `translate(${(q[0] * 0.5 + 0.5) * innerWidth}px,${(-q[1] * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; }
     else p.el.style.display = 'none';
   }
-  for (const n of NATAL.on ? NPCS.concat(NATAL.gente) : NPCS) {
+  for (const n of NATAL.on ? NPCS.concat(NATAL.gente) : FESTA.id ? NPCS.concat(FESTA.D.gente) : NPCS) {
     const q = xform(VP, [n.x, n.y + (n.style === 'note' ? 0.9 : 2.45), n.z]);
     if (!n.el) { n.el = document.createElement('div'); n.el.className = 'bubble' + (n.style === 'caudinho' ? ' mad' : n.style === 'note' ? ' note' : ''); document.getElementById('labels').appendChild(n.el); }
     if (n.style !== 'note') n.el.classList.toggle('mad', n.style === 'caudinho' || !!(n.rline && n.react && n.react.mad));   // ofendido: balão vermelho

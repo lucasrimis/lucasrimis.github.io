@@ -1,0 +1,25 @@
+# Festas: Ano-Novo, Carnaval e Páscoa
+
+Mesma ideia do Natal (`natal.md`): ligam e desligam sozinhas todo ano, no horário de Brasília. Fora da data nada é montado. Tudo em cubinhos (só os chapéus dos personagens 3D são realistas), tradição brasileira, fogos sem estampido.
+
+## Datas (`24f-festas.js`: `festaPascoaDia`, `festaDoDia`)
+- Ano-Novo: 31/12 0h até o fim de 1/1.
+- Carnaval: sábado a terça (Páscoa − 50 a − 47 dias).
+- Páscoa: Sexta-Feira Santa a domingo (Páscoa − 2 a 0).
+- Conferido de 2027 a 2037, nas viradas de cada data. Páscoa: 28/3/2027, 16/4/2028, 1/4/2029, 21/4/2030.
+
+## Ver fora da data e testar
+- Endereço: `?festa=anonovo`, `virada`, `carnaval`, `desfile`, `pascoa`, `coelho` (`virada`, `desfile` e `coelho` começam 8 s depois de entrar); `?festa=0` desliga.
+- No console: `window.__festa='carnaval'`, `__virada=T`, `__desfile=T` (0 a 240), `__coelho=T` (segundos do evento); `window.__festas`.
+
+## Arquivos
+- `24f-festas.js` — datas, chapéus (cúbicos, 3D, NPCs e cães), pessoas (`festaPessoa`), circuito de caminhada (`festaCircuito`), muros/portões/postes/entrada, música, `festaMonta` e `festaFrame`.
+- `24g-ano-novo.js` — telão da contagem, mesa, sete ondas (piscina na areia do vôlei), barquinho de flores, virada (`VIRADA_FIM` = 420 s) com o ano escrito no céu. O céu escurece durante a virada.
+- `24h-carnaval.js` — coreto do Rei Momo, barraca, Bloco da Colina (circuito parque ↔ Exposições, pelo relógio, igual para todos) e a escola Unidos da Colina: desfila toda noite do jogo (19h30–23h30) e em gala às 21h de Brasília.
+- `24i-pascoa.js` — estado em `PSQ`. Ovo gigante, coelho, 20 ovos nas calçadas (guardados no aparelho, `mdc_ovos`, um jogo por ano), almoço, toca, tapete de serragem na igreja, pano na cruz (roxo; branco no domingo). Domingo, 10h: o coelho vai ao Parque de Exposições e deixa 8 ovos dourados.
+
+## Cuidados
+- O Natal divide funções com as festas (`natalMuroPt`, `natalPortaoT`, `natalGenteFrame`, `natalFogosNoCeu`, `natalCorteCabeca`): mexeu numa, confira o outro.
+- Bloco e coelho usam o caminho do Papai Noel (`NTP_CAM`): se mudar muros ou portões entre os dois parques, refaça.
+- `vxPart` não aceita cor `null` (só `ntCubos`).
+- Nada é gravado online.

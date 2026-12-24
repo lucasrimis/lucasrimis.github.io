@@ -93,7 +93,7 @@ function step(dt) {
     const rMe = player.car ? 0.9 : 0.45;
     for (const p of allPlayers()) if (p !== player && !p.sit && typeof p.x === 'number') push(p.x, p.z, rMe + (p.car ? 0.9 : 0.45));
     for (const n of NPCS) if (!n.hidden && n.style !== 'note' && n.x < 1e5 && Math.abs(n.x - player.x) < 3 && Math.abs(n.z - player.z) < 3) push(n.x, n.z, rMe + 0.4);
-    if (NATAL.on) for (const c of NATAL.col.concat(NTP.mov)) if (Math.abs(c[0] - player.x) < 4 && Math.abs(c[1] - player.z) < 4) push(c[0], c[1], c[2] + (player.car ? 0.6 : 0.25));   // árvore, mesa, presépio, renas e trenó
+    if (NATAL.on || FESTA.id) for (const c of FESTA.id ? FESTA.D.col.concat(FESTA.mov) : NATAL.col.concat(NTP.mov)) if (Math.abs(c[0] - player.x) < 4 && Math.abs(c[1] - player.z) < 4) push(c[0], c[1], c[2] + (player.car ? 0.6 : 0.25));   // árvore, mesa, presépio, renas e trenó
     for (const b of EXPO_BICHOS) if (b.modo === 1 && Math.abs(b.x - player.x) < 4 && Math.abs(b.z - player.z) < 4) { const c = Math.cos(b.ang || 0), s_ = Math.sin(b.ang || 0); for (const f of [-0.7, 0, 0.7]) push(b.x + c * f, b.z + s_ * f, rMe + 0.45); }
   }
   if (player.jv || player.jy > 0) {   // pulo / queda

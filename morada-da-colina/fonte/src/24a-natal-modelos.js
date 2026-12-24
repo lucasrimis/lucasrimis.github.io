@@ -166,5 +166,6 @@ function natalGorroCao(B, d, t, T, hu, hy, HR) {   // hu, hy: base da cabeça no
   const ponta = vxPart('ntCaoPonta', b => { b(-2, 2, 0, 2, -2, 2, V2); b(-1, 2, 3, 5, -1, 1, NT_VERM); b(0, 1, 6, 7, -1, 1, V2); b(-1, 2, 8, 11, -1, 2, NT_BRANCO); b(-2, 3, 9, 10, 0, 1, NT_BRANCO); b(0, 1, 9, 10, -2, 3, S2); });   // caída para o lado, com pompom
   const R = vMM(HR, vRz(inc)), p = vMV(HR, [0, gy, gu]), sg = inc > 0 ? 1 : -1, bal = Math.sin((d.ph || 0) * 2 + 0.8) * 0.22 * Math.min(1, (d.spd || 0) / 0.6) + Math.sin(t * 2.2 + d.x) * 0.05;
   const base = { R, t: [p[0] / g, (hy + p[1]) / g, (hu + p[2]) / g] };
+  if (FESTA.id) { festaChapeuCao(B, scaleT({ o: T.o, ax: T.ax, ay: T.ay, az: T.az }, g / VX), base, bal * 0.6); return; }
   vxDraw(B, scaleT({ o: T.o, ax: T.ax, ay: T.ay, az: T.az }, g / VX), [[aba, base], [ponta, vX(base, [-sg * 1.5, 7.5, 0], vMM(vRz(sg * (1.75 + bal)), vRx(bal * 0.6)))]]);
 }

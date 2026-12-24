@@ -2,10 +2,14 @@
 // ---- cúbicos: meios-cubinhos, na medida da cabeça de cada um; o cabelo que ficaria dentro do gorro é cortado para não atravessar ----
 const NT_GORRO_Y = { kiko: 9, lucas: 7, camila: 7, manoel: 7, miguel: 7, carlos: 7, biblia: 7 };   // altura da barra em cubinhos, logo acima das sobrancelhas (o Morador: 6)
 const NT_GORRO_MED = new Map();   // peça da cabeça -> { corte, medida }
-function natalGorroVox(out, head, hd, sk, p) {
-  const yb = NT_GORRO_Y[sk] || 6; let G = NT_GORRO_MED.get(head);
+function natalCorteCabeca(head, yb) {   // contorno da cabeça na altura da barra e a cabeça sem o cabelo dali para cima
+  let G = NT_GORRO_MED.get(head);
   if (!G) { const e = [9, -9, 9, -9]; for (const q of head) if (q.y0 <= yb - 1 && q.y1 >= yb - 1) { e[0] = Math.min(e[0], q.x0); e[1] = Math.max(e[1], q.x1); e[2] = Math.min(e[2], q.z0); e[3] = Math.max(e[3], q.z1); }
     NT_GORRO_MED.set(head, G = { corte: head.filter(q => q.y0 < yb).map(q => q.y1 < yb ? q : Object.assign({}, q, { y1: yb - 1 })), e }); }
+  return G;
+}
+function natalGorroVox(out, head, hd, sk, p) {
+  if (FESTA.id) return festaChapeuVox(out, head, hd, sk, p); const yb = NT_GORRO_Y[sk] || 6, G = natalCorteCabeca(head, yb);
   const [x0, x1, z0, z1] = G.e, X0 = x0 * 2 - 2, X1 = x1 * 2 + 2, Z0 = z0 * 2 - 2, Z1 = z1 * 2 + 2, id = [X0, X1, Z0, Z1].join('_'), V2 = shade(NT_VERM, 0.86), V3 = shade(NT_VERM, 0.94), S2 = hex('#e2ded2'), S3 = hex('#eeeadf');
   const pano = (x, y, z) => { const r = (x * 7 + y * 5 + z * 11 + 900) % 9; return r === 0 ? V2 : r < 3 ? V3 : NT_VERM; }, pelo = (x, y, z) => { const r = (x * 5 + y * 3 + z * 7 + 900) % 7; return r === 0 ? S2 : r < 3 ? S3 : NT_BRANCO; };
   const base = vxPart('ntGorroB' + id, b => {
@@ -20,7 +24,7 @@ function natalGorroVox(out, head, hd, sk, p) {
   return G.corte;
 }
 function natalGorroLonge(B, Th, fh) {   // boneco simples de quem está longe
-  const V = NT_VERM, W_ = NT_BRANCO; box(B, Th, -0.26, 0.25, 0.32 + fh, 0.45 + fh, -0.25, 0.25, W_, W_); box(B, Th, -0.23, 0.2, 0.45 + fh, 0.56 + fh, -0.22, 0.22, V, V); box(B, Th, -0.16, 0.13, 0.56 + fh, 0.68 + fh, -0.18, 0.13, V, V); box(B, Th, -0.09, 0.07, 0.58 + fh, 0.68 + fh, -0.31, -0.18, V, V); box(B, Th, -0.09, 0.07, 0.43 + fh, 0.58 + fh, -0.4, -0.26, W_, W_);
+  if (FESTA.id) { festaChapeuLonge(B, Th, fh); return; } const V = NT_VERM, W_ = NT_BRANCO; box(B, Th, -0.26, 0.25, 0.32 + fh, 0.45 + fh, -0.25, 0.25, W_, W_); box(B, Th, -0.23, 0.2, 0.45 + fh, 0.56 + fh, -0.22, 0.22, V, V); box(B, Th, -0.16, 0.13, 0.56 + fh, 0.68 + fh, -0.18, 0.13, V, V); box(B, Th, -0.09, 0.07, 0.58 + fh, 0.68 + fh, -0.31, -0.18, V, V); box(B, Th, -0.09, 0.07, 0.43 + fh, 0.58 + fh, -0.4, -0.26, W_, W_);
 }
 // ---- 3D: tecido com dobras, barra e pompom de pelúcia. A forma sai da malha de cada modelo (em repouso), por isso serve justo em cada cabeça e cabelo ----
 // y: altura da barra na testa (fração do rosto, a partir do queixo); inc: quanto desce até a nuca; m: folga
@@ -45,6 +49,11 @@ function natalGorro3dMalha(M, nv) {   // nv: 2 = de pertinho, 1 = a alguns metro
     for (let j = 0; j <= NW; j++) for (let i = 0; i < NU; i++) { const a = at(i - 1, j).p, b = at(i + 1, j).p, c = at(i, j - 1).p, d = at(i, j + 1).p, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], q = at(i, j); let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(n[0], n[1], n[2]) || 1; n = n.map(x => x / l);
       if (n[0] * (q.p[0] - q.c[0]) + n[1] * (q.p[1] - q.c[1]) + n[2] * (q.p[2] - q.c[2]) < 0) n = n.map(x => -x); v(q.p, n, tinta(q, i, j), q.g || 0); }
     for (let j = 0; j < NW; j++) for (let i = 0; i < NU; i++) { const a = b0 + j * NU + i, b = b0 + j * NU + (i + 1) % NU; ix.push(a, b, b + NU, a, b + NU, a + NU); } };
+  // pelúcia: volume com ondulação miúda e tufos espetados para fora
+  const tufo = (p, n, t, g, i) => { const a = ntR(i + 7) * 6.283, l = Math.hypot(n[0], n[2]) || 1, u = [n[2] / l, 0, -n[0] / l], w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], c = PL.map(x => x * (0.86 + ntR(i + 3) * 0.16)), b = [0, 1, 2].map(k => u[k] * Math.cos(a) + w[k] * Math.sin(a)), q = [0, 1, 2].map(k => -u[k] * Math.sin(a) + w[k] * Math.cos(a));
+    const f = s => [0, 1, 2].map(k => p[k] - n[k] * t * 0.25 + b[k] * t * 0.38 * s); ix.push(v(f(-1), n, c.map(x => x * 0.93), g), v(f(1), n, c.map(x => x * 0.93), g), v([0, 1, 2].map(k => p[k] + n[k] * t * 0.62 + q[k] * t * 0.75), n, c, g)); };
+  const fim = () => ({ j: hj, R, n: pes.length, pos: new Float32Array(pos), nor: new Float32Array(nor), cor: new Uint8Array(cor.map(Math.round)), pes: new Float32Array(pes), ix: new Uint16Array(ix), S: new Float32Array(pes.length * 3), N: new Int8Array(pes.length * 3) });
+  if (FESTA.id) { festaMolde({ grade, tufo, rd, plano, cx, cz, R, m, alto, NL, nv, sm: sm01 }); return fim(); }   // chapéu das outras festas (24f)
   // tecido: sobe rente à cabeça, afina, dobra para o lado esquerdo e cai
   const T1 = alto + R * 0.16, nu = fino ? 36 : med ? 24 : 14, n1 = fino ? 12 : med ? 8 : 5, n2 = fino ? 20 : med ? 14 : 8, P0 = [cx, plano(cz) + T1, cz], esp = [];
   { let x = P0[0], y = P0[1], z = P0[2]; const N = 60, L = R * 2.35; for (let k = 0; k <= N; k++) { const s = k / N, a = 0.25 + 2.65 * sm01(s * 1.25); esp.push({ p: [x, y, z], d: [Math.sin(a), Math.cos(a), -0.1 * s], s }); x += Math.sin(a) * L / N * (a > 1.9 ? 0.75 : 1.12); y += Math.cos(a) * L / N; z -= 0.12 * L / N * s; } }
@@ -54,9 +63,6 @@ function natalGorro3dMalha(M, nv) {   // nv: 2 = de pertinho, 1 = a alguns metro
     const s = (j - n1) / n2, e = esp[Math.round(s * 60)], r = R * (0.62 * (1 - s) ** 0.85 + 0.085) * (1 + 0.085 * Math.sin(s * 30 + ang * 2) * (1 - s * 0.6)), D = Math.hypot(e.d[0], e.d[1]), ux = e.d[1] / D, uy = -e.d[0] / D;   // anel perpendicular ao caminho
     return { p: [e.p[0] + ux * sx * r, e.p[1] + uy * sx * r, e.p[2] + cz_ * r], c: e.p, d: 0.5 + 0.5 * Math.sin(s * 30 + ang * 2), g: s * s }; },
   (q, i, j) => { const k = 0.8 + 0.2 * q.d + (ntR(i * 31 + j * 7) - 0.5) * 0.07; return VM.map(c => c * k); });
-  // pelúcia: volume com ondulação miúda e tufos espetados para fora
-  const tufo = (p, n, t, g, i) => { const a = ntR(i + 7) * 6.283, l = Math.hypot(n[0], n[2]) || 1, u = [n[2] / l, 0, -n[0] / l], w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], c = PL.map(x => x * (0.86 + ntR(i + 3) * 0.16)), b = [0, 1, 2].map(k => u[k] * Math.cos(a) + w[k] * Math.sin(a)), q = [0, 1, 2].map(k => -u[k] * Math.sin(a) + w[k] * Math.cos(a));
-    const f = s => [0, 1, 2].map(k => p[k] - n[k] * t * 0.25 + b[k] * t * 0.38 * s); ix.push(v(f(-1), n, c.map(x => x * 0.93), g), v(f(1), n, c.map(x => x * 0.93), g), v([0, 1, 2].map(k => p[k] + n[k] * t * 0.62 + q[k] * t * 0.75), n, c, g)); };
   const hb = R * 0.2, eb = R * 0.13, barra = (ang, w, k) => { const r = rd(0, ang) + m * 0.6 + eb * 0.15 + Math.cos(w) * eb * k, x = Math.sin(ang) * r, z = Math.cos(ang) * r; return [cx + x, plano(cz + z) + hb * 0.45 + Math.sin(w) * hb * k, cz + z]; };
   const nb = fino ? 72 : med ? 36 : 18, nw = fino ? 8 : med ? 6 : 4;
   grade(nb, nw, (i, j) => { const ang = i / nb * 2 * Math.PI, w = j / nw * 2 * Math.PI, k = 1 + (ntR(i * 13 + (j % nw) * 101) - 0.5) * (fino ? 0.2 : 0.08); return { p: barra(ang, w, k), c: barra(ang, w, 0), d: k, g: 0 }; }, (q, i, j) => { const k = 0.9 + (q.d - 1) * 0.5 + 0.05 * Math.sin(j / nw * 6.283); return PL.map(c => c * k); });
@@ -64,7 +70,7 @@ function natalGorro3dMalha(M, nv) {   // nv: 2 = de pertinho, 1 = a alguns metro
   grade(np, mp, (i, j) => { const k = 1 + (ntR(i * 17 + j * 57 + 900) - 0.5) * (j % mp ? 0.16 : 0); return { p: pomo(i / np * 6.283, j / mp * Math.PI, k), c: pomo(0, 0, 0), d: k, g: 1 }; }, q => PL.map(c => c * (0.92 + (q.d - 1) * 0.5)));
   if (nv) { const tt = fino ? 1 : 1.5; for (let i = 0; i < (fino ? 800 : 220); i++) { const a = ntR(i + 2000) * 6.283, w = -1.9 + ntR(i + 4000) * 3.8, p = barra(a, w, 1), c = barra(a, w, 0), l = Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) || 1; tufo(p, [0, 1, 2].map(k => (p[k] - c[k]) / l), R * 0.075 * tt, 0, i); }
     for (let i = 0; i < (fino ? 260 : 70); i++) { const a = ntR(i + 6000) * 6.283, b = Math.acos(1 - 2 * ntR(i + 7000)), p = pomo(a, b, 1), c = pomo(a, b, 0); tufo(p, [0, 1, 2].map(k => (p[k] - c[k]) / rp), R * 0.085 * tt, 1, i + 900); } }
-  return { j: hj, R, n: pes.length, pos: new Float32Array(pos), nor: new Float32Array(nor), cor: new Uint8Array(cor.map(Math.round)), pes: new Float32Array(pes), ix: new Uint16Array(ix), S: new Float32Array(pes.length * 3), N: new Int8Array(pes.length * 3) };
+  return fim();
 }
 // malha do gorro na placa de vídeo, uma vez por modelo: pele com 2 ossos (0 = cabeça, 1 = ponta que balança), no mesmo formato do skinUpload
 function natalGorroGpu(G) {
@@ -75,7 +81,7 @@ function natalGorroGpu(G) {
   const jvbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jvbo); gl.bufferData(gl.ARRAY_BUFFER, J, gl.STATIC_DRAW); return { vbo, jvbo, n };
 }
 function natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk) {   // chamado no l3dDraw, com os ossos deste quadro prontos: segue o osso da cabeça
-  const ce = CAM_EYE || [player.x, 0, player.z], d = Math.hypot(o[0] - ce[0], o[2] - ce[2]), nv = d < (gpuSk ? 8 : 4) && !LITE ? 2 : d < 14 ? 1 : 0, ch = 'gorro' + nv; if (M[ch] === undefined) M[ch] = natalGorro3dMalha(M, nv); const G = M[ch]; if (!G) return;
+  const ce = CAM_EYE || [player.x, 0, player.z], d = Math.hypot(o[0] - ce[0], o[2] - ce[2]), nv = d < (gpuSk ? 8 : 4) && !LITE ? 2 : d < 14 ? 1 : 0, ch = 'gorro' + nv + FESTA.id; if (M[ch] === undefined) M[ch] = natalGorro3dMalha(M, nv); const G = M[ch]; if (!G) return;
   const D = M.D[G.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[G.j] || M.bp[G.j], b = M.bp[G.j], t = performance.now() / 1000, w = Math.min(1, (p.speed || 0) / 4), sx = G.R * (Math.sin((p.walk || 0) * 2) * 0.13 * w + Math.sin(t * 1.8) * 0.02), sz = G.R * (-0.3 * w + Math.cos((p.walk || 0) * 2) * 0.06 * w), sy = G.R * Math.min(0.8, (p.jy || 0) * 0.7);
   const L = Math.hypot(ax[0], ax[1], ax[2]) || 1, mat = [0, 1, 2].map(r => [0, 1, 2].map(c => -az[r] * D[c] + ay[r] * D[3 + c] + ax[r] * D[6 + c])), org = [0, 1, 2].map(r => o[r] + (-az[r] * J[0] + ay[r] * J[1] + ax[r] * J[2]) * f), { pos, nor, cor, pes, ix, S, N } = G;
   if (gpuSk) { if (!G.gpu) G.gpu = natalGorroGpu(G); const Q = p.gG || (p.gG = new Float32Array(24));

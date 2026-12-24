@@ -68,7 +68,7 @@ function buildDog(B, d, t) {
   { const ha = d.a + (d.look || 0); H.ax = [Math.cos(ha), 0, Math.sin(ha)]; H.az = [-Math.sin(ha), 0, Math.cos(ha)]; }
   { // auréola dourada flutuando em cima da cabeça
     const small = k.startsWith('yorkie'), up = { beagle: 0.36, pitbull: 0.46, bull: 0.46, labrador: 0.42, pastor: 0.5, golden: 0.43 }[k] || 0.38, R = small ? 0.085 : 0.12, GOLD = [255, 214, 90];
-    const c = P(H, small ? 0.06 : 0.1, up + (NATAL.on ? small ? 0.05 : 0.07 : 0) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
+    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2, p0 = [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], p1 = [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R];
       beam(B, p0, p1, 0.016, GOLD, F_GLOW); }
   }
@@ -135,7 +135,7 @@ function buildDog(B, d, t) {
     }
   });
   if (EYEPOS) EYE_CACHE[HK1] = EYEPOS; { const F = at(hu, hy, 0, vRy(-(d.look || 0))); F.fino = eyeShine(HK1); out.push([head, F]); }
-  if (NATAL.on) natalGorroCao(B, d, t, T, hu, hy, vRy(-(d.look || 0)));
+  if (NATAL.on || FESTA.id) natalGorroCao(B, d, t, T, hu, hy, vRy(-(d.look || 0)));
   vxDraw(B, Tv, out);
 }
 // ---------------- cães detalhados (padrão; ?caes=antigos mostra os de antes) ----------------
@@ -253,7 +253,7 @@ function buildDog2(B, d, t) {
   const look = d.look || 0, H = { o: P(T, hu, hy, 0) };
   { const ha = d.a + look; H.ax = [Math.cos(ha), 0, Math.sin(ha)]; H.ay = [0, 1, 0]; H.az = [-Math.sin(ha), 0, Math.cos(ha)]; }
   { const small = k.startsWith('yorkie'), up = { beagle: 0.36, pitbull: 0.46, bull: 0.46, labrador: 0.42, pastor: 0.5, golden: 0.43 }[k] || 0.38, R = small ? 0.085 : 0.12, GOLD = [255, 214, 90];
-    const c = P(H, small ? 0.06 : 0.1, up + (NATAL.on ? small ? 0.05 : 0.07 : 0) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
+    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2; beam(B, [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R], 0.016, GOLD, F_GLOW); } }
   const hp = -sn * 0.6, HR = vMM(vRy(-look), vRx(hp)), pant = !walk && !d.sniff && !sit ? 0 : 0;
   const eyes = (m, u, y, vs) => {   // olho: 1 cubinho escuro saindo da cara (os dois espelhados); o brilho, menor que um cubinho, vem depois (olhoBrilho)
@@ -282,6 +282,6 @@ function buildDog2(B, d, t) {
       out.push([dogVox(k + 'ear2', m => m(-0.045, 0.045, -len, 0, -0.018, 0.018, EC)), at(hu + p[2], hy + p[1], -p[0], vMM(HR, vMM(vRz(-sv * (0.12 + Math.abs(flop) * 0.6)), vRx(flop))))]);
     }
   }
-  if (NATAL.on) natalGorroCao(B, d, t, T, hu, hy, HR);   // gorro de Papai Noel (24a)
+  if (NATAL.on || FESTA.id) natalGorroCao(B, d, t, T, hu, hy, HR);   // gorro de Papai Noel (24a)
   vxDraw(B, Tv, out);
 }

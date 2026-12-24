@@ -5,7 +5,7 @@
 const NATAL_URL = (/[?&]natal=([01]|partida|chegada)/.exec(location.search) || [])[1];
 function natalOn() {
   if (window.__natal !== undefined) return !!window.__natal;   // testes
-  if (NATAL_URL === '0') return false; if (NATAL_URL === '1' || NATAL_URL === 'chegada') return true;
+  if (NATAL_URL === '0' || FESTA_URL || window.__festa !== undefined) return false; if (NATAL_URL === '1' || NATAL_URL === 'chegada') return true;
   const T = natalPartT(); if (NATAL_URL === 'partida') return T < natalDur(); if (T >= 0 && T < natalDur()) return true;   // a despedida do Papai Noel, logo depois da meia-noite (24c)
   const d = new Date(nowMs() - 3 * 3600e3); return d.getUTCMonth() === 11 && (d.getUTCDate() === 24 || d.getUTCDate() === 25);
 }
@@ -85,6 +85,17 @@ function natalFoliao(B, n, t) {   // Folia de Reis: bandeira, sanfona, caixa e o
     pose.extra.push([vxPart('ntCaixa', b => { b(-3, 3, -3, 1, -3, 3, (x, y) => (x + y + 12) % 3 ? hex('#2f63b8') : NT_BRANCO); b(-2, 2, 2, 2, -2, 2, hex('#efe6cf')); b(-3, 3, 1, 1, -3, 3, NT_OURO); }), tor => vX(tor, [0, 0, 6], NT_I)]); }
   npcPose(B, T, Pt, head, pose);
 }
+// linha do topo do muro, do lado da rua: pt(d) = ponto a d metros; e o frame do enfeite no portão (+v = rua). Usados também pelas festas do 24f
+function natalMuroPt(m) {
+  const Q = m.pts || (m.L ? [[m.x - m.ax * m.L / 2, m.z - m.az * m.L / 2], [m.x + m.ax * m.L / 2, m.z + m.az * m.L / 2]] : []), cum = [0], fx = Math.cos(m.face), fz = Math.sin(m.face);
+  for (let i = 1; i < Q.length; i++) cum.push(cum[i - 1] + Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1])); const L = Math.min(40, cum[cum.length - 1]); if (!(L >= 1.5)) return null;
+  return { L, pt: d => { let i = 1; while (i < Q.length - 1 && cum[i] < d) i++; const a = Q[i - 1], b = Q[i], l = cum[i] - cum[i - 1] || 1, f = (d - cum[i - 1]) / l; let nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if (nx * fx + nz * fz < 0) { nx = -nx; nz = -nz; }
+    return [a[0] + (b[0] - a[0]) * f + nx * 0.2, m.y - 0.06, a[1] + (b[1] - a[1]) * f + nz * 0.2]; } };
+}
+function natalPortaoT(hw, chance) {
+  const g = hw.gate; if (!g || hw.noMuro || srand(Math.round(g.x * 7), Math.round(g.z * 7)) > chance) return null; const sg = fieldE(g.x + g.nx, g.z + g.nz) < fieldE(g.x - g.nx, g.z - g.nz) ? 1 : -1;
+  return frame(g.x + g.nx * sg * 0.16, surfAt(g.x + g.nx * sg * 0.6, g.z + g.nz * sg * 0.6) + 1.5, g.z + g.nz * sg * 0.16, Math.atan2(-g.nx * sg, g.nz * sg));
+}
 // ---- montagem (uma vez, só se for Natal) ----
 function natalMonta() {
   NATAL.feito = true; const F = window.__pqF, lm = (W.landmarks || []).find(l => l.type === 'parque'), t0 = performance.now();
@@ -142,14 +153,10 @@ function natalMonta() {
   }
   // ---- pisca-pisca em cima dos muros: uns coloridos, outros brancos; nem toda casa enfeita ----
   for (const m of MUROS) { const h = srand(Math.round(m.x * 3), Math.round(m.z * 3)); if (h > 0.6) continue;
-    const Q = m.pts || (m.L ? [[m.x - m.ax * m.L / 2, m.z - m.az * m.L / 2], [m.x + m.ax * m.L / 2, m.z + m.az * m.L / 2]] : []), cum = [0], cs = h < 0.38 ? NT_CORES : NT_QUENTE, fx = Math.cos(m.face), fz = Math.sin(m.face);
-    for (let i = 1; i < Q.length; i++) cum.push(cum[i - 1] + Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1])); const L = Math.min(40, cum[cum.length - 1]); if (L < 1.5) continue;
-    const pt = d => { let i = 1; while (i < Q.length - 1 && cum[i] < d) i++; const a = Q[i - 1], b = Q[i], l = cum[i] - cum[i - 1] || 1, f = (d - cum[i - 1]) / l; let nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if (nx * fx + nz * fz < 0) { nx = -nx; nz = -nz; }   // lado da rua
-      return [a[0] + (b[0] - a[0]) * f + nx * 0.2, m.y - 0.06, a[1] + (b[1] - a[1]) * f + nz * 0.2]; };
+    const M = natalMuroPt(m), cs = h < 0.38 ? NT_CORES : NT_QUENTE; if (!M) continue; const { L, pt } = M;
     const k = Math.max(1, Math.round((L - 0.3) / 2.2)); for (let i = 0; i < k; i++) natalFio(pt(0.15 + (L - 0.3) * i / k), pt(0.15 + (L - 0.3) * (i + 1) / k), 0.2, 0.4, cs); }
   // ---- guirlandas nos portões ----
-  for (const hw of HOUSE_WALLS) { const g = hw.gate; if (!g || hw.noMuro || srand(Math.round(g.x * 7), Math.round(g.z * 7)) > 0.6) continue;
-    const sg = fieldE(g.x + g.nx, g.z + g.nz) < fieldE(g.x - g.nx, g.z - g.nz) ? 1 : -1, x = g.x + g.nx * sg * 0.16, z = g.z + g.nz * sg * 0.16, T = frame(x, surfAt(g.x + g.nx * sg * 0.6, g.z + g.nz * sg * 0.6) + 1.5, z, Math.atan2(-g.nx * sg, g.nz * sg)), B = natalB('enfeite', x, z);   // +v = rua
+  for (const hw of HOUSE_WALLS) { const T = natalPortaoT(hw, 0.6); if (!T) continue; const B = natalB('enfeite', T.o[0], T.o[2]);
     for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, u = Math.cos(a) * 0.25, y = Math.sin(a) * 0.25, c = k % 2 ? NT_VERDE : hex('#276a31'); box(B, T, u - 0.075, u + 0.075, y - 0.075, y + 0.075, -0.05, 0.05, c, c); if (k % 3 === 0) box(B, T, u - 0.03, u + 0.03, y - 0.03, y + 0.03, 0.05, 0.08, k % 2 ? NT_OURO : NT_VERM, NT_VERM); }
     for (const s of [-1, 1]) box(B, T, s * 0.09 - 0.08, s * 0.09 + 0.08, -0.31, -0.19, 0.05, 0.09, NT_VERM, NT_VERM); box(B, T, -0.035, 0.035, -0.45, -0.2, 0.05, 0.08, NT_VERM, NT_VERM); }
   // ---- desenhos de luz nos postes (viram para quem vem pela rua): estrela, sino e vela ----
@@ -164,19 +171,22 @@ function natalMonta() {
 }
 // malhas para desenhar neste quadro: as do jogo e, no Natal, as enfeitadas (as luzes piscam em três grupos, só com o sol baixo)
 function natalMalhas(sombra) {
-  if (!NATAL.on) return meshes; const noite = window.__sky ? window.__sky.night : 0, f = Math.floor(nowMs() / 650) % 3;
-  return meshes.concat(NATAL.malhas.filter(c => sombra ? c.tipo === 'solido' : c.tipo[0] !== 'l' || (noite > 0.25 && +c.tipo[3] !== f)));
+  if (!NATAL.on && !FESTA.id) return meshes; const noite = window.__sky ? window.__sky.night : 0, f = Math.floor(nowMs() / 650) % 3;
+  return meshes.concat((NATAL.on ? NATAL.malhas : FESTA.D.malhas).filter(c => sombra ? c.tipo === 'solido' : c.tipo[0] !== 'l' || (noite > 0.25 && +c.tipo[3] !== f)));
 }
 // ---- fogos: à meia-noite do jogo e, por 3 minutos, na meia-noite de verdade do dia 24 para o 25 (iguais para todo mundo, saem do relógio) ----
 function natalFogos(B, h) {
   const d = new Date(nowMs() - 3 * 3600e3), viraDia = d.getUTCDate() === 25 && d.getUTCHours() === 0 && d.getUTCMinutes() < 3;
-  if (!(h > 23.92 || h < 0.6 || viraDia) || WX.rain > 0.4) return;
-  const PASSO = 0.42, T = nowMs() / 1000, F = window.__pqF, C = F ? F.WP(29, 42) : [player.x, 0, player.z], chao = groundAt(C[0], C[2]), N_ = LITE ? 24 : 56;
-  for (let j = Math.floor(T / PASSO) - 8; j <= T / PASSO; j++) {
-    const e = T - j * PASSO, r = k => srand(j % 1e6, k), x = C[0] + (r(1) - 0.5) * 90, z = C[2] + (r(2) - 0.5) * 90, alt = 34 + r(3) * 24, cor = NT_CORES[Math.floor(r(4) * 5)], cor2 = r(5) < 0.4 ? NT_QUENTE[0] : cor;
+  if (h > 23.92 || h < 0.6 || viraDia) natalFogosNoCeu(B, 0.42, NT_CORES);
+}
+function natalFogosNoCeu(B, PASSO, CORES, centro) {   // PASSO: segundos entre um foguete e outro; centro: [x, z] (sem ele, em cima do Parque Colina)
+  if (WX.rain > 0.4) return;
+  const T = nowMs() / 1000, F = window.__pqF, C = centro ? [centro[0], 0, centro[1]] : F ? F.WP(29, 42) : [player.x, 0, player.z], chao = groundAt(C[0], C[2]), N_ = LITE ? 24 : 56;
+  for (let j = Math.floor((T - 3) / PASSO); j <= T / PASSO; j++) {
+    const e = T - j * PASSO, r = k => srand(j % 1e6, k), x = C[0] + (r(1) - 0.5) * 90, z = C[2] + (r(2) - 0.5) * 90, alt = 34 + r(3) * 24, cor = CORES[Math.floor(r(4) * 5)], cor2 = r(5) < 0.4 ? NT_QUENTE[0] : cor;
     const bola = (p, s, c) => box(B, frame(p[0], p[1], p[2], 0), -s, s, -s, s, -s, s, c, c, F_GLOW, true);
     if (e < 1) { const y = chao + alt * (1 - (1 - e) * (1 - e)); for (let k = 0; k < 4; k++) bola([x, y - k * 0.9, z], 0.16 - k * 0.03, NT_QUENTE[0]); continue; }
-    const q = e - 1; if (q > 2) continue; if (NATAL.estouro < j) { NATAL.estouro = j; natalPof(x, z); }
+    const q = e - 1; if (q > 2) continue; const id = j * PASSO; if (q < 0.4 && NATAL.estouro < id) { NATAL.estouro = id; natalPof(x, z); }
     const R = (13 + r(6) * 9) * (1 - Math.exp(-2.6 * q)), s = 0.5 * (1 - q / 2.2);
     for (let k = 0; k < N_; k++) { const y = 1 - 2 * (k + 0.5) / N_, w = Math.sqrt(1 - y * y), a = k * 2.39996 + r(7) * 6; bola([x + Math.cos(a) * w * R, chao + alt + y * R - q * q * 1.6, z + Math.sin(a) * w * R], s, k % 3 ? cor : cor2); }
   }
@@ -201,16 +211,20 @@ function natalFaixa(txt, sub) {   // aviso grande no alto da tela, por alguns se
   let el = document.getElementById('natalFx'); if (!el) { el = document.createElement('div'); el.id = 'natalFx'; document.body.appendChild(el); }
   el.textContent = ''; const a = document.createElement('b'), b = document.createElement('span'); a.textContent = txt; b.textContent = sub; el.append(a, b); el.classList.add('on'); clearTimeout(NATAL.fxT); NATAL.fxT = setTimeout(() => el.classList.remove('on'), 8000);
 }
-function natalFrame(B, dt, t) {
-  const on = natalOn(); if (on !== NATAL.on) { NATAL.on = on; if (on && !NATAL.feito) natalMonta(); if (!on) for (const n of NATAL.gente) if (n.el) n.el.style.display = 'none'; }
-  if (!on) return; const agora = performance.now() / 1000, h = gameClock().h, jogando = document.getElementById('lobby').style.display === 'none';
-  if (jogando && !NATAL.oi && GUIDE.tour) { NATAL.oi = true; natalFaixa('🎄 FELIZ NATAL! 🎄', natalChegou() ? 'A ceia está na mesa do Parque Colina e o presépio está na igreja. As renas e o trenó estão no Parque de Exposições!' : 'A ceia está na mesa do Parque Colina e o presépio está na igreja. O Papai Noel chega de trenó dia 24, ao meio-dia, no Parque de Exposições!'); }
-  if (NATAL.h > 23 && h < 1 && jogando) { natalFaixa('🎆 MEIA-NOITE! FELIZ NATAL! 🎆', 'Olhe para o céu, em cima do Parque Colina!'); if (natalSom()) sndSino(AMB.ac.currentTime + 0.2, 1, 6); } NATAL.h = h;
-  natalPartidaFrame(B, t, jogando);
-  for (const n of NATAL.gente) { if (n.some) { n.show = false; continue; } const dx = player.x - n.x, dz = player.z - n.z, d = Math.hypot(dx, dz), ce = CAM_EYE || [player.x, 0, player.z];
+function natalGenteFrame(gente, B, dt, t) {   // gente parada das festas: olha para o jogador, fala de perto e é desenhada
+  const agora = performance.now() / 1000;
+  for (const n of gente) { if (n.some) { n.show = false; continue; } const dx = player.x - n.x, dz = player.z - n.z, d = Math.hypot(dx, dz), ce = CAM_EYE || [player.x, 0, player.z];
     let q = d < 12 ? Math.atan2(dz, dx) - n.base : 0; while (q > Math.PI) q -= 2 * Math.PI; while (q < -Math.PI) q += 2 * Math.PI; n.look += (Math.max(-1.2, Math.min(1.2, q)) - n.look) * Math.min(1, dt * 4);
     const perto = d < n.r; if (perto && (!n.show || agora - n.falaT > 6)) { n.k = (n.k + 1) % n.says.length; n.line = n.says[n.k]; n.falaT = agora; } n.show = perto;
     if (n.draw && (n.T || Math.hypot(n.x - ce[0], n.z - ce[2]) < (n.longe ? 260 : LITE ? 70 : 130))) { if (d < 30 && !n.T) footMark(n.x, n.y, n.z, n.y); n.draw(B, n, t); } }
+}
+function natalFrame(B, dt, t) {
+  const on = natalOn(); if (on !== NATAL.on) { NATAL.on = on; if (on && !NATAL.feito) natalMonta(); if (!on) for (const n of NATAL.gente) if (n.el) n.el.style.display = 'none'; }
+  if (!on) return; const h = gameClock().h, jogando = document.getElementById('lobby').style.display === 'none';
+  if (jogando && !NATAL.oi && GUIDE.tour) { NATAL.oi = true; natalFaixa('🎄 FELIZ NATAL! 🎄', natalChegou() ? 'A ceia está na mesa do Parque Colina e o presépio está na igreja. As renas e o trenó estão no Parque de Exposições!' : 'A ceia está na mesa do Parque Colina e o presépio está na igreja. O Papai Noel chega de trenó dia 24, ao meio-dia, no Parque de Exposições!'); }
+  if (NATAL.h > 23 && h < 1 && jogando) { natalFaixa('🎆 MEIA-NOITE! FELIZ NATAL! 🎆', 'Olhe para o céu, em cima do Parque Colina!'); if (natalSom()) sndSino(AMB.ac.currentTime + 0.2, 1, 6); } NATAL.h = h;
+  natalPartidaFrame(B, t, jogando);
+  natalGenteFrame(NATAL.gente, B, dt, t);
   if (NATAL.vent && Math.hypot(NATAL.vent.o[0] - player.x, NATAL.vent.o[2] - player.z) < 40) for (let k = 0; k < 3; k++) { const a = t * 17 + k * 2.094, V = NATAL.vent; beam(B, P(V, 0, 1.3, -0.02), P(V, Math.cos(a) * 0.23, 1.3 + Math.sin(a) * 0.23, -0.02), 0.07, hex('#7fb2d6')); }   // pás do ventilador
   if (NATAL.saco && NTP.noel && !NTP.noel.some && !NTP.noel.longe && Math.hypot(NATAL.saco.o[0] - player.x, NATAL.saco.o[2] - player.z) < 130) { const q = NATAL.saco, J = hex('#a83228'), J2 = hex('#93291f'); box(B, q, -0.3, 0.3, 0, 0.62, -0.26, 0.26, J, J2); box(B, q, -0.2, 0.2, 0.62, 0.76, -0.17, 0.17, J, J2); box(B, q, -0.22, 0.22, 0.6, 0.65, -0.19, 0.19, NT_OURO, NT_OURO); }
   natalFogos(B, h); natalMusica();
