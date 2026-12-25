@@ -11,7 +11,7 @@ const AEDB_H = 6.6;   // o terreno da faculdade é plano (altura em relação à
 const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [AEDB_O[0] + u * c - b * s, AEDB_O[1] + u * s + b * c]; };
 // lugares com bola (AEDB, campo do Parque Colina): cada um tem seu referencial local u/b, cestas, gols e bolas
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
-let VOL = (() => { try { const v = parseFloat(localStorage.getItem('mdc_vol')); return isNaN(v) ? 1 : Math.max(0, Math.min(1, v)); } catch (e) { return 1; } })();   // volume geral do jogo (0..1), na engrenagem
+let VOL = (() => { try { const v = parseFloat(localStorage.getItem('mdc_vol')); return isNaN(v) ? 1 : Math.max(0, Math.min(1, v)); } catch (e) { return 1; } })();   // volume geral do jogo (0..1), nos ajustes do celular
 const volGain = () => VOL * VOL;   // curva que soa mais natural no controle deslizante
 const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [], WIRES = [], NOGRASS = [], MUROS = [];   // MUROS: topo dos muros das casas (corujas pousam à noite)   // NOGRASS: áreas sem tufos de grama (areia, brita, bloquete)   // WIRES: vãos dos fios de poste (as maritacas pousam neles)   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
 let DAMA_MESA = null;   // mesa de dama da praça (Parque Colina): frame, assentos

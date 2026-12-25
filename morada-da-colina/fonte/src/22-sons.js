@@ -1,6 +1,6 @@
 // ---------------- sons do bairro (WebAudio): carros de verdade passando, pássaros, passos, bicicleta, cachorro, cigarra, grilo, sino, chuva ----------------
 // Os sons com textura (passos, chuva, catraca) são gerados uma vez em buffers; os carros seguem os carros do jogo, com distância, lado e efeito Doppler.
-const AMB = { ac: null, on: true,   // sons do bairro sempre ligados (o volume fica na barra da engrenagem)
+const AMB = { ac: null, on: true,   // sons do bairro sempre ligados (o volume fica nos ajustes do celular)
   m: null, bus: null, rev: null, nx: {}, hour: -1, tick: 0, cars: [], step: -1, land: 0, cv: 0 };
 function bqf(type, f, Q, sr) {   // biquad (RBJ) para gerar os buffers
   const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, c = Math.cos(w), s = Math.sin(w), al = s / (2 * Q), a0 = 1 + al;

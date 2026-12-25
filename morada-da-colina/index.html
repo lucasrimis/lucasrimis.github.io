@@ -62,7 +62,6 @@
   #mapSide .tbtn{display:block;width:100%;margin:0 0 5px;text-align:left;font-size:11px;padding:7px 8px}
   #mapSide .tbtn.off{opacity:.45;pointer-events:none}
   #mapSide .lg{font-size:16px;opacity:.85;line-height:1.15}
-  #btnGear{position:fixed;right:12px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
   /* álbum de memórias */
   #albumOv{position:fixed;inset:0;z-index:18;display:none;align-items:center;justify-content:center;background:rgba(5,7,12,.82)}
   #albumBox{position:relative;width:min(880px,94vw);max-height:88vh;display:flex;flex-direction:column;background:#5b3a22;border:4px solid #2a180c;box-shadow:inset 0 0 0 3px #8a5c34,0 12px 40px rgba(0,0,0,.6);padding:14px 16px 12px;font-family:'Silkscreen',monospace;color:#f6ead2}
@@ -86,15 +85,17 @@
   .fita .rl{display:flex;justify-content:space-around;margin-top:6px} .fita .rl i{width:26px;height:26px;border-radius:50%;background:#5a5f66;border:4px solid #2a2a2e;display:block}
   .fita.locked{cursor:default;opacity:.55} .fita.locked:hover{transform:none} .fita .lk{aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;color:#8a826f;font-size:36px;background:#2a2a2e;margin-bottom:4px}
   @media (pointer:coarse){ #albumGrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))} }
-  #gearPanel{position:fixed;right:12px;top:86px;z-index:9;display:none;width:min(320px,88vw);padding:10px 12px}
-  #gearPanel.on{display:block}
-  #gearPanel .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-  #gearPanel .gl{font-family:'Silkscreen',monospace;font-size:12px;color:#ffd84a;margin:10px 0 6px}
+  /* ajustes do celular (as configurações do jogo) */
+  #gearPanel{display:none;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#eceff3;color:#1b1f2b} #fone[data-t=cfg] #gearPanel{display:block} #fone[data-t=cfg] .fh{background:#4a5470}
+  #gearPanel section{display:none;padding:4px 12px 14px} #gearPanel section.on{display:block} #cfgMenu.on{display:block} #cfgMenu{display:none;padding-top:10px}
+  #cfgMenu button{display:flex;align-items:center;gap:11px;width:100%;padding:10px;background:#fff;border:0;border-bottom:2px solid #e0e4ea;text-align:left} #cfgMenu button:active{background:#dfe6ef} #cfgMenu i{flex:0 0 40px;height:40px;font:normal 20px/40px sans-serif;text-align:center}
+  #cfgMenu div{flex:1;min-width:0} #cfgMenu b{display:block;font:normal 13px 'Silkscreen',monospace;margin-bottom:3px} #cfgMenu span{display:block;font-size:17px;color:#56606e} #cfgMenu em{font:normal 12px 'Silkscreen',monospace;color:#8a93a3}
+  #gearPanel .gl{font-family:'Silkscreen',monospace;font-size:12px;color:#2f5f8a;margin:10px 0 6px}
   #gearPanel .gopts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  #gearPanel .gopts .tbtn.sel{background:#2f8f4c;color:#fff}
+  #gearPanel .tbtn{color:#fff;font-family:'Silkscreen',monospace;min-height:36px} #gearPanel .gopts .tbtn.sel{background:#2f8f4c}
   #cloudBox .cst{font-size:15px;line-height:1.25;margin-bottom:6px}
   #cloudBox .cst small{opacity:.7}
-  #cloudBox .ccode{font-family:'Silkscreen',monospace;color:#ffd84a;letter-spacing:1px;user-select:all;-webkit-user-select:all}
+  #cloudBox .ccode{font-family:'Silkscreen',monospace;color:#1f6e52;letter-spacing:1px;user-select:all;-webkit-user-select:all}
   #cloudBox .cbtns{grid-template-columns:1fr 1fr}
   #cloudBox .cbtns [data-cl=google]{grid-column:1/3}
   #cloudBox .cuse{display:none;gap:6px;margin-top:6px}
@@ -104,8 +105,7 @@
   #gearPanel .gopts.g3{grid-template-columns:1fr 1fr 1fr}
   #gearPanel .gvol{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
   #gearPanel .gvol input{flex:1;accent-color:#2f8f4c;height:28px;cursor:pointer}
-  #volVal{float:right;color:#9fd8ae}
-  #gearPanel{max-height:calc(100vh - 100px);overflow-y:auto}
+  #volVal{float:right;color:#1f6e52}
   :root{--ctl:1}
   #joy{transform:scale(var(--ctl))} #tbtns{transform:scale(var(--ctl));transform-origin:100% 100%}
   body.nojump #btnJump{display:none!important}
@@ -357,11 +357,11 @@
   .tbtn.rb.big2.on{background:rgba(47,127,74,.9);box-shadow:inset 0 0 0 3px #ffd84a}
   #joy{width:140px!important;height:140px!important}
   #joy.run{border-color:#ffb347!important;background:rgba(255,160,60,.18)!important}
-  @media (pointer:coarse){ #touch{display:block} #help .kb{display:none} #hud{min-width:0;transform:scale(.85);transform-origin:0 0} #street{font-size:20px} #fps{display:none} #online{top:112px} #chatLog{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 160px)} #chatBox{bottom:auto;top:12px} #online #btnGear{position:static;font-size:18px;padding:4px 8px;margin-left:-4px} #gearPanel{left:12px;right:auto;top:160px} #room{top:8px;width:min(236px,58vw)} #roomList{max-height:22vh;font-size:16px} #roomCode{font-size:20px;letter-spacing:2px} #roomMsg{font-size:15px} body.hunting #hud{display:none} body.inroom #hud{display:none} body.hunting #online,body.inroom #online{top:10px} #room{top:62px} #huntHud{top:4px} #huntHud{top:6px;transform:translateX(-50%) scale(.85);transform-origin:50% 0} #blind .b2{font-size:72px} #chatHist{bottom:calc(12px + env(safe-area-inset-bottom));max-height:52vh} }
+  @media (pointer:coarse){ #touch{display:block} #help .kb{display:none} #hud{min-width:0;transform:scale(.85);transform-origin:0 0} #street{font-size:20px} #fps{display:none} #online{top:112px} #chatLog{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 160px)} #chatBox{bottom:auto;top:12px} #room{top:8px;width:min(236px,58vw)} #roomList{max-height:22vh;font-size:16px} #roomCode{font-size:20px;letter-spacing:2px} #roomMsg{font-size:15px} body.hunting #hud{display:none} body.inroom #hud{display:none} body.hunting #online,body.inroom #online{top:10px} #room{top:62px} #huntHud{top:4px} #huntHud{top:6px;transform:translateX(-50%) scale(.85);transform-origin:50% 0} #blind .b2{font-size:72px} #chatHist{bottom:calc(12px + env(safe-area-inset-bottom));max-height:52vh} }
   @media (pointer:fine){ #help .tc{display:none} }
   /* ---- arrumação da tela para qualquer tamanho (celular em pé/deitado, tablet, computador) ---- */
-  #btnCara{position:fixed;right:66px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
-  #caraPrev{position:fixed;right:66px;top:84px;z-index:8;background:rgba(20,22,30,.88);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff;max-width:132px}
+  #btnCara{position:fixed;right:12px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
+  #caraPrev{position:fixed;right:12px;top:84px;z-index:8;background:rgba(20,22,30,.88);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff;max-width:132px}
   #toast{width:max-content;max-width:min(92vw,560px);box-sizing:border-box;line-height:1.25}
   body.inlobby #help,body.inlobby #btnCara,body.inlobby #caraPrev{display:none!important}
   #lobby .lcol,#lobby .rcol{min-width:0}
@@ -379,7 +379,7 @@
   @media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
     #btnFone{width:48px;height:80px;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
     #tbtns{flex-direction:row-reverse;align-items:flex-end;right:calc(76px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
-    #hud{transform:scale(.72)} #online{top:84px} #gearPanel{top:128px}
+    #hud{transform:scale(.72)} #online{top:84px}
     #help{font-size:15px;max-width:300px}
     #toast{top:40%;font-size:16px;max-width:calc(100vw - 380px)}
     #caraPrev .cv{width:52px!important;height:65px!important} #caraPrev{max-width:120px}
@@ -410,14 +410,11 @@
 <div id="fone" data-t="casa">
   <div class="fb"><span id="foneHora"></span><span>▂▄▆ ▮▮▯</span></div>
   <div class="fh"><button id="foneVolta" aria-label="Voltar">◀</button><div id="foneTit"></div><button id="foneVer" title="Ver no mapa">📍</button><button id="foneBloq">BLOQUEAR</button><button id="foneX" aria-label="Fechar">✕</button></div>
-  <div id="foneCasa"><button data-app="mapa"><i style="background:#5e9b3b">📍</i>MAPA</button><button data-app="koe"><i class="kico"><b>K</b></i>KOÉ<span id="foneNk" class="selo" style="display:none"></span></button><button data-app="album"><i style="background:#8a5a2b">📔</i>ÁLBUM</button></div>
+  <div id="foneCasa"><button data-app="mapa"><i style="background:#5e9b3b">📍</i>MAPA</button><button data-app="koe"><i class="kico"><b>K</b></i>KOÉ<span id="foneNk" class="selo" style="display:none"></span></button><button data-app="album"><i style="background:#8a5a2b">📔</i>ÁLBUM</button><button data-app="cfg"><i style="background:#69748a">⚙</i>AJUSTES</button></div>
   <div id="foneMapa"><div id="foneMv"><div class="sem">SEM SINAL<br>NA SERRINHA</div><canvas id="mini"></canvas><div class="zb"><button id="foneMais" aria-label="Aproximar">+</button><button id="foneMenos" aria-label="Afastar">−</button><button id="foneEu" aria-label="Onde estou">◎</button></div></div><div id="mapSide"></div></div>
   <div id="koeL"></div>
-  <div id="koeC"><div id="koeM"></div><form id="koeF"><input id="koeIn" maxlength="300" autocomplete="off" enterkeyhint="send"><button id="koeVai" aria-label="Enviar">➤</button></form></div>
-</div>
-<button id="btnGear" class="tbtn" aria-label="Configurações">⚙</button>
-<div id="albumOv"><div id="albumBox"><div class="ah"><span class="at">📔 ÁLBUM DE MEMÓRIAS</span><button class="tbtn" id="albumClose">✕</button></div><div class="as" id="albumSub"></div><div id="albumTabs"><button class="tbtn on" data-t="fotos" id="albumTF"></button><button class="tbtn" data-t="fitas" id="albumTV"></button></div><div id="albumGrid"></div></div></div>
-<div id="gearPanel" class="panel"><div class="hd"><span>⚙ CONFIGURAÇÕES</span><button class="tbtn" id="gearClose">✕</button></div>
+  <div id="gearPanel"><div id="cfgMenu"><button data-cfg="tela"><i style="background:#6fa8d8">🖥</i><div><b>TELA E GRÁFICO</b><span id="cfg_tela"></span></div><em>▸</em></button><button data-cfg="som"><i style="background:#d88a6f">🔊</i><div><b>SOM</b><span id="cfg_som"></span></div><em>▸</em></button><button data-cfg="ctl"><i style="background:#8fbf6f">🎮</i><div><b>CONTROLES</b><span id="cfg_ctl"></span></div><em>▸</em></button><button data-cfg="conta"><i style="background:#d8b24a">👤</i><div><b>CONTA E PROGRESSO</b><span id="cfg_conta"></span></div><em>▸</em></button></div>
+  <section data-c="tela">
   <div class="gl">ALTERAR GRÁFICO</div>
   <div class="gopts"><button class="tbtn" data-px="4">PIXELADO</button><button class="tbtn" data-px="3">NORMAL</button><button class="tbtn" data-px="2">NÍTIDO</button><button class="tbtn" data-px="1.5">MÁXIMO</button><button class="tbtn" data-px="1" style="grid-column:span 2">HD</button></div>
   <div class="gn">Mais nítido deixa o jogo mais pesado em celulares simples. O HD tem também contornos e cantos sombreados.</div>
@@ -427,29 +424,39 @@
   <div class="gl">GRAMA</div>
   <div class="gopts g3"><button class="tbtn" data-grass="0">DESLIGADA</button><button class="tbtn" data-grass="1">PERTO</button><button class="tbtn" data-grass="2">LONGE</button></div>
   <div class="gn">Tufos de capim balançando em volta do personagem: PERTO até 24 m, LONGE até 40 m (mais rala de longe). No modo leve fica só bem perto. Se o jogo ficar lento, use PERTO ou DESLIGADA.</div>
-  <div class="gl">TAMANHO DOS CONTROLES</div>
-  <div class="gopts g3"><button class="tbtn" data-ctl="0.82">P</button><button class="tbtn" data-ctl="1">M</button><button class="tbtn" data-ctl="1.25">G</button></div>
   <div class="gl">PAINEL DE INFORMAÇÕES</div>
   <div class="gopts"><button class="tbtn" data-hud="1">MOSTRAR</button><button class="tbtn" data-hud="0">ESCONDER</button></div>
   <div class="gn">O quadro do canto com o bairro, a rua, a velocidade, a altitude e a hora.</div>
+  </section>
+  <section data-c="som">
+  <div class="gl">VOLUME DO JOGO <span id="volVal"></span></div>
+  <div class="gvol"><span>🔈</span><input type="range" id="cfgVol" min="0" max="100" step="5" aria-label="Volume do jogo"><span>🔊</span></div>
+  <div class="gn">Vale para todos os sons do jogo. Os vídeos das fitas usam o volume do próprio vídeo.</div>
+  </section>
+  <section data-c="ctl">
+  <div class="gl">TAMANHO DOS CONTROLES</div>
+  <div class="gopts g3"><button class="tbtn" data-ctl="0.82">P</button><button class="tbtn" data-ctl="1">M</button><button class="tbtn" data-ctl="1.25">G</button></div>
   <div class="gl">BOTÃO DE PULAR</div>
   <div class="gopts"><button class="tbtn" data-jump="1">MOSTRAR</button><button class="tbtn" data-jump="0">ESCONDER</button></div>
+  <div class="gl">VISÃO</div><div class="gn">Aproxime a câmera ao máximo (pinça ou roda do mouse) para entrar em 1ª pessoa; afaste para voltar.</div>
+  </section>
+  <section data-c="conta">
   <div class="gl" id="cloudGl">SALVAR PROGRESSO</div>
   <div id="cloudBox"><div class="cst"></div>
     <div class="gopts cbtns"><button class="tbtn" data-cl="google">ENTRAR COM GOOGLE</button><button class="tbtn" data-cl="new">CRIAR CÓDIGO</button><button class="tbtn" data-cl="use">USAR UM CÓDIGO</button><button class="tbtn" data-cl="off">SAIR</button></div>
     <div class="cuse"><input id="cloudCode" maxlength="16" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="tbtn" data-cl="go">OK</button></div>
     <div class="gn cmsg"></div></div>
-  <div class="gl">VOLUME DO JOGO <span id="volVal"></span></div>
-  <div class="gvol"><span>🔈</span><input type="range" id="cfgVol" min="0" max="100" step="5" aria-label="Volume do jogo"><span>🔊</span></div>
-  <div class="gn">Vale para todos os sons do jogo. Os vídeos das fitas usam o volume do próprio vídeo.</div>
-  <div class="gl">VISÃO</div><div class="gn">Aproxime a câmera ao máximo (pinça ou roda do mouse) para entrar em 1ª pessoa; afaste para voltar.</div>
+  </section>
+  </div>
+  <div id="koeC"><div id="koeM"></div><form id="koeF"><input id="koeIn" maxlength="300" autocomplete="off" enterkeyhint="send"><button id="koeVai" aria-label="Enviar">➤</button></form></div>
 </div>
+<div id="albumOv"><div id="albumBox"><div class="ah"><span class="at">📔 ÁLBUM DE MEMÓRIAS</span><button class="tbtn" id="albumClose">✕</button></div><div class="as" id="albumSub"></div><div id="albumTabs"><button class="tbtn on" data-t="fotos" id="albumTF"></button><button class="tbtn" data-t="fitas" id="albumTV"></button></div><div id="albumGrid"></div></div></div>
 <div id="tour"><div class="who"><canvas id="tourFace" width="12" height="12"></canvas><span>PORTELA, O PORTEIRO</span></div><div id="tourTxt"></div><div class="ft"><span class="dots" id="tourDots"></span><button class="tbtn" id="tourSkip">PULAR</button><button class="tbtn" id="tourNext">PRÓXIMO ▸</button></div></div>
 <div id="dica"></div>
 <div id="liteAsk" class="panel"><span>O jogo está lento neste aparelho. Ligar o modo leve?</span><button class="tbtn" id="liteYes">LIGAR</button><button class="tbtn" id="liteNo">NÃO</button></div>
 <div id="help" class="panel">
   <div class="h">CONTROLES</div>
-  <div class="kb"><b>WASD / setas</b> andar · <b>Shift</b> correr<br><b>C</b> subir/descer da bicicleta · <b>Espaço</b> pular<br><b>Arrastar mouse</b> / <b>Q E</b> girar câmera<br><b>Roda do mouse</b> zoom (aproxime ao máximo para 1ª pessoa)<br><b>K</b> celular · <b>M</b> mapa · <b>⚙</b> alterar gráfico<br><b>V</b> primeira/terceira pessoa (clique para travar o mouse)<br><b>L</b> sombras · <b>H</b> esconder ajuda<br><b>Enter</b> falar no chat (online)<br><b>F</b> assistir a fita VHS (perto dela) · <b>C</b> coçar o beagle · <b>X</b> sentar no banco<br><b>Espaço</b> virar/atirar · <b>T</b> travar · <b>G</b> provocar (esconde-esconde)</div>
+  <div class="kb"><b>WASD / setas</b> andar · <b>Shift</b> correr<br><b>C</b> subir/descer da bicicleta · <b>Espaço</b> pular<br><b>Arrastar mouse</b> / <b>Q E</b> girar câmera<br><b>Roda do mouse</b> zoom (aproxime ao máximo para 1ª pessoa)<br><b>K</b> celular · <b>M</b> mapa · <b>B</b> álbum<br><b>V</b> primeira/terceira pessoa (clique para travar o mouse)<br><b>L</b> sombras · <b>H</b> esconder ajuda<br><b>Enter</b> falar no chat (online)<br><b>F</b> assistir a fita VHS (perto dela) · <b>C</b> coçar o beagle · <b>X</b> sentar no banco<br><b>Espaço</b> virar/atirar · <b>T</b> travar · <b>G</b> provocar (esconde-esconde)</div>
   <div class="tc">Lado esquerdo: <b>joystick</b> (empurre até o fim para correr)<br>Lado direito: <b>girar câmera</b> (2 dedos = zoom)<br>Botão <b>CHAT</b> para falar (online)<br><b>📱</b> no canto: mapa e mensagens<br>Botão <b>👁</b> primeira/terceira pessoa</div>
 </div>
 <div id="touch">
@@ -1303,7 +1310,7 @@ const AEDB_H = 6.6;   // o terreno da faculdade é plano (altura em relação à
 const aedbWorld = (u, b) => { const c = Math.cos(AEDB_ANG), s = Math.sin(AEDB_ANG); return [AEDB_O[0] + u * c - b * s, AEDB_O[1] + u * s + b * c]; };
 // lugares com bola (AEDB, campo do Parque Colina): cada um tem seu referencial local u/b, cestas, gols e bolas
 const bolaSite = (ox, oz, ang, extra) => { const c = Math.cos(ang), s = Math.sin(ang); return Object.assign({ loc: (x, z) => { const dx = x - ox, dz = z - oz; return [dx * c + dz * s, -dx * s + dz * c]; }, world: (u, b) => [ox + u * c - b * s, oz + u * s + b * c], dir: v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c], ang, hoops: [], goals: [] }, extra); };
-let VOL = (() => { try { const v = parseFloat(localStorage.getItem('mdc_vol')); return isNaN(v) ? 1 : Math.max(0, Math.min(1, v)); } catch (e) { return 1; } })();   // volume geral do jogo (0..1), na engrenagem
+let VOL = (() => { try { const v = parseFloat(localStorage.getItem('mdc_vol')); return isNaN(v) ? 1 : Math.max(0, Math.min(1, v)); } catch (e) { return 1; } })();   // volume geral do jogo (0..1), nos ajustes do celular
 const volGain = () => VOL * VOL;   // curva que soa mais natural no controle deslizante
 const BOLA_SITES = [], BOLA_PLACAS = [], BUS_STOPS = [], WIRES = [], NOGRASS = [], MUROS = [];   // MUROS: topo dos muros das casas (corujas pousam à noite)   // NOGRASS: áreas sem tufos de grama (areia, brita, bloquete)   // WIRES: vãos dos fios de poste (as maritacas pousam neles)   // pontos de ônibus do bairro (de onde sai o ônibus para a Serrinha)
 let DAMA_MESA = null;   // mesa de dama da praça (Parque Colina): frame, assentos
@@ -7277,8 +7284,8 @@ function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V 
 
 try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 0); } catch (e) {}
 
-// engrenagem: configurações (gráfico)
-{ const G = document.getElementById('gearPanel'), btn = document.getElementById('btnGear');
+// configurações do jogo: ficam no aplicativo AJUSTES do celular (20b)
+{ const G = document.getElementById('gearPanel');
   const mark = () => { G.querySelectorAll('[data-px]').forEach(b => b.classList.toggle('sel', +b.dataset.px === pixel));
     G.querySelectorAll('[data-lite]').forEach(b => b.classList.toggle('sel', (b.dataset.lite === '1') === LITE));
     G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
@@ -7302,11 +7309,8 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     const ci = document.getElementById('cloudCode'); if (ci) ci.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') box.querySelector('[data-cl=go]').click(); });
   }
   G.querySelectorAll('[data-grass]').forEach(b => b.addEventListener('click', () => { if (window.__grass) window.__grass.set(+b.dataset.grass); mark(); }));
-  btn.addEventListener('click', e => { e.stopPropagation(); G.classList.toggle('on'); mark(); if (window.__net && window.__net.cloud) window.__net.cloud.ui(); });
-  document.getElementById('gearClose').addEventListener('click', () => G.classList.remove('on'));
-  G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); }));
-  for (const el of [btn, G]) el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
-{ if (matchMedia('(pointer:coarse)').matches) document.getElementById('online').appendChild(document.getElementById('btnGear')); }   // celular: engrenagem ao lado do botão ENTRAR
+  window.__cfgMark = mark;
+  G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); })); }
 let helpTimer = null;
 function hideHelpSoon() { if (helpTimer) return; helpTimer = setTimeout(() => document.getElementById('help').classList.add('hide'), 6000); }
 
@@ -12269,10 +12273,10 @@ function foneMapa() { if (FONE.on && FONE.tela === 'mapa') foneFecha(); else { F
 function foneTela() {
   const f = foneEl('fone'), T = FONE.tela; f.classList.add('on'); f.dataset.t = T; mini.classList.toggle('big', T === 'mapa');
   const priv = T === 'conv' && FONE.conv !== 'grupo'; foneEl('foneVolta').style.visibility = T === 'casa' ? 'hidden' : '';
-  foneEl('foneTit').textContent = T === 'mapa' ? 'Mapa' : T === 'koe' ? 'Koé' : T === 'conv' ? (priv ? koeNome(FONE.conv) : koeGrupoNome()) : 'Celular';
+  foneEl('foneTit').textContent = T === 'mapa' ? 'Mapa' : T === 'cfg' ? (FONE.conv ? foneEl('cfgMenu').querySelector('[data-cfg=' + FONE.conv + '] b').textContent : 'Ajustes') : T === 'koe' ? 'Koé' : T === 'conv' ? (priv ? koeNome(FONE.conv) : koeGrupoNome()) : 'Celular';
   foneEl('foneVer').style.display = priv ? '' : 'none'; foneEl('foneBloq').style.display = priv ? '' : 'none'; delete foneEl('foneBloq').dataset.sure;
   if (priv) foneEl('foneBloq').textContent = koeBloqueado(FONE.conv) ? 'DESBLOQUEAR' : 'BLOQUEAR';
-  if (T === 'mapa') { drawMini(); mapSideRender(); } if (T === 'koe') koeLista(); if (T === 'conv') koeConversa(); foneSelo(); }
+  if (T === 'mapa') { drawMini(); mapSideRender(); } if (T === 'koe') koeLista(); if (T === 'cfg') foneCfg(); if (T === 'conv') koeConversa(); foneSelo(); }
 function foneSelo() {   // número de mensagens novas no botão do canto e no ícone do Koé
   let n = FONE.nGrupo; for (const c of FONE.C.values()) n += c.novas || 0;
   for (const id of ['foneN', 'foneNk']) { const e = foneEl(id); e.textContent = n > 99 ? '99+' : String(n); e.style.display = n ? '' : 'none'; } }
@@ -12290,6 +12294,13 @@ function foneMapaPos() {
   const zoom = k => { FONE.z = Math.max(1, Math.min(8, FONE.z * k)); foneMapaPos(); };
   v.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
   foneEl('foneMais').onclick = () => zoom(1.4); foneEl('foneMenos').onclick = () => zoom(1 / 1.4); foneEl('foneEu').onclick = () => { FONE.cx = null; foneMapaPos(); }; }
+// ---- ajustes: as configurações do jogo com cara de configuração do celular (FONE.conv = categoria aberta; os botões são ligados no 12-controles-mapas) ----
+function foneCfg() {
+  const G = foneEl('gearPanel'), N = foneNet(), C = N && N.cloud, sel = k => { const b = G.querySelector('[data-' + k + '].sel'); return b ? b.textContent : ''; }; if (C) C.ui(); window.__cfgMark();
+  foneEl('cfgMenu').classList.toggle('on', !FONE.conv); G.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.dataset.c === FONE.conv)); G.scrollTop = 0;
+  const f = t => t.charAt(0) + t.slice(1).toLowerCase(); foneEl('cfg_tela').textContent = 'Gráfico: ' + (sel('px') === 'HD' ? 'HD' : f(sel('px')) || 'automático') + (LITE ? ' · modo leve' : '');
+  foneEl('cfg_som').textContent = 'Volume: ' + Math.round(VOL * 100) + '%'; foneEl('cfg_ctl').textContent = 'Tamanho dos botões: ' + sel('ctl');
+  foneEl('cfg_conta').textContent = C && C.mode ? 'Progresso salvo ' + (C.mode === 'code' ? 'com código' : 'no Google') : 'Só neste aparelho'; }
 // ---- Koé: lista de conversas e de quem está online ----
 function koeLista() {
   const L = foneEl('koeL'), N = foneNet(), on = !!(N && N.online); L.textContent = '';
@@ -12366,7 +12377,8 @@ function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do
   const tela = (x0, x1, y0, y1, z, c) => face([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, 1], c, F_GLOW); tela(-0.88, 0.88, -0.93, 0.93, 1.25, [111, 195, 232]); tela(-0.88, 0.88, -0.93, -0.74, 1.5, [31, 110, 82]); tela(-0.7, 0.3, -0.5, -0.25, 1.5, [244, 247, 250]); tela(-0.3, 0.7, -0.1, 0.15, 1.5, [205, 238, 185]); }
 // ---- botões ----
 foneEl('btnFone').onclick = () => FONE.on ? foneFecha() : foneAbre('casa'); foneEl('foneX').onclick = foneFecha;
-foneEl('foneVolta').onclick = () => foneAbre(FONE.tela === 'conv' ? 'koe' : 'casa');
+foneEl('foneVolta').onclick = () => FONE.tela === 'cfg' && FONE.conv ? foneAbre('cfg') : foneAbre(FONE.tela === 'conv' ? 'koe' : 'casa');
+foneEl('cfgMenu').querySelectorAll('[data-cfg]').forEach(b => { b.onclick = () => foneAbre('cfg', b.dataset.cfg); });
 foneEl('fone').querySelectorAll('[data-app]').forEach(b => { b.onclick = () => { const a = b.dataset.app; if (a === 'album') { foneFecha(); albumToggle(); } else { FONE.cx = null; foneAbre(a); } }; });
 foneEl('foneVer').onclick = () => { const o = foneNet().others.get(FONE.conv); if (!o || (window.__hunt && window.__hunt.active())) return; FONE.cx = o.x; FONE.cz = o.z; foneAbre('mapa'); };
 foneEl('foneBloq').onclick = () => { const b = foneEl('foneBloq'); if (!koeBloqueado(FONE.conv) && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'CONFIRMAR?'; return; } koeBloqueia(FONE.conv); };
@@ -12545,13 +12557,12 @@ const TOUR = () => [
   `E aí${player.n ? ', ' + esc(player.n) : ''}! Sou o Portela, o porteiro. Bem-vindo à Morada da Colina! ` + (TOUCH ? 'Para andar, arraste o dedo no <b>lado esquerdo</b> da tela (empurre até o fim para correr). Para girar a câmera, arraste no <b>lado direito</b>.' : 'Para andar, use <b>WASD</b> ou as <b>setas</b> (<b>Shift</b> corre). Para girar a câmera, <b>arraste o mouse</b>.'),
   'Pelo bairro tem <b>fotos e fitas VHS</b> da galera escondidas. Procure um <b>brilho dourado no chão</b> e chegue perto para ver.',
   'Tudo o que você achar vai para o <b>álbum 📔</b>, que fica no seu <b>celular 📱</b>, no canto de baixo' + (TOUCH ? '' : ' (ou tecla <b>K</b>)') + ', junto com o <b>mapa</b> e as <b>mensagens</b>.' + (tourCloud() ? '' : ' Boa volta pelo bairro!'),
-  ...(tourCloud() ? ['Ah, uma coisa: por enquanto o que você acha fica guardado <b>só neste aparelho</b>. Para não perder nada e continuar de outro celular ou computador, entre com o <b>Google</b> na <b>⚙</b> (ou crie um <b>código</b> para anotar). Boa volta pelo bairro!<br><button class="tbtn" id="tourGoogle" style="margin-top:8px;background:#fff;color:#1a1f2e">ENTRAR COM GOOGLE</button>'] : [])];
+  ...(tourCloud() ? ['Ah, uma coisa: por enquanto o que você acha fica guardado <b>só neste aparelho</b>. Para não perder nada e continuar de outro celular ou computador, entre com o <b>Google</b> no <b>celular 📱</b>, em <b>AJUSTES ⚙</b> (ou crie lá um <b>código</b> para anotar). Boa volta pelo bairro!<br><button class="tbtn" id="tourGoogle" style="margin-top:8px;background:#fff;color:#1a1f2e">ENTRAR COM GOOGLE</button>'] : [])];
 function tourCloud() { const N = window.__net; return !!(window.FIREBASE_CONFIG && N && N.cloud && !N.cloud.mode); }   // passo extra só para quem ainda não salva na nuvem
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 function tourShow(i) {
   GUIDE.step = i; const el = document.getElementById('tour'), steps = TOUR();
-  document.getElementById('btnFone').classList.toggle('pulse', i === 2);
-  { const g = document.getElementById('btnGear'); if (g) g.classList.toggle('pulse', i === 3 && i < steps.length); }
+  document.getElementById('btnFone').classList.toggle('pulse', i >= 2 && i < steps.length);
   if (i >= steps.length) { el.classList.remove('on'); GUIDE.tour = true; lsSet('mdc_tour', 1); GUIDE.nextT = GUIDE.playT + 25; return; }
   document.getElementById('tourTxt').innerHTML = steps[i]; document.getElementById('tourDots').textContent = (i + 1) + ' / ' + steps.length;
   document.getElementById('tourNext').textContent = i === steps.length - 1 ? 'VALEU! ✓' : 'PRÓXIMO ▸'; el.classList.add('on');
@@ -12560,7 +12571,7 @@ function tourShow(i) {
 }
 document.getElementById('tourNext').addEventListener('click', e => { e.stopPropagation(); tourShow(GUIDE.step + 1); });
 document.getElementById('tour').addEventListener('click', e => { if (e.target.id !== 'tourGoogle') return; e.stopPropagation(); const N = window.__net;
-  if (N && N.cloud) { N.cloud.google().then(() => { if (N.cloud.mode) tourShow(GUIDE.step + 1); else { const g = document.getElementById('btnGear'); if (g) g.click(); } }); } });
+  if (N && N.cloud) { N.cloud.google().then(() => { if (N.cloud.mode) tourShow(GUIDE.step + 1); else foneAbre('cfg', 'conta'); }); } });
 document.getElementById('tourSkip').addEventListener('click', e => { e.stopPropagation(); tourShow(99); });
 for (const id of ['tourNext', 'tourSkip', 'tour']) document.getElementById(id).addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 // dicas: aparecem uma vez quando servem e somem de vez quando a pessoa usa
@@ -12569,7 +12580,7 @@ const DICAS = [
   { k: 'bike', when: G => G.playT > 45 && G.walk > 120, used: () => player.car, t: () => TOUCH ? 'Dica: toque no <b>🚲</b> para andar de bicicleta' : 'Dica: aperte <b>C</b> para andar de bicicleta' },
   { k: 'camera', when: G => !TOUCH && G.playT > 35 && !G.camMoved, used: G => G.camMoved, t: () => 'Dica: <b>arraste o mouse</b> (ou <b>Q</b>/<b>E</b>) para girar a câmera' },
   { k: 'mapa', when: G => G.playT > 80, used: () => document.getElementById('mini').classList.contains('big'), t: () => TOUCH ? 'Dica: toque no <b>celular 📱</b> para ver o mapa' : 'Dica: aperte <b>M</b> para ver o mapa no celular' },
-  { k: 'conta', when: G => G.playT > 240 && tourCloud() && (() => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } })(), used: () => !tourCloud(), t: () => 'Dica: entre com o <b>Google</b> na <b>⚙</b> para suas conquistas ficarem salvas e não se perderem' },
+  { k: 'conta', when: G => G.playT > 240 && tourCloud() && (() => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } })(), used: () => !tourCloud(), t: () => 'Dica: entre com o <b>Google</b> no <b>celular 📱</b>, em <b>AJUSTES ⚙</b>, para suas conquistas ficarem salvas e não se perderem' },
   { k: 'album', when: () => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } }, used: () => typeof ALBUM !== 'undefined' && ALBUM.open, t: () => 'Sua memória foi para o <b>álbum 📔</b>' + (TOUCH ? ', no seu <b>celular 📱</b>' : ', no <b>celular 📱</b> — abra com <b>B</b>') },
   { k: 'emote', when: G => G.playT > 150, used: () => !!player.emN, t: () => TOUCH ? 'Dica: toque no <b>😀</b> para acenar, rir, dançar ou mandar um salve' : 'Dica: aperte <b>1</b>, <b>2</b>, <b>3</b> ou <b>4</b> para acenar, rir ou dançar' },
   { k: 'online', when: G => G.playT > 240 && !(window.__net && window.__net.online), used: () => !!(window.__net && window.__net.online), t: () => 'Dica: toque em <b>ENTRAR</b> para jogar online com a galera' },
@@ -12655,7 +12666,7 @@ function wxDraw(B, S) {
 }
 // ---------------- sons do bairro (WebAudio): carros de verdade passando, pássaros, passos, bicicleta, cachorro, cigarra, grilo, sino, chuva ----------------
 // Os sons com textura (passos, chuva, catraca) são gerados uma vez em buffers; os carros seguem os carros do jogo, com distância, lado e efeito Doppler.
-const AMB = { ac: null, on: true,   // sons do bairro sempre ligados (o volume fica na barra da engrenagem)
+const AMB = { ac: null, on: true,   // sons do bairro sempre ligados (o volume fica nos ajustes do celular)
   m: null, bus: null, rev: null, nx: {}, hour: -1, tick: 0, cars: [], step: -1, land: 0, cv: 0 };
 function bqf(type, f, Q, sr) {   // biquad (RBJ) para gerar os buffers
   const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, c = Math.cos(w), s = Math.sin(w), al = s / (2 * Q), a0 = 1 + al;
@@ -15456,7 +15467,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261225203438";
+  const BUILD = "v20261225203658";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

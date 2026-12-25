@@ -21,10 +21,10 @@ function foneMapa() { if (FONE.on && FONE.tela === 'mapa') foneFecha(); else { F
 function foneTela() {
   const f = foneEl('fone'), T = FONE.tela; f.classList.add('on'); f.dataset.t = T; mini.classList.toggle('big', T === 'mapa');
   const priv = T === 'conv' && FONE.conv !== 'grupo'; foneEl('foneVolta').style.visibility = T === 'casa' ? 'hidden' : '';
-  foneEl('foneTit').textContent = T === 'mapa' ? 'Mapa' : T === 'koe' ? 'Koé' : T === 'conv' ? (priv ? koeNome(FONE.conv) : koeGrupoNome()) : 'Celular';
+  foneEl('foneTit').textContent = T === 'mapa' ? 'Mapa' : T === 'cfg' ? (FONE.conv ? foneEl('cfgMenu').querySelector('[data-cfg=' + FONE.conv + '] b').textContent : 'Ajustes') : T === 'koe' ? 'Koé' : T === 'conv' ? (priv ? koeNome(FONE.conv) : koeGrupoNome()) : 'Celular';
   foneEl('foneVer').style.display = priv ? '' : 'none'; foneEl('foneBloq').style.display = priv ? '' : 'none'; delete foneEl('foneBloq').dataset.sure;
   if (priv) foneEl('foneBloq').textContent = koeBloqueado(FONE.conv) ? 'DESBLOQUEAR' : 'BLOQUEAR';
-  if (T === 'mapa') { drawMini(); mapSideRender(); } if (T === 'koe') koeLista(); if (T === 'conv') koeConversa(); foneSelo(); }
+  if (T === 'mapa') { drawMini(); mapSideRender(); } if (T === 'koe') koeLista(); if (T === 'cfg') foneCfg(); if (T === 'conv') koeConversa(); foneSelo(); }
 function foneSelo() {   // número de mensagens novas no botão do canto e no ícone do Koé
   let n = FONE.nGrupo; for (const c of FONE.C.values()) n += c.novas || 0;
   for (const id of ['foneN', 'foneNk']) { const e = foneEl(id); e.textContent = n > 99 ? '99+' : String(n); e.style.display = n ? '' : 'none'; } }
@@ -42,6 +42,13 @@ function foneMapaPos() {
   const zoom = k => { FONE.z = Math.max(1, Math.min(8, FONE.z * k)); foneMapaPos(); };
   v.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
   foneEl('foneMais').onclick = () => zoom(1.4); foneEl('foneMenos').onclick = () => zoom(1 / 1.4); foneEl('foneEu').onclick = () => { FONE.cx = null; foneMapaPos(); }; }
+// ---- ajustes: as configurações do jogo com cara de configuração do celular (FONE.conv = categoria aberta; os botões são ligados no 12-controles-mapas) ----
+function foneCfg() {
+  const G = foneEl('gearPanel'), N = foneNet(), C = N && N.cloud, sel = k => { const b = G.querySelector('[data-' + k + '].sel'); return b ? b.textContent : ''; }; if (C) C.ui(); window.__cfgMark();
+  foneEl('cfgMenu').classList.toggle('on', !FONE.conv); G.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.dataset.c === FONE.conv)); G.scrollTop = 0;
+  const f = t => t.charAt(0) + t.slice(1).toLowerCase(); foneEl('cfg_tela').textContent = 'Gráfico: ' + (sel('px') === 'HD' ? 'HD' : f(sel('px')) || 'automático') + (LITE ? ' · modo leve' : '');
+  foneEl('cfg_som').textContent = 'Volume: ' + Math.round(VOL * 100) + '%'; foneEl('cfg_ctl').textContent = 'Tamanho dos botões: ' + sel('ctl');
+  foneEl('cfg_conta').textContent = C && C.mode ? 'Progresso salvo ' + (C.mode === 'code' ? 'com código' : 'no Google') : 'Só neste aparelho'; }
 // ---- Koé: lista de conversas e de quem está online ----
 function koeLista() {
   const L = foneEl('koeL'), N = foneNet(), on = !!(N && N.online); L.textContent = '';
@@ -118,7 +125,8 @@ function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do
   const tela = (x0, x1, y0, y1, z, c) => face([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, 1], c, F_GLOW); tela(-0.88, 0.88, -0.93, 0.93, 1.25, [111, 195, 232]); tela(-0.88, 0.88, -0.93, -0.74, 1.5, [31, 110, 82]); tela(-0.7, 0.3, -0.5, -0.25, 1.5, [244, 247, 250]); tela(-0.3, 0.7, -0.1, 0.15, 1.5, [205, 238, 185]); }
 // ---- botões ----
 foneEl('btnFone').onclick = () => FONE.on ? foneFecha() : foneAbre('casa'); foneEl('foneX').onclick = foneFecha;
-foneEl('foneVolta').onclick = () => foneAbre(FONE.tela === 'conv' ? 'koe' : 'casa');
+foneEl('foneVolta').onclick = () => FONE.tela === 'cfg' && FONE.conv ? foneAbre('cfg') : foneAbre(FONE.tela === 'conv' ? 'koe' : 'casa');
+foneEl('cfgMenu').querySelectorAll('[data-cfg]').forEach(b => { b.onclick = () => foneAbre('cfg', b.dataset.cfg); });
 foneEl('fone').querySelectorAll('[data-app]').forEach(b => { b.onclick = () => { const a = b.dataset.app; if (a === 'album') { foneFecha(); albumToggle(); } else { FONE.cx = null; foneAbre(a); } }; });
 foneEl('foneVer').onclick = () => { const o = foneNet().others.get(FONE.conv); if (!o || (window.__hunt && window.__hunt.active())) return; FONE.cx = o.x; FONE.cz = o.z; foneAbre('mapa'); };
 foneEl('foneBloq').onclick = () => { const b = foneEl('foneBloq'); if (!koeBloqueado(FONE.conv) && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'CONFIRMAR?'; return; } koeBloqueia(FONE.conv); };
