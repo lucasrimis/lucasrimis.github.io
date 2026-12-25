@@ -10,7 +10,7 @@ const gpTecla = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown'
 const gpZona = (v, z) => Math.abs(v) < z ? 0 : (v - Math.sign(v) * z) / (1 - z);   // zona morta (controle parado não anda sozinho)
 function gpUsar(down) {   // Y/△: escolhe a tecla do que estiver perto
   const f = (typeof VHS !== 'undefined' && VHS.near) || TELAO.near || (typeof PH !== 'undefined' && PH.near);
-  const x = SEAT_NEAR || (BUS.near && !BUS.trip), c = typeof PET !== 'undefined' && PET.target;
+  const x = SEAT_NEAR || (BJ.ui && BJ.ui.fs) || (BUS.near && !BUS.trip), c = typeof PET !== 'undefined' && PET.target;
   const code = f ? 'KeyF' : x ? 'KeyX' : c ? 'KeyC' : null; if (code) gpTecla(code, down);
 }
 const GP_TECLAS = { 0: 'Space', 1: 'KeyC', 2: 'KeyE', 4: 'KeyQ', 5: 'KeyV', 8: 'KeyB', 9: 'KeyM', 11: 'KeyT', 12: 'Digit1', 15: 'Digit2', 13: 'Digit3', 14: 'Digit4' };

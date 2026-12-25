@@ -449,7 +449,7 @@ function ambCars(now, dt) {
 // ---- ônibus: ronco do diesel (marchas longas), pneu, mais abafado quando o jogador está dentro ----
 function ambBus(now, dt) {
   const V = AMB.busV; if (!V) return;
-  const Tr = BUS.trip;
+  const Tr = BUS.trip || BUS.fant;
   if (!Tr || !Tr.pos) { V.out.gain.setTargetAtTime(0, now, 0.3); return; }
   const inside = player.onBus, d = inside ? 0 : Math.hypot(Tr.pos[0] - player.x, Tr.pos[1] - player.z), v = Math.max(0, Tr.v || 0), acc = (v - V.v) / Math.max(dt, 0.001); V.v = v;
   const G = [0, 3, 7, 12, 20], gi = v < G[1] ? 0 : v < G[2] ? 1 : v < G[3] ? 2 : 3;

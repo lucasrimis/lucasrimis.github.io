@@ -210,6 +210,9 @@
   #btnSit .k{opacity:.6}
   #btnBus{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#2b5fa8;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018}
   #btnBus .k{opacity:.6}
+  #busJunto{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;box-sizing:border-box;width:min(400px,calc(100vw - 24px));padding:12px;background:#0d1018ee;border:3px solid #2b5fa8;color:#fff;text-align:center}
+  #busJunto p{margin:0 0 10px;font-size:15px;line-height:1.35;overflow-wrap:anywhere} #busJunto .tbtn{font-size:13px;padding:10px 14px;margin:0 4px} #bjSim{background:#2b8a4c;color:#fff}
+  @media (max-height:480px){#busJunto{bottom:calc(12px + env(safe-area-inset-bottom))}}
   @media (pointer:coarse){ #btnBus .k{display:none} }
   #viaPula{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;display:none} body.viagem #viaPula{display:block}
   body.viagem #labels,body.viagem #help,body.viagem #touch,body.viagem #btnFone,body.viagem #btnCara,body.viagem #hud,body.viagem #online,body.viagem #tour,body.viagem #dica,body.viagem #chatLog,body.viagem #btnBus,body.viagem #btnSit,body.viagem #btnPet,body.viagem #btnFoto,body.viagem #btnVhs,body.viagem #btnBola{visibility:hidden}
@@ -504,7 +507,7 @@
   <div id="damaMsg"></div>
   <div class="dbtns"><button class="tbtn" id="damaNew" style="display:none">JOGAR DE NOVO</button><button class="tbtn" id="damaUp">LEVANTAR</button></div>
 </div></div>
-<button id="viaPula" class="tbtn">PULAR ▶▶</button><button id="btnBus" class="tbtn" style="display:none"></button><button id="busSkip" class="tbtn" style="display:none">PULAR ▶▶</button><div id="busFade"><b>Serrinha</b></div><div id="busOv"><canvas id="busCv"></canvas><div id="busCap"></div></div>
+<button id="viaPula" class="tbtn">PULAR ▶▶</button><button id="btnBus" class="tbtn" style="display:none"></button><button id="busSkip" class="tbtn" style="display:none">PULAR ▶▶</button><div id="busJunto" style="display:none"><p></p><button id="bjSim" class="tbtn"></button><button id="bjNao" class="tbtn"></button></div><div id="busFade"><b>Serrinha</b></div><div id="busOv"><canvas id="busCv"></canvas><div id="busCap"></div></div>
 <button id="btnSit" class="tbtn" style="display:none">🪑 SENTAR <span class="k">(X)</span></button>
 <button id="btnBola" class="tbtn" style="display:none"></button><button id="btnBolaDrop" class="tbtn" style="display:none">SOLTAR <span class="k">(Q)</span></button>
 <div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div><div id="bolaRec"></div>
@@ -7194,6 +7197,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && TELAO.near && !TELAO.dlg) { telaoDialogo(); return; }   // notebook da mesa de projeção do palco
   if (e.code === 'KeyF' && typeof PH !== 'undefined' && PH.near) { photoOpen(); return; }
   if (e.code === 'KeyC' && typeof PET !== 'undefined' && PET.target) { petNow(); return; }
+  if (e.code === 'KeyX' && !e.repeat && bjTecla()) return;   // convite do ônibus (23b)
   if (e.code === 'KeyX' && SEAT_NEAR) { benchSit(); return; }
   if (e.code === 'KeyX' && BUS.near && !BUS.trip) { busGo(); return; }
   if (e.code === 'Enter' && window.__net && window.__net.online) { e.preventDefault(); window.__net.openChat(); return; }
@@ -7446,7 +7450,7 @@ const gpTecla = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown'
 const gpZona = (v, z) => Math.abs(v) < z ? 0 : (v - Math.sign(v) * z) / (1 - z);   // zona morta (controle parado não anda sozinho)
 function gpUsar(down) {   // Y/△: escolhe a tecla do que estiver perto
   const f = (typeof VHS !== 'undefined' && VHS.near) || TELAO.near || (typeof PH !== 'undefined' && PH.near);
-  const x = SEAT_NEAR || (BUS.near && !BUS.trip), c = typeof PET !== 'undefined' && PET.target;
+  const x = SEAT_NEAR || (BJ.ui && BJ.ui.fs) || (BUS.near && !BUS.trip), c = typeof PET !== 'undefined' && PET.target;
   const code = f ? 'KeyF' : x ? 'KeyX' : c ? 'KeyC' : null; if (code) gpTecla(code, down);
 }
 const GP_TECLAS = { 0: 'Space', 1: 'KeyC', 2: 'KeyE', 4: 'KeyQ', 5: 'KeyV', 8: 'KeyB', 9: 'KeyM', 11: 'KeyT', 12: 'Digit1', 15: 'Digit2', 13: 'Digit3', 14: 'Digit4' };
@@ -11532,7 +11536,7 @@ window.__net = (function () {
       if (o.et !== undefined && v.et && v.et !== o.et && typeof v.em === 'string' && EMOTES[v.em]) { o.em = v.em; o.emT = performance.now(); }
       o.et = typeof v.et === 'number' ? v.et : 0;
       o.bp = v.bp === 'd' || v.bp === 'h' ? v.bp : ''; o.bl = Array.isArray(v.bl) && v.bl.length === 4 && v.bl.every(n => typeof n === 'number' && isFinite(n)) ? v.bl : null; if (!o.bl) o.blP = null;
-      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.mo = v.mo === 1 ? 1 : 0; o.fo = v.fo === 1 ? 1 : 0; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
+      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.mo = v.mo === 1 ? 1 : 0; o.fo = v.fo === 1 ? 1 : 0; o.bu = typeof v.bu === 'string' ? v.bu : ''; o.byT = typeof v.by === 'number' ? Math.max(0, Math.min(2, v.by)) : 0; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
       if (typeof v.ts === 'number') { const Bf = o.buf || (o.buf = []), last = Bf[Bf.length - 1];   // posições com hora: o desenho interpola entre elas
         if (!last || v.ts > last.ts) { const rt = Date.now() + N.offset - N.IDELAY, b4 = Bf.length ? N.interp(Bf, rt, o.a) : null;
           Bf.push({ ts: v.ts, x: v.x, z: v.z, a: v.a || 0, vx: typeof v.vx === 'number' ? v.vx : 0, vz: typeof v.vz === 'number' ? v.vz : 0 }); while (Bf.length > 30) Bf.shift();
@@ -11692,9 +11696,9 @@ window.__net = (function () {
       N.lpx = player.x; N.lpz = player.z; }
     const mvx = Math.hypot(N.pvx, N.pvz) < 0.15 || player.sit ? 0 : +N.pvx.toFixed(2), mvz = mvx === 0 ? 0 : +N.pvz.toFixed(2);
     if (N.online && (now - lastSend > 100 || (lastSent && (lastSent.vx || lastSent.vz) && !mvx && !mvz))) {
-      const st = Object.assign({ k: MY_CHAR || 'morador', vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0, mo: mascaraMinha() ? 1 : 0, fo: FONE.on ? 1 : 0 }, H.fields());
+      const st = Object.assign({ k: MY_CHAR || 'morador', vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0, mo: mascaraMinha() ? 1 : 0, fo: FONE.on ? 1 : 0, bu: BUS.bu || '', by: +(player.busAnim && player.by || 0).toFixed(2) }, H.fields());
       const hk = JSON.stringify(H.fields());
-      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.k !== lastSent.k || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || st.ob !== lastSent.ob || st.mo !== lastSent.mo || st.fo !== lastSent.fo || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
+      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.k !== lastSent.k || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || st.ob !== lastSent.ob || st.mo !== lastSent.mo || st.fo !== lastSent.fo || st.bu !== lastSent.bu || st.by !== lastSent.by || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
       if (moved || now - lastSend > 5000) { N.force = false; const path = N.base + 'players/' + N.uid; st.t = firebase.database.ServerValue.TIMESTAMP; N.db.ref(path).update(st).catch(() => N.online && N.db.ref(path).set(N.full())); lastSent = Object.assign({ hk }, st); lastSend = now; }
     }
     const serverNow = Date.now() + N.offset;
@@ -11711,6 +11715,7 @@ window.__net = (function () {
       } else {   // jogador com versão antiga: persegue a última posição
         o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k;
         let da = o.ta - o.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; o.a += da * k; }
+      o.by = (o.by || 0) + ((o.byT || 0) - (o.by || 0)) * k;   // degraus do ônibus
       const v = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3);
       o.speed += (v - o.speed) * Math.min(1, dt * 6); o.walk += dt * o.speed * 2.3 / (1 + 0.09 * Math.max(0, o.speed - 4.2));
       if (o.car) { o.ped = (o.ped || 0) + dt * o.speed / 0.25 / 2.2; o.wr = (o.wr || 0) + dt * o.speed / 0.29; }   // de bicicleta: pedais e rodas giram
@@ -11718,7 +11723,7 @@ window.__net = (function () {
       const vis = H.vis(uid, o);
       o.gun = H.code && H.role(uid) === 'seeker' && H.phase() === 'seek' ? o.ap : undefined;
       if (vis === 'prop') buildProp(B, o.pr, o.x, o.z, o.pa, { col: o.pc, s: o.ps });
-      else if (vis === 'person') { if (o.ob) busMesh(B, o.x, o.z, o.a, ''); else buildPlayer(B, o, o.look); }
+      else if (vis === 'person') { if (o.ob) { if (bjDesenha(uid, o)) busMesh(B, o.x, o.z, o.a, ''); } else buildPlayer(B, o, o.look); }
     }
     H.draw(B);
     if (N.online) onlTxt.textContent = '● ' + (1 + [...N.others.values()].filter(o => !o.stale).length) + (N.base ? ' na sala' : ' online');
@@ -11728,7 +11733,7 @@ window.__net = (function () {
     const place = (el, x, y, z, up) => { const q = xform(VP, [x, y, z]); if (q[3] > 0 && Math.abs(q[0]) < 1.2 && Math.abs(q[1]) < 1.2) { el.style.display = 'block'; el.style.transform = `translate(${(q[0] * 0.5 + 0.5) * innerWidth}px,${(-q[1] * 0.5 + 0.5) * innerHeight}px) translate(-50%,${up})`; } else el.style.display = 'none'; };
     for (const [uid, o] of N.others) {
       const lb = H.label(uid, o), vis = H.vis(uid, o);
-      const y = surfAt(o.x, o.z) + (vis === 'prop' ? (PROPDEF[o.pr] || { h: 1.5 }).h + 0.45 : o.car ? 2.3 : 2.25), far = Math.hypot(o.x - player.x, o.z - player.z) > 220;
+      const y = surfAt(o.x, o.z) + (vis === 'prop' ? (PROPDEF[o.pr] || { h: 1.5 }).h + 0.45 : o.car ? 2.3 : 2.25) + bjAltura(uid, o), far = Math.hypot(o.x - player.x, o.z - player.z) > 220;
       if (o.stale || far || vis === 'none') { o.el.style.display = 'none'; if (o.bub) o.bub.style.display = 'none'; continue; }
       if (lb === null) o.el.style.display = 'none';
       else { if (o.el.textContent !== lb) o.el.textContent = lb; o.el.classList.toggle('seeker', !!H.code && uid === (H.meta || {}).seeker && H.phase() !== 'lobby'); place(o.el, o.x, y, o.z, '-100%'); }
@@ -13179,7 +13184,7 @@ function ambCars(now, dt) {
 // ---- ônibus: ronco do diesel (marchas longas), pneu, mais abafado quando o jogador está dentro ----
 function ambBus(now, dt) {
   const V = AMB.busV; if (!V) return;
-  const Tr = BUS.trip;
+  const Tr = BUS.trip || BUS.fant;
   if (!Tr || !Tr.pos) { V.out.gain.setTargetAtTime(0, now, 0.3); return; }
   const inside = player.onBus, d = inside ? 0 : Math.hypot(Tr.pos[0] - player.x, Tr.pos[1] - player.z), v = Math.max(0, Tr.v || 0), acc = (v - V.v) / Math.max(dt, 0.001); V.v = v;
   const G = [0, 3, 7, 12, 20], gi = v < G[1] ? 0 : v < G[2] ? 1 : v < G[3] ? 2 : 3;
@@ -13468,7 +13473,7 @@ function bolaFrame(B, dt) {
 // ---------------- ônibus para a Serrinha ----------------
 // nos pontos do bairro: "Ir para a Serrinha" — o ônibus chega, você embarca, ele sai pelas ruas (câmera acompanhando), escurece
 // e você chega pela estradinha de terra no ponto em frente ao sítio. No ponto da Serrinha: "Voltar para o bairro" (o caminho inverso)
-const BUS = { trip: null, near: null };
+const BUS = { trip: null, near: null, bu: '', fant: null };   // bu: o que publico no online; fant: ônibus de outro grupo mais perto (23b)
 // medidas do ônibus (u: para a frente, v: para a direita = lado da calçada e das portas, y: altura)
 function busMesh(B, x, z, a, sign, st) {   // ônibus urbano (12 m), piso alto, porta da frente para embarcar e porta do meio para descer
   st = st || {};
@@ -13571,11 +13576,13 @@ function busRoute(stop) {   // rota pelas ruas: vem de ~70 m antes, para no pont
 function busSerrinhaRoute() { const R = SITIO_DATA.road, P_ = busPath([[R.a[0], R.a[2]], [R.b[0], R.b[2]]]), st = BUS_STOPS.find(s => s.kind === 'serrinha'); let sStop = 0, bd = 1e9;
   for (let s = 0; s < P_.len; s += 0.5) { const q = busAt(P_, s), d = Math.hypot(q[0] - st.x, q[1] - st.z); if (d < bd) { bd = d; sStop = s; } } P_.stop = sStop; return P_; }
 function busGo() {   // começa a viagem a partir do ponto em que o jogador está
-  const st = BUS.near; if (!st || BUS.trip || player.car || player.sit) return; if (BOLA.held) bolaDrop();
-  const toSer = st.kind === 'bairro', P_ = toSer ? busRoute(st) : busSerrinhaRoute(); if (!P_) return;
+  const st = BUS.near; if (!st || BUS.trip || BJ.c || BJ.a || player.car || player.sit) return; if (BOLA.held) bolaDrop();
+  if (bjNet()) bjChama(st); else BUS.trip = busNova(st);   // online: convida quem está no ponto (23b)
+}
+function busNova(st) {
+  const toSer = st.kind === 'bairro', P_ = toSer ? busRoute(st) : busSerrinhaRoute(); if (!P_) return null; const sk = document.getElementById('busSkip'); if (sk) sk.style.display = 'none';
   const bai = BUS_STOPS.filter(s => s.kind === 'bairro'), dest = toSer ? BUS_STOPS.find(s => s.kind === 'serrinha') : bai.find(s => s.main) || bai[0];   // volta para o ponto em frente à entrada da AEDB
-  BUS.trip = { ph: 'vem', P: P_, s: Math.max(0, P_.stop - 70), toSer, dest, t: 0, sign: toSer ? 'SERRINHA' : 'BAIRRO', camDist: cam.dist };
-  const sk = document.getElementById('busSkip'); if (sk) sk.style.display = 'none';
+  return { ph: 'vem', P: P_, s: Math.max(0, P_.stop - 70), toSer, dest, t: 0, sign: toSer ? 'SERRINHA' : 'BAIRRO', camDist: cam.dist };
 }
 // mapa em pixel art da viagem (Resende → Penedo → Serrinha), com o ônibus andando pela estrada
 const TRIP = [[-22.4874, -44.4770, 'Morada da Colina'], [-22.4800, -44.4790], [-22.4720, -44.4950], [-22.4640, -44.5170], [-22.4560, -44.5260], [-22.4430, -44.5270, 'Penedo'], [-22.4300, -44.5210], [-22.4180, -44.5110], [-22.4058, -44.5048, 'Pórtico'], [-22.3990, -44.5200], [-22.3925, -44.5350], [-22.3890, -44.5480], [-22.3875, -44.5583, 'Serrinha']];
@@ -13618,7 +13625,7 @@ function tripAnim(dir, done) {
 }
 function busFade(on, txt) { const f = document.getElementById('busFade'); if (!f) return; if (txt !== undefined) f.querySelector('b').textContent = txt; f.style.opacity = on ? '1' : '0'; f.style.pointerEvents = on ? 'auto' : 'none'; }
 // subir/descer do ônibus: caminho do personagem (anda até a porta, vira, sobe os dois degraus e entra; ou o contrário pela porta do meio)
-function busBoardAnim(q, arrive) {
+function busBoardAnim(q, arrive, max, lug) {   // max: tempo máximo andando até a porta; lug: vez da pessoa no grupo (23b)
   const G = BUSG, a = q[2], ax = [Math.cos(a), Math.sin(a)], az = [-Math.sin(a), Math.cos(a)], d = arrive ? G.D2 : G.D1, um = (d[0] + d[1]) / 2;
   const W = (u, v) => [q[0] + ax[0] * u + az[0] * v, q[1] + ax[1] * u + az[1] * v];
   const out = W(um, G.W + 0.6), s1 = W(um, G.W - 0.2), s2 = W(um, G.W - 0.54), fl = W(um, G.W - 0.95), deep = W(um - (arrive ? -0.5 : 0.55), G.W - 1.45), aIn = a - Math.PI / 2, aOut = a + Math.PI / 2;
@@ -13627,13 +13634,14 @@ function busBoardAnim(q, arrive) {
   if (!arrive) {
     const S = [player.x, player.z], dd = Math.hypot(out[0] - S[0], out[1] - S[1]);
     walk(S, S, 0, 0, 0.35, 0, null);                                   // espera a porta abrir
-    if (dd > 0.05) walk(S, out, 0, 0, Math.max(0.3, dd / 2.1), 4.2, null);   // anda até a porta
+    if (dd > 0.05) walk(S, out, 0, 0, Math.min(max || 1e9, Math.max(0.3, dd / 2.1)), 4.2, null);   // anda até a porta
     walk(out, out, 0, 0, 0.25, 0, aIn);                                // vira para a porta
     walk(out, s1, 0, G.S1, 0.42, 2.2, aIn); walk(s1, s2, G.S1, G.S2, 0.42, 2.2, aIn); walk(s2, fl, G.S2, G.FLR, 0.42, 2.2, aIn);   // degraus
     walk(fl, deep, G.FLR, G.FLR, 0.45, 2.6, null);                     // entra e vai para o corredor
     return { segs, t0: 0, dur: segs.reduce((t, g) => t + g.dur, 0) };
   }
   let E = W(um, 2.3); if (!freeAt(E[0], E[1], 0.35)) E = W(um, 2.0);
+  if (lug) { const D = W(um + (lug % 2 ? 1 : -1) * Math.ceil(lug / 2) * 0.9, 2.3); if (freeAt(D[0], D[1], 0.35)) E = D; }   // em grupo: cada um para num lugar da calçada
   walk(deep, fl, G.FLR, G.FLR, 0.4, 2.6, null);                        // vem do corredor
   walk(fl, fl, G.FLR, G.FLR, 0.2, 0, aOut);
   walk(fl, s2, G.FLR, G.S2, 0.42, 2.2, aOut); walk(s2, s1, G.S2, G.S1, 0.42, 2.2, aOut); walk(s1, out, G.S1, 0, 0.42, 2.2, aOut);   // desce os degraus
@@ -13650,35 +13658,46 @@ function busAnimAt(segs, t) {
   const k = Math.min(1, f * 1.7), e = k * k * (3 - 2 * k), y = g.y0 + (g.y1 - g.y0) * e + (g.y1 !== g.y0 ? Math.sin(Math.min(1, f * 1.7) * Math.PI) * 0.06 : 0);
   return { x, z, y, a, sp: f < 1 ? g.sp : 0 };
 }
+function busAnda(V, target, vmax, acc, dt) { const rem = target - V.s, v = Math.min(vmax, Math.sqrt(Math.max(0, 2 * acc * Math.max(0, rem))) + 0.3, (V.v || 0) + acc * dt * 1.6); V.v = Math.max(0, Math.min(v, rem / Math.max(dt, 1e-3))); V.s += V.v * dt; return rem - V.v * dt < 0.05; }
 function busFrame(B, dt) {
+  bjFrame(B);
   const btn = document.getElementById('btnBus'), Tr = BUS.trip;
   // botão no ponto
   let near = null; if (!Tr && !player.car && !player.sit) for (const s of BUS_STOPS) if (Math.hypot(player.x - s.x, player.z - s.z) < 3.2) near = s;
   BUS.near = near;
-  if (btn) { const k = near ? near.kind : ''; if (btn.dataset.k !== k) { btn.dataset.k = k; btn.innerHTML = k === 'bairro' ? '🚌 IR PARA A SERRINHA <span class="k">(X)</span>' : '🚌 VOLTAR PARA O BAIRRO <span class="k">(X)</span>'; } btn.style.display = near && !SEAT_NEAR ? '' : 'none'; }
+  if (btn) { const jt = near && bjBotao(near), k = near ? near.kind : '', kk = k + (jt || ''); if (btn.dataset.k !== kk) { btn.dataset.k = kk; if (jt) btn.textContent = jt; else btn.innerHTML = k === 'bairro' ? '🚌 IR PARA A SERRINHA <span class="k">(X)</span>' : '🚌 VOLTAR PARA O BAIRRO <span class="k">(X)</span>'; } btn.style.display = near && !SEAT_NEAR && !BJ.ui ? '' : 'none'; }
   if (!Tr) return;
+  if (Tr.g) bjTempo(Tr, d => { busPasso(Tr, d); return BUS.trip === Tr; }); else busPasso(Tr, dt);
+  if (BUS.trip !== Tr) return; const P_ = Tr.P;
+  const q = busAt(P_, Tr.s); if (player.onBus) { player.x = q[0]; player.z = q[1]; player.a = q[2]; player.speed = 0; }
+  Tr.pos = [q[0], q[1]];
+  busMesh(B, q[0], q[1], q[2], Tr.sign, { door1: Tr.door1, door2: Tr.door2, wr: Tr.wr, brake: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 25), blink: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 40) });
+}
+function busPasso(Tr, dt) {   // um passo da viagem (em grupo, dado pela hora do servidor)
   Tr.t += dt; const P_ = Tr.P, skip = document.getElementById('busSkip');
-  const drive = (target, vmax, acc) => { const rem = target - Tr.s, v = Math.min(vmax, Math.sqrt(Math.max(0, 2 * acc * Math.max(0, rem))) + 0.3, (Tr.v || 0) + acc * dt * 1.6); Tr.v = Math.max(0, Math.min(v, rem / Math.max(dt, 1e-3))); Tr.s += Tr.v * dt; return rem - Tr.v * dt < 0.05; };
-  if (Tr.ph === 'vem') { if (drive(P_.stop, 11, 2.5)) { Tr.ph = 'para'; Tr.t = 0; Tr.v = 0; Tr.hissO = Tr.hissC = 0; if (Tr.pos) busHiss(Tr.pos[0], Tr.pos[1], 'freio'); } }
+  if (Tr.ph === 'vem') { if (busAnda(Tr, P_.stop, 11, 2.5, dt)) { Tr.ph = 'para'; Tr.t = 0; Tr.v = 0; Tr.hissO = Tr.hissC = 0; if (Tr.pos) busHiss(Tr.pos[0], Tr.pos[1], 'freio'); } }
   else if (Tr.ph === 'para') {   // parado no ponto: abre a porta, o personagem sobe (porta da frente) ou desce (porta do meio), fecha a porta
     const q = busAt(P_, P_.stop);
-    if (!Tr.anim) Tr.anim = busBoardAnim(q, Tr.arrive);
+    if (!Tr.anim) { const g = Tr.g;
+      if (g && !Tr.arrive) { if (g.h !== bjMeu() && Math.hypot(player.x - q[0], player.z - q[1]) > 18) { BUS.trip = null; if (CARA.toast) CARA.toast('O ônibus saiu sem você.', 3500); return; } if (player.sit) standUp(); player.car = false; player.cv = 0; document.getElementById('btnCar').classList.remove('on'); }
+      const L = g ? bjGrupo(g.h, g.id) : null, lug = L ? Math.max(0, L.indexOf(bjMeu())) : 0;
+      Tr.anim = busBoardAnim(q, Tr.arrive, L ? (L.length > 1 ? 2.2 : 1) : 0, lug); if (L) { Tr.anim.t0 += lug * 0.9; Tr.anim.closeAt = bjFecha(L.length, Tr.arrive); } }   // em grupo: um de cada vez, e a porta fecha na mesma hora para todos
     const A = Tr.anim, tt = Tr.t, dk = Tr.arrive ? 'door2' : 'door1';
     if (!Tr.hissO && tt > 0.15 && Tr.pos) { Tr.hissO = 1; busHiss(Tr.pos[0], Tr.pos[1], 'porta'); }   // porta abrindo
     if (A.closeAt && !Tr.hissC && tt > A.closeAt && Tr.pos) { Tr.hissC = 1; busHiss(Tr.pos[0], Tr.pos[1], 'porta'); }   // porta fechando
     Tr[dk] = Math.max(0, Math.min(1, (tt - 0.15) / 0.7)) * (A.closeAt ? Math.max(0, 1 - (tt - A.closeAt) / 0.7) : 1);
-    const r = A.closeAt ? null : busAnimAt(A.segs, tt - A.t0);
+    const r = A.fim ? null : busAnimAt(A.segs, tt - A.t0); if (!r && !A.fim && !Tr.arrive) { player.busAnim = true; player.speed = 0; }   // esperando a vez de subir
     if (r) {
       if (Tr.arrive && player.onBus && tt >= A.t0) { player.onBus = false; }
       player.busAnim = true; player.x = r.x; player.z = r.z; player.a = r.a; player.by = r.y; player.speed = r.sp; player.walk = (player.walk || 0) + dt * r.sp * 2.3;
       if (!Tr.arrive && cam.dist < 9) cam.dist += (9 - cam.dist) * Math.min(1, dt * 3);
     }
-    if (!A.closeAt && tt - A.t0 >= A.dur) {   // terminou de subir/descer
-      A.closeAt = tt + (Tr.arrive ? 0.2 : 0.35);
+    if (!A.fim && tt - A.t0 >= A.dur) {   // terminou de subir/descer
+      A.fim = true; if (!A.closeAt) A.closeAt = tt + (Tr.arrive ? 0.2 : 0.35);
       if (Tr.arrive) { player.busAnim = false; player.by = 0; player.speed = 0; cam.dist = Tr.camDist; player.busArr = { t: performance.now(), ser: !!inSerrinha(player.x, player.z) }; }
       else { player.onBus = true; player.busAnim = false; player.by = 0; cam.dist = Math.max(cam.dist, 16); }
     }
-    if (A.closeAt && tt > A.closeAt + 0.9) { Tr.ph = 'vai'; Tr.t = 0; Tr[dk] = 0; Tr.anim = null; if (!Tr.arrive && skip) skip.style.display = ''; } }
+    if (A.closeAt && tt > A.closeAt + 0.9) { Tr.ph = 'vai'; Tr.t = 0; Tr[dk] = 0; Tr.anim = null; if (!Tr.arrive && skip && (!Tr.g || Tr.g.h === bjMeu())) skip.style.display = ''; } }
   else if (Tr.ph === 'vai') { Tr.v = Math.min(Tr.arrive ? 10 : 13, (Tr.v || 0) + 2.6 * dt); Tr.s += Tr.v * dt;
     if (!Tr.arrive && (Tr.t > 11 || Tr.s >= P_.len - 1 || Tr.skip)) { Tr.ph = 'mapa'; Tr.t = 0; if (skip) skip.style.display = 'none'; tripAnim(Tr.toSer ? 1 : -1, () => { Tr.mapDone = true; }); }   // mapinha da viagem, de ponta a ponta
     if (Tr.arrive && (Tr.t > 6 || Tr.s >= P_.len - 1)) { BUS.trip = null; return; } }
@@ -13686,14 +13705,12 @@ function busFrame(B, dt) {
   else if (Tr.ph === 'escuro' && Tr.t > 1.4) {   // chega no destino: o ônibus vem pela rua de lá e para no ponto
     const toSer = Tr.toSer, P2 = toSer ? busSerrinhaRoute() : busRoute(Tr.dest); if (!P2) { BUS.trip = null; player.onBus = false; busFade(false); return; }
     BUS.trip = { ph: 'vem', P: P2, s: Math.max(0, P2.stop - 55), arrive: true, toSer, sign: toSer ? 'SERRINHA' : 'BAIRRO', t: 0, camDist: Tr.camDist, v: 9 };
+    if (Tr.g) { const T0 = Math.round(bjAgora()); BUS.trip.g = { h: Tr.g.h, id: Tr.g.id, T0 }; BUS.trip.clk = 0; if (Tr.g.h === bjMeu()) bjPoe('h|' + BUS_STOPS.indexOf(Tr.dest) + '|' + Tr.g.id + '|' + T0); }
     const q = busAt(P2, P2.stop - 55); player.x = q[0]; player.z = q[1]; setTimeout(() => busFade(false), 250); return; }
-  const q = busAt(P_, Tr.s); if (player.onBus) { player.x = q[0]; player.z = q[1]; player.a = q[2]; player.speed = 0; }
   Tr.wr = (Tr.wr || 0) + (Tr.v || 0) * dt / BUSG.WR;
-  Tr.pos = [q[0], q[1]];
-  busMesh(B, q[0], q[1], q[2], Tr.sign, { door1: Tr.door1, door2: Tr.door2, wr: Tr.wr, brake: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 25), blink: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 40) });
 }
 { const b = document.getElementById('btnBus'); if (b) { b.addEventListener('click', e => { e.stopPropagation(); busGo(); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
-  const k = document.getElementById('busSkip'); if (k) { k.addEventListener('click', e => { e.stopPropagation(); if (BUS.trip) BUS.trip.skip = true; }); k.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); } }
+  const k = document.getElementById('busSkip'); if (k) { k.addEventListener('click', e => { e.stopPropagation(); if (BUS.trip) { BUS.trip.skip = true; if (BUS.trip.g && /^g/.test(BUS.bu) && !/s$/.test(BUS.bu)) bjPoe(BUS.bu + '|s'); } }); k.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); } }
 window.__bus = { BUS, BUS_STOPS, busGo, busRoute };
 // prévia do sítio: telhado da casa (some com o personagem dentro) e começo do passeio na entrada
 function sitioFrame(B) {
@@ -13763,6 +13780,82 @@ function placaFrame(B) {
           B.quad(P(T, cx, cy - px * 0.9, 0.005), P(T, cx + px * 0.9, cy - px * 0.9, 0.005), P(T, cx + px * 0.9, cy, 0.005), P(T, cx, cy, 0.005), N(T, 0, 0, 1), col, F_PLAIN); } } });
   }
 }
+// ================= ônibus junto no online (pedido do Lucas): um chama, quem está no ponto aceita, e todos vão no MESMO ônibus =================
+// Cada jogador publica um texto curto em `bu` (campo extra do próprio jogador, aceito pelas regras do Firebase como estão):
+//   c|ponto|id        chamei e estou esperando respostas          a|quem|id  aceitei ir com essa pessoa     n|quem|id  não vou
+//   g|ponto|id|T0[|s] meu ônibus saiu na hora T0 (s: pulei)       h|ponto|id|T0  meu ônibus chegando no destino
+// Todos calculam o ônibus pela hora do servidor (T0): ninguém transmite a posição dele, e quem só está olhando vê um ônibus só (BJ.fant).
+const BJ = { c: null, a: null, nao: new Set(), fant: new Map(), ui: null, uiT: '', tr: false, nT: 0 };
+const BJ_PERTO = 12, BJ_ESPERA = 20000;   // metros do ponto para ser convidado; ms esperando respostas
+const bjNet = () => window.__net && window.__net.online && !(window.__hunt && window.__hunt.active()) ? window.__net : null;
+const bjAgora = () => Date.now() + ((window.__net && window.__net.offset) || 0);
+const bjMeu = () => window.__net.uid;
+const bjNome = u => ((window.__net.others.get(u) || {}).n) || 'alguém';
+function bjPoe(s) { if (BUS.bu !== s) { BUS.bu = s; if (window.__net) window.__net.force = true; } }
+function bjLe(o) {   // lê a chamada/viagem de outro jogador; texto estranho ou hora absurda não vale
+  const m = o && !o.stale && /^([cgh])\|(\d{1,2})\|(\d{13})(?:\|(\d{13}))?(\|s)?$/.exec(o.bu || ''); if (!m) return null;
+  const st = BUS_STOPS[+m[2]], T0 = +(m[4] || 0), now = bjAgora(); if (!st || (m[1] !== 'c' && Math.abs(now - T0) > 90000) || (m[1] === 'c' && Math.abs(now - +m[3]) > 60000)) return null;
+  return { f: m[1], i: +m[2], st, id: m[3], T0, s: !!m[5] }; }
+function bjGrupo(h, id) {   // quem vai no ônibus de h: ele primeiro, depois os outros em ordem fixa (igual para todo mundo)
+  const L = []; if (window.__net) { for (const [u, o] of window.__net.others) if (o.bu === 'a|' + h + '|' + id) L.push(u); if (BJ.a && BJ.a.h === h && BJ.a.id === id) L.push(bjMeu()); } return [h, ...L.sort()]; }
+const bjFecha = (n, chega) => (chega ? 3.3 : n > 1 ? 4.7 : 3.4) + (n - 1) * 0.9;   // hora em que a porta fecha, contada da parada
+function bjViagem(st, h, id, T0) { const Tr = busNova(st); if (!Tr) return false; Tr.g = { h, id, T0 }; Tr.clk = 0; BUS.trip = Tr; BJ.tr = true; if (player.sit) standUp(); return true; }
+function bjParte(st, i, id, ms) { const T0 = Math.round(bjAgora() + ms); BJ.c = null; if (bjViagem(st, bjMeu(), id, T0)) bjPoe('g|' + i + '|' + id + '|' + T0); else bjPoe(''); }
+const bjVizinhos = st => [...window.__net.others].filter(([, o]) => !o.stale && !o.ob && Math.hypot(o.x - st.x, o.z - st.z) < BJ_PERTO && !/^[gh]/.test(o.bu || '')).map(([u]) => u);
+function bjNoPonto(st) {   // já existe chamada ou ônibus neste ponto? { h, L, entra }
+  let r = null; for (const [h, o] of window.__net.others) { const L = bjLe(o); if (!L || L.st !== st || L.f === 'h') continue; const F = BJ.fant.get(h), entra = L.f === 'c' || !F || (F.ph === 'vem' && F.P.stop - F.s > 8); if (L.f === 'g' && F && F.ph === 'vai' && F.t > 3) continue; if (!r || (entra && !r.entra)) r = { h, L, entra }; } return r; }
+function bjChama(st) {   // chamado pelo busGo quando se está online
+  const E = bjNoPonto(st); if (E) { if (E.entra) bjAceita(E.h, E.L.id); return; }
+  const id = String(Math.round(bjAgora())), i = BUS_STOPS.indexOf(st); if (!bjVizinhos(st).length) { bjParte(st, i, id, 300); return; }
+  BJ.c = { st, i, id, ate: bjAgora() + BJ_ESPERA }; bjPoe('c|' + i + '|' + id); }
+function bjAceita(h, id) { BJ.c = null; BJ.a = { h, id }; bjPoe('a|' + h + '|' + id); if (player.sit) standUp(); }
+function bjSai(msg) { BJ.a = null; BJ.c = null; bjPoe(''); if (msg && CARA.toast) CARA.toast(msg, 3500); }
+function bjTempo(V, passo) { const alvo = (bjAgora() - V.g.T0) / 1000; let n = 0; while (V.clk < alvo - 1e-4 && n++ < 1200) { const d = Math.min(1 / 60, alvo - V.clk); V.clk += d; if (passo(d) === false) return; } }   // anda até a hora certa, em passos pequenos: igual em aparelho rápido ou lento
+function bjFantPasso(F, dt) {   // ônibus dos outros, visto de fora
+  F.t += dt; const S = F.P.stop, pa = F.chega ? 'door2' : 'door1';
+  if (F.ph === 'vem') { if (busAnda(F, S, 11, 2.5, dt)) { F.ph = 'para'; F.t = 0; F.v = 0; F.fe = bjFecha(bjGrupo(F.g.h, F.g.id).length, F.chega); } }
+  else if (F.ph === 'para') { F[pa] = Math.max(0, Math.min(1, (F.t - 0.15) / 0.7)) * Math.max(0, Math.min(1, 1 - (F.t - F.fe) / 0.7)); if (F.t > F.fe + 0.9) { F.ph = 'vai'; F.t = 0; F[pa] = 0; } }
+  else if (F.ph === 'vai') { F.v = Math.min(F.chega ? 10 : 13, F.v + 2.6 * dt); F.s += F.v * dt; if (F.t > (F.chega ? 6 : 11) || F.s >= F.P.len - 1) { F.ph = 'fim'; return false; } }
+  F.wr = (F.wr || 0) + (F.v || 0) * dt / BUSG.WR; return true; }
+function bjFantasmas(B) {
+  BUS.fant = null; let bd = 1e9; const G = BUS.trip && BUS.trip.g;
+  for (const [h, o] of window.__net.others) { const L = bjLe(o); let F = BJ.fant.get(h); const ch = L && L.f + L.id;
+    if (!L || L.f === 'c' || (G && G.h === h && G.id === L.id)) { if (F) BJ.fant.delete(h); continue; }
+    if (!F || F.ch !== ch) { const chega = L.f === 'h', ser = L.st.kind === 'serrinha', P = ser ? busSerrinhaRoute() : busRoute(L.st); if (!P) continue; F = { ch, chega, P, s: Math.max(0, P.stop - (chega ? 55 : 70)), v: chega ? 9 : 0, ph: 'vem', t: 0, clk: 0, g: { h, id: L.id, T0: L.T0 }, sign: ser === chega ? 'SERRINHA' : 'BAIRRO' }; BJ.fant.set(h, F); }
+    if (F.ph === 'fim') continue; if (L.s && F.ph === 'vai') { F.ph = 'fim'; continue; } bjTempo(F, d => bjFantPasso(F, d)); if (F.ph === 'fim') continue;
+    const q = busAt(F.P, F.s), d = Math.hypot(q[0] - player.x, q[1] - player.z); F.pos = [q[0], q[1]]; if (d > 300) continue; if (d < bd) { bd = d; BUS.fant = F; }
+    const lig = F.ph === 'para' || (F.ph === 'vem' && F.P.stop - F.s < 30); busMesh(B, q[0], q[1], q[2], F.sign, { door1: F.door1, door2: F.door2, wr: F.wr, brake: lig, blink: lig }); }
+  for (const h of BJ.fant.keys()) if (!window.__net.others.has(h)) BJ.fant.delete(h); }
+const bjDesenha = (u, o) => !/^[agh]\|/.test(o.bu || '');   // passageiro de um ônibus em grupo não vira outro ônibus (só versões antigas do jogo)
+const bjAltura = (u, o) => { if (!o.ob) return 0; const m = /^a\|(.+)\|(\d+)$/.exec(o.bu || ''); return 1.3 + (m ? Math.max(0, bjGrupo(m[1], m[2]).indexOf(u)) * 0.5 : 0); };   // nomes de quem está dentro: um em cima do outro
+function bjBotao(st) { const E = bjNet() && bjNoPonto(st); return !E ? null : E.entra ? '🚌 SUBIR NO ÔNIBUS DE ' + bjNome(E.h) : '🚌 ÔNIBUS SAINDO…'; }
+function bjPainel(ui) {   // { txt, sim, nao, fs, fn } ou null
+  BJ.ui = ui; const el = document.getElementById('busJunto'), k = ui ? ui.txt + '|' + ui.sim + '|' + ui.nao : ''; if (k === BJ.uiT) return; BJ.uiT = k; el.style.display = ui ? '' : 'none'; if (!ui) return;
+  const [t, s, n] = [el.querySelector('p'), document.getElementById('bjSim'), document.getElementById('bjNao')]; t.textContent = ui.txt; s.textContent = ui.sim || ''; s.style.display = ui.sim ? '' : 'none'; n.textContent = ui.nao; }
+function bjTecla() { if (!BJ.ui || !BJ.ui.fs) return false; BJ.ui.fs(); return true; }
+function bjFrame(B) {
+  const N = bjNet(); if (BJ.tr && !BUS.trip) { BJ.tr = false; bjSai(); }
+  if (!N) { if (BJ.c || BJ.a || BUS.bu) { BJ.c = BJ.a = null; bjPoe(''); } BJ.fant.clear(); BUS.fant = null; bjPainel(null); return; }
+  bjFantasmas(B); const Tr = BUS.trip, now = bjAgora();
+  if (Tr) { bjPainel(null); if (Tr.g && Tr.g.h !== bjMeu()) { const L = bjLe(N.others.get(Tr.g.h)); if (L && L.id === Tr.g.id && L.s) Tr.skip = true; } return; }
+  if (BJ.c) {   // chamei: esperando as respostas
+    const C = BJ.c, eu = bjMeu(); if (player.car || Math.hypot(player.x - C.st.x, player.z - C.st.z) > BJ_PERTO) { bjSai('Você saiu do ponto: chamada cancelada.'); return; }
+    for (const [h, o] of N.others) { const L = bjLe(o); if (L && L.st === C.st && (L.f === 'g' || (L.f === 'c' && (L.id < C.id || (L.id === C.id && h < eu))))) { bjAceita(h, L.id); return; } }   // dois chamaram ao mesmo tempo: vale o primeiro
+    const r = u => { const b = (N.others.get(u) || {}).bu; return b === 'a|' + eu + '|' + C.id ? '✓' : b === 'n|' + eu + '|' + C.id ? '✗' : '…'; }, V = [...new Set([...bjGrupo(eu, C.id).slice(1), ...bjVizinhos(C.st)])], vai = () => bjParte(C.st, C.i, C.id, 900);
+    if (now > C.ate || !V.some(u => r(u) === '…')) { vai(); return; }
+    bjPainel({ txt: 'Convite enviado (' + Math.ceil((C.ate - now) / 1000) + ' s): ' + V.map(u => bjNome(u) + ' ' + r(u)).join(' · '), sim: 'IR AGORA', nao: 'CANCELAR', fs: vai, fn: () => bjSai() }); return; }
+  if (BJ.a) {   // aceitei: esperando o ônibus sair
+    const { h, id } = BJ.a, L = bjLe(N.others.get(h)); if (!L || L.id !== id || L.f === 'h') { bjSai('A viagem foi cancelada.'); return; }
+    if (Math.hypot(player.x - L.st.x, player.z - L.st.z) > 25) { bjSai('Você se afastou do ponto e ficou fora da viagem.'); return; }
+    if (L.f === 'g') { bjViagem(L.st, h, id, L.T0); bjPainel(null); return; }
+    bjPainel({ txt: 'Você vai no ônibus com ' + bjNome(h) + '. Esperando os outros…', sim: '', nao: 'DESISTIR', fs: null, fn: () => bjSai() }); return; }
+  if (/^n/.test(BUS.bu || '') && performance.now() > BJ.nT) bjPoe('');
+  for (const [h, o] of N.others) {   // alguém chamou no ponto em que estou
+    const L = bjLe(o); if (!L || L.f === 'h' || BJ.nao.has(h + L.id) || Math.hypot(player.x - L.st.x, player.z - L.st.z) > BJ_PERTO) continue; const F = BJ.fant.get(h); if (L.f === 'g' && (!F || F.ph !== 'vem' || F.P.stop - F.s < 8)) continue;
+    bjPainel({ txt: '🚌 ' + bjNome(h) + ' chamou o ônibus para ' + (L.st.kind === 'bairro' ? 'a Serrinha' : 'o bairro') + '. Quer ir junto?', sim: 'VOU JUNTO', nao: 'AGORA NÃO', fs: () => bjAceita(h, L.id), fn: () => { BJ.nao.add(h + L.id); bjPoe('n|' + h + '|' + L.id); BJ.nT = performance.now() + 20000; } }); return; }
+  bjPainel(null); }
+for (const [id, k] of [['bjSim', 'fs'], ['bjNao', 'fn']]) { const b = document.getElementById(id); b.addEventListener('click', e => { e.stopPropagation(); b.blur(); if (BJ.ui && BJ.ui[k]) BJ.ui[k](); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
+window.__bj = BJ;
 // ---------------- DAMA (regras brasileiras): tabuleiro 8x8, 12 peças cada, captura obrigatória com lei da maioria,
 // peão anda para frente e captura para frente e para trás, dama voadora; só promove se TERMINAR o lance na última fileira.
 // Tabuleiro: string de 64 casas, linha 0 em cima. 'w'/'W' = brancas (jogador 1, embaixo, sobem), 'b'/'B' = vermelhas (jogador 2), '.' vazia.
@@ -15534,7 +15627,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261225210403";
+  const BUILD = "v20261225211957";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

@@ -210,6 +210,9 @@
   #btnSit .k{opacity:.6}
   #btnBus{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#2b5fa8;color:#fff;font-size:13px;padding:10px 16px;border:3px solid #0d1018}
   #btnBus .k{opacity:.6}
+  #busJunto{position:fixed;left:50%;bottom:calc(205px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;box-sizing:border-box;width:min(400px,calc(100vw - 24px));padding:12px;background:#0d1018ee;border:3px solid #2b5fa8;color:#fff;text-align:center}
+  #busJunto p{margin:0 0 10px;font-size:15px;line-height:1.35;overflow-wrap:anywhere} #busJunto .tbtn{font-size:13px;padding:10px 14px;margin:0 4px} #bjSim{background:#2b8a4c;color:#fff}
+  @media (max-height:480px){#busJunto{bottom:calc(12px + env(safe-area-inset-bottom))}}
   @media (pointer:coarse){ #btnBus .k{display:none} }
   #viaPula{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;display:none} body.viagem #viaPula{display:block}
   body.viagem #labels,body.viagem #help,body.viagem #touch,body.viagem #btnFone,body.viagem #btnCara,body.viagem #hud,body.viagem #online,body.viagem #tour,body.viagem #dica,body.viagem #chatLog,body.viagem #btnBus,body.viagem #btnSit,body.viagem #btnPet,body.viagem #btnFoto,body.viagem #btnVhs,body.viagem #btnBola{visibility:hidden}
@@ -504,7 +507,7 @@
   <div id="damaMsg"></div>
   <div class="dbtns"><button class="tbtn" id="damaNew" style="display:none">JOGAR DE NOVO</button><button class="tbtn" id="damaUp">LEVANTAR</button></div>
 </div></div>
-<button id="viaPula" class="tbtn">PULAR ▶▶</button><button id="btnBus" class="tbtn" style="display:none"></button><button id="busSkip" class="tbtn" style="display:none">PULAR ▶▶</button><div id="busFade"><b>Serrinha</b></div><div id="busOv"><canvas id="busCv"></canvas><div id="busCap"></div></div>
+<button id="viaPula" class="tbtn">PULAR ▶▶</button><button id="btnBus" class="tbtn" style="display:none"></button><button id="busSkip" class="tbtn" style="display:none">PULAR ▶▶</button><div id="busJunto" style="display:none"><p></p><button id="bjSim" class="tbtn"></button><button id="bjNao" class="tbtn"></button></div><div id="busFade"><b>Serrinha</b></div><div id="busOv"><canvas id="busCv"></canvas><div id="busCap"></div></div>
 <button id="btnSit" class="tbtn" style="display:none">🪑 SENTAR <span class="k">(X)</span></button>
 <button id="btnBola" class="tbtn" style="display:none"></button><button id="btnBolaDrop" class="tbtn" style="display:none">SOLTAR <span class="k">(Q)</span></button>
 <div id="shotBar"><b></b><i></i></div><div id="bolaFx"></div><div id="bolaRec"></div>

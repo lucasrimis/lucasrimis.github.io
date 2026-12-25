@@ -13,6 +13,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && TELAO.near && !TELAO.dlg) { telaoDialogo(); return; }   // notebook da mesa de projeção do palco
   if (e.code === 'KeyF' && typeof PH !== 'undefined' && PH.near) { photoOpen(); return; }
   if (e.code === 'KeyC' && typeof PET !== 'undefined' && PET.target) { petNow(); return; }
+  if (e.code === 'KeyX' && !e.repeat && bjTecla()) return;   // convite do ônibus (23b)
   if (e.code === 'KeyX' && SEAT_NEAR) { benchSit(); return; }
   if (e.code === 'KeyX' && BUS.near && !BUS.trip) { busGo(); return; }
   if (e.code === 'Enter' && window.__net && window.__net.online) { e.preventDefault(); window.__net.openChat(); return; }

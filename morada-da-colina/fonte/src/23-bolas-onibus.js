@@ -210,7 +210,7 @@ function bolaFrame(B, dt) {
 // ---------------- ônibus para a Serrinha ----------------
 // nos pontos do bairro: "Ir para a Serrinha" — o ônibus chega, você embarca, ele sai pelas ruas (câmera acompanhando), escurece
 // e você chega pela estradinha de terra no ponto em frente ao sítio. No ponto da Serrinha: "Voltar para o bairro" (o caminho inverso)
-const BUS = { trip: null, near: null };
+const BUS = { trip: null, near: null, bu: '', fant: null };   // bu: o que publico no online; fant: ônibus de outro grupo mais perto (23b)
 // medidas do ônibus (u: para a frente, v: para a direita = lado da calçada e das portas, y: altura)
 function busMesh(B, x, z, a, sign, st) {   // ônibus urbano (12 m), piso alto, porta da frente para embarcar e porta do meio para descer
   st = st || {};
@@ -313,11 +313,13 @@ function busRoute(stop) {   // rota pelas ruas: vem de ~70 m antes, para no pont
 function busSerrinhaRoute() { const R = SITIO_DATA.road, P_ = busPath([[R.a[0], R.a[2]], [R.b[0], R.b[2]]]), st = BUS_STOPS.find(s => s.kind === 'serrinha'); let sStop = 0, bd = 1e9;
   for (let s = 0; s < P_.len; s += 0.5) { const q = busAt(P_, s), d = Math.hypot(q[0] - st.x, q[1] - st.z); if (d < bd) { bd = d; sStop = s; } } P_.stop = sStop; return P_; }
 function busGo() {   // começa a viagem a partir do ponto em que o jogador está
-  const st = BUS.near; if (!st || BUS.trip || player.car || player.sit) return; if (BOLA.held) bolaDrop();
-  const toSer = st.kind === 'bairro', P_ = toSer ? busRoute(st) : busSerrinhaRoute(); if (!P_) return;
+  const st = BUS.near; if (!st || BUS.trip || BJ.c || BJ.a || player.car || player.sit) return; if (BOLA.held) bolaDrop();
+  if (bjNet()) bjChama(st); else BUS.trip = busNova(st);   // online: convida quem está no ponto (23b)
+}
+function busNova(st) {
+  const toSer = st.kind === 'bairro', P_ = toSer ? busRoute(st) : busSerrinhaRoute(); if (!P_) return null; const sk = document.getElementById('busSkip'); if (sk) sk.style.display = 'none';
   const bai = BUS_STOPS.filter(s => s.kind === 'bairro'), dest = toSer ? BUS_STOPS.find(s => s.kind === 'serrinha') : bai.find(s => s.main) || bai[0];   // volta para o ponto em frente à entrada da AEDB
-  BUS.trip = { ph: 'vem', P: P_, s: Math.max(0, P_.stop - 70), toSer, dest, t: 0, sign: toSer ? 'SERRINHA' : 'BAIRRO', camDist: cam.dist };
-  const sk = document.getElementById('busSkip'); if (sk) sk.style.display = 'none';
+  return { ph: 'vem', P: P_, s: Math.max(0, P_.stop - 70), toSer, dest, t: 0, sign: toSer ? 'SERRINHA' : 'BAIRRO', camDist: cam.dist };
 }
 // mapa em pixel art da viagem (Resende → Penedo → Serrinha), com o ônibus andando pela estrada
 const TRIP = [[-22.4874, -44.4770, 'Morada da Colina'], [-22.4800, -44.4790], [-22.4720, -44.4950], [-22.4640, -44.5170], [-22.4560, -44.5260], [-22.4430, -44.5270, 'Penedo'], [-22.4300, -44.5210], [-22.4180, -44.5110], [-22.4058, -44.5048, 'Pórtico'], [-22.3990, -44.5200], [-22.3925, -44.5350], [-22.3890, -44.5480], [-22.3875, -44.5583, 'Serrinha']];
@@ -360,7 +362,7 @@ function tripAnim(dir, done) {
 }
 function busFade(on, txt) { const f = document.getElementById('busFade'); if (!f) return; if (txt !== undefined) f.querySelector('b').textContent = txt; f.style.opacity = on ? '1' : '0'; f.style.pointerEvents = on ? 'auto' : 'none'; }
 // subir/descer do ônibus: caminho do personagem (anda até a porta, vira, sobe os dois degraus e entra; ou o contrário pela porta do meio)
-function busBoardAnim(q, arrive) {
+function busBoardAnim(q, arrive, max, lug) {   // max: tempo máximo andando até a porta; lug: vez da pessoa no grupo (23b)
   const G = BUSG, a = q[2], ax = [Math.cos(a), Math.sin(a)], az = [-Math.sin(a), Math.cos(a)], d = arrive ? G.D2 : G.D1, um = (d[0] + d[1]) / 2;
   const W = (u, v) => [q[0] + ax[0] * u + az[0] * v, q[1] + ax[1] * u + az[1] * v];
   const out = W(um, G.W + 0.6), s1 = W(um, G.W - 0.2), s2 = W(um, G.W - 0.54), fl = W(um, G.W - 0.95), deep = W(um - (arrive ? -0.5 : 0.55), G.W - 1.45), aIn = a - Math.PI / 2, aOut = a + Math.PI / 2;
@@ -369,13 +371,14 @@ function busBoardAnim(q, arrive) {
   if (!arrive) {
     const S = [player.x, player.z], dd = Math.hypot(out[0] - S[0], out[1] - S[1]);
     walk(S, S, 0, 0, 0.35, 0, null);                                   // espera a porta abrir
-    if (dd > 0.05) walk(S, out, 0, 0, Math.max(0.3, dd / 2.1), 4.2, null);   // anda até a porta
+    if (dd > 0.05) walk(S, out, 0, 0, Math.min(max || 1e9, Math.max(0.3, dd / 2.1)), 4.2, null);   // anda até a porta
     walk(out, out, 0, 0, 0.25, 0, aIn);                                // vira para a porta
     walk(out, s1, 0, G.S1, 0.42, 2.2, aIn); walk(s1, s2, G.S1, G.S2, 0.42, 2.2, aIn); walk(s2, fl, G.S2, G.FLR, 0.42, 2.2, aIn);   // degraus
     walk(fl, deep, G.FLR, G.FLR, 0.45, 2.6, null);                     // entra e vai para o corredor
     return { segs, t0: 0, dur: segs.reduce((t, g) => t + g.dur, 0) };
   }
   let E = W(um, 2.3); if (!freeAt(E[0], E[1], 0.35)) E = W(um, 2.0);
+  if (lug) { const D = W(um + (lug % 2 ? 1 : -1) * Math.ceil(lug / 2) * 0.9, 2.3); if (freeAt(D[0], D[1], 0.35)) E = D; }   // em grupo: cada um para num lugar da calçada
   walk(deep, fl, G.FLR, G.FLR, 0.4, 2.6, null);                        // vem do corredor
   walk(fl, fl, G.FLR, G.FLR, 0.2, 0, aOut);
   walk(fl, s2, G.FLR, G.S2, 0.42, 2.2, aOut); walk(s2, s1, G.S2, G.S1, 0.42, 2.2, aOut); walk(s1, out, G.S1, 0, 0.42, 2.2, aOut);   // desce os degraus
@@ -392,35 +395,46 @@ function busAnimAt(segs, t) {
   const k = Math.min(1, f * 1.7), e = k * k * (3 - 2 * k), y = g.y0 + (g.y1 - g.y0) * e + (g.y1 !== g.y0 ? Math.sin(Math.min(1, f * 1.7) * Math.PI) * 0.06 : 0);
   return { x, z, y, a, sp: f < 1 ? g.sp : 0 };
 }
+function busAnda(V, target, vmax, acc, dt) { const rem = target - V.s, v = Math.min(vmax, Math.sqrt(Math.max(0, 2 * acc * Math.max(0, rem))) + 0.3, (V.v || 0) + acc * dt * 1.6); V.v = Math.max(0, Math.min(v, rem / Math.max(dt, 1e-3))); V.s += V.v * dt; return rem - V.v * dt < 0.05; }
 function busFrame(B, dt) {
+  bjFrame(B);
   const btn = document.getElementById('btnBus'), Tr = BUS.trip;
   // botão no ponto
   let near = null; if (!Tr && !player.car && !player.sit) for (const s of BUS_STOPS) if (Math.hypot(player.x - s.x, player.z - s.z) < 3.2) near = s;
   BUS.near = near;
-  if (btn) { const k = near ? near.kind : ''; if (btn.dataset.k !== k) { btn.dataset.k = k; btn.innerHTML = k === 'bairro' ? '🚌 IR PARA A SERRINHA <span class="k">(X)</span>' : '🚌 VOLTAR PARA O BAIRRO <span class="k">(X)</span>'; } btn.style.display = near && !SEAT_NEAR ? '' : 'none'; }
+  if (btn) { const jt = near && bjBotao(near), k = near ? near.kind : '', kk = k + (jt || ''); if (btn.dataset.k !== kk) { btn.dataset.k = kk; if (jt) btn.textContent = jt; else btn.innerHTML = k === 'bairro' ? '🚌 IR PARA A SERRINHA <span class="k">(X)</span>' : '🚌 VOLTAR PARA O BAIRRO <span class="k">(X)</span>'; } btn.style.display = near && !SEAT_NEAR && !BJ.ui ? '' : 'none'; }
   if (!Tr) return;
+  if (Tr.g) bjTempo(Tr, d => { busPasso(Tr, d); return BUS.trip === Tr; }); else busPasso(Tr, dt);
+  if (BUS.trip !== Tr) return; const P_ = Tr.P;
+  const q = busAt(P_, Tr.s); if (player.onBus) { player.x = q[0]; player.z = q[1]; player.a = q[2]; player.speed = 0; }
+  Tr.pos = [q[0], q[1]];
+  busMesh(B, q[0], q[1], q[2], Tr.sign, { door1: Tr.door1, door2: Tr.door2, wr: Tr.wr, brake: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 25), blink: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 40) });
+}
+function busPasso(Tr, dt) {   // um passo da viagem (em grupo, dado pela hora do servidor)
   Tr.t += dt; const P_ = Tr.P, skip = document.getElementById('busSkip');
-  const drive = (target, vmax, acc) => { const rem = target - Tr.s, v = Math.min(vmax, Math.sqrt(Math.max(0, 2 * acc * Math.max(0, rem))) + 0.3, (Tr.v || 0) + acc * dt * 1.6); Tr.v = Math.max(0, Math.min(v, rem / Math.max(dt, 1e-3))); Tr.s += Tr.v * dt; return rem - Tr.v * dt < 0.05; };
-  if (Tr.ph === 'vem') { if (drive(P_.stop, 11, 2.5)) { Tr.ph = 'para'; Tr.t = 0; Tr.v = 0; Tr.hissO = Tr.hissC = 0; if (Tr.pos) busHiss(Tr.pos[0], Tr.pos[1], 'freio'); } }
+  if (Tr.ph === 'vem') { if (busAnda(Tr, P_.stop, 11, 2.5, dt)) { Tr.ph = 'para'; Tr.t = 0; Tr.v = 0; Tr.hissO = Tr.hissC = 0; if (Tr.pos) busHiss(Tr.pos[0], Tr.pos[1], 'freio'); } }
   else if (Tr.ph === 'para') {   // parado no ponto: abre a porta, o personagem sobe (porta da frente) ou desce (porta do meio), fecha a porta
     const q = busAt(P_, P_.stop);
-    if (!Tr.anim) Tr.anim = busBoardAnim(q, Tr.arrive);
+    if (!Tr.anim) { const g = Tr.g;
+      if (g && !Tr.arrive) { if (g.h !== bjMeu() && Math.hypot(player.x - q[0], player.z - q[1]) > 18) { BUS.trip = null; if (CARA.toast) CARA.toast('O ônibus saiu sem você.', 3500); return; } if (player.sit) standUp(); player.car = false; player.cv = 0; document.getElementById('btnCar').classList.remove('on'); }
+      const L = g ? bjGrupo(g.h, g.id) : null, lug = L ? Math.max(0, L.indexOf(bjMeu())) : 0;
+      Tr.anim = busBoardAnim(q, Tr.arrive, L ? (L.length > 1 ? 2.2 : 1) : 0, lug); if (L) { Tr.anim.t0 += lug * 0.9; Tr.anim.closeAt = bjFecha(L.length, Tr.arrive); } }   // em grupo: um de cada vez, e a porta fecha na mesma hora para todos
     const A = Tr.anim, tt = Tr.t, dk = Tr.arrive ? 'door2' : 'door1';
     if (!Tr.hissO && tt > 0.15 && Tr.pos) { Tr.hissO = 1; busHiss(Tr.pos[0], Tr.pos[1], 'porta'); }   // porta abrindo
     if (A.closeAt && !Tr.hissC && tt > A.closeAt && Tr.pos) { Tr.hissC = 1; busHiss(Tr.pos[0], Tr.pos[1], 'porta'); }   // porta fechando
     Tr[dk] = Math.max(0, Math.min(1, (tt - 0.15) / 0.7)) * (A.closeAt ? Math.max(0, 1 - (tt - A.closeAt) / 0.7) : 1);
-    const r = A.closeAt ? null : busAnimAt(A.segs, tt - A.t0);
+    const r = A.fim ? null : busAnimAt(A.segs, tt - A.t0); if (!r && !A.fim && !Tr.arrive) { player.busAnim = true; player.speed = 0; }   // esperando a vez de subir
     if (r) {
       if (Tr.arrive && player.onBus && tt >= A.t0) { player.onBus = false; }
       player.busAnim = true; player.x = r.x; player.z = r.z; player.a = r.a; player.by = r.y; player.speed = r.sp; player.walk = (player.walk || 0) + dt * r.sp * 2.3;
       if (!Tr.arrive && cam.dist < 9) cam.dist += (9 - cam.dist) * Math.min(1, dt * 3);
     }
-    if (!A.closeAt && tt - A.t0 >= A.dur) {   // terminou de subir/descer
-      A.closeAt = tt + (Tr.arrive ? 0.2 : 0.35);
+    if (!A.fim && tt - A.t0 >= A.dur) {   // terminou de subir/descer
+      A.fim = true; if (!A.closeAt) A.closeAt = tt + (Tr.arrive ? 0.2 : 0.35);
       if (Tr.arrive) { player.busAnim = false; player.by = 0; player.speed = 0; cam.dist = Tr.camDist; player.busArr = { t: performance.now(), ser: !!inSerrinha(player.x, player.z) }; }
       else { player.onBus = true; player.busAnim = false; player.by = 0; cam.dist = Math.max(cam.dist, 16); }
     }
-    if (A.closeAt && tt > A.closeAt + 0.9) { Tr.ph = 'vai'; Tr.t = 0; Tr[dk] = 0; Tr.anim = null; if (!Tr.arrive && skip) skip.style.display = ''; } }
+    if (A.closeAt && tt > A.closeAt + 0.9) { Tr.ph = 'vai'; Tr.t = 0; Tr[dk] = 0; Tr.anim = null; if (!Tr.arrive && skip && (!Tr.g || Tr.g.h === bjMeu())) skip.style.display = ''; } }
   else if (Tr.ph === 'vai') { Tr.v = Math.min(Tr.arrive ? 10 : 13, (Tr.v || 0) + 2.6 * dt); Tr.s += Tr.v * dt;
     if (!Tr.arrive && (Tr.t > 11 || Tr.s >= P_.len - 1 || Tr.skip)) { Tr.ph = 'mapa'; Tr.t = 0; if (skip) skip.style.display = 'none'; tripAnim(Tr.toSer ? 1 : -1, () => { Tr.mapDone = true; }); }   // mapinha da viagem, de ponta a ponta
     if (Tr.arrive && (Tr.t > 6 || Tr.s >= P_.len - 1)) { BUS.trip = null; return; } }
@@ -428,14 +442,12 @@ function busFrame(B, dt) {
   else if (Tr.ph === 'escuro' && Tr.t > 1.4) {   // chega no destino: o ônibus vem pela rua de lá e para no ponto
     const toSer = Tr.toSer, P2 = toSer ? busSerrinhaRoute() : busRoute(Tr.dest); if (!P2) { BUS.trip = null; player.onBus = false; busFade(false); return; }
     BUS.trip = { ph: 'vem', P: P2, s: Math.max(0, P2.stop - 55), arrive: true, toSer, sign: toSer ? 'SERRINHA' : 'BAIRRO', t: 0, camDist: Tr.camDist, v: 9 };
+    if (Tr.g) { const T0 = Math.round(bjAgora()); BUS.trip.g = { h: Tr.g.h, id: Tr.g.id, T0 }; BUS.trip.clk = 0; if (Tr.g.h === bjMeu()) bjPoe('h|' + BUS_STOPS.indexOf(Tr.dest) + '|' + Tr.g.id + '|' + T0); }
     const q = busAt(P2, P2.stop - 55); player.x = q[0]; player.z = q[1]; setTimeout(() => busFade(false), 250); return; }
-  const q = busAt(P_, Tr.s); if (player.onBus) { player.x = q[0]; player.z = q[1]; player.a = q[2]; player.speed = 0; }
   Tr.wr = (Tr.wr || 0) + (Tr.v || 0) * dt / BUSG.WR;
-  Tr.pos = [q[0], q[1]];
-  busMesh(B, q[0], q[1], q[2], Tr.sign, { door1: Tr.door1, door2: Tr.door2, wr: Tr.wr, brake: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 25), blink: Tr.ph === 'para' || (Tr.ph === 'vem' && P_.stop - Tr.s < 40) });
 }
 { const b = document.getElementById('btnBus'); if (b) { b.addEventListener('click', e => { e.stopPropagation(); busGo(); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
-  const k = document.getElementById('busSkip'); if (k) { k.addEventListener('click', e => { e.stopPropagation(); if (BUS.trip) BUS.trip.skip = true; }); k.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); } }
+  const k = document.getElementById('busSkip'); if (k) { k.addEventListener('click', e => { e.stopPropagation(); if (BUS.trip) { BUS.trip.skip = true; if (BUS.trip.g && /^g/.test(BUS.bu) && !/s$/.test(BUS.bu)) bjPoe(BUS.bu + '|s'); } }); k.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); } }
 window.__bus = { BUS, BUS_STOPS, busGo, busRoute };
 // prévia do sítio: telhado da casa (some com o personagem dentro) e começo do passeio na entrada
 function sitioFrame(B) {

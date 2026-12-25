@@ -17,7 +17,7 @@ Aqui ficam só as regras essenciais. Antes de mudar algo de um assunto abaixo, l
 - `terreno-ruas-casas.md` — relevo, ruas, calçadas, lotes, casas, muros, posto, postes, pontos de ônibus, colisão.
 - `visual-desempenho.md` — gráfico HD, lua, sombras, tempo de abertura, malhas, medidores.
 - `personagens-3d.md` — Lucas, Kiko, Manoel, Carlos, Bruno, Camila e Miguel 3D: modelos, texturas, mãos, animações, pele na placa de vídeo, tecla T. Arquivo grande: use `grep -n` pelo nome.
-- `contas-online-seguranca.md` — login Google, personagens de dono, regras do Firebase, funções do Cloudflare.
+- `contas-online-seguranca.md` — login Google, personagens de dono, regras do Firebase, funções do Cloudflare, ônibus em grupo.
 - `moradores-caes.md` — rotinas do Caudinho e do Portela, reações aos gestos, nomes flutuando, cães.
 - `parque-exposicoes.md` — Exapicor, palco, cavalos e bois.
 - `telao.md` — vídeo do YouTube no telão do palco, fitas VHS.
