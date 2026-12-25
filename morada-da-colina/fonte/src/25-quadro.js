@@ -108,10 +108,12 @@ function frame_() {
     if (up > 0) { const L = Math.hypot(tgt[0] - eye[0], tgt[1] - eye[1], tgt[2] - eye[2]); tgt = [eye[0] - Math.sin(cam.yaw) * cp * L, eye[1] - sp * L, eye[2] - Math.cos(cam.yaw) * cp * L]; }
   }
   if (window.__camOv) { eye = window.__camOv.eye; tgt = window.__camOv.tgt; }   // câmera livre (prévias e testes)
+  const CZ = caraCam(eye, tgt, dt); if (CZ) { eye = CZ[0]; tgt = CZ[1]; }   // ajuste do rosto (18d): zoom no rosto do personagem
   CAM_EYE = eye;
   if (window.__net && window.__net.setCam) window.__net.setCam(eye, tgt);
-  const CAM_N = window.__camOv ? 0.03 : cam.fp ? 0.3 : 1.0, proj = persp(cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, cv.width / cv.height, CAM_N, 2600);
-  const VP = mul(proj, lookAt(eye, tgt, [0, 1, 0]));
+  const CAM_N = window.__camOv || CZ ? 0.03 : cam.fp ? 0.3 : 1.0, proj = persp(cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, cv.width / cv.height, CAM_N, 2600);
+  if (CZ) { proj[8] = -CZ[2]; proj[9] = -CZ[3]; }   // o rosto cai no meio do quadro da telinha, e não no meio da tela
+  const VP = CARA.VP = mul(proj, lookAt(eye, tgt, [0, 1, 0]));
   if (window.__vhsProj) window.__vhsProj(VP);
   if (window.__skyProj) window.__skyProj(VP);
   let fogR = cam.fp ? [220, 760] : [Math.max(220, cam.dist * 3), Math.max(760, cam.dist * 6)];

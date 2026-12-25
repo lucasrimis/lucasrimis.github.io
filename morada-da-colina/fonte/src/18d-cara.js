@@ -47,22 +47,22 @@ async function caraLiga() {
   v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0'; document.body.appendChild(v);
   v.srcObject = CARA.st; v.play().catch(() => {});
   if (!CARA.cv) { CARA.cv = document.createElement('canvas'); CARA.cv.width = CARA_W; CARA.cv.height = CARA_H; CARA.cx = CARA.cv.getContext('2d'); }
-  CARA.cx.fillStyle = '#000'; CARA.cx.fillRect(0, 0, CARA_W, CARA_H);
+  CARA.cv.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0'; document.body.appendChild(CARA.cv); CARA.cx.fillStyle = '#000'; CARA.cx.fillRect(0, 0, CARA_W, CARA_H);
   CARA.out = CARA.cv.captureStream ? CARA.cv.captureStream(15) : null;
   CARA.on = true; CARA.box = null; CARA.faces.set('me', { src: CARA.cv, slot: caraSlot('me') });
   for (const t of CARA.st.getVideoTracks()) t.onended = () => caraDesliga();
   caraDetector(); if (CARA.net) CARA.net.pres(true); caraBtn();
-  caraAviso('📷 Câmera ligada: seu rosto aparece no personagem' + (CARA.net ? ' e ao vivo para quem está logado por perto.' : '. Entre no online para os amigos verem.'));
+  caraAviso('📷 Câmera ligada: seu rosto aparece no personagem' + (CARA.net ? ' e ao vivo para quem está logado por perto.' : '. Entre no online para os amigos verem.') + ' Toque na cabeça dele para ajustar.');
 }
 function caraDesliga() {
-  if (!CARA.on) return; CARA.on = false;
+  if (!CARA.on) return; CARA.on = false; caraTela(false); if (CARA.cv) CARA.cv.remove();
   if (CARA.st) for (const t of CARA.st.getTracks()) t.stop(); CARA.st = null;
   if (CARA.out) for (const t of CARA.out.getTracks()) t.stop(); CARA.out = null;
   if (CARA.vid) { CARA.vid.srcObject = null; CARA.vid.remove(); CARA.vid = null; }
   for (const k of [...CARA.pcs.keys()]) if (k.startsWith('b:')) caraFecha(k);
   caraSolta('me'); if (CARA.net) CARA.net.pres(false); caraBtn();
 }
-// ---- cabeça: o personagem vira a cabeça com a sua (botão 🙂 na telinha, mdc_cara_cabeca) ----
+// ---- cabeça: o personagem vira a cabeça com a sua (botão 🙂 na telinha de ajuste, mdc_cara_cabeca) ----
 // MediaPipe FaceLandmarker (478 pontos + matriz da pose da cabeça). A matriz dá para onde o rosto aponta (3ª coluna) e o "para cima" dele
 // (2ª coluna) no espaço da câmera (x direita da imagem, y para cima, z para a câmera): virar = atan2(fx, fz), olhar para cima = asin(fy),
 // inclinar = atan2(−ux, uy). Como a imagem é espelhada (selfie), virar para a sua direita vira o personagem para a direita dele
@@ -139,7 +139,7 @@ function caraRecorta() {
   if (alvo) CARA.box = CARA.box ? CARA.box.map((x, i) => x + (alvo[i] - x) * 0.35) : alvo;
   if (!CARA.box) return;
   const [cx, cy, s] = CARA.box, h = Math.min(s, vh, vw * CARA_H / CARA_W), w = h * CARA_W / CARA_H;
-  // espelhado, como uma selfie (pedido do Lucas): virou a cabeça para a direita, o rosto no personagem e na prévia vai para a direita da tela também
+  // espelhado, como uma selfie (pedido do Lucas): virou a cabeça para a direita, o rosto no personagem vai para a direita da tela também
   CARA.cx.setTransform(-1, 0, 0, 1, CARA_W, 0); CARA.cx.drawImage(v, cx - w / 2, cy - h / 2, w, h, 0, 0, CARA_W, CARA_H); CARA.cx.setTransform(1, 0, 0, 1, 0, 0);
 }
 // ---- onde o rosto vai: chamado ao montar o boneco (Tb = frame do personagem, runs = peça da cabeça, M = transformação dela) ----
@@ -155,6 +155,7 @@ function faceMark(p, Tb, runs, M, s3) {
   const hh = bb[3] - bb[2], w = Math.min(8, (bb[1] - bb[0]) * 0.94, hh * 0.85), h = Math.min(w * CARA_H / CARA_W, hh * 1.04), cx = (bb[0] + bb[1]) / 2, cy = bb[2] + hh * 0.5, zf = bb[6] + 0.2;
   const K = s3 || 1, W = (x, y, z) => [Tb.ax[0] * z + Tb.ay[0] * y - Tb.az[0] * x, Tb.ax[1] * z + Tb.ay[1] * y - Tb.az[1] * x, Tb.ax[2] * z + Tb.ay[2] * y - Tb.az[2] * x];
   const P = (x, y, zz = zf) => { const l = vMV(M.R, [x, y, zz]), m = [(M.t[0] + l[0]) * VX, (M.t[1] + l[1]) * VX, (M.t[2] + l[2]) * VX], o = W(...m); return [Tb.o[0] + o[0] * K, Tb.o[1] + o[1] * K, Tb.o[2] + o[2] * K]; };
+  if (p === player) caraMira(p, P(cx, cy), P(cx, bb[3]), Tb.ax);
   if (CARA.modo !== 'oval') {   // de cubinhos: a frente do cubo do rosto inteira (como uma TV), recorte do vídeo no formato dela
     const rw = bb[1] - bb[0] - 0.1, rh = (bb[3] - bb[2]) * 0.78, y0 = bb[2] + 0.05, x0 = bb[0] + 0.05, z = bb[6] + 0.12, ar = rw / rh, av = CARA_W / CARA_H;
     const uv = ar > av ? [0, 0.5 - 0.5 * av / ar, 1, 0.5 + 0.5 * av / ar] : [0.5 - 0.5 * ar / av, 0, 0.5 + 0.5 * ar / av, 1];
@@ -172,7 +173,7 @@ function faceMark(p, Tb, runs, M, s3) {
 // O Lucas 3D ficou como estava (pedido do Lucas). Olhos/boca de cada personagem ficam guardados na tabela (não usados agora). Ver CLAUDE.md (como refazer).
 const CARA_ROSTO = { lucas3d: [0.0019, 1.5968, 0.2094, 0.2616], kiko3d: [-0.0003, 0.8728, 0.1236, 0.1521, 0.8808, 0.8345], camila3d: [-0.0028, 0.8883, 0.1113, 0.1438, 0.9024, 0.8631], carlos3d: [0.0155, 1.3946, 0.5935, 0.5827, 1.4252, 1.2009], miguel3d: [0.0011, 0.8475, 0.1328, 0.1408, 0.8633, 0.8169], manoel3d: [-0.0005, 0.8797, 0.1367, 0.1356, 0.8958, 0.8536], biblia3d: [0.0008, 0.8422, 0.1446, 0.1526, 0.8678, 0.8128] };
 // ajuste fino do rosto pintado, por personagem 3D: s = tamanho, w = largura, dy = desce (fração da altura). Padrões acertados pelos prints
-// do Lucas; o − / + da prévia guarda o de cada personagem no aparelho (mdc_cara_aj) e vale para esse personagem de todo mundo que você vê.
+// do Lucas; a telinha de ajuste guarda o de cada personagem no aparelho (mdc_cara_aj) e vale para esse personagem de todo mundo que você vê.
 const CARA_AJ0 = {};   // (os padrões antigos compensavam um erro: o modelo não tinha `key` e a medida de CARA_ROSTO nunca era usada)
 CARA.aj = (() => { try { return JSON.parse(localStorage.getItem('mdc_cara_aj') || '{}') || {}; } catch (e) { return {}; } })();
 function caraAj(k) { const a = CARA.aj[k] || CARA_AJ0[k] || {}; return { s: a.s || 1, w: a.w || 1, dy: a.dy || 0 }; }
@@ -211,9 +212,11 @@ function cara3dRosto(M) {
 }
 function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
   const key = caraKey(p); if (!key) return null; const F = cara3dRosto(M); if (!F) return null;
+  if (p === player) { const D = M.D[F.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[F.j] || M.bp[F.j], b = M.bp[F.j], W = y => { const q = vMV(D, [F.tcx - b[0], y - b[1], F.tz - b[2]]), X = J[0] + q[0], Y = J[1] + q[1], Z = J[2] + q[2]; return [0, 1, 2].map(i => o[i] + (ax[i] * Z + ay[i] * Y - az[i] * X) * f); };
+    caraMira(p, W(F.tcy), W(F.tcy + F.th * 0.55), ax); }
   const fa = CARA.faces.get(key);
   if (gpu && CARA_UNIT >= 0 && CARA.modo !== 'oval') { if (!fa || !fa.ok || fa.slot < 0) return null;   // pintado na malha: o shader projeta de frente (repouso) na caixa do rosto
-    const A = caraAj(M.key), tw = F.tw * A.s * A.w, th = F.th * A.s, tcy = F.tcy - A.dy * F.th, k = A.s;   // ajuste fino por personagem (− / + na prévia)
+    const A = caraAj(M.key), tw = F.tw * A.s * A.w, th = F.th * A.s, tcy = F.tcy - A.dy * F.th, k = A.s;   // ajuste fino por personagem (telinha de ajuste)
     const fe = [F.fe[0], F.fe[1] - A.dy * F.th, F.fe[2] / (k * A.w), F.fe[3] / k];
     return { fc: [F.tcx - tw / 2, tcy + th / 2, tw, th], fz: [F.tz, F.tb, fa.slot], fe }; }
   const D = M.D[F.j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[F.j] || M.bp[F.j], b = M.bp[F.j];
@@ -359,53 +362,60 @@ caraB.style.cssText = 'display:none';   // lugar e tamanho no CSS do template (#
 document.body.appendChild(caraB);
 function caraBtn() { caraB.style.display = CONTA_OK ? '' : 'none'; caraB.innerHTML = CARA.on ? '📷<span style="font-size:11px;color:#ff5a4e;margin-left:4px;vertical-align:middle">●<span class="lb"> ' + (CARA.net ? 'AO VIVO' : 'LIGADA') + '</span></span>' : '📷';
   caraB.title = CARA.on ? 'Desligar a câmera (sua cara no personagem)' : 'Ligar a câmera: seu rosto no personagem, ao vivo para quem está logado'; caraB.style.borderColor = CARA.on ? '#ff5a4e' : ''; }
-// enquanto liga: prévia do que a câmera está pegando + zoom (− / +, guardado no aparelho) e se o rosto está sendo achado
-CARA.zoom = Math.max(0.6, Math.min(2.5, +(localStorage.getItem('mdc_cara_zoom') || 1) || 1));
-const caraP = document.createElement('div'); caraP.id = 'caraPrev';
-caraP.style.cssText = 'display:none';   // estilo no CSS do template (#caraPrev)
-caraP.innerHTML = '<div class="cv" style="width:64px;height:80px;border-radius:50%;overflow:hidden;margin:0 auto 3px"></div><div class="st" style="font-size:10px;opacity:.85;margin-bottom:3px"></div>'
-  + '<button class="tbtn zm" data-d="-1" style="padding:2px 8px;font-size:14px">−</button> <button class="tbtn zm" data-d="1" style="padding:2px 8px;font-size:14px">+</button>'
-  + '<button class="tbtn md" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
-  + '<button class="tbtn cb" style="display:block;width:100%;margin-top:4px;padding:3px 2px;font-size:11px"></button>'
-  + '<div class="cbx" style="display:flex;gap:3px;margin-top:3px"><button class="tbtn cb0" style="flex:1;padding:1px 2px;font-size:10px">CENTRAR</button><button class="tbtn cbi" style="padding:1px 6px;font-size:10px" title="inverter o lado">↔</button></div>'
-  + '<div class="aj" style="margin-top:4px;font-size:10px;line-height:1.2"><div>ROSTO NO PERSONAGEM</div>'
-  + '<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:2px;align-items:center;margin-top:2px">'
-  + '<span>tam.</span><button class="tbtn aj1" data-c="s" data-d="-0.08" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="s" data-d="0.08" style="padding:1px 4px">+</button>'
-  + '<span>larg.</span><button class="tbtn aj1" data-c="w" data-d="-0.08" style="padding:1px 4px">−</button><button class="tbtn aj1" data-c="w" data-d="0.08" style="padding:1px 4px">+</button>'
-  + '<span>alt.</span><button class="tbtn aj1" data-c="dy" data-d="-0.05" style="padding:1px 4px">▲</button><button class="tbtn aj1" data-c="dy" data-d="0.05" style="padding:1px 4px">▼</button></div>'
-  + '<div class="ajv" style="margin-top:2px;opacity:.8"></div><button class="tbtn aj0" style="width:100%;margin-top:2px;padding:1px 2px;font-size:10px">PADRÃO</button></div>'
-  + '<div class="bs" style="font-size:10px;opacity:.85;margin-top:2px"></div>';
-document.body.appendChild(caraP);
-// tocar na prévia minimiza/abre a telinha (só a bolinha do rosto fica); guardado em mdc_cara_min
-CARA.min = (() => { try { return localStorage.getItem('mdc_cara_min') === '1'; } catch (e) { return false; } })();
-function caraMin() { caraP.querySelectorAll('.st,.zm,.md,.aj,.cb,.cbx').forEach(x => { x.style.display = CARA.min ? 'none' : (x.classList.contains('zm') ? '' : 'block'); });
-  const c = caraP.querySelector('.cv'); c.style.width = CARA.min ? '40px' : '64px'; c.style.height = CARA.min ? '50px' : '80px'; c.style.marginBottom = CARA.min ? '0' : '3px';
-  caraP.style.padding = CARA.min ? '3px' : '4px'; caraP.title = CARA.min ? 'Toque para abrir as opções da câmera' : 'Toque no rosto para minimizar'; }
-caraP.querySelector('.cv').style.cursor = 'pointer';
-caraP.querySelector('.cv').addEventListener('click', e => { e.stopPropagation(); CARA.min = !CARA.min; try { localStorage.setItem('mdc_cara_min', CARA.min ? '1' : '0'); } catch (e_) {} caraMin(); });
-caraMin();
-caraP.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); caraP.addEventListener('mousedown', e => e.stopPropagation());
-caraP.querySelectorAll('.zm').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); CARA.zoom = Math.max(0.6, Math.min(2.5, Math.round((CARA.zoom * (+b.dataset.d > 0 ? 1.15 : 1 / 1.15)) * 100) / 100));
-  try { localStorage.setItem('mdc_cara_zoom', String(CARA.zoom)); } catch (e_) {} if (CARA.box && !CARA.det) CARA.box = null; }));
+// ---- telinha de ajuste: tocar no rosto do personagem abre; o jogo dá zoom no rosto e ele aparece dentro do quadro (a .jan é um buraco: atrás dela é o próprio jogo) ----
+CARA.zoom = Math.max(0.6, Math.min(2.5, +(localStorage.getItem('mdc_cara_zoom') || 1) || 1)); CARA.tela = false; CARA.zk = 0;
 CARA.modo = (() => { try { return localStorage.getItem('mdc_cara_modo') === 'oval' ? 'oval' : 'pele'; } catch (e) { return 'pele'; } })();   // pele = pintado no rosto do personagem; oval = máscara oval na frente
+const caraGuarda = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const caraAjK = () => { const k = MY_CHAR; return CARA_ROSTO[k] ? k : null; };
-caraP.addEventListener('pointerdown', e => e.stopPropagation());
-caraP.querySelectorAll('.aj1').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; caraAjMuda(k, b.dataset.c, +b.dataset.d);
-  const A = caraAj(k), F = (M3D[k] || {}).face; if (CARA.toast) CARA.toast('Rosto no ' + ((CHARS.find(c => c.k === k) || {}).n || k) + ': tamanho ' + A.s.toFixed(2) + ' · largura ' + A.w.toFixed(2) + ' · altura ' + A.dy.toFixed(2) + (F ? '' : ' (modelo ainda carregando)'), 1500); }));
-caraP.querySelector('.aj0').addEventListener('click', e => { e.stopPropagation(); const k = caraAjK(); if (!k) return; delete CARA.aj[k]; try { localStorage.setItem('mdc_cara_aj', JSON.stringify(CARA.aj)); } catch (e_) {} });
-caraP.querySelector('.cb').addEventListener('click', e => { e.stopPropagation(); CARA.cabeca = !CARA.cabeca; CARA.cab0 = null; CARA.cabK = null; try { localStorage.setItem('mdc_cara_cabeca', CARA.cabeca ? '1' : '0'); } catch (e_) {}
+const caraP = document.createElement('div'); caraP.id = 'caraPrev';   // estilo no CSS do template
+{ const lin = (c, n, a, b) => '<div class="ln' + (c === 'z' ? '' : ' aj') + '"><span>' + n + '</span><button class="tbtn" data-c="' + c + '" data-d="-1" aria-label="' + n + ' menos">' + a + '</button><b data-v="' + c + '"></b><button class="tbtn" data-c="' + c + '" data-d="1" aria-label="' + n + ' mais">' + b + '</button></div>';
+  caraP.innerHTML = '<div class="tp"><span>MEU ROSTO</span><button class="tbtn fx" aria-label="Fechar">✕</button></div><div class="jan"><span class="st"></span></div><div class="ct">'
+    + lin('z', 'Zoom', '−', '+') + lin('s', 'Tamanho', '−', '+') + lin('w', 'Largura', '−', '+') + lin('dy', 'Altura', '▲', '▼')
+    + '<div class="bt"><button class="tbtn md"></button><button class="tbtn cb"></button><button class="tbtn cb0">CENTRAR</button><button class="tbtn cbi">↔ INVERTER</button><button class="tbtn aj0">PADRÃO</button><button class="tbtn ok">PRONTO</button></div></div>'; }
+document.body.appendChild(caraP);
+const caraQ = q => caraP.querySelector(q), caraToque = (q, f) => caraQ(q).addEventListener('click', e => { e.stopPropagation(); f(); caraTelaUI(); });
+function caraTelaUI() {
+  if (!CARA.tela) return; const k = caraAjK(), A = caraAj(k), V = { z: CARA.zoom, s: A.s, w: A.w, dy: -A.dy }, now = performance.now();
+  for (const c in V) { const t = c === 'dy' ? (V[c] > 0 ? '+' : '') + Math.round(V[c] * 100) : Math.round(V[c] * 100) + '%'; caraQ('[data-v=' + c + ']').textContent = t === '-0' ? '0' : t; }
+  caraP.querySelectorAll('.ln.aj').forEach(l => { l.style.display = k ? '' : 'none'; });   // tamanho, largura e altura: só nos 3D
+  caraQ('.md').textContent = CARA.modo === 'oval' ? '🎭 OVAL' : '🎭 NO ROSTO';
+  caraQ('.cb').textContent = '🙂 CABEÇA: ' + (CARA.cabeca ? (CARA.fl ? 'SIM' : CARA.flErr ? 'ERRO' : '...') : 'NÃO'); caraQ('.cb').classList.toggle('sel', CARA.cabeca); caraQ('.cbi').classList.toggle('sel', CARA.cabInv);
+  for (const q of ['.cb0', '.cbi']) caraQ(q).style.display = CARA.cabeca ? '' : 'none';
+  caraQ('.st').textContent = CARA.det || CARA.fl ? (now - CARA.seen < 1500 ? 'rosto ✓' : 'procurando seu rosto…') : CARA.detErr ? 'sem detector: fique no meio' : 'carregando…'; }
+function caraTela(on) {
+  if (on && (!CARA.on || CARA.tela || cam.fp || !player.caraP)) return; if (CARA.tela === !!on) return; CARA.tela = !!on; caraP.classList.toggle('on', CARA.tela); document.body.classList.toggle('caraaj', CARA.tela);
+  if (!on) return; if (FONE.on) foneFecha(); for (const k in keys) keys[k] = false; caraVira(); caraTelaUI(); }
+function caraVira() {   // de cara para o muro: o personagem vira para um lado com espaço para a câmera
+  if (player.car || player.sit || player.onBus) return; const livre = a => { for (let d = 0.5; d <= 2; d += 0.25) if (!freeAt(player.x + Math.cos(a) * d, player.z + Math.sin(a) * d, 0.1)) return false; return true; };
+  for (const g of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.14]) if (livre(player.a + g)) { player.a += g; return; } }
+function caraMira(p, c, t, ax) {   // chamado ao montar o boneco: centro e altura do rosto do jogador no mundo, e para onde ele olha
+  if (p !== player) return; const l = Math.hypot(ax[0], ax[2]) || 1; p.caraP = { c, h: Math.max(0.1, Math.hypot(t[0] - c[0], t[1] - c[1], t[2] - c[2]) * 2), fx: ax[0] / l, fz: ax[2] / l, t: performance.now() }; }
+function caraCam(eye, tgt, dt) {   // para o 25: leva a câmera em arco até a frente do rosto (zk de 0 a 1) e devolve [olho, alvo, desvio x, desvio y] para o rosto cair no meio do quadro
+  const F = player.caraP, now = performance.now(); if (CARA.tela && (!CARA.on || cam.fp || FONE.on || ALBUM.open || !F || now - F.t > 500 || player.speed > 1)) caraTela(false);
+  CARA.zk = Math.max(0, Math.min(1, CARA.zk + (CARA.tela ? dt : -dt) / 0.45)); if (CARA.zk <= 0 || !F || cam.fp) { CARA.zk = 0; return null; }
+  if (CARA.tela) { const r = caraQ('.jan').getBoundingClientRect(); if (r.height) CARA.jan = [(r.left + r.right) / innerWidth - 1, 1 - (r.top + r.bottom) / innerHeight, Math.min(r.height, r.width) / innerHeight]; } const J = CARA.jan || [0, 0, 0.4];
+  const k = sm01(CARA.zk), D = F.h * 1.75 / (J[2] * 2 * Math.tan(0.375)), C = F.c, dx = eye[0] - C[0], dy = eye[1] - C[1], dz = eye[2] - C[2], R0 = Math.hypot(dx, dz), a0 = Math.atan2(dz, dx); let g = Math.atan2(F.fz, F.fx) - a0; g = Math.atan2(Math.sin(g), Math.cos(g));
+  const a = a0 + g * k, R = Math.exp(Math.log(Math.max(0.1, R0)) * (1 - k) + Math.log(D) * k), y = dy * (1 - k), L = (u, v) => u + (v - u) * k;
+  return [[C[0] + Math.cos(a) * R, C[1] + y * Math.min(1, R / Math.max(R0, 0.1) + 0.15), C[2] + Math.sin(a) * R], [L(tgt[0], C[0]), L(tgt[1], C[1]), L(tgt[2], C[2])], J[0] * k, J[1] * k]; }
+caraP.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const c = b.dataset.c, d = +b.dataset.d;
+  if (c === 'z') { CARA.zoom = Math.max(0.6, Math.min(2.5, Math.round(CARA.zoom * (d > 0 ? 1.1 : 1 / 1.1) * 100) / 100)); caraGuarda('mdc_cara_zoom', String(CARA.zoom)); if (CARA.box && !CARA.det) CARA.box = null; }
+  else { const k = caraAjK(); if (k) caraAjMuda(k, c, d * (c === 'dy' ? 0.02 : 0.04)); } caraTelaUI(); }));
+caraToque('.fx', () => caraTela(false)); caraToque('.ok', () => caraTela(false));
+caraToque('.aj0', () => { const k = caraAjK(); CARA.zoom = 1; caraGuarda('mdc_cara_zoom', '1'); if (k) { delete CARA.aj[k]; caraGuarda('mdc_cara_aj', JSON.stringify(CARA.aj)); } });
+caraToque('.md', () => { CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; caraGuarda('mdc_cara_modo', CARA.modo); });
+caraToque('.cb', () => { CARA.cabeca = !CARA.cabeca; CARA.cab0 = null; CARA.cabK = null; caraGuarda('mdc_cara_cabeca', CARA.cabeca ? '1' : '0');
   if (CARA.cabeca) caraAviso('🙂 Cabeça ligada: olhe reto para a câmera por um segundo (é a posição de "olhando para a frente"); se ficar torto, toque em CENTRAR.'); });
-caraP.querySelector('.cb0').addEventListener('click', e => { e.stopPropagation(); CARA.cab0 = null; CARA.cabK = null; });
-caraP.querySelector('.cbi').addEventListener('click', e => { e.stopPropagation(); CARA.cabInv = !CARA.cabInv; CARA.cab0 = null; CARA.cabK = null; try { localStorage.setItem('mdc_cara_cabinv2', CARA.cabInv ? '1' : '0'); } catch (e_) {} });
-caraP.querySelector('.md').addEventListener('click', e => { e.stopPropagation(); CARA.modo = CARA.modo === 'oval' ? 'pele' : 'oval'; try { localStorage.setItem('mdc_cara_modo', CARA.modo); } catch (e_) {} });
-setInterval(() => { const on = CARA.on && CARA.cv; caraP.style.display = on ? '' : 'none'; if (!on) return;
-  const h = caraP.querySelector('.cv'); if (CARA.cv.parentNode !== h) { CARA.cv.style.cssText = 'width:100%;height:100%;display:block'; h.appendChild(CARA.cv); }
-  { const aj = caraP.querySelector('.aj'), k = caraAjK(); aj.style.display = !CARA.min && k ? 'block' : 'none';
-    if (k) { const A = caraAj(k); caraP.querySelector('.ajv').textContent = 'zoom ' + CARA.zoom.toFixed(2) + ' · t ' + A.s.toFixed(2) + ' · l ' + A.w.toFixed(2) + ' · a ' + A.dy.toFixed(2); } }
-  { const cb = caraP.querySelector('.cb'); cb.textContent = '🙂 CABEÇA: ' + (CARA.cabeca ? (CARA.fl ? (performance.now() - CARA.cabSeen < 1000 ? 'SIM ✓' : 'SIM (procurando)') : CARA.flErr ? 'SEM CAPTURA' : 'SIM (carregando)') : 'NÃO');
-    cb.style.borderColor = CARA.cabeca ? '#5ad16b' : ''; caraP.querySelector('.cbx').style.display = !CARA.min && CARA.cabeca ? 'flex' : 'none'; caraP.querySelector('.cbi').style.borderColor = CARA.cabInv ? '#5ad16b' : ''; }
-  caraP.querySelector('.md').textContent = CARA.modo === 'oval' ? '🎭 OVAL' : '🎭 NO ROSTO';
-  caraP.querySelector('.st').textContent = CARA.det ? (performance.now() - CARA.seen < 1500 ? 'rosto ✓' : 'procurando…') : CARA.detErr ? 'sem detector' : 'carregando…'; }, 300);
+caraToque('.cb0', () => { CARA.cab0 = null; CARA.cabK = null; });
+caraToque('.cbi', () => { CARA.cabInv = !CARA.cabInv; CARA.cab0 = null; CARA.cabK = null; caraGuarda('mdc_cara_cabinv2', CARA.cabInv ? '1' : '0'); });
+for (const ev of ['touchstart', 'mousedown', 'pointerdown']) caraP.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+addEventListener('keydown', e => { if (e.key === 'Escape') caraTela(false); });
+setInterval(caraTelaUI, 300);
+{ let ini = null;   // toque (sem arrastar) em cima da cabeça do meu personagem, com a câmera ligada
+  cv.addEventListener('pointerdown', e => { ini = [e.clientX, e.clientY, performance.now()]; }, true);
+  cv.addEventListener('pointerup', e => { const F = player.caraP; if (!ini || !CARA.on || CARA.tela || cam.fp || !F || !CARA.VP || performance.now() - F.t > 500 || Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) > 10 || performance.now() - ini[2] > 600) return;
+    if (VHS.open || PH.open || (window.__hunt && window.__hunt.active())) return;
+    const px = c => { const q = xform(CARA.VP, c); return [(q[0] + 1) / 2 * innerWidth, (1 - q[1]) / 2 * innerHeight]; }, a = px(F.c), b = px([F.c[0], F.c[1] + F.h / 2, F.c[2]]), r = Math.max(30, Math.hypot(a[0] - b[0], a[1] - b[1]) * 1.6);
+    if (Math.hypot(e.clientX - a[0], e.clientY - a[1]) < r) caraTela(true); }, true); }
 caraB.addEventListener('click', e => { e.stopPropagation(); if (CARA.on) caraDesliga(); else caraLiga(); });
 caraB.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 setInterval(() => { const s = CONTA_OK ? '' : 'none'; if (caraB.style.display !== s) caraBtn(); }, 1000);
