@@ -64,7 +64,6 @@
   #mapSide .lg{font-size:16px;opacity:.85;line-height:1.15}
   #btnGear{position:fixed;right:12px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
   /* álbum de memórias */
-  #btnAlbum{position:fixed;right:66px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
   #albumOv{position:fixed;inset:0;z-index:18;display:none;align-items:center;justify-content:center;background:rgba(5,7,12,.82)}
   #albumBox{position:relative;width:min(880px,94vw);max-height:88vh;display:flex;flex-direction:column;background:#5b3a22;border:4px solid #2a180c;box-shadow:inset 0 0 0 3px #8a5c34,0 12px 40px rgba(0,0,0,.6);padding:14px 16px 12px;font-family:'Silkscreen',monospace;color:#f6ead2}
   #albumBox .ah{display:flex;align-items:center;gap:10px;margin-bottom:4px}
@@ -86,7 +85,7 @@
   .fita img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#333;margin-bottom:4px}
   .fita .rl{display:flex;justify-content:space-around;margin-top:6px} .fita .rl i{width:26px;height:26px;border-radius:50%;background:#5a5f66;border:4px solid #2a2a2e;display:block}
   .fita.locked{cursor:default;opacity:.55} .fita.locked:hover{transform:none} .fita .lk{aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;color:#8a826f;font-size:36px;background:#2a2a2e;margin-bottom:4px}
-  @media (pointer:coarse){ #btnAlbum{right:62px} #albumGrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))} }
+  @media (pointer:coarse){ #albumGrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))} }
   #gearPanel{position:fixed;right:12px;top:86px;z-index:9;display:none;width:min(320px,88vw);padding:10px 12px}
   #gearPanel.on{display:block}
   #gearPanel .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -361,23 +360,21 @@
   @media (pointer:coarse){ #touch{display:block} #help .kb{display:none} #hud{min-width:0;transform:scale(.85);transform-origin:0 0} #street{font-size:20px} #fps{display:none} #online{top:112px} #chatLog{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 160px)} #chatBox{bottom:auto;top:12px} #online #btnGear{position:static;font-size:18px;padding:4px 8px;margin-left:-4px} #gearPanel{left:12px;right:auto;top:160px} #room{top:8px;width:min(236px,58vw)} #roomList{max-height:22vh;font-size:16px} #roomCode{font-size:20px;letter-spacing:2px} #roomMsg{font-size:15px} body.hunting #hud{display:none} body.inroom #hud{display:none} body.hunting #online,body.inroom #online{top:10px} #room{top:62px} #huntHud{top:4px} #huntHud{top:6px;transform:translateX(-50%) scale(.85);transform-origin:50% 0} #blind .b2{font-size:72px} #chatHist{bottom:calc(12px + env(safe-area-inset-bottom));max-height:52vh} }
   @media (pointer:fine){ #help .tc{display:none} }
   /* ---- arrumação da tela para qualquer tamanho (celular em pé/deitado, tablet, computador) ---- */
-  #btnCara{position:fixed;right:118px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
-  #caraPrev{position:fixed;right:118px;top:84px;z-index:8;background:rgba(20,22,30,.88);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff;max-width:132px}
+  #btnCara{position:fixed;right:66px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
+  #caraPrev{position:fixed;right:66px;top:84px;z-index:8;background:rgba(20,22,30,.88);border:2px solid #ff5a4e;border-radius:8px;padding:4px;text-align:center;font:12px monospace;color:#fff;max-width:132px}
   #toast{width:max-content;max-width:min(92vw,560px);box-sizing:border-box;line-height:1.25}
   body.inlobby #help,body.inlobby #btnCara,body.inlobby #caraPrev{display:none!important}
   #lobby .lcol,#lobby .rcol{min-width:0}
   @media (pointer:coarse) and (orientation:portrait){
-    #btnAlbum{right:10px;top:calc(10px + env(safe-area-inset-top))}
-    #btnCara{right:10px;top:calc(58px + env(safe-area-inset-top))} #btnCara .lb{display:none}
+    #btnCara{right:10px;top:calc(10px + env(safe-area-inset-top))} #btnCara .lb{display:none}
     #caraPrev{right:78px;top:calc(160px + env(safe-area-inset-top))}
-    #hud{max-width:calc((100vw - 84px) / .85);overflow:hidden} #hud #street{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #hud{transform:scale(.76);max-width:calc((100vw - 104px) / .76);overflow:hidden} #hud #street{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     #help{max-width:calc(100vw - 186px);font-size:15px;box-sizing:border-box}
     #toast{top:58%;left:12px;transform:none;max-width:calc(100vw - 96px);font-size:17px}
   }
   @media (pointer:coarse) and (orientation:landscape){
-    #btnAlbum{right:calc(10px + env(safe-area-inset-right));top:10px}
-    #btnCara{right:calc(62px + env(safe-area-inset-right));top:10px}
-    #caraPrev{right:calc(62px + env(safe-area-inset-right));top:58px}
+    #btnCara{right:calc(10px + env(safe-area-inset-right));top:10px}
+    #caraPrev{right:calc(10px + env(safe-area-inset-right));top:58px}
   }
   @media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
     #btnFone{width:48px;height:80px;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
@@ -419,7 +416,6 @@
   <div id="koeC"><div id="koeM"></div><form id="koeF"><input id="koeIn" maxlength="300" autocomplete="off" enterkeyhint="send"><button id="koeVai" aria-label="Enviar">➤</button></form></div>
 </div>
 <button id="btnGear" class="tbtn" aria-label="Configurações">⚙</button>
-<button id="btnAlbum" class="tbtn" aria-label="Álbum de memórias" title="Álbum de memórias (B)">📔</button>
 <div id="albumOv"><div id="albumBox"><div class="ah"><span class="at">📔 ÁLBUM DE MEMÓRIAS</span><button class="tbtn" id="albumClose">✕</button></div><div class="as" id="albumSub"></div><div id="albumTabs"><button class="tbtn on" data-t="fotos" id="albumTF"></button><button class="tbtn" data-t="fitas" id="albumTV"></button></div><div id="albumGrid"></div></div></div>
 <div id="gearPanel" class="panel"><div class="hd"><span>⚙ CONFIGURAÇÕES</span><button class="tbtn" id="gearClose">✕</button></div>
   <div class="gl">ALTERAR GRÁFICO</div>
@@ -10134,8 +10130,6 @@ function albumToggle(v) {
   if (ALBUM.open) { if (document.pointerLockElement) document.exitPointerLock(); for (const k in keys) keys[k] = false; albumRender(); }
   document.getElementById('albumOv').style.display = ALBUM.open ? 'flex' : 'none';
 }
-document.getElementById('btnAlbum').addEventListener('click', e => { e.stopPropagation(); albumToggle(); });
-document.getElementById('btnAlbum').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 document.getElementById('albumClose').addEventListener('click', e => { e.stopPropagation(); albumToggle(false); });
 document.getElementById('albumOv').addEventListener('click', e => { if (e.target.id === 'albumOv') albumToggle(false); });
 document.getElementById('albumOv').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
@@ -12550,13 +12544,13 @@ const GUIDE = window.__guide = { tour: lsGet('mdc_tour', '0') === '1', step: -1,
 const TOUR = () => [
   `E aí${player.n ? ', ' + esc(player.n) : ''}! Sou o Portela, o porteiro. Bem-vindo à Morada da Colina! ` + (TOUCH ? 'Para andar, arraste o dedo no <b>lado esquerdo</b> da tela (empurre até o fim para correr). Para girar a câmera, arraste no <b>lado direito</b>.' : 'Para andar, use <b>WASD</b> ou as <b>setas</b> (<b>Shift</b> corre). Para girar a câmera, <b>arraste o mouse</b>.'),
   'Pelo bairro tem <b>fotos e fitas VHS</b> da galera escondidas. Procure um <b>brilho dourado no chão</b> e chegue perto para ver.',
-  'Tudo o que você achar vai para o <b>álbum 📔</b> lá em cima' + (TOUCH ? '' : ' (ou tecla <b>B</b>)') + '. O <b>mapa</b> e as <b>mensagens</b> ficam no seu <b>celular 📱</b>, no canto de baixo' + (TOUCH ? '' : ' (ou tecla <b>K</b>)') + '.' + (tourCloud() ? '' : ' Boa volta pelo bairro!'),
+  'Tudo o que você achar vai para o <b>álbum 📔</b>, que fica no seu <b>celular 📱</b>, no canto de baixo' + (TOUCH ? '' : ' (ou tecla <b>K</b>)') + ', junto com o <b>mapa</b> e as <b>mensagens</b>.' + (tourCloud() ? '' : ' Boa volta pelo bairro!'),
   ...(tourCloud() ? ['Ah, uma coisa: por enquanto o que você acha fica guardado <b>só neste aparelho</b>. Para não perder nada e continuar de outro celular ou computador, entre com o <b>Google</b> na <b>⚙</b> (ou crie um <b>código</b> para anotar). Boa volta pelo bairro!<br><button class="tbtn" id="tourGoogle" style="margin-top:8px;background:#fff;color:#1a1f2e">ENTRAR COM GOOGLE</button>'] : [])];
 function tourCloud() { const N = window.__net; return !!(window.FIREBASE_CONFIG && N && N.cloud && !N.cloud.mode); }   // passo extra só para quem ainda não salva na nuvem
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 function tourShow(i) {
   GUIDE.step = i; const el = document.getElementById('tour'), steps = TOUR();
-  document.getElementById('btnAlbum').classList.toggle('pulse', i === 2);
+  document.getElementById('btnFone').classList.toggle('pulse', i === 2);
   { const g = document.getElementById('btnGear'); if (g) g.classList.toggle('pulse', i === 3 && i < steps.length); }
   if (i >= steps.length) { el.classList.remove('on'); GUIDE.tour = true; lsSet('mdc_tour', 1); GUIDE.nextT = GUIDE.playT + 25; return; }
   document.getElementById('tourTxt').innerHTML = steps[i]; document.getElementById('tourDots').textContent = (i + 1) + ' / ' + steps.length;
@@ -12576,7 +12570,7 @@ const DICAS = [
   { k: 'camera', when: G => !TOUCH && G.playT > 35 && !G.camMoved, used: G => G.camMoved, t: () => 'Dica: <b>arraste o mouse</b> (ou <b>Q</b>/<b>E</b>) para girar a câmera' },
   { k: 'mapa', when: G => G.playT > 80, used: () => document.getElementById('mini').classList.contains('big'), t: () => TOUCH ? 'Dica: toque no <b>celular 📱</b> para ver o mapa' : 'Dica: aperte <b>M</b> para ver o mapa no celular' },
   { k: 'conta', when: G => G.playT > 240 && tourCloud() && (() => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } })(), used: () => !tourCloud(), t: () => 'Dica: entre com o <b>Google</b> na <b>⚙</b> para suas conquistas ficarem salvas e não se perderem' },
-  { k: 'album', when: () => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } }, used: () => typeof ALBUM !== 'undefined' && ALBUM.open, t: () => 'Sua memória foi para o <b>álbum 📔</b>' + (TOUCH ? ' — toque nele lá em cima' : ' — abra com <b>B</b>') },
+  { k: 'album', when: () => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } }, used: () => typeof ALBUM !== 'undefined' && ALBUM.open, t: () => 'Sua memória foi para o <b>álbum 📔</b>' + (TOUCH ? ', no seu <b>celular 📱</b>' : ', no <b>celular 📱</b> — abra com <b>B</b>') },
   { k: 'emote', when: G => G.playT > 150, used: () => !!player.emN, t: () => TOUCH ? 'Dica: toque no <b>😀</b> para acenar, rir, dançar ou mandar um salve' : 'Dica: aperte <b>1</b>, <b>2</b>, <b>3</b> ou <b>4</b> para acenar, rir ou dançar' },
   { k: 'online', when: G => G.playT > 240 && !(window.__net && window.__net.online), used: () => !!(window.__net && window.__net.online), t: () => 'Dica: toque em <b>ENTRAR</b> para jogar online com a galera' },
 ];
@@ -15462,7 +15456,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261225202511";
+  const BUILD = "v20261225203438";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

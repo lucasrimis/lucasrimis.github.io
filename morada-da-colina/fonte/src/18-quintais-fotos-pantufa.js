@@ -341,8 +341,6 @@ function albumToggle(v) {
   if (ALBUM.open) { if (document.pointerLockElement) document.exitPointerLock(); for (const k in keys) keys[k] = false; albumRender(); }
   document.getElementById('albumOv').style.display = ALBUM.open ? 'flex' : 'none';
 }
-document.getElementById('btnAlbum').addEventListener('click', e => { e.stopPropagation(); albumToggle(); });
-document.getElementById('btnAlbum').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 document.getElementById('albumClose').addEventListener('click', e => { e.stopPropagation(); albumToggle(false); });
 document.getElementById('albumOv').addEventListener('click', e => { if (e.target.id === 'albumOv') albumToggle(false); });
 document.getElementById('albumOv').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
