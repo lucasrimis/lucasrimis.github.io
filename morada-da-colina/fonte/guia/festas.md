@@ -16,7 +16,7 @@ Mesma ideia do Natal (`natal.md`): ligam e desligam sozinhas todo ano, no horár
 - `24f-festas.js` — datas, chapéus (cúbicos, 3D, NPCs e cães), pessoas (`festaPessoa`), circuito de caminhada (`festaCircuito`), muros/portões/postes/entrada, música, `festaMonta` e `festaFrame`.
 - `24g-ano-novo.js` — telão da contagem, mesa, sete ondas (piscina na areia do vôlei), barquinho de flores, virada (`VIRADA_FIM` = 420 s) com o ano escrito no céu. O céu escurece durante a virada.
 - `24h-carnaval.js` — coreto do Rei Momo, barraca, Bloco da Colina (circuito parque ↔ Exposições, pelo relógio, igual para todos) e a escola Unidos da Colina: desfila toda noite do jogo (19h30–23h30) e em gala às 21h de Brasília.
-- `24i-pascoa.js` — estado em `PSQ`. Ovo gigante, coelho, 20 ovos nas calçadas (guardados no aparelho, `mdc_ovos`, um jogo por ano), almoço, toca, tapete de serragem na igreja, pano na cruz (roxo; branco no domingo). Domingo, 10h: o coelho vai ao Parque de Exposições e deixa 8 ovos dourados.
+- `24i-pascoa.js` — estado em `PSQ`. Ovo gigante, coelho, 20 ovos nas calçadas (guardados no aparelho, `mdc_ovos`, e na conta; um jogo por ano), almoço, toca, tapete de serragem na igreja, pano na cruz (roxo; branco no domingo). Domingo, 10h: o coelho vai ao Parque de Exposições e deixa 8 ovos dourados.
 
 - `24j-mascara-coelho.js` — prêmio de quem acha os 28 ovos (20 coloridos + 8 dourados): máscara de coelho até a Páscoa acabar. Cúbica (placa na medida do rosto; nariz e óculos ficam guardados) ou realista nos 3D (`mascaraMolde`). Sai com a câmera ligada, para o rosto aparecer. Os outros veem pelo campo `mo` (0 ou 1) do jogador, que as regras do Firebase já aceitam (`$outro`).
 
@@ -29,4 +29,4 @@ Mesma ideia do Natal (`natal.md`): ligam e desligam sozinhas todo ano, no horár
 - O Natal divide funções com as festas (`natalMuroPt`, `natalPortaoT`, `natalGenteFrame`, `natalFogosNoCeu`, `natalCorteCabeca`): mexeu numa, confira o outro.
 - Bloco e coelho usam o caminho do Papai Noel (`NTP_CAM`): se mudar muros ou portões entre os dois parques, refaça.
 - `vxPart` não aceita cor `null` (só `ntCubos`).
-- Online, só o campo `mo` da máscara. Os ovos ficam no aparelho; a caça de teste (`?festa=…`) usa outra chave (`mdc_ovos_teste`).
+- Online, só o campo `mo` da máscara. Os ovos vão para a conta Google (ou código de recuperação) no campo `o` de `saves/{uid}` = `{ y: ano, a: [ovos] }`: mesmo ano soma os aparelhos, ano diferente vale o atual (`ovosJunta`, em `20-online.js`); `window.__ovosNuvem` atualiza a caça aberta. As regras do Firebase já aceitam. Sem conta, ficam só no aparelho. A caça de teste (`?festa=…`) usa outra chave (`mdc_ovos_teste`).

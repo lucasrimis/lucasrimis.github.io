@@ -4,6 +4,7 @@
 - Ruas: `roadSurf`, `roadGrid`, `roadY`/`roadH` (alturas, cache RHG).
 - Calçada única: `// ---- calçada única e quadras` — mapa de distância `FG_E`/`FG_C` (grade 0,5 m, mínimo suave entre ruas), `fieldE`, `fieldEC`, `fieldSnap` (leva ponto para 14 cm da calçada), `fgCells`, `BLOCKS`/`blockAt` (quadras).
 - Lotes: `houseLot` (recorta a quadra; `deSpike`), `lotPrep`, `LM_LOTS` (áreas feitas à mão; `.mato = true` = vizinho faz muro), `PLOTS`/`plotAt` (platôs).
+- Muro da frente em curva suave: se a reta entre dois pontos passaria por cima da calçada, o muro ganha pontos a cada 0,5 m (`fieldSnap`) e acompanha a curva. Antes o pedaço era apagado e ficava um buraco (4 casas). As 18 frestas que o `conferir.py` ainda acusa foram vistas uma a uma em 25/12/2026: nenhuma dá passagem (o muro está ali, só um pouco fora da linha do lote). Ele não acusa buraco em que a linha do lote encosta na calçada.
 - Casas: `houseV2` (guarda estilo de muro e portão em `HOUSE_WALLS`; `GPL` = posição do portão).
 - Muros: `// ---------------- muros de todos os terrenos, feitos juntos` (grade de 25 cm com os lotes, bordas viram linhas) e `wallRibbon`/`wallSteps` (muro contínuo em degraus). `DIVISA`/`addWall` guardam os segmentos.
 - Posto: `if (lm.type === 'posto')` — totem, bombas, caminhão 3/4, conveniência. `XLIGHTS` = luzes extras que acendem o chão à noite.

@@ -3406,6 +3406,9 @@ if (CASAS2 && HOUSE_WALLS.length) {
       const dx = e[0] - o[0], dz = e[1] - o[1], l = Math.hypot(dx, dz) || 1; let lo = 0, hi = 1.0; if (fieldE(e[0] + dx / l * hi, e[1] + dz / l * hi) > 0.14) continue;
       for (let it = 0; it < 14; it++) { const m = (lo + hi) / 2; if (fieldE(e[0] + dx / l * m, e[1] + dz / l * m) > 0.14) lo = m; else hi = m; }
       const q = [e[0] + dx / l * lo, e[1] + dz / l * lo]; if (end) P_[P_.length - 1] = q; else P_[0] = q; }
+    // curva suave da calçada: onde a reta entre dois pontos passaria por cima dela, o muro ganha pontos a cada 0,5 m e acompanha a curva (antes o pedaço sumia e ficava um buraco)
+    if (street) P_ = P_.flatMap((a, k) => { const b = P_[k + 1]; if (!b) return [a]; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5), em = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], L = [...Array(Math.max(0, n - 1))].map((_, i) => em((i + 1) / n));
+      return L.some(p => fieldE(p[0], p[1]) < 0.04) ? [a, ...L.map(p => fieldSnap(p[0], p[1]) || p)] : [a]; });
     // corta em pedaços de até 0,5 m e tira o que cai dentro de casa ou no vão do portão
     const pieces = []; for (let k = 0; k < P_.length - 1; k++) { const a = P_[k], b = P_[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.5));
       for (let q = 0; q < n; q++) pieces.push([[a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n], [a[0] + (b[0] - a[0]) * (q + 1) / n, a[1] + (b[1] - a[1]) * (q + 1) / n]]); }
@@ -12029,31 +12032,36 @@ window.__net = (function () {
     N.isHost = false; N.W = null; window.__world.puppet(false); window.__world.setClock(0);
   };
   // ---------------- progresso salvo na nuvem: conta Google ou código de recuperação ----------------
-  // o que é salvo: fotos e fitas encontradas, lugares visitados e o perfil (nome e boneco). Configurações ficam em cada aparelho.
+  // o que é salvo: fotos e fitas encontradas, lugares visitados, ovos da Páscoa e o perfil (nome e boneco). Configurações ficam em cada aparelho.
   const CL = N.cloud = { mode: null, code: '', last: '', busy: false };
   try { const s = JSON.parse(localStorage.getItem('mdc_cloud') || 'null'); if (s && (s.m === 'google' || (s.m === 'code' && /^[2-9A-HJ-NP-Z]{12}$/.test(s.c)))) { CL.mode = s.m; CL.code = s.c || ''; } } catch (e) {}
   const clSave = () => { try { localStorage.setItem('mdc_cloud', JSON.stringify(CL.mode ? { m: CL.mode, c: CL.code } : null)); } catch (e) {} };
   const jget = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  // ovos da Páscoa: { y: ano, a: [números dos ovos achados] }. Só a caça de verdade (a de teste, ?festa=…, não vai para a conta)
+  const ovosOk = o => o && Number.isInteger(o.y) && Array.isArray(o.a) ? { y: o.y, a: [...new Set(o.a.filter(i => Number.isInteger(i) && i >= 0 && i < 28))].sort((x, z) => x - z) } : null;
+  const ovosJunta = (a, b) => { a = ovosOk(a); b = ovosOk(b); if (!a || !b) return a || b; if (a.y === b.y) return ovosOk({ y: a.y, a: a.a.concat(b.a) });   // mesmo ano: soma os dois aparelhos
+    const y = new Date().getFullYear(); return a.y === y ? a : b.y === y ? b : a.y > b.y ? a : b; };   // anos diferentes: vale a caça deste ano
+  const ovosAqui = () => { try { return ovosOk(JSON.parse(localStorage.getItem('mdc_ovos') || 'null')); } catch (e) { return null; } };
   const localData = () => { let p = {}; try { p = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; } catch (e) {}
     let b = {}; try { b = JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) {}
-    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p, b, q: CL.q || null }; };
+    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p, b, q: CL.q || null, o: ovosAqui() }; };
   const posNow = () => { try { const q = JSON.parse(localStorage.getItem('mdc_pos') || 'null'); return q && isFinite(q.x) && isFinite(q.z) ? { x: q.x, z: q.z, a: q.a || 0, t: q.t || 0 } : null; } catch (e) { return null; } };
   CL.q = posNow(); setInterval(() => { CL.q = posNow(); }, 30000);   // a posição vai para a conta a cada 30 s (e ao sair do jogo)
   const posFlush = () => { if (!CL.mode || !N.db) return; CL.q = posNow(); const d = localData(); CL.last = JSON.stringify(d); ref().set(pack(d)).catch(() => {}); };
   addEventListener('pagehide', () => setTimeout(posFlush, 0)); document.addEventListener('visibilitychange', () => { if (document.hidden) setTimeout(posFlush, 0); });
   CL.flush = posFlush;
-  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c, k: d.p.k }), b: JSON.stringify(d.b || {}), q: JSON.stringify(d.q || null), t: firebase.database.ServerValue.TIMESTAMP });
+  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c, k: d.p.k }), b: JSON.stringify(d.b || {}), q: JSON.stringify(d.q || null), o: JSON.stringify(d.o || null), t: firebase.database.ServerValue.TIMESTAMP });
   const unpack = o => { const j = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
-    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}), b: j(o.b, {}), q: j(o.q, null) } : null; };
+    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}), b: j(o.b, {}), q: j(o.q, null), o: j(o.o, null) } : null; };
   function applyLocal(d) {   // grava no aparelho e atualiza o que está na tela
-    try { localStorage.setItem('mdc_fotos', JSON.stringify(d.f)); localStorage.setItem('mdc_fitas', JSON.stringify(d.v)); localStorage.setItem('mdc_visitados', JSON.stringify(d.l)); if (d.b) localStorage.setItem('mdc_bola', JSON.stringify(d.b));
+    try { localStorage.setItem('mdc_fotos', JSON.stringify(d.f)); localStorage.setItem('mdc_fitas', JSON.stringify(d.v)); localStorage.setItem('mdc_visitados', JSON.stringify(d.l)); if (d.b) localStorage.setItem('mdc_bola', JSON.stringify(d.b)); if (d.o) localStorage.setItem('mdc_ovos', JSON.stringify(d.o));
       if (d.p && d.p.n) { const cur = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; if (!cur.n) localStorage.setItem('mdc_profile', JSON.stringify(Object.assign(cur, d.p))); } } catch (e) {}
     if (d.q && isFinite(d.q.x)) { const lq = posNow(); if (!lq || (d.q.t || 0) > (lq.t || 0) + 1000) {   // a conta tem uma posição mais nova (de outro aparelho): vale ela
         try { localStorage.setItem('mdc_pos', JSON.stringify(Object.assign({ car: 0 }, d.q))); } catch (e) {} CL.q = d.q;
         const lb = document.getElementById('lobby'); if (lb && lb.style.display !== 'none' && window.__posRestore) window.__posRestore(d.q); } }
-    if (window.__cloudApplied) window.__cloudApplied(d);
+    if (window.__cloudApplied) window.__cloudApplied(d); if (window.__ovosNuvem) window.__ovosNuvem(d.o);
   }
-  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}), q: (a.q && b.q) ? ((a.q.t || 0) >= (b.q.t || 0) ? a.q : b.q) : (a.q || b.q || null), b: (() => { const r = {}; for (const k of ['s', 'c', 'p', 'g', 'gs']) { const v = Math.max(+(a.b || {})[k] || 0, +(b.b || {})[k] || 0); if (v) r[k] = v; } return r; })() }; };
+  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}), q: (a.q && b.q) ? ((a.q.t || 0) >= (b.q.t || 0) ? a.q : b.q) : (a.q || b.q || null), b: (() => { const r = {}; for (const k of ['s', 'c', 'p', 'g', 'gs']) { const v = Math.max(+(a.b || {})[k] || 0, +(b.b || {})[k] || 0); if (v) r[k] = v; } return r; })(), o: ovosJunta(a.o, b.o) }; };
   const ref = () => CL.mode === 'google' ? N.db.ref('saves/' + N.uid) : N.db.ref('recov/' + CL.code);
   async function sync() {   // junta o que está na nuvem com o que está aqui (nada se perde) e grava dos dois lados
     if (!CL.mode || !CFG) return;
@@ -12110,7 +12118,7 @@ window.__net = (function () {
     const st = box.querySelector('.cst'), u = window.firebase && firebase.auth && firebase.auth().currentUser;
     st.innerHTML = CL.mode === 'google' ? '☁️ Salvo na sua conta Google' + (u && u.email ? ' <small>(' + esc(u.email) + ')</small>' : '') + ' — sincroniza sozinho.'
       : CL.mode === 'code' ? '☁️ Salvo com o código <b class="ccode">' + codeFmt(CL.code) + '</b> — sincroniza sozinho.'
-      : 'Seu progresso (fotos, fitas e lugares) está salvo só neste aparelho.';
+      : 'Seu progresso (fotos, fitas, lugares e ovos da Páscoa) está salvo só neste aparelho.';
     box.querySelector('[data-cl=google]').style.display = CL.mode ? 'none' : '';
     box.querySelector('[data-cl=new]').style.display = CL.mode ? 'none' : '';
     box.querySelector('[data-cl=use]').style.display = CL.mode === 'google' ? 'none' : '';
@@ -12121,7 +12129,7 @@ window.__net = (function () {
     if (lb) { lb.style.display = '';
       lb.querySelector('.lst').innerHTML = CL.mode === 'google' ? '☁️ <b>Conquistas salvas</b> na sua conta Google' + (u && u.email ? ' (' + esc(u.email) + ')' : '') + '. Pode jogar em qualquer aparelho.'
         : CL.mode === 'code' ? '☁️ <b>Conquistas salvas</b> com o código <b>' + codeFmt(CL.code) + '</b>.'
-        : '☁️ <b>Entre com o Google</b> para suas conquistas (fotos, fitas e lugares) ficarem salvas e você continuar de qualquer celular ou computador.';
+        : '☁️ <b>Entre com o Google</b> para suas conquistas (fotos, fitas, lugares e ovos da Páscoa) ficarem salvas e você continuar de qualquer celular ou computador.';
       lb.querySelector('.lbtns').style.display = CL.mode ? 'none' : '';
       if (CL.mode) lb.classList.remove('using');
       if (msg !== undefined) lb.querySelector('.lmsg').textContent = msg; }
@@ -14895,7 +14903,7 @@ function cvConfete(B, x, y, z, sec, R, n) {   // confete caindo em volta (LITE: 
   if (LITE) n >>= 1; for (let i = 0; i < n; i++) { const v = 3.2 + ntR(i) * 1.4, f = (sec / v + ntR(i + 300)) % 1, q = Math.floor(sec / v + ntR(i + 300)), px = x + (srand(i, q) - 0.5) * 2 * R + Math.sin(sec * 2 + i) * 0.15, pz = z + (srand(i + 500, q) - 0.5) * 2 * R, a = sec * 5 + i, c = FT_CORES.carnaval[i % 5]; box(B, frame(px, y + 4.6 * (1 - f), pz, a), -0.035, 0.035, -0.006, 0.006, -0.025, 0.025, c, c, F_PLAIN, true); }
 }
 // ================= Páscoa (Sexta-feira Santa a domingo): coelho, caça aos ovos, parreira de ovos e tapete de serragem na igreja =================
-// Vinte ovos nas calçadas do bairro (lugares sorteados pelo ano, iguais para todos; cada um acha os seus, guardado neste aparelho).
+// Vinte ovos nas calçadas do bairro (lugares sorteados pelo ano, iguais para todos; cada um acha os seus, guardados no aparelho e na conta: 20-online).
 // Domingo às 10h de Brasília o coelho sai do Parque Colina, vai aos pulos até o Parque de Exposições e deixa oito ovos dourados no caminho.
 // Para ver fora da data: ?festa=pascoa ou ?festa=coelho (começa 8 s depois de entrar). Testes: window.__coelho = T.
 const OVOS_N = 20, OVOS_D = 8, PSQ = { ovos: null, dour: [], achou: null, coelho: null, casa: null, T: -1e6, toca: null, cruz: null }, PQ_VEL = 3.6, PQ_ESPERA = 24;
@@ -14905,6 +14913,7 @@ function coelhoT() {
 const pqDomingo = () => FESTA_URL || window.__festa !== undefined ? coelhoT() > -1e5 : festaHoje() === festaPascoaDia(festaAno());
 const pqChave = () => FESTA_URL || window.__festa !== undefined ? 'mdc_ovos_teste' : 'mdc_ovos';   // a caça de teste (?festa=…) não gasta os ovos da Páscoa de verdade
 function pqGuarda() { try { localStorage.setItem(pqChave(), JSON.stringify({ y: festaAno(), a: [...PSQ.achou] })); } catch (e) { /* sem armazenamento: a caça vale só para esta visita */ } }
+window.__ovosNuvem = o => { if (o && PSQ.achou && pqChave() === 'mdc_ovos' && o.y === festaAno()) for (const i of o.a) PSQ.achou.add(i); };   // ovos achados em outro aparelho: somem daqui e contam para a máscara
 function pqOvos() {   // sorteia os lugares: calçada, ao lado dos portões, longe uns dos outros
   if (PSQ.ovos) return; const y = festaAno(), L = []; let g = null; try { g = JSON.parse(localStorage.getItem(pqChave()) || 'null'); } catch (e) { g = null; } PSQ.achou = new Set(g && g.y === y && Array.isArray(g.a) ? g.a.filter(i => Number.isInteger(i) && i >= 0 && i < OVOS_N + OVOS_D) : []);
   const C = HOUSE_WALLS.map((hw, i) => [srand(i + 17, y), hw]).sort((a, b) => a[0] - b[0]); for (const [, hw] of C) { if (L.length >= OVOS_N) break; const T = natalPortaoT(hw, 1); if (!T) continue; const p = P(T, srand(Math.round(T.o[0]), y) < 0.5 ? 1.9 : -1.9, 0, 0.3); if (!freeAt(p[0], p[2], 0.3) || L.some(q => Math.hypot(q[0] - p[0], q[2] - p[2]) < 38)) continue; L.push([p[0], floorAt(p[0], p[2]), p[2]]); } PSQ.ovos = L;
@@ -15272,7 +15281,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261224175116";
+  const BUILD = "v20261225193200";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

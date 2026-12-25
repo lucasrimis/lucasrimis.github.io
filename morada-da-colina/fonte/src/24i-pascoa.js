@@ -1,5 +1,5 @@
 // ================= Páscoa (Sexta-feira Santa a domingo): coelho, caça aos ovos, parreira de ovos e tapete de serragem na igreja =================
-// Vinte ovos nas calçadas do bairro (lugares sorteados pelo ano, iguais para todos; cada um acha os seus, guardado neste aparelho).
+// Vinte ovos nas calçadas do bairro (lugares sorteados pelo ano, iguais para todos; cada um acha os seus, guardados no aparelho e na conta: 20-online).
 // Domingo às 10h de Brasília o coelho sai do Parque Colina, vai aos pulos até o Parque de Exposições e deixa oito ovos dourados no caminho.
 // Para ver fora da data: ?festa=pascoa ou ?festa=coelho (começa 8 s depois de entrar). Testes: window.__coelho = T.
 const OVOS_N = 20, OVOS_D = 8, PSQ = { ovos: null, dour: [], achou: null, coelho: null, casa: null, T: -1e6, toca: null, cruz: null }, PQ_VEL = 3.6, PQ_ESPERA = 24;
@@ -9,6 +9,7 @@ function coelhoT() {
 const pqDomingo = () => FESTA_URL || window.__festa !== undefined ? coelhoT() > -1e5 : festaHoje() === festaPascoaDia(festaAno());
 const pqChave = () => FESTA_URL || window.__festa !== undefined ? 'mdc_ovos_teste' : 'mdc_ovos';   // a caça de teste (?festa=…) não gasta os ovos da Páscoa de verdade
 function pqGuarda() { try { localStorage.setItem(pqChave(), JSON.stringify({ y: festaAno(), a: [...PSQ.achou] })); } catch (e) { /* sem armazenamento: a caça vale só para esta visita */ } }
+window.__ovosNuvem = o => { if (o && PSQ.achou && pqChave() === 'mdc_ovos' && o.y === festaAno()) for (const i of o.a) PSQ.achou.add(i); };   // ovos achados em outro aparelho: somem daqui e contam para a máscara
 function pqOvos() {   // sorteia os lugares: calçada, ao lado dos portões, longe uns dos outros
   if (PSQ.ovos) return; const y = festaAno(), L = []; let g = null; try { g = JSON.parse(localStorage.getItem(pqChave()) || 'null'); } catch (e) { g = null; } PSQ.achou = new Set(g && g.y === y && Array.isArray(g.a) ? g.a.filter(i => Number.isInteger(i) && i >= 0 && i < OVOS_N + OVOS_D) : []);
   const C = HOUSE_WALLS.map((hw, i) => [srand(i + 17, y), hw]).sort((a, b) => a[0] - b[0]); for (const [, hw] of C) { if (L.length >= OVOS_N) break; const T = natalPortaoT(hw, 1); if (!T) continue; const p = P(T, srand(Math.round(T.o[0]), y) < 0.5 ? 1.9 : -1.9, 0, 0.3); if (!freeAt(p[0], p[2], 0.3) || L.some(q => Math.hypot(q[0] - p[0], q[2] - p[2]) < 38)) continue; L.push([p[0], floorAt(p[0], p[2]), p[2]]); } PSQ.ovos = L;

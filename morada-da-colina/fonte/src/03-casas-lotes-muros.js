@@ -888,6 +888,9 @@ if (CASAS2 && HOUSE_WALLS.length) {
       const dx = e[0] - o[0], dz = e[1] - o[1], l = Math.hypot(dx, dz) || 1; let lo = 0, hi = 1.0; if (fieldE(e[0] + dx / l * hi, e[1] + dz / l * hi) > 0.14) continue;
       for (let it = 0; it < 14; it++) { const m = (lo + hi) / 2; if (fieldE(e[0] + dx / l * m, e[1] + dz / l * m) > 0.14) lo = m; else hi = m; }
       const q = [e[0] + dx / l * lo, e[1] + dz / l * lo]; if (end) P_[P_.length - 1] = q; else P_[0] = q; }
+    // curva suave da calçada: onde a reta entre dois pontos passaria por cima dela, o muro ganha pontos a cada 0,5 m e acompanha a curva (antes o pedaço sumia e ficava um buraco)
+    if (street) P_ = P_.flatMap((a, k) => { const b = P_[k + 1]; if (!b) return [a]; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5), em = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], L = [...Array(Math.max(0, n - 1))].map((_, i) => em((i + 1) / n));
+      return L.some(p => fieldE(p[0], p[1]) < 0.04) ? [a, ...L.map(p => fieldSnap(p[0], p[1]) || p)] : [a]; });
     // corta em pedaços de até 0,5 m e tira o que cai dentro de casa ou no vão do portão
     const pieces = []; for (let k = 0; k < P_.length - 1; k++) { const a = P_[k], b = P_[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.5));
       for (let q = 0; q < n; q++) pieces.push([[a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n], [a[0] + (b[0] - a[0]) * (q + 1) / n, a[1] + (b[1] - a[1]) * (q + 1) / n]]); }

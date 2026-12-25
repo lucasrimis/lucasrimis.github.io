@@ -668,31 +668,36 @@ window.__net = (function () {
     N.isHost = false; N.W = null; window.__world.puppet(false); window.__world.setClock(0);
   };
   // ---------------- progresso salvo na nuvem: conta Google ou código de recuperação ----------------
-  // o que é salvo: fotos e fitas encontradas, lugares visitados e o perfil (nome e boneco). Configurações ficam em cada aparelho.
+  // o que é salvo: fotos e fitas encontradas, lugares visitados, ovos da Páscoa e o perfil (nome e boneco). Configurações ficam em cada aparelho.
   const CL = N.cloud = { mode: null, code: '', last: '', busy: false };
   try { const s = JSON.parse(localStorage.getItem('mdc_cloud') || 'null'); if (s && (s.m === 'google' || (s.m === 'code' && /^[2-9A-HJ-NP-Z]{12}$/.test(s.c)))) { CL.mode = s.m; CL.code = s.c || ''; } } catch (e) {}
   const clSave = () => { try { localStorage.setItem('mdc_cloud', JSON.stringify(CL.mode ? { m: CL.mode, c: CL.code } : null)); } catch (e) {} };
   const jget = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  // ovos da Páscoa: { y: ano, a: [números dos ovos achados] }. Só a caça de verdade (a de teste, ?festa=…, não vai para a conta)
+  const ovosOk = o => o && Number.isInteger(o.y) && Array.isArray(o.a) ? { y: o.y, a: [...new Set(o.a.filter(i => Number.isInteger(i) && i >= 0 && i < 28))].sort((x, z) => x - z) } : null;
+  const ovosJunta = (a, b) => { a = ovosOk(a); b = ovosOk(b); if (!a || !b) return a || b; if (a.y === b.y) return ovosOk({ y: a.y, a: a.a.concat(b.a) });   // mesmo ano: soma os dois aparelhos
+    const y = new Date().getFullYear(); return a.y === y ? a : b.y === y ? b : a.y > b.y ? a : b; };   // anos diferentes: vale a caça deste ano
+  const ovosAqui = () => { try { return ovosOk(JSON.parse(localStorage.getItem('mdc_ovos') || 'null')); } catch (e) { return null; } };
   const localData = () => { let p = {}; try { p = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; } catch (e) {}
     let b = {}; try { b = JSON.parse(localStorage.getItem('mdc_bola') || '{}') || {}; } catch (e) {}
-    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p, b, q: CL.q || null }; };
+    return { f: jget('mdc_fotos').sort(), v: jget('mdc_fitas').sort(), l: jget('mdc_visitados').sort(), p, b, q: CL.q || null, o: ovosAqui() }; };
   const posNow = () => { try { const q = JSON.parse(localStorage.getItem('mdc_pos') || 'null'); return q && isFinite(q.x) && isFinite(q.z) ? { x: q.x, z: q.z, a: q.a || 0, t: q.t || 0 } : null; } catch (e) { return null; } };
   CL.q = posNow(); setInterval(() => { CL.q = posNow(); }, 30000);   // a posição vai para a conta a cada 30 s (e ao sair do jogo)
   const posFlush = () => { if (!CL.mode || !N.db) return; CL.q = posNow(); const d = localData(); CL.last = JSON.stringify(d); ref().set(pack(d)).catch(() => {}); };
   addEventListener('pagehide', () => setTimeout(posFlush, 0)); document.addEventListener('visibilitychange', () => { if (document.hidden) setTimeout(posFlush, 0); });
   CL.flush = posFlush;
-  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c, k: d.p.k }), b: JSON.stringify(d.b || {}), q: JSON.stringify(d.q || null), t: firebase.database.ServerValue.TIMESTAMP });
+  const pack = d => ({ f: JSON.stringify(d.f), v: JSON.stringify(d.v), l: JSON.stringify(d.l), p: JSON.stringify({ n: (d.p.n || '').slice(0, 16), c: d.p.c, k: d.p.k }), b: JSON.stringify(d.b || {}), q: JSON.stringify(d.q || null), o: JSON.stringify(d.o || null), t: firebase.database.ServerValue.TIMESTAMP });
   const unpack = o => { const j = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
-    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}), b: j(o.b, {}), q: j(o.q, null) } : null; };
+    return o ? { f: j(o.f, []), v: j(o.v, []), l: j(o.l, []), p: j(o.p, {}), b: j(o.b, {}), q: j(o.q, null), o: j(o.o, null) } : null; };
   function applyLocal(d) {   // grava no aparelho e atualiza o que está na tela
-    try { localStorage.setItem('mdc_fotos', JSON.stringify(d.f)); localStorage.setItem('mdc_fitas', JSON.stringify(d.v)); localStorage.setItem('mdc_visitados', JSON.stringify(d.l)); if (d.b) localStorage.setItem('mdc_bola', JSON.stringify(d.b));
+    try { localStorage.setItem('mdc_fotos', JSON.stringify(d.f)); localStorage.setItem('mdc_fitas', JSON.stringify(d.v)); localStorage.setItem('mdc_visitados', JSON.stringify(d.l)); if (d.b) localStorage.setItem('mdc_bola', JSON.stringify(d.b)); if (d.o) localStorage.setItem('mdc_ovos', JSON.stringify(d.o));
       if (d.p && d.p.n) { const cur = JSON.parse(localStorage.getItem('mdc_profile') || '{}') || {}; if (!cur.n) localStorage.setItem('mdc_profile', JSON.stringify(Object.assign(cur, d.p))); } } catch (e) {}
     if (d.q && isFinite(d.q.x)) { const lq = posNow(); if (!lq || (d.q.t || 0) > (lq.t || 0) + 1000) {   // a conta tem uma posição mais nova (de outro aparelho): vale ela
         try { localStorage.setItem('mdc_pos', JSON.stringify(Object.assign({ car: 0 }, d.q))); } catch (e) {} CL.q = d.q;
         const lb = document.getElementById('lobby'); if (lb && lb.style.display !== 'none' && window.__posRestore) window.__posRestore(d.q); } }
-    if (window.__cloudApplied) window.__cloudApplied(d);
+    if (window.__cloudApplied) window.__cloudApplied(d); if (window.__ovosNuvem) window.__ovosNuvem(d.o);
   }
-  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}), q: (a.q && b.q) ? ((a.q.t || 0) >= (b.q.t || 0) ? a.q : b.q) : (a.q || b.q || null), b: (() => { const r = {}; for (const k of ['s', 'c', 'p', 'g', 'gs']) { const v = Math.max(+(a.b || {})[k] || 0, +(b.b || {})[k] || 0); if (v) r[k] = v; } return r; })() }; };
+  const merge = (a, b) => { const u = (x, y) => [...new Set([...(x || []), ...(y || [])])].sort(); return { f: u(a.f, b.f), v: u(a.v, b.v), l: u(a.l, b.l), p: a.p && a.p.n ? a.p : (b.p || {}), q: (a.q && b.q) ? ((a.q.t || 0) >= (b.q.t || 0) ? a.q : b.q) : (a.q || b.q || null), b: (() => { const r = {}; for (const k of ['s', 'c', 'p', 'g', 'gs']) { const v = Math.max(+(a.b || {})[k] || 0, +(b.b || {})[k] || 0); if (v) r[k] = v; } return r; })(), o: ovosJunta(a.o, b.o) }; };
   const ref = () => CL.mode === 'google' ? N.db.ref('saves/' + N.uid) : N.db.ref('recov/' + CL.code);
   async function sync() {   // junta o que está na nuvem com o que está aqui (nada se perde) e grava dos dois lados
     if (!CL.mode || !CFG) return;
@@ -749,7 +754,7 @@ window.__net = (function () {
     const st = box.querySelector('.cst'), u = window.firebase && firebase.auth && firebase.auth().currentUser;
     st.innerHTML = CL.mode === 'google' ? '☁️ Salvo na sua conta Google' + (u && u.email ? ' <small>(' + esc(u.email) + ')</small>' : '') + ' — sincroniza sozinho.'
       : CL.mode === 'code' ? '☁️ Salvo com o código <b class="ccode">' + codeFmt(CL.code) + '</b> — sincroniza sozinho.'
-      : 'Seu progresso (fotos, fitas e lugares) está salvo só neste aparelho.';
+      : 'Seu progresso (fotos, fitas, lugares e ovos da Páscoa) está salvo só neste aparelho.';
     box.querySelector('[data-cl=google]').style.display = CL.mode ? 'none' : '';
     box.querySelector('[data-cl=new]').style.display = CL.mode ? 'none' : '';
     box.querySelector('[data-cl=use]').style.display = CL.mode === 'google' ? 'none' : '';
@@ -760,7 +765,7 @@ window.__net = (function () {
     if (lb) { lb.style.display = '';
       lb.querySelector('.lst').innerHTML = CL.mode === 'google' ? '☁️ <b>Conquistas salvas</b> na sua conta Google' + (u && u.email ? ' (' + esc(u.email) + ')' : '') + '. Pode jogar em qualquer aparelho.'
         : CL.mode === 'code' ? '☁️ <b>Conquistas salvas</b> com o código <b>' + codeFmt(CL.code) + '</b>.'
-        : '☁️ <b>Entre com o Google</b> para suas conquistas (fotos, fitas e lugares) ficarem salvas e você continuar de qualquer celular ou computador.';
+        : '☁️ <b>Entre com o Google</b> para suas conquistas (fotos, fitas, lugares e ovos da Páscoa) ficarem salvas e você continuar de qualquer celular ou computador.';
       lb.querySelector('.lbtns').style.display = CL.mode ? 'none' : '';
       if (CL.mode) lb.classList.remove('using');
       if (msg !== undefined) lb.querySelector('.lmsg').textContent = msg; }
