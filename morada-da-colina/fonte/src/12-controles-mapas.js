@@ -206,12 +206,13 @@ const PLACES = (() => {
   add('Padóca', lmF(l => l.type === 'padoca', 20, 2)); add('Casa 116', lmF(l => l.type === 'casa127', 7.5, 1)); add('Casa da Layca', SOB9_FOTOS && SOB9_FOTOS[1]);
   add('Casa da Pantufa', lmF(l => l.id === '389', 8, 2)); add('Portaria (Portela)', poi('Portela')); add('Lago', poi('Lago')); add('Pracinha do alto', [-15.7, 121.9]);
   add('Alto do morro', [-208, 515]); add('AEDB · Dom Bosco', poi('AEDB · Dom Bosco')); { const b = BUS_STOPS.find(q => q.kind === 'serrinha'); add('Serrinha', b && [b.x, b.z]); }   // aparece depois da 1ª ida de ônibus
+  { const p = out.find(q => q.n === 'Lago'); if (p) { let d = 5; while (d < 80 && !freeAt(p.x + 0.934 * d, p.z + 0.358 * d, 0.45)) d += 0.5; p.go = [p.x + 0.934 * (d + 2), p.z + 0.358 * (d + 2)]; } }   // o ponto do Lago é o meio da água: a viagem chega na margem leste (plana), de frente para ele
   return out;
 })();
 const VISIT = { set: (() => { try { return new Set(JSON.parse(lsGet('mdc_visitados', '[]'))); } catch (e) { return new Set(); } })(), t: 0 };
 function visitFrame(dt) {   // marca os lugares por onde a pessoa já passou (a viagem rápida só vai para eles)
   if ((VISIT.t += dt) < 1) return; VISIT.t = 0;
-  for (const p of PLACES) if (!VISIT.set.has(p.n) && Math.hypot(player.x - p.x, player.z - p.z) < 30) { VISIT.set.add(p.n); lsSet('mdc_visitados', JSON.stringify([...VISIT.set])); if (document.getElementById('mapSide').classList.contains('on')) mapSideRender(); }
+  for (const p of PLACES) if (!VISIT.set.has(p.n) && (Math.hypot(player.x - p.x, player.z - p.z) < 30 || (p.go && Math.hypot(player.x - p.go[0], player.z - p.go[1]) < 30))) { VISIT.set.add(p.n); lsSet('mdc_visitados', JSON.stringify([...VISIT.set])); if (document.getElementById('mapSide').classList.contains('on')) mapSideRender(); }
 }
 const jit2 = (k, a) => { const h = Math.sin(k * 91.7 + a * 13.1) * 43758.5; return (h - Math.floor(h)) * 2 - 1; };
 function bigMapOverlay(s) {
@@ -236,9 +237,9 @@ function bigMapOverlay(s) {
   }
   g.restore();
 }
-function travelTo(x, z, n) {   // viagem rápida: procura um lugar livre por perto e vai até lá pelo alto (21b)
+function travelTo(x, z, n, olha) {   // viagem rápida: procura um lugar livre por perto e vai até lá pelo alto (21b)
   for (let r = 1.5; r < 14; r += 1.5) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (freeAt(px, pz, 0.45)) { viagemVai(px, pz, n); return; } }
+    if (freeAt(px, pz, 0.45)) { viagemVai(px, pz, n, olha); return; } }
 }
 function mapSideRender() {
   const el = document.getElementById('mapSide'), on = mini.classList.contains('big'); el.classList.toggle('on', on); if (!on) return;
@@ -248,7 +249,7 @@ function mapSideRender() {
   const fF = photosFound(), fT = tapesFound();
   h += '<div class="gl">MEMÓRIAS</div><div class="lg">🖼 ' + PHOTOS.filter(o => fF.has(photoId(o))).length + '/' + PHOTOS.length + ' fotos · 📼 ' + VHS.tapes.filter(o => fT.has(tapeId(o))).length + '/' + VHS.tapes.length + ' fitas<br><span style="color:#ffd84a">?</span> = ainda escondida por ali (pista no álbum 📔)</div>';
   el.innerHTML = h;
-  el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const p = PLACES[+b.dataset.go]; travelTo(p.x, p.z, p.n); }));
+  el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const p = PLACES[+b.dataset.go]; if (p.go) travelTo(p.go[0], p.go[1], p.n, [p.x, p.z]); else travelTo(p.x, p.z, p.n); }));
   el.querySelectorAll('[data-friend]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const o = window.__net.others.get(b.dataset.friend); if (o) travelTo(o.x, o.z, 'Perto de ' + (o.n || 'seu amigo')); }));
 }
 document.getElementById('mapSide').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });

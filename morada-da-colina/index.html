@@ -7390,12 +7390,13 @@ const PLACES = (() => {
   add('Padóca', lmF(l => l.type === 'padoca', 20, 2)); add('Casa 116', lmF(l => l.type === 'casa127', 7.5, 1)); add('Casa da Layca', SOB9_FOTOS && SOB9_FOTOS[1]);
   add('Casa da Pantufa', lmF(l => l.id === '389', 8, 2)); add('Portaria (Portela)', poi('Portela')); add('Lago', poi('Lago')); add('Pracinha do alto', [-15.7, 121.9]);
   add('Alto do morro', [-208, 515]); add('AEDB · Dom Bosco', poi('AEDB · Dom Bosco')); { const b = BUS_STOPS.find(q => q.kind === 'serrinha'); add('Serrinha', b && [b.x, b.z]); }   // aparece depois da 1ª ida de ônibus
+  { const p = out.find(q => q.n === 'Lago'); if (p) { let d = 5; while (d < 80 && !freeAt(p.x + 0.934 * d, p.z + 0.358 * d, 0.45)) d += 0.5; p.go = [p.x + 0.934 * (d + 2), p.z + 0.358 * (d + 2)]; } }   // o ponto do Lago é o meio da água: a viagem chega na margem leste (plana), de frente para ele
   return out;
 })();
 const VISIT = { set: (() => { try { return new Set(JSON.parse(lsGet('mdc_visitados', '[]'))); } catch (e) { return new Set(); } })(), t: 0 };
 function visitFrame(dt) {   // marca os lugares por onde a pessoa já passou (a viagem rápida só vai para eles)
   if ((VISIT.t += dt) < 1) return; VISIT.t = 0;
-  for (const p of PLACES) if (!VISIT.set.has(p.n) && Math.hypot(player.x - p.x, player.z - p.z) < 30) { VISIT.set.add(p.n); lsSet('mdc_visitados', JSON.stringify([...VISIT.set])); if (document.getElementById('mapSide').classList.contains('on')) mapSideRender(); }
+  for (const p of PLACES) if (!VISIT.set.has(p.n) && (Math.hypot(player.x - p.x, player.z - p.z) < 30 || (p.go && Math.hypot(player.x - p.go[0], player.z - p.go[1]) < 30))) { VISIT.set.add(p.n); lsSet('mdc_visitados', JSON.stringify([...VISIT.set])); if (document.getElementById('mapSide').classList.contains('on')) mapSideRender(); }
 }
 const jit2 = (k, a) => { const h = Math.sin(k * 91.7 + a * 13.1) * 43758.5; return (h - Math.floor(h)) * 2 - 1; };
 function bigMapOverlay(s) {
@@ -7420,9 +7421,9 @@ function bigMapOverlay(s) {
   }
   g.restore();
 }
-function travelTo(x, z, n) {   // viagem rápida: procura um lugar livre por perto e vai até lá pelo alto (21b)
+function travelTo(x, z, n, olha) {   // viagem rápida: procura um lugar livre por perto e vai até lá pelo alto (21b)
   for (let r = 1.5; r < 14; r += 1.5) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (freeAt(px, pz, 0.45)) { viagemVai(px, pz, n); return; } }
+    if (freeAt(px, pz, 0.45)) { viagemVai(px, pz, n, olha); return; } }
 }
 function mapSideRender() {
   const el = document.getElementById('mapSide'), on = mini.classList.contains('big'); el.classList.toggle('on', on); if (!on) return;
@@ -7432,7 +7433,7 @@ function mapSideRender() {
   const fF = photosFound(), fT = tapesFound();
   h += '<div class="gl">MEMÓRIAS</div><div class="lg">🖼 ' + PHOTOS.filter(o => fF.has(photoId(o))).length + '/' + PHOTOS.length + ' fotos · 📼 ' + VHS.tapes.filter(o => fT.has(tapeId(o))).length + '/' + VHS.tapes.length + ' fitas<br><span style="color:#ffd84a">?</span> = ainda escondida por ali (pista no álbum 📔)</div>';
   el.innerHTML = h;
-  el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const p = PLACES[+b.dataset.go]; travelTo(p.x, p.z, p.n); }));
+  el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const p = PLACES[+b.dataset.go]; if (p.go) travelTo(p.go[0], p.go[1], p.n, [p.x, p.z]); else travelTo(p.x, p.z, p.n); }));
   el.querySelectorAll('[data-friend]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const o = window.__net.others.get(b.dataset.friend); if (o) travelTo(o.x, o.z, 'Perto de ' + (o.n || 'seu amigo')); }));
 }
 document.getElementById('mapSide').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
@@ -12698,18 +12699,19 @@ function wxDraw(B, S) {
 const VIAGEM = { on: false, corte: false, t: 0, foi: false, A: null };
 const viaS = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };   // começa e termina bem macio
 const viaK = u => { u = Math.max(0, Math.min(1, u)); const v = u * 3, i = Math.min(2, Math.floor(v)); return viaS(u) * 0.55 + (i + viaS(v - i)) / 3 * 0.45; };   // três impulsos somados a uma subida contínua
-function viagemVai(x, z, n) {
+function viagemVai(x, z, n, olha) {   // olha: [x, z] para onde a câmera chega virada (opcional)
   if (VIAGEM.on || player.onBus || player.busAnim || BUS.trip) return; foneFecha();
-  if (window.__hunt && window.__hunt.active()) { viagemPoe(x, z); viagemNome(n); return; }   // no esconde-esconde: direto, sem mostrar o mapa de cima
+  if (window.__hunt && window.__hunt.active()) { if (olha) cam.yaw = viaYaw(x, z, olha); viagemPoe(x, z); viagemNome(n); return; }   // no esconde-esconde: direto, sem mostrar o mapa de cima
   if (!!inSerrinha(player.x, player.z) !== !!inSerrinha(x, z)) {   // Serrinha <-> bairro (10 km de vazio entre os dois): a tela escurece e abre lá
-    if (VIAGEM.corte) return; VIAGEM.corte = true; busFade(true, n); setTimeout(() => { viagemPoe(x, z); VIAGEM.corte = false; viagemNome(n); setTimeout(() => busFade(false), 250); }, 1000); return; }
+    if (VIAGEM.corte) return; VIAGEM.corte = true; busFade(true, n); setTimeout(() => { if (olha) cam.yaw = viaYaw(x, z, olha); viagemPoe(x, z); VIAGEM.corte = false; viagemNome(n); setTimeout(() => busFade(false), 250); }, 1000); return; }
   const D = Math.hypot(x - player.x, z - player.z), y0 = groundAt(player.x, player.z), y1 = groundAt(x, z); let morro = 0;
   for (let i = 1; i < 12; i++) { const k = i / 12; morro = Math.max(morro, groundAt(player.x + (x - player.x) * k, player.z + (z - player.z) * k) - (y0 + (y1 - y0) * k)); }
-  Object.assign(VIAGEM, { on: true, t: -0.45, foi: false, A: null, B: null, gi: 0, x, z, n, y1: floorAt(x, z) + 1.3 * PSC, H: Math.max(130, Math.min(380, 110 + D * 0.3)) + morro, S: 2.3, V: 0.5 + Math.min(1.5, D / 550), D: 2.5, cam: [cam.yaw, cam.pitch, cam.dist], som: 0 });
+  Object.assign(VIAGEM, { on: true, t: -0.45, foi: false, A: null, B: null, gi: 0, x, z, n, y1: floorAt(x, z) + 1.3 * PSC, H: Math.max(130, Math.min(380, 110 + D * 0.3)) + morro, S: 2.3, V: 0.5 + Math.min(1.5, D / 550), D: 2.5, cam: [cam.yaw, cam.pitch, cam.dist], y0: cam.yaw, giro: olha ? viaVolta(viaYaw(x, z, olha) - cam.yaw) : 0, som: 0 });
   for (const k in keys) keys[k] = false; document.body.classList.add('viagem'); }
+const viaVolta = d => Math.atan2(Math.sin(d), Math.cos(d)), viaYaw = (x, z, o) => Math.atan2(x - o[0], z - o[1]);   // giro mais curto; lado da câmera para ver o ponto o
 function viagemPoe(x, z) { player.car = false; player.cv = 0; player.sit = null; player.x = x; player.z = z; player.speed = 0; player.jy = player.jv = 0; player.climbY = 0; player.a = Math.atan2(-Math.cos(cam.yaw), -Math.sin(cam.yaw)); camY = floorAt(x, z); document.getElementById('btnCar').classList.remove('on'); }
 function viagemNome(n) { const d = document.getElementById('dica'); d.innerHTML = '📍 ' + esc(n); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 2500); }
-function viagemFim() { if (!VIAGEM.on) return; if (!VIAGEM.foi) viagemPoe(VIAGEM.x, VIAGEM.z); VIAGEM.on = false; document.body.classList.remove('viagem'); viagemNome(VIAGEM.n); }
+function viagemFim() { if (!VIAGEM.on) return; cam.yaw = VIAGEM.y0 + VIAGEM.giro; if (!VIAGEM.foi || VIAGEM.giro) viagemPoe(VIAGEM.x, VIAGEM.z); VIAGEM.on = false; document.body.classList.remove('viagem'); viagemNome(VIAGEM.n); }
 function viagemVento(dur, sobe) {   // sopro de vento subindo e descendo
   const ac = AMB.ac; if (!ac || ac.state !== 'running' || !AMB.on || !AMB.bus) return; const t = ac.currentTime + 0.02, n = Math.ceil(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'bandpass'; f.Q.value = 0.8;
@@ -12719,18 +12721,18 @@ function viagemCam(eye, tgt, dt) {   // devolve { eye, tgt, dist, k } (k: 0 emba
   const V = VIAGEM; if (!V.on) return null; V.t += dt; [cam.yaw, cam.pitch, cam.dist] = V.cam; if (V.t < 0) return null;   // primeiro ele guarda o celular
   if (!V.foi) viagemGrama(V);
   if (!V.A) V.A = viaOrb(eye, tgt); if (!V.som) { V.som = 1; viagemVento(V.S, true); }
-  const t = V.t, tot = V.S + V.V + V.D, sobe = viaK(t / V.S), desce = viaK((t - V.S - V.V) / V.D), k = sobe * (1 - desce), g0 = V.S * 0.7, g1 = V.S + V.V + V.D * 0.3, g = viaS((t - g0) / (g1 - g0));
+  const t = V.t, tot = V.S + V.V + V.D, sobe = viaK(t / V.S), desce = viaK((t - V.S - V.V) / V.D), k = sobe * (1 - desce), g0 = V.S * 0.7, g1 = V.S + V.V + V.D * 0.3, g = viaS((t - g0) / (g1 - g0)); V.cam[0] = V.y0 + V.giro * g;
   if (t >= tot) { viagemFim(); return null; }
   if (desce > 0 && V.som === 1) { V.som = 2; viagemVento(V.D, false); }
-  if (g >= 0.5 && !V.foi) { V.foi = true; viagemPoe(V.x, V.z); return viagemMonta(V, V.A, k, g); }
-  const B = V.foi ? viaOrb(eye, tgt) : V.A; if (V.foi) V.B = B; return viagemMonta(V, B, k, g); }
+  if (g >= 0.5 && !V.foi) { V.foi = true; viagemPoe(V.x, V.z); return viagemMonta(V, V.A, k, g, V.A.yaw + V.giro * g); }
+  const B = V.foi ? viaOrb(eye, tgt) : V.A; if (V.foi) V.B = B; return viagemMonta(V, B, k, g, V.foi ? B.yaw : V.A.yaw + V.giro * g); }   // (a câmera do jogo usa o lado do quadro anterior: diferença invisível)
 function viagemGrama(V) {   // adianta a grama do destino, até 2 ms por quadro: calculada toda de uma vez, travava a imagem na troca de lugar
   if (!GRASS_LV) return; const R = grassR() + 4, i0 = Math.floor((V.x - R) / GRASS_CELL), j0 = Math.floor((V.z - R) / GRASS_CELL), n = Math.ceil(2 * R / GRASS_CELL) + 1, t0 = performance.now();
   for (V.gi = V.gi || 0; V.gi < n * n && performance.now() - t0 < 2; V.gi++) grassCell(i0 + V.gi % n, j0 + Math.floor(V.gi / n)); }
-function viagemMonta(V, O, k, g) {
+function viagemMonta(V, O, k, g, yaw) {
   const m = (a, b, q) => a + (b - a) * q, fim = V.B ? V.B.c : [V.x, V.y1, V.z], c = [m(V.A.c[0], fim[0], g), m(V.A.c[1], fim[1], g), m(V.A.c[2], fim[2], g)];
   const L = Math.exp(m(Math.log(O.L), Math.log(V.H), k)), p = m(O.p, 1.53, 1 - Math.pow(1 - k, 1.7)), cp = Math.cos(p);
-  return { eye: [c[0] + Math.sin(O.yaw) * cp * L, c[1] + Math.sin(p) * L, c[2] + Math.cos(O.yaw) * cp * L], tgt: c, dist: L, k }; }
+  return { eye: [c[0] + Math.sin(yaw) * cp * L, c[1] + Math.sin(p) * L, c[2] + Math.cos(yaw) * cp * L], tgt: c, dist: L, k }; }
 { const b = document.getElementById('viaPula'); b.addEventListener('click', e => { e.stopPropagation(); viagemFim(); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
 window.__viagem = { V: VIAGEM, vai: viagemVai };
 // ---------------- sons do bairro (WebAudio): carros de verdade passando, pássaros, passos, bicicleta, cachorro, cigarra, grilo, sino, chuva ----------------
@@ -15627,7 +15629,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261225213003";
+  const BUILD = "v20261225213344";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
