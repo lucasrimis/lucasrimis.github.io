@@ -152,12 +152,12 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const bob = w * (-0.55 + 0.55 * Math.abs(c_)) * (1 - rn) + rn * (-0.2 + 1.1 * Math.abs(c_)) + br * 0.08 - (p.land > 0 ? Math.sin(p.land / 0.2 * Math.PI) * 1.1 : 0);   // amortece a queda
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
-  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root);
+  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root); const FO = foneEstado(p, EM);   // celular na mão (20b)
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
-  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));
+  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 - 0.3 * FO.r)));
   if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
   out.push([head, hd]);
   for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
@@ -182,6 +182,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     if (sk === 'carlos' && EM && EM.k === 'bp_h' && !armed && !bib) { sw = 1.35; el = 0.45; erz = -sd * 0.3; }   // Carlos segura a bola na frente do peito (não acima do cabeção)
     else if (sk === 'carlos' && sw > 0.8) {   // cabeção do Carlos: braço erguido abre para o lado, por fora da cabeça, e o antebraço não dobra para dentro dela
       const k = Math.min(1, (sw - 0.8) / 1.2); erz += sd * 1.05 * k; el = Math.min(el, 1.5 - 0.9 * k); }
+    if (sd < 0 && !armed && FO.w > 0) [sw, el, erz] = foneBraco(FO, sw, el, erz, /^carlos/.test(charOf(p) || ''));
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
     const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
@@ -189,6 +190,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
+    if (FO.tem && sd < 0 && !armed) foneVox(out, off(fa));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxFeet(p, T, !!BK);
@@ -405,9 +407,11 @@ function l3dDraw(B, T, out, p, bike, M) {
     LeftUpLeg: g('Lthigh'), LeftLeg: g('Lshin'), LeftFoot: g('Lfoot'), LeftToeBase: g('Lfoot'), RightUpLeg: g('Rthigh'), RightLeg: g('Rshin'), RightFoot: g('Rfoot'), RightToeBase: g('Rfoot') };
   // mãos: dedos meio dobrados (relaxados); no gesto "salve" a mão direita fecha e só o dedo do meio fica em pé, com as costas da mão para a frente
   const EM = p.car || p.sit ? null : emoteOf(p), salve = EM && EM.k === 'salve' ? EM.f : 0, grip = bike ? 1 : 0;
+  const FO = p.foE && p.foE.w > 0 && !bike && p.gun === undefined ? p.foE : null, foG = FO ? M.aa([0, 1, 0], -Math.PI / 2 * FO.r) : null;   // celular na mão direita (20b): a palma vira para o rosto e os dedos seguram
   const curl = (gr, sg) => { const right = gr >= 16, f = gr & 15;
     let c = f === 1 ? 0.18 : 0.28 + 0.05 * sg; if (grip) c = f === 1 ? 0.5 : 1.0;
     if (right && salve) c = c + ((f === 3 ? 0 : f === 1 ? 0.85 : sg === 1 ? 1.45 : 1.35) - c) * salve;
+    if (right && FO) c += ((f === 1 ? 0.45 : 0.62) - c) * FO.r;
     return c; };
   const twist = salve ? M.aa([0, 1, 0], (1.45 - Math.PI) * salve) : null;   // meia volta a mais: as costas da mão (não a palma) para quem olha
   const AW = bike ? 0 : l3aPose(p, M), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
@@ -416,8 +420,10 @@ function l3dDraw(B, T, out, p, bike, M) {
     const nm = M.names[j]; let D;
     if (M.fgr[j]) D = vMM(M.D[M.par[j]], M.aa(M.fax[j], curl(M.fgr[j], M.seg[j])));
     else if (twist && nm === 'RightHand') D = vMM(drive[nm], vMM(twist, M.align[j]));
+    else if (foG && nm === 'RightHand') D = vMM(drive[nm], vMM(foG, M.align[j]));
     else D = vMM(drive[nm] || I3, M.align[j]);
-    if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); }
+    const Df = FO && /^Right(Arm|ForeArm|Hand)$/.test(nm) ? D : null;
+    if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); if (Df) D = rMix(D, Df, FO.w); }   // andando com o celular: só o braço direito sai da animação
     M.D[j] = D;
     const pj = M.par[j];
     if (pj < 0) M.J[j] = hip;
@@ -434,6 +440,7 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
+  if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, g('RfArm'));
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
   const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
@@ -541,12 +548,12 @@ function rigVox(B, p, Pt, shX) {
   const bob = w * (-0.55 + 0.55 * Math.abs(c_)) * (1 - rn) + rn * (-0.2 + 1.1 * Math.abs(c_)) + br * 0.08 - (p.land > 0 ? Math.sin(p.land / 0.2 * Math.PI) * 1.1 : 0);   // amortece a queda
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
-  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root);
+  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root); const FO = foneEstado(p, EM);   // celular na mão (20b)
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
-  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));   // correndo: cabeça olha para a frente
+  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 - 0.3 * FO.r)));   // correndo: cabeça olha para a frente
   out.push([head, hdM]); if (glasses && !mascaraDe(p)) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {
@@ -567,12 +574,14 @@ function rigVox(B, p, Pt, shX) {
     else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); sw = sw * (1 - k) - 0.55 * k; el = el * (1 - k) + 0.9 * k; }   // braços sobem no ar
     if (BK) { sw = BK.sw; el = BK.el; }
     let erz = 0; if (!armed) [sw, el, erz] = emoteArm(EM, sd, sw, el);
+    if (sd < 0 && !armed && FO.w > 0) [sw, el, erz] = foneBraco(FO, sw, el, erz, /^carlos/.test(charOf(p) || ''));
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
+    if (FO.tem && sd < 0 && !armed && !Pt.pose3d) foneVox(out, off(fa));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (!Pt.pose3d) vxFeet(p, T, !!BK);

@@ -22,7 +22,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' && !e.repeat) { if (player.car) bikeBell(); else playerJump(); }
   if (e.code === 'KeyV') setFP(!cam.fp);
   if (e.code === 'KeyP') { pixel = pixel === 2 ? 3 : pixel === 3 ? 4 : 2; try { localStorage.setItem('mdc_px', String(pixel)); } catch (er) {} resize(); }
-  if (e.code === 'KeyM') document.getElementById('mini').classList.toggle('big');
+  if (e.code === 'KeyM' && !e.repeat) foneMapa();   // mapa no celular (20b)
+  if (e.code === 'KeyK' && !e.repeat) { if (FONE.on) foneFecha(); else foneAbre('casa'); }
   if (e.code === 'KeyH') document.getElementById('help').classList.toggle('hide');
   if (e.code === 'KeyT' && !e.repeat && tfToggle()) return;   // Lucas <-> Lucas 3D
   if (e.code === 'KeyL') shadowsOn = !shadowsOn && shadowOK && !LITE;
@@ -113,7 +114,7 @@ function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V 
 { const bj = document.getElementById('btnJump'); if (bj) bj.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); playerJump(); }); }
 
 try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 0); } catch (e) {}
-{ const m = document.getElementById('mini'); m.addEventListener('click', e => { e.stopPropagation(); m.classList.toggle('big'); }); m.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
+
 // engrenagem: configurações (gráfico)
 { const G = document.getElementById('gearPanel'), btn = document.getElementById('btnGear');
   const mark = () => { G.querySelectorAll('[data-px]').forEach(b => b.classList.toggle('sel', +b.dataset.px === pixel));
@@ -183,7 +184,8 @@ const mapImg = document.createElement('canvas'); mapImg.width = MMW; mapImg.heig
   g.fillStyle = '#2a5a2a';
   for (const t of W.trees) if ((t[0] * 7 + t[1] * 3) % 3 < 1) g.fillRect(t[0] - 1.2, t[1] - 1.2, 2.4, 2.4);
 }
-function drawMini() {
+function drawMini() {   // o mapa fica no celular (20b): só é desenhado com ele aberto
+  if (!mini.classList.contains('big')) return; foneMapaPos();
   mctx.drawImage(mapImg, 0, 0);
   const s = MMW / (EX1 - EX0), x = (player.x - EX0) * s, z = (player.z - EZ0) * s;
   // view cone
@@ -195,7 +197,7 @@ function drawMini() {
   mctx.fillStyle = '#ffffff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 6;
   mctx.beginPath(); mctx.moveTo(26, 0); mctx.lineTo(-16, 15); mctx.lineTo(-8, 0); mctx.lineTo(-16, -15); mctx.closePath(); mctx.stroke(); mctx.fill();
   mctx.restore();
-  if (mini.classList.contains('big')) bigMapOverlay(s);
+  bigMapOverlay(s);
 }
 // ---------------- mapa grande: memórias, lugares visitados, amigos online e viagem rápida ----------------
 const PLACES = (() => {
@@ -229,7 +231,7 @@ function bigMapOverlay(s) {
   });
   g.font = 'bold 20px monospace';
   for (const p of PLACES) if (VISIT.set.has(p.n)) { const x = X(p.x), z = Z(p.z); g.fillStyle = '#fff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 7, 0, 7); g.stroke(); g.fill(); g.lineWidth = 5; g.strokeText(p.n, x, z - 20); g.fillText(p.n, x, z - 20); }
-  if (window.__net && window.__net.online && window.__net.others) for (const o of window.__net.others.values()) {   // amigos online
+  if (window.__net && window.__net.online && window.__net.others && !(window.__hunt && window.__hunt.active())) for (const o of window.__net.others.values()) {   // amigos online
     const x = X(o.x), z = Z(o.z); g.fillStyle = '#4fd1ff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 11, 0, 7); g.stroke(); g.fill();
     g.font = 'bold 22px monospace'; g.lineWidth = 6; g.strokeText(o.n || '?', x, z - 24); g.fillStyle = '#bff0ff'; g.fillText(o.n || '?', x, z - 24);
   }
@@ -237,13 +239,13 @@ function bigMapOverlay(s) {
 }
 function travelTo(x, z, n) {   // viagem rápida: procura um lugar livre por perto e aparece lá
   for (let r = 1.5; r < 14; r += 1.5) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (freeAt(px, pz, 0.45)) { player.car = false; player.sit = null; player.x = px; player.z = pz; player.speed = 0; mini.classList.remove('big'); const d = document.getElementById('dica'); d.innerHTML = '📍 ' + esc(n); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 2500); return; } }
+    if (freeAt(px, pz, 0.45)) { player.car = false; player.sit = null; player.x = px; player.z = pz; player.speed = 0; foneFecha(); const d = document.getElementById('dica'); d.innerHTML = '📍 ' + esc(n); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 2500); return; } }
 }
 function mapSideRender() {
   const el = document.getElementById('mapSide'), on = mini.classList.contains('big'); el.classList.toggle('on', on); if (!on) return;
   let h = '<div class="gl">📍 IR PARA</div>';
   PLACES.forEach((p, i) => { const ok = VISIT.set.has(p.n); h += '<button class="tbtn' + (ok ? '' : ' off') + '" data-go="' + i + '">' + (ok ? esc(p.n) : '??? (ainda não visitado)') + '</button>'; });
-  if (window.__net && window.__net.online && window.__net.others && window.__net.others.size) { h += '<div class="gl">👥 AMIGOS ONLINE</div>'; for (const [k, o] of window.__net.others) h += '<button class="tbtn" data-friend="' + esc(k) + '">ir até ' + esc(o.n || '?') + '</button>'; }
+  if (window.__net && window.__net.online && window.__net.others && window.__net.others.size && !(window.__hunt && window.__hunt.active())) { h += '<div class="gl">👥 AMIGOS ONLINE</div>'; for (const [k, o] of window.__net.others) h += '<button class="tbtn" data-friend="' + esc(k) + '">ir até ' + esc(o.n || '?') + '</button>'; }
   const fF = photosFound(), fT = tapesFound();
   h += '<div class="gl">MEMÓRIAS</div><div class="lg">🖼 ' + PHOTOS.filter(o => fF.has(photoId(o))).length + '/' + PHOTOS.length + ' fotos · 📼 ' + VHS.tapes.filter(o => fT.has(tapeId(o))).length + '/' + VHS.tapes.length + ' fitas<br><span style="color:#ffd84a">?</span> = ainda escondida por ali (pista no álbum 📔)</div>';
   el.innerHTML = h;

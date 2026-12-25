@@ -27,16 +27,41 @@
   #street:before{content:'▶ ';color:#ffd84a}
   #mode{font-size:18px;color:#bfe3a0;margin-top:4px}
   #fps{position:fixed;right:12px;top:12px;font-size:16px;color:#ffffffaa;text-shadow:1px 1px 0 #000;pointer-events:none}
-  #mini{position:fixed;right:12px;bottom:12px;width:200px;height:auto;image-rendering:pixelated;border:3px solid #0d1018;box-shadow:inset 0 0 0 2px #39415a,4px 4px 0 rgba(0,0,0,.35);background:#6fa64a;transition:width .2s}
-  #mini.big{width:min(70vw,70vh)}
+  /* celular do personagem (20b-celular.js): botão no canto, aparelho, mapa e Koé */
+  #btnFone{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:96px;padding:6px 5px 12px;background:#1b1f2b;border:3px solid #0d1018;box-shadow:inset 0 0 0 2px #4a5470,4px 4px 0 rgba(0,0,0,.35);cursor:pointer;z-index:6;-webkit-tap-highlight-color:transparent}
+  #btnFone i{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-content:start;width:100%;height:100%;box-sizing:border-box;padding:5px;background:#2b6a8f;font-style:normal}
+  #btnFone b{grid-column:1/3;font:normal 9px 'Silkscreen',monospace;color:#fff;text-align:center;height:12px} #btnFone s{height:12px;background:#5e9b3b} #btnFone s:nth-of-type(2){background:#2f9e6e} #btnFone s:nth-of-type(3){background:#b8741a} #btnFone s:nth-of-type(4){background:#c2452d}
+  #btnFone.treme{animation:treme .5s 2} @keyframes treme{0%,100%{transform:none}20%,60%{transform:translateX(-4px) rotate(-5deg)}40%,80%{transform:translateX(4px) rotate(5deg)}}
+  .selo{position:absolute;right:-8px;top:-8px;min-width:12px;padding:3px 5px;background:#d9342b;border:2px solid #0d1018;color:#fff;font:11px 'Silkscreen',monospace;text-align:center}
+  #foneAviso{position:fixed;right:calc(84px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));max-width:min(280px,calc(100vw - 110px));display:none;padding:8px 12px;background:#fff;border:3px solid #0d1018;box-shadow:4px 4px 0 rgba(0,0,0,.35);color:#1b1f2b;font:18px/1.1 'VT323',monospace;cursor:pointer;z-index:9;overflow-wrap:anywhere} #foneAviso.on{display:block} #foneAviso b{display:block;font:11px 'Silkscreen',monospace;color:#1f7a55;margin-bottom:3px}
+  #fone{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:12px;width:330px;height:min(620px,calc(100vh - 24px));box-sizing:border-box;display:none;flex-direction:column;padding:10px 9px 16px;background:#1b1f2b;border:4px solid #0d1018;box-shadow:inset 0 0 0 2px #4a5470,6px 6px 0 rgba(0,0,0,.35);z-index:10;font:19px/1.15 'VT323',monospace;color:#1b1f2b;user-select:none;-webkit-user-select:none}
+  #fone.on{display:flex;animation:fonesobe .3s .42s backwards} @keyframes fonesobe{from{opacity:0;margin-bottom:-60px;margin-top:60px}}   /* espera a mão sair do bolso */
+  #fone button{font-family:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  #fone .fb{display:flex;justify-content:space-between;padding:1px 8px 5px;color:#cfd6e6;font:10px 'Silkscreen',monospace}
+  #fone .fh{display:flex;align-items:center;gap:6px;padding:6px;background:#2b3247;color:#fff} #fone[data-t=koe] .fh,#fone[data-t=conv] .fh{background:#1f6e52}
+  #fone .fh button{min-width:36px;height:36px;padding:0 8px;background:rgba(0,0,0,.22);border:0;font:12px 'Silkscreen',monospace} #foneBloq{font-size:9px!important} #foneTit{flex:1;min-width:0;font:14px 'Silkscreen',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #foneCasa,#foneMapa,#koeL,#koeC{display:none;flex:1;min-height:0} #fone[data-t=casa] #foneCasa{display:grid} #fone[data-t=mapa] #foneMapa,#fone[data-t=conv] #koeC{display:flex;flex-direction:column} #fone[data-t=koe] #koeL{display:block}
+  #foneCasa{grid-template-columns:repeat(3,1fr);align-content:start;gap:18px 8px;padding:26px 14px;background:linear-gradient(#2b6a8f 0 34%,#4f93b5 34% 58%,#5e9b3b 58% 78%,#47792c 78%)}
+  #foneCasa button{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;background:none;border:0;color:#fff!important;font:11px 'Silkscreen',monospace!important;text-shadow:1px 1px 0 #0d1018} #foneCasa .selo{right:6px}
+  #foneCasa i{display:flex;align-items:center;justify-content:center;width:62px;height:62px;box-sizing:border-box;border:3px solid #0d1018;font-style:normal;font-size:30px} .kico{position:relative;background:#2f9e6e} .kico b{width:34px;height:28px;background:#fff;color:#1f6e52;font:20px/28px 'Silkscreen',monospace;text-align:center;text-shadow:none} .kico:after{content:'';position:absolute;left:14px;bottom:8px;width:8px;height:7px;background:#fff}
+  #foneMv{position:relative;flex:1.5;min-height:0;overflow:hidden;background:#39415a;cursor:grab;touch-action:none} #mini{position:absolute;height:auto;image-rendering:auto;pointer-events:none} #foneMv .sem{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#cfd6e6;font:14px/1.5 'Silkscreen',monospace}
+  #foneMv .zb{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px} #foneMv .zb button{width:38px;height:38px;padding:0;background:#fff;border:3px solid #0d1018;font:20px/1 'Silkscreen',monospace}
+  #koeL,#koeM,#mapSide{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch} #koeL{background:#fff} #koeL .gl{padding:10px 10px 5px;font:10px 'Silkscreen',monospace;color:#1f6e52} #koeL .kv{padding:14px 12px;color:#56606e}
+  #koeL .kl{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;background:none;border:0;border-bottom:2px solid #e6e9ee;text-align:left;font-size:19px} #koeL .kl:active{background:#e8f3ee}
+  #koeL .av{flex:0 0 42px;height:42px;color:#fff;font:normal 18px/42px 'Silkscreen',monospace;text-align:center;text-transform:uppercase} #koeL .md{flex:1;min-width:0} #koeL .md *{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} #koeL .md b{font-size:21px} #koeL .md span{color:#56606e;font-size:18px}
+  #koeL .dr{display:flex;flex-direction:column;align-items:flex-end;gap:3px} #koeL em{font-style:normal;font-size:15px;color:#56606e} #koeL u{padding:2px 6px;background:#2f9e6e;color:#fff;font:10px 'Silkscreen',monospace;text-decoration:none}
+  #koeM{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:10px;background:#e9e1d3 repeating-conic-gradient(#e2d9c8 0 25%,transparent 0 50%) 0 0/28px 28px;user-select:text;-webkit-user-select:text} #koeM>:first-child{margin-top:auto}
+  .kbal{align-self:flex-start;max-width:80%;box-sizing:border-box;padding:5px 9px 4px;background:#fff;box-shadow:2px 2px 0 rgba(0,0,0,.14);overflow-wrap:anywhere} .kbal.eu{align-self:flex-end;background:#cdeeb9} .kbal b{display:block;font:11px 'Silkscreen',monospace;margin-bottom:2px} .kbal em{float:right;margin:4px 0 0 10px;font-style:normal;font-size:14px;color:#5d6670} .kbal em.x{color:#b3261e}
+  .ks{align-self:center;max-width:90%;padding:3px 9px;background:#d3e3ee;font-size:16px;text-align:center;overflow-wrap:anywhere}
+  #koeF{display:flex;gap:6px;padding:7px;background:#d8d0c1;margin:0} #koeIn{flex:1;min-width:0;height:40px;box-sizing:border-box;padding:0 10px;border:0;background:#fff;font:20px 'VT323',monospace;color:#1b1f2b} #koeIn:disabled{background:#ece7dd;font-size:17px} #koeVai{width:44px;height:40px;padding:0;background:#1f6e52;border:0;color:#fff!important;font-size:20px} #koeVai:disabled{opacity:.4}
+  body.inlobby #btnFone,body.inlobby #fone,body.inlobby #foneAviso{display:none!important}
   /* painel do mapa grande: ir para lugares visitados, amigos online, legenda */
-  #mapSide{position:fixed;left:12px;top:118px;z-index:9;display:none;width:min(250px,46vw);max-height:calc(100vh - 140px);overflow-y:auto;padding:8px 10px;font-family:'VT323',monospace;font-size:18px;color:#fff}
+  #mapSide{display:none;flex:1;min-height:0;background:#2b3247;padding:4px 10px 10px;font-family:'VT323',monospace;font-size:18px;color:#fff}
   #mapSide.on{display:block}
   #mapSide .gl{font-family:'Silkscreen',monospace;font-size:11px;color:#ffd84a;margin:8px 0 5px}
   #mapSide .tbtn{display:block;width:100%;margin:0 0 5px;text-align:left;font-size:11px;padding:7px 8px}
   #mapSide .tbtn.off{opacity:.45;pointer-events:none}
   #mapSide .lg{font-size:16px;opacity:.85;line-height:1.15}
-  #mini{cursor:pointer}
   #btnGear{position:fixed;right:12px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
   /* álbum de memórias */
   #btnAlbum{position:fixed;right:66px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
@@ -324,7 +349,7 @@
   #joy{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.35);display:none;pointer-events:none}
   #knob{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:rgba(255,216,74,.7);border:3px solid #0d1018}
   .tbtn{font-family:'Silkscreen',monospace;font-size:12px;color:#fff;background:rgba(22,26,38,.85);border:3px solid #0d1018;box-shadow:inset 0 0 0 2px #39415a;padding:10px 12px;margin-left:6px}
-  #tbtns{position:fixed;right:14px;bottom:calc(182px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;z-index:5}
+  #tbtns{position:fixed;right:14px;bottom:calc(124px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;z-index:5}
   .tbtn.rb{width:58px;height:58px;border-radius:50%;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;line-height:1;background:rgba(22,26,38,.78);-webkit-tap-highlight-color:transparent}
   .tbtn.rb span{font-size:8px;margin-top:3px;letter-spacing:.5px}
   .tbtn.rb.big2{width:70px;height:70px;font-size:26px;background:rgba(181,83,47,.85)}
@@ -333,7 +358,7 @@
   .tbtn.rb.big2.on{background:rgba(47,127,74,.9);box-shadow:inset 0 0 0 3px #ffd84a}
   #joy{width:140px!important;height:140px!important}
   #joy.run{border-color:#ffb347!important;background:rgba(255,160,60,.18)!important}
-  @media (pointer:coarse){ #touch{display:block} #help .kb{display:none} #mini{width:118px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom))} #mini.big{width:min(86vw,60vh)} #hud{min-width:0;transform:scale(.85);transform-origin:0 0} #street{font-size:20px} #fps{display:none} #online{top:112px} #chatLog{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 160px)} #chatBox{bottom:auto;top:12px} #online #btnGear{position:static;font-size:18px;padding:4px 8px;margin-left:-4px} #gearPanel{left:12px;right:auto;top:160px} #room{top:8px;width:min(236px,58vw)} #roomList{max-height:22vh;font-size:16px} #roomCode{font-size:20px;letter-spacing:2px} #roomMsg{font-size:15px} body.hunting #hud{display:none} body.inroom #hud{display:none} body.hunting #online,body.inroom #online{top:10px} #room{top:62px} #huntHud{top:4px} #huntHud{top:6px;transform:translateX(-50%) scale(.85);transform-origin:50% 0} #blind .b2{font-size:72px} #chatHist{bottom:calc(12px + env(safe-area-inset-bottom));max-height:52vh} }
+  @media (pointer:coarse){ #touch{display:block} #help .kb{display:none} #hud{min-width:0;transform:scale(.85);transform-origin:0 0} #street{font-size:20px} #fps{display:none} #online{top:112px} #chatLog{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 160px)} #chatBox{bottom:auto;top:12px} #online #btnGear{position:static;font-size:18px;padding:4px 8px;margin-left:-4px} #gearPanel{left:12px;right:auto;top:160px} #room{top:8px;width:min(236px,58vw)} #roomList{max-height:22vh;font-size:16px} #roomCode{font-size:20px;letter-spacing:2px} #roomMsg{font-size:15px} body.hunting #hud{display:none} body.inroom #hud{display:none} body.hunting #online,body.inroom #online{top:10px} #room{top:62px} #huntHud{top:4px} #huntHud{top:6px;transform:translateX(-50%) scale(.85);transform-origin:50% 0} #blind .b2{font-size:72px} #chatHist{bottom:calc(12px + env(safe-area-inset-bottom));max-height:52vh} }
   @media (pointer:fine){ #help .tc{display:none} }
   /* ---- arrumação da tela para qualquer tamanho (celular em pé/deitado, tablet, computador) ---- */
   #btnCara{position:fixed;right:118px;top:40px;z-index:8;font-size:22px;padding:6px 10px;line-height:1}
@@ -355,14 +380,17 @@
     #caraPrev{right:calc(62px + env(safe-area-inset-right));top:58px}
   }
   @media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
-    #mini{width:96px;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
-    #tbtns{flex-direction:row-reverse;align-items:flex-end;right:calc(124px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
+    #btnFone{width:48px;height:80px;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
+    #tbtns{flex-direction:row-reverse;align-items:flex-end;right:calc(76px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
     #hud{transform:scale(.72)} #online{top:84px} #gearPanel{top:128px}
     #help{font-size:15px;max-width:300px}
     #toast{top:40%;font-size:16px;max-width:calc(100vw - 380px)}
     #caraPrev .cv{width:52px!important;height:65px!important} #caraPrev{max-width:120px}
   }
+  @media (pointer:coarse){ #fone{bottom:auto;top:calc(var(--vt,0px) + 8px + env(safe-area-inset-top));height:min(640px,calc(var(--vh,100vh) - 16px - env(safe-area-inset-top)))} }
+  @media (pointer:coarse) and (orientation:portrait){ #fone{left:50%;right:auto;transform:translateX(-50%);width:min(360px,calc(100vw - 16px))} }
   @media (orientation:landscape) and (max-height:560px){
+    #fone[data-t=mapa]{width:min(600px,calc(100vw - 24px))} #fone[data-t=mapa] #foneMapa{flex-direction:row}
     #lobby .box{width:min(860px,96vw);display:flex;gap:18px;align-items:flex-start;padding:12px 16px}
     #lobby .lcol,#lobby .rcol{flex:1}
     #lobby .rcol #shirtWrap label:first-child{margin-top:0}
@@ -380,7 +408,16 @@
   <div id="mode"></div>
 </div>
 <div id="fps"></div>
-<canvas id="mini"></canvas>
+<button id="btnFone" aria-label="Celular" title="Celular (K)"><i><b id="foneHr"></b><s></s><s></s><s></s><s></s></i><span id="foneN" class="selo" style="display:none"></span></button>
+<div id="foneAviso"></div>
+<div id="fone" data-t="casa">
+  <div class="fb"><span id="foneHora"></span><span>▂▄▆ ▮▮▯</span></div>
+  <div class="fh"><button id="foneVolta" aria-label="Voltar">◀</button><div id="foneTit"></div><button id="foneVer" title="Ver no mapa">📍</button><button id="foneBloq">BLOQUEAR</button><button id="foneX" aria-label="Fechar">✕</button></div>
+  <div id="foneCasa"><button data-app="mapa"><i style="background:#5e9b3b">📍</i>MAPA</button><button data-app="koe"><i class="kico"><b>K</b></i>KOÉ<span id="foneNk" class="selo" style="display:none"></span></button><button data-app="album"><i style="background:#8a5a2b">📔</i>ÁLBUM</button></div>
+  <div id="foneMapa"><div id="foneMv"><div class="sem">SEM SINAL<br>NA SERRINHA</div><canvas id="mini"></canvas><div class="zb"><button id="foneMais" aria-label="Aproximar">+</button><button id="foneMenos" aria-label="Afastar">−</button><button id="foneEu" aria-label="Onde estou">◎</button></div></div><div id="mapSide"></div></div>
+  <div id="koeL"></div>
+  <div id="koeC"><div id="koeM"></div><form id="koeF"><input id="koeIn" maxlength="300" autocomplete="off" enterkeyhint="send"><button id="koeVai" aria-label="Enviar">➤</button></form></div>
+</div>
 <button id="btnGear" class="tbtn" aria-label="Configurações">⚙</button>
 <button id="btnAlbum" class="tbtn" aria-label="Álbum de memórias" title="Álbum de memórias (B)">📔</button>
 <div id="albumOv"><div id="albumBox"><div class="ah"><span class="at">📔 ÁLBUM DE MEMÓRIAS</span><button class="tbtn" id="albumClose">✕</button></div><div class="as" id="albumSub"></div><div id="albumTabs"><button class="tbtn on" data-t="fotos" id="albumTF"></button><button class="tbtn" data-t="fitas" id="albumTV"></button></div><div id="albumGrid"></div></div></div>
@@ -413,12 +450,11 @@
 </div>
 <div id="tour"><div class="who"><canvas id="tourFace" width="12" height="12"></canvas><span>PORTELA, O PORTEIRO</span></div><div id="tourTxt"></div><div class="ft"><span class="dots" id="tourDots"></span><button class="tbtn" id="tourSkip">PULAR</button><button class="tbtn" id="tourNext">PRÓXIMO ▸</button></div></div>
 <div id="dica"></div>
-<div id="mapSide" class="panel"></div>
 <div id="liteAsk" class="panel"><span>O jogo está lento neste aparelho. Ligar o modo leve?</span><button class="tbtn" id="liteYes">LIGAR</button><button class="tbtn" id="liteNo">NÃO</button></div>
 <div id="help" class="panel">
   <div class="h">CONTROLES</div>
-  <div class="kb"><b>WASD / setas</b> andar · <b>Shift</b> correr<br><b>C</b> subir/descer da bicicleta · <b>Espaço</b> pular<br><b>Arrastar mouse</b> / <b>Q E</b> girar câmera<br><b>Roda do mouse</b> zoom (aproxime ao máximo para 1ª pessoa)<br><b>M</b> ou clique no mapa: mapa grande · <b>⚙</b> alterar gráfico<br><b>V</b> primeira/terceira pessoa (clique para travar o mouse)<br><b>L</b> sombras · <b>H</b> esconder ajuda<br><b>Enter</b> falar no chat (online)<br><b>F</b> assistir a fita VHS (perto dela) · <b>C</b> coçar o beagle · <b>X</b> sentar no banco<br><b>Espaço</b> virar/atirar · <b>T</b> travar · <b>G</b> provocar (esconde-esconde)</div>
-  <div class="tc">Lado esquerdo: <b>joystick</b> (empurre até o fim para correr)<br>Lado direito: <b>girar câmera</b> (2 dedos = zoom)<br>Botão <b>CHAT</b> para falar (online)<br>Botão <b>👁</b> primeira/terceira pessoa</div>
+  <div class="kb"><b>WASD / setas</b> andar · <b>Shift</b> correr<br><b>C</b> subir/descer da bicicleta · <b>Espaço</b> pular<br><b>Arrastar mouse</b> / <b>Q E</b> girar câmera<br><b>Roda do mouse</b> zoom (aproxime ao máximo para 1ª pessoa)<br><b>K</b> celular · <b>M</b> mapa · <b>⚙</b> alterar gráfico<br><b>V</b> primeira/terceira pessoa (clique para travar o mouse)<br><b>L</b> sombras · <b>H</b> esconder ajuda<br><b>Enter</b> falar no chat (online)<br><b>F</b> assistir a fita VHS (perto dela) · <b>C</b> coçar o beagle · <b>X</b> sentar no banco<br><b>Espaço</b> virar/atirar · <b>T</b> travar · <b>G</b> provocar (esconde-esconde)</div>
+  <div class="tc">Lado esquerdo: <b>joystick</b> (empurre até o fim para correr)<br>Lado direito: <b>girar câmera</b> (2 dedos = zoom)<br>Botão <b>CHAT</b> para falar (online)<br><b>📱</b> no canto: mapa e mensagens<br>Botão <b>👁</b> primeira/terceira pessoa</div>
 </div>
 <div id="touch">
   <div id="joy"><div id="knob"></div></div>
@@ -7152,7 +7188,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' && !e.repeat) { if (player.car) bikeBell(); else playerJump(); }
   if (e.code === 'KeyV') setFP(!cam.fp);
   if (e.code === 'KeyP') { pixel = pixel === 2 ? 3 : pixel === 3 ? 4 : 2; try { localStorage.setItem('mdc_px', String(pixel)); } catch (er) {} resize(); }
-  if (e.code === 'KeyM') document.getElementById('mini').classList.toggle('big');
+  if (e.code === 'KeyM' && !e.repeat) foneMapa();   // mapa no celular (20b)
+  if (e.code === 'KeyK' && !e.repeat) { if (FONE.on) foneFecha(); else foneAbre('casa'); }
   if (e.code === 'KeyH') document.getElementById('help').classList.toggle('hide');
   if (e.code === 'KeyT' && !e.repeat && tfToggle()) return;   // Lucas <-> Lucas 3D
   if (e.code === 'KeyL') shadowsOn = !shadowsOn && shadowOK && !LITE;
@@ -7243,7 +7280,7 @@ function jumpArc(tSec) { return tSec > 0 && tSec < 2 * JUMP_V / JUMP_G ? JUMP_V 
 { const bj = document.getElementById('btnJump'); if (bj) bj.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); playerJump(); }); }
 
 try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 0); } catch (e) {}
-{ const m = document.getElementById('mini'); m.addEventListener('click', e => { e.stopPropagation(); m.classList.toggle('big'); }); m.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
+
 // engrenagem: configurações (gráfico)
 { const G = document.getElementById('gearPanel'), btn = document.getElementById('btnGear');
   const mark = () => { G.querySelectorAll('[data-px]').forEach(b => b.classList.toggle('sel', +b.dataset.px === pixel));
@@ -7313,7 +7350,8 @@ const mapImg = document.createElement('canvas'); mapImg.width = MMW; mapImg.heig
   g.fillStyle = '#2a5a2a';
   for (const t of W.trees) if ((t[0] * 7 + t[1] * 3) % 3 < 1) g.fillRect(t[0] - 1.2, t[1] - 1.2, 2.4, 2.4);
 }
-function drawMini() {
+function drawMini() {   // o mapa fica no celular (20b): só é desenhado com ele aberto
+  if (!mini.classList.contains('big')) return; foneMapaPos();
   mctx.drawImage(mapImg, 0, 0);
   const s = MMW / (EX1 - EX0), x = (player.x - EX0) * s, z = (player.z - EZ0) * s;
   // view cone
@@ -7325,7 +7363,7 @@ function drawMini() {
   mctx.fillStyle = '#ffffff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 6;
   mctx.beginPath(); mctx.moveTo(26, 0); mctx.lineTo(-16, 15); mctx.lineTo(-8, 0); mctx.lineTo(-16, -15); mctx.closePath(); mctx.stroke(); mctx.fill();
   mctx.restore();
-  if (mini.classList.contains('big')) bigMapOverlay(s);
+  bigMapOverlay(s);
 }
 // ---------------- mapa grande: memórias, lugares visitados, amigos online e viagem rápida ----------------
 const PLACES = (() => {
@@ -7359,7 +7397,7 @@ function bigMapOverlay(s) {
   });
   g.font = 'bold 20px monospace';
   for (const p of PLACES) if (VISIT.set.has(p.n)) { const x = X(p.x), z = Z(p.z); g.fillStyle = '#fff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 7, 0, 7); g.stroke(); g.fill(); g.lineWidth = 5; g.strokeText(p.n, x, z - 20); g.fillText(p.n, x, z - 20); }
-  if (window.__net && window.__net.online && window.__net.others) for (const o of window.__net.others.values()) {   // amigos online
+  if (window.__net && window.__net.online && window.__net.others && !(window.__hunt && window.__hunt.active())) for (const o of window.__net.others.values()) {   // amigos online
     const x = X(o.x), z = Z(o.z); g.fillStyle = '#4fd1ff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 11, 0, 7); g.stroke(); g.fill();
     g.font = 'bold 22px monospace'; g.lineWidth = 6; g.strokeText(o.n || '?', x, z - 24); g.fillStyle = '#bff0ff'; g.fillText(o.n || '?', x, z - 24);
   }
@@ -7367,13 +7405,13 @@ function bigMapOverlay(s) {
 }
 function travelTo(x, z, n) {   // viagem rápida: procura um lugar livre por perto e aparece lá
   for (let r = 1.5; r < 14; r += 1.5) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (freeAt(px, pz, 0.45)) { player.car = false; player.sit = null; player.x = px; player.z = pz; player.speed = 0; mini.classList.remove('big'); const d = document.getElementById('dica'); d.innerHTML = '📍 ' + esc(n); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 2500); return; } }
+    if (freeAt(px, pz, 0.45)) { player.car = false; player.sit = null; player.x = px; player.z = pz; player.speed = 0; foneFecha(); const d = document.getElementById('dica'); d.innerHTML = '📍 ' + esc(n); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 2500); return; } }
 }
 function mapSideRender() {
   const el = document.getElementById('mapSide'), on = mini.classList.contains('big'); el.classList.toggle('on', on); if (!on) return;
   let h = '<div class="gl">📍 IR PARA</div>';
   PLACES.forEach((p, i) => { const ok = VISIT.set.has(p.n); h += '<button class="tbtn' + (ok ? '' : ' off') + '" data-go="' + i + '">' + (ok ? esc(p.n) : '??? (ainda não visitado)') + '</button>'; });
-  if (window.__net && window.__net.online && window.__net.others && window.__net.others.size) { h += '<div class="gl">👥 AMIGOS ONLINE</div>'; for (const [k, o] of window.__net.others) h += '<button class="tbtn" data-friend="' + esc(k) + '">ir até ' + esc(o.n || '?') + '</button>'; }
+  if (window.__net && window.__net.online && window.__net.others && window.__net.others.size && !(window.__hunt && window.__hunt.active())) { h += '<div class="gl">👥 AMIGOS ONLINE</div>'; for (const [k, o] of window.__net.others) h += '<button class="tbtn" data-friend="' + esc(k) + '">ir até ' + esc(o.n || '?') + '</button>'; }
   const fF = photosFound(), fT = tapesFound();
   h += '<div class="gl">MEMÓRIAS</div><div class="lg">🖼 ' + PHOTOS.filter(o => fF.has(photoId(o))).length + '/' + PHOTOS.length + ' fotos · 📼 ' + VHS.tapes.filter(o => fT.has(tapeId(o))).length + '/' + VHS.tapes.length + ' fitas<br><span style="color:#ffd84a">?</span> = ainda escondida por ali (pista no álbum 📔)</div>';
   el.innerHTML = h;
@@ -8473,12 +8511,12 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const bob = w * (-0.55 + 0.55 * Math.abs(c_)) * (1 - rn) + rn * (-0.2 + 1.1 * Math.abs(c_)) + br * 0.08 - (p.land > 0 ? Math.sin(p.land / 0.2 * Math.PI) * 1.1 : 0);   // amortece a queda
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
-  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root);
+  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root); const FO = foneEstado(p, EM);   // celular na mão (20b)
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
-  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));
+  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 - 0.3 * FO.r)));
   if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
   out.push([head, hd]);
   for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
@@ -8503,6 +8541,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     if (sk === 'carlos' && EM && EM.k === 'bp_h' && !armed && !bib) { sw = 1.35; el = 0.45; erz = -sd * 0.3; }   // Carlos segura a bola na frente do peito (não acima do cabeção)
     else if (sk === 'carlos' && sw > 0.8) {   // cabeção do Carlos: braço erguido abre para o lado, por fora da cabeça, e o antebraço não dobra para dentro dela
       const k = Math.min(1, (sw - 0.8) / 1.2); erz += sd * 1.05 * k; el = Math.min(el, 1.5 - 0.9 * k); }
+    if (sd < 0 && !armed && FO.w > 0) [sw, el, erz] = foneBraco(FO, sw, el, erz, /^carlos/.test(charOf(p) || ''));
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
     const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
@@ -8510,6 +8549,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
+    if (FO.tem && sd < 0 && !armed) foneVox(out, off(fa));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxFeet(p, T, !!BK);
@@ -8726,9 +8766,11 @@ function l3dDraw(B, T, out, p, bike, M) {
     LeftUpLeg: g('Lthigh'), LeftLeg: g('Lshin'), LeftFoot: g('Lfoot'), LeftToeBase: g('Lfoot'), RightUpLeg: g('Rthigh'), RightLeg: g('Rshin'), RightFoot: g('Rfoot'), RightToeBase: g('Rfoot') };
   // mãos: dedos meio dobrados (relaxados); no gesto "salve" a mão direita fecha e só o dedo do meio fica em pé, com as costas da mão para a frente
   const EM = p.car || p.sit ? null : emoteOf(p), salve = EM && EM.k === 'salve' ? EM.f : 0, grip = bike ? 1 : 0;
+  const FO = p.foE && p.foE.w > 0 && !bike && p.gun === undefined ? p.foE : null, foG = FO ? M.aa([0, 1, 0], -Math.PI / 2 * FO.r) : null;   // celular na mão direita (20b): a palma vira para o rosto e os dedos seguram
   const curl = (gr, sg) => { const right = gr >= 16, f = gr & 15;
     let c = f === 1 ? 0.18 : 0.28 + 0.05 * sg; if (grip) c = f === 1 ? 0.5 : 1.0;
     if (right && salve) c = c + ((f === 3 ? 0 : f === 1 ? 0.85 : sg === 1 ? 1.45 : 1.35) - c) * salve;
+    if (right && FO) c += ((f === 1 ? 0.45 : 0.62) - c) * FO.r;
     return c; };
   const twist = salve ? M.aa([0, 1, 0], (1.45 - Math.PI) * salve) : null;   // meia volta a mais: as costas da mão (não a palma) para quem olha
   const AW = bike ? 0 : l3aPose(p, M), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
@@ -8737,8 +8779,10 @@ function l3dDraw(B, T, out, p, bike, M) {
     const nm = M.names[j]; let D;
     if (M.fgr[j]) D = vMM(M.D[M.par[j]], M.aa(M.fax[j], curl(M.fgr[j], M.seg[j])));
     else if (twist && nm === 'RightHand') D = vMM(drive[nm], vMM(twist, M.align[j]));
+    else if (foG && nm === 'RightHand') D = vMM(drive[nm], vMM(foG, M.align[j]));
     else D = vMM(drive[nm] || I3, M.align[j]);
-    if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); }
+    const Df = FO && /^Right(Arm|ForeArm|Hand)$/.test(nm) ? D : null;
+    if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); if (Df) D = rMix(D, Df, FO.w); }   // andando com o celular: só o braço direito sai da animação
     M.D[j] = D;
     const pj = M.par[j];
     if (pj < 0) M.J[j] = hip;
@@ -8755,6 +8799,7 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
+  if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, g('RfArm'));
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
   const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
@@ -8862,12 +8907,12 @@ function rigVox(B, p, Pt, shX) {
   const bob = w * (-0.55 + 0.55 * Math.abs(c_)) * (1 - rn) + rn * (-0.2 + 1.1 * Math.abs(c_)) + br * 0.08 - (p.land > 0 ? Math.sin(p.land / 0.2 * Math.PI) * 1.1 : 0);   // amortece a queda
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
-  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root);
+  const EM = BK ? null : emoteOf(p); emoteRoot(EM, root); const FO = foneEstado(p, EM);   // celular na mão (20b)
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
-  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02)));   // correndo: cabeça olha para a frente
+  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 - 0.3 * FO.r)));   // correndo: cabeça olha para a frente
   out.push([head, hdM]); if (glasses && !mascaraDe(p)) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {
@@ -8888,12 +8933,14 @@ function rigVox(B, p, Pt, shX) {
     else if (p.jy > 0.02 || p.climbY < -0.05) { const k = Math.min(1, Math.max(p.jy, -(p.climbY || 0)) / 0.25); sw = sw * (1 - k) - 0.55 * k; el = el * (1 - k) + 0.9 * k; }   // braços sobem no ar
     if (BK) { sw = BK.sw; el = BK.el; }
     let erz = 0; if (!armed) [sw, el, erz] = emoteArm(EM, sd, sw, el);
+    if (sd < 0 && !armed && FO.w > 0) [sw, el, erz] = foneBraco(FO, sw, el, erz, /^carlos/.test(charOf(p) || ''));
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
+    if (FO.tem && sd < 0 && !armed && !Pt.pose3d) foneVox(out, off(fa));
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (!Pt.pose3d) vxFeet(p, T, !!BK);
@@ -11358,7 +11405,7 @@ function updateHUD() {
   const txt = inSer ? 'Serrinha' : best < 18 ? name : (inPoly(player.x, player.z, (W.areas.find(a => a.t === 'wood') || { pts: [[0, 0]] }).pts) ? 'Mata' : 'Morada da Colina');
   if (txt !== lastStreet) { hudStreet.textContent = txt; lastStreet = txt; }
   const v = player.car ? Math.abs(player.cv) : player.speed;
-  const gc = gameClock(); gc.h = natalCeuH(gc.h); const hh = Math.floor(gc.h), mm = Math.floor((gc.h - hh) * 60), isDay = gc.h >= 6 && gc.h < 18;
+  const gc = gameClock(); gc.h = natalCeuH(gc.h); foneHora(gc.h); const hh = Math.floor(gc.h), mm = Math.floor((gc.h - hh) * 60), isDay = gc.h >= 6 && gc.h < 18;
   hudMode.textContent = (player.car ? 'BICICLETA ' : (player.running ? 'CORRENDO ' : 'A PÉ ')) + Math.round(v * 3.6) + ' km/h · alt. ' + Math.round((DEM ? DEM.base : 0) + groundAt(player.x, player.z)) + ' m · ' + (isDay ? '☀ ' : '☾ ') + String(hh).padStart(2, '0') + ':' + String(mm - mm % 10).padStart(2, '0');
 }
 
@@ -11455,7 +11502,7 @@ window.__net = (function () {
     const upsert = s => {
       if (s.key === N.uid) return; const v = s.val(); if (!v || typeof v.x !== 'number') return;
       let o = N.others.get(s.key);
-      if (!o) { o = { uid: s.key, x: v.x, z: v.z, a: v.a || 0, walk: 0, speed: 0, car: false, el: document.createElement('div') }; o.el.className = 'lbl player'; lblLayer.appendChild(o.el); N.others.set(s.key, o); if (N.online) sys((v.n || '?') + (N.base ? ' entrou na sala' : ' entrou no bairro')); }
+      if (!o) { o = { uid: s.key, x: v.x, z: v.z, a: v.a || 0, walk: 0, speed: 0, car: false, el: document.createElement('div') }; o.el.className = 'lbl player'; lblLayer.appendChild(o.el); N.others.set(s.key, o); if (N.online) sys((v.n || '?') + (N.base ? ' entrou na sala' : ' entrou no bairro')); setTimeout(() => window.__koe.gente(), 0); }
       if (o.tt !== undefined && v.tt && v.tt !== o.tt) H.onTaunt(s.key, o);
       o.ap = typeof v.ap === 'number' ? v.ap : 0;
       if (o.sh !== undefined && v.sh && v.sh !== o.sh) H.onShot(s.key, o, v.sh);
@@ -11464,7 +11511,7 @@ window.__net = (function () {
       if (o.et !== undefined && v.et && v.et !== o.et && typeof v.em === 'string' && EMOTES[v.em]) { o.em = v.em; o.emT = performance.now(); }
       o.et = typeof v.et === 'number' ? v.et : 0;
       o.bp = v.bp === 'd' || v.bp === 'h' ? v.bp : ''; o.bl = Array.isArray(v.bl) && v.bl.length === 4 && v.bl.every(n => typeof n === 'number' && isFinite(n)) ? v.bl : null; if (!o.bl) o.blP = null;
-      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.mo = v.mo === 1 ? 1 : 0; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
+      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.mo = v.mo === 1 ? 1 : 0; o.fo = v.fo === 1 ? 1 : 0; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
       if (typeof v.ts === 'number') { const Bf = o.buf || (o.buf = []), last = Bf[Bf.length - 1];   // posições com hora: o desenho interpola entre elas
         if (!last || v.ts > last.ts) { const rt = Date.now() + N.offset - N.IDELAY, b4 = Bf.length ? N.interp(Bf, rt, o.a) : null;
           Bf.push({ ts: v.ts, x: v.x, z: v.z, a: v.a || 0, vx: typeof v.vx === 'number' ? v.vx : 0, vz: typeof v.vz === 'number' ? v.vz : 0 }); while (Bf.length > 30) Bf.shift();
@@ -11476,17 +11523,17 @@ window.__net = (function () {
     players.on('child_removed', s => { const o = N.others.get(s.key), v = s.val() || {};
       // quem saiu sem avisar (fechou o app, a conexão caiu): um dos que ficaram manda o aviso — o de menor id, para não repetir
       if (o && !v.bye && N.online) { const ids = [N.uid, ...[...N.others.keys()].filter(k => k !== s.key)].sort(); if (ids[0] === N.uid) N.tg({ t: 'leave', n: o.n, r: N.base ? N.base.split('/')[1] : '', why: 'sumiu', sid: o.s || '' }); }
-      if (o) { sys(o.n + ' saiu'); o.el.remove(); if (o.bub) o.bub.remove(); N.others.delete(s.key); } });
+      if (o) { sys(o.n + ' saiu'); o.el.remove(); if (o.bub) o.bub.remove(); N.others.delete(s.key); window.__koe.gente(); } });
     const since = Date.now() + N.offset - 2000;
     // mensagens anteriores à sua entrada vão só para o histórico
     try {
       const old = await N.db.ref(N.base + 'chat').orderByChild('t').endAt(since - 1).limitToLast(40).once('value');
-      const prev = []; old.forEach(c => { const v = c.val(); if (v && typeof v.m === 'string') prev.push({ who: v.u === N.uid ? N.name : v.n || '?', m: v.m, mine: v.u === N.uid, t: (v.t || 0) - N.offset }); });
+      const prev = []; old.forEach(c => { const v = c.val(); if (v && typeof v.m === 'string' && !window.__koe.bloqueado(v.u)) prev.push({ who: v.u === N.uid ? N.name : v.n || '?', m: v.m, mine: v.u === N.uid, t: (v.t || 0) - N.offset }); });
       prev.sort((a, b) => a.t - b.t); HIST.unshift(...prev);
     } catch (e) { console.error(e); }
     N.chatQ = N.db.ref(N.base + 'chat').orderByChild('t').startAt(since); N.players = players; N.me = me;
     N.chatQ.on('child_added', s => {
-      const v = s.val(); if (!v || typeof v.m !== 'string') return;
+      const v = s.val(); if (!v || typeof v.m !== 'string' || window.__koe.bloqueado(v.u)) return;   // quem você bloqueou no Koé some do chat também
       const who = v.u === N.uid ? N.name : (N.others.get(v.u) || {}).n || v.n || '?';
       addLog(who, v.m, v.u === N.uid, typeof v.t === 'number' ? v.t - N.offset : 0);
       const target = v.u === N.uid ? N.meBub : N.others.get(v.u);
@@ -11496,6 +11543,7 @@ window.__net = (function () {
     N.telaoRef = N.db.ref(N.base + 'telao'); TELAO.off = N.offset; N.telaoRef.on('value', s => { TELAO.off = N.offset; telaoSet(s.val()); }, () => {});
     TELAO.net = { put: (v, ex) => v ? N.telaoRef.set(Object.assign({ v, t: firebase.database.ServerValue.TIMESTAMP, u: N.uid, n: N.name }, ex || {})) : N.telaoRef.remove() };   // ex: { s: início em segundos, f: número da fita }
     N.online = true; N.crJoinMs = Date.now(); N.crSince = null; setTimeout(() => crPoll(), 300);   // marca a entrada e já confere as mensagens
+    try { window.__koe.liga(); } catch (e) { console.error(e); }
     try { N.worldStart(); } catch (e) { console.error(e); } onl.style.display = 'flex'; $('btnLeave').textContent = 'SAIR'; $('btnLeave').classList.remove('join'); $('btnChat').style.display = '';
     if (!N.base) sys('Você está online. Aperte Enter (ou CHAT) para falar.');
   }
@@ -11507,7 +11555,7 @@ window.__net = (function () {
     if (N.telaoRef) { N.telaoRef.off(); N.telaoRef = null; } TELAO.net = null; telaoSet(null);
     try { N.players.off(); N.chatQ.off(); N.connRef.off(); N.me.onDisconnect().cancel(); await N.me.update({ bye: 1 }).catch(() => {}); await N.me.remove(); } catch (e) { console.error(e); }
     for (const o of N.others.values()) { o.el.remove(); if (o.bub) o.bub.remove(); }
-    N.others.clear();
+    N.others.clear(); window.__koe.desliga();
     offPill(); $('btnChat').style.display = 'none'; chatBox.style.display = 'none';
     const wasRoom = !!H.code; H.exit();
     sys(wasRoom ? 'Você saiu da sala.' : 'Você saiu do online. Agora está jogando sozinho.');
@@ -11523,11 +11571,11 @@ window.__net = (function () {
   // chat
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // histórico de mensagens (toque nas mensagens, ou no ☰ da caixa de chat, para abrir)
-  const HIST = [], histEl = $('chatHist'), histList = $('chatHistList');
+  const HIST = N.hist = [], histEl = $('chatHist'), histList = $('chatHistList');
   const hhmm = t => { const d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const histRow = h => '<div' + (h.sys ? ' class="sys"' : '') + '><i>' + hhmm(h.t) + '</i> ' + (h.sys ? esc(h.m) : '<b' + (h.cr ? ' class="cr"' : h.mine ? ' class="me"' : '') + '>' + esc(h.who) + ':</b> ' + esc(h.m)) + '</div>';
   const renderHist = () => { histList.innerHTML = HIST.length ? HIST.map(histRow).join('') : '<div class="sys">Nenhuma mensagem ainda.</div>'; histList.scrollTop = histList.scrollHeight; };
-  const pushHist = h => { HIST.push(h); if (HIST.length > 300) HIST.shift(); if (histEl.style.display === 'flex') { const atEnd = histList.scrollHeight - histList.scrollTop - histList.clientHeight < 40; histList.insertAdjacentHTML('beforeend', histRow(h)); if (atEnd) histList.scrollTop = histList.scrollHeight; } };
+  const pushHist = h => { HIST.push(h); if (HIST.length > 300) HIST.shift(); if (window.__koe) window.__koe.msg(h); if (histEl.style.display === 'flex') { const atEnd = histList.scrollHeight - histList.scrollTop - histList.clientHeight < 40; histList.insertAdjacentHTML('beforeend', histRow(h)); if (atEnd) histList.scrollTop = histList.scrollHeight; } };
   N.openHist = () => { renderHist(); histEl.style.display = 'flex'; chatLog.style.visibility = 'hidden'; histList.scrollTop = histList.scrollHeight; };
   N.closeHist = () => { histEl.style.display = 'none'; chatLog.style.visibility = ''; };
   $('chatHistClose').onclick = N.closeHist; $('chatHistBtn').onclick = e => { e.preventDefault(); N.openHist(); };
@@ -11593,10 +11641,13 @@ window.__net = (function () {
     if (!o) return; if (!o.bub) { o.bub = document.createElement('div'); o.bub.className = 'bubble'; lblLayer.appendChild(o.bub); }
     o.bub.textContent = m; o.bubUntil = performance.now() + 6000; o.bubTaunt = false;
   }
-  N.openChat = () => { if (!N.online) return; if (document.pointerLockElement) document.exitPointerLock(); chatBox.style.display = 'flex'; chatIn.value = ''; chatIn.focus(); for (const k in keys) keys[k] = false; };
+  N.openChat = () => { if (!N.online || window.__koe.escreve()) return; if (document.pointerLockElement) document.exitPointerLock(); chatBox.style.display = 'flex'; chatIn.value = ''; chatIn.focus(); for (const k in keys) keys[k] = false; };
   const send = () => {
     const m = chatIn.value.trim().slice(0, 120); chatBox.style.display = 'none'; chatIn.blur();
-    if (m && N.db) { N.db.ref(N.base + 'chat').push({ u: N.uid, n: N.name, m, t: firebase.database.ServerValue.TIMESTAMP }); N.tg({ t: 'chat', n: N.name, m, r: N.base ? N.base.split('/')[1] : '' }); }
+    if (m) N.sendChat(m);
+  };
+  N.sendChat = m => {   // usado pela caixa de chat e pelo grupo do Koé (20b)
+    if (N.db && N.online) { N.db.ref(N.base + 'chat').push({ u: N.uid, n: N.name, m, t: firebase.database.ServerValue.TIMESTAMP }); N.tg({ t: 'chat', n: N.name, m, r: N.base ? N.base.split('/')[1] : '' }); }
   };
   chatIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send(); } if (e.key === 'Escape') { chatBox.style.display = 'none'; chatIn.blur(); } });
   $('chatSend').onclick = send;
@@ -11620,9 +11671,9 @@ window.__net = (function () {
       N.lpx = player.x; N.lpz = player.z; }
     const mvx = Math.hypot(N.pvx, N.pvz) < 0.15 || player.sit ? 0 : +N.pvx.toFixed(2), mvz = mvx === 0 ? 0 : +N.pvz.toFixed(2);
     if (N.online && (now - lastSend > 100 || (lastSent && (lastSent.vx || lastSent.vz) && !mvx && !mvz))) {
-      const st = Object.assign({ k: MY_CHAR || 'morador', vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0, mo: mascaraMinha() ? 1 : 0 }, H.fields());
+      const st = Object.assign({ k: MY_CHAR || 'morador', vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0, mo: mascaraMinha() ? 1 : 0, fo: FONE.on ? 1 : 0 }, H.fields());
       const hk = JSON.stringify(H.fields());
-      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.k !== lastSent.k || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || st.ob !== lastSent.ob || st.mo !== lastSent.mo || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
+      const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.k !== lastSent.k || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || st.ob !== lastSent.ob || st.mo !== lastSent.mo || st.fo !== lastSent.fo || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
       if (moved || now - lastSend > 5000) { N.force = false; const path = N.base + 'players/' + N.uid; st.t = firebase.database.ServerValue.TIMESTAMP; N.db.ref(path).update(st).catch(() => N.online && N.db.ref(path).set(N.full())); lastSent = Object.assign({ hk }, st); lastSend = now; }
     }
     const serverNow = Date.now() + N.offset;
@@ -12201,6 +12252,136 @@ window.__net = (function () {
   return N;
 })();
 
+// ================= celular do personagem: mapa e Koé (mensagens) =================
+// Abre no botão do canto, na tecla K (ou M, direto no mapa). O mapa é o canvas #mini de sempre (12-controles-mapas), agora só dentro do celular.
+// Koé: o grupo é o chat do online (chat/ ou rooms/X/chat). Conversa privada: koe/{quem recebe}/{mensagem} = { u, n, m, t }; só quem recebe lê, e o aparelho
+// apaga do servidor assim que recebe. O histórico fica só nesta aba (sessionStorage). Bloqueio: koeBloq/{eu}/{pessoa} = true (as regras recusam a mensagem).
+const FONE = { on: false, tela: 'casa', conv: null, z: 3, cx: null, cz: null, nGrupo: 0, C: new Map(), bloq: {}, sem: false, ref: null, uid: '', avT: 0, ultimo: 0 };
+const foneEl = id => document.getElementById(id), foneNet = () => window.__net, KOE_CORES = ['#c2452d', '#2f6fb5', '#3c8a45', '#8a4fb0', '#b8741a', '#1f8a8a', '#a83a6e', '#56606e'];
+try { FONE.bloq = JSON.parse(localStorage.getItem('mdc_koe_bloq') || '{}') || {}; } catch (e) { FONE.bloq = {}; }
+const koeBloqueado = u => !!(u && Object.prototype.hasOwnProperty.call(FONE.bloq, u));
+const koeCor = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return KOE_CORES[h % KOE_CORES.length]; };
+const koeHora = t => { const d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const foneNo = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const koeGrupoNome = () => { const N = foneNet(); return N && N.base ? 'Sala ' + N.base.split('/')[1] : 'Grupo da Colina'; };
+const koeNome = u => { const N = foneNet(), o = N && N.others.get(u), c = FONE.C.get(u); return (o && o.n) || (c && c.n) || FONE.bloq[u] || '?'; };
+const koeVendo = q => FONE.on && FONE.tela === 'conv' && FONE.conv === q && !document.hidden;
+// ---- abrir, fechar e trocar de tela ----
+function foneAbre(tela, conv) {
+  if (foneEl('lobby').style.display !== 'none') return; if (document.pointerLockElement) document.exitPointerLock();
+  FONE.on = true; FONE.tela = tela || 'casa'; FONE.conv = conv || null; foneEl('foneAviso').classList.remove('on'); foneTela(); }
+function foneFecha() { FONE.on = false; mini.classList.remove('big'); foneEl('fone').classList.remove('on'); if (foneEl('fone').contains(document.activeElement)) document.activeElement.blur(); }
+function foneMapa() { if (FONE.on && FONE.tela === 'mapa') foneFecha(); else { FONE.cx = null; foneAbre('mapa'); } }
+function foneTela() {
+  const f = foneEl('fone'), T = FONE.tela; f.classList.add('on'); f.dataset.t = T; mini.classList.toggle('big', T === 'mapa');
+  const priv = T === 'conv' && FONE.conv !== 'grupo'; foneEl('foneVolta').style.visibility = T === 'casa' ? 'hidden' : '';
+  foneEl('foneTit').textContent = T === 'mapa' ? 'Mapa' : T === 'koe' ? 'Koé' : T === 'conv' ? (priv ? koeNome(FONE.conv) : koeGrupoNome()) : 'Celular';
+  foneEl('foneVer').style.display = priv ? '' : 'none'; foneEl('foneBloq').style.display = priv ? '' : 'none'; delete foneEl('foneBloq').dataset.sure;
+  if (priv) foneEl('foneBloq').textContent = koeBloqueado(FONE.conv) ? 'DESBLOQUEAR' : 'BLOQUEAR';
+  if (T === 'mapa') { drawMini(); mapSideRender(); } if (T === 'koe') koeLista(); if (T === 'conv') koeConversa(); foneSelo(); }
+function foneSelo() {   // número de mensagens novas no botão do canto e no ícone do Koé
+  let n = FONE.nGrupo; for (const c of FONE.C.values()) n += c.novas || 0;
+  for (const id of ['foneN', 'foneNk']) { const e = foneEl(id); e.textContent = n > 99 ? '99+' : String(n); e.style.display = n ? '' : 'none'; } }
+// ---- mapa: segue o jogador; arrastar move, + e − mudam o tamanho, ◎ volta para você ----
+function foneMapaPos() {
+  const v = foneEl('foneMv'), W_ = v.clientWidth, H_ = v.clientHeight; if (!W_ || !H_) return;
+  const w = Math.max(W_, H_ * MMW / MMH) * FONE.z / 1.6, h = w * MMH / MMW, s = w / (EX1 - EX0), x = ((FONE.cx === null ? player.x : FONE.cx) - EX0) * s, z = ((FONE.cx === null ? player.z : FONE.cz) - EZ0) * s;
+  const lim = (p, tam, vis) => tam <= vis ? (vis - tam) / 2 : Math.max(vis - tam, Math.min(0, vis / 2 - p));
+  mini.style.width = w + 'px'; mini.style.left = lim(x, w, W_) + 'px'; mini.style.top = lim(z, h, H_) + 'px'; FONE.s = s; }
+{ const v = foneEl('foneMv'); let d = null;
+  v.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') return; d = [e.clientX, e.clientY]; v.setPointerCapture(e.pointerId); });
+  v.addEventListener('pointermove', e => { if (!d || !FONE.s) return; if (FONE.cx === null) { FONE.cx = player.x; FONE.cz = player.z; }
+    FONE.cx = Math.max(EX0, Math.min(EX1, FONE.cx - (e.clientX - d[0]) / FONE.s)); FONE.cz = Math.max(EZ0, Math.min(EZ1, FONE.cz - (e.clientY - d[1]) / FONE.s)); d = [e.clientX, e.clientY]; foneMapaPos(); });
+  for (const ev of ['pointerup', 'pointercancel']) v.addEventListener(ev, () => { d = null; });
+  const zoom = k => { FONE.z = Math.max(1, Math.min(8, FONE.z * k)); foneMapaPos(); };
+  v.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
+  foneEl('foneMais').onclick = () => zoom(1.4); foneEl('foneMenos').onclick = () => zoom(1 / 1.4); foneEl('foneEu').onclick = () => { FONE.cx = null; foneMapaPos(); }; }
+// ---- Koé: lista de conversas e de quem está online ----
+function koeLista() {
+  const L = foneEl('koeL'), N = foneNet(), on = !!(N && N.online); L.textContent = '';
+  const linha = (q, nome, sub, novas, hora, cor, letra) => { const b = foneNo('button', 'kl'), a = foneNo('i', 'av', letra); a.style.background = cor; const m = foneNo('div', 'md'); m.append(foneNo('b', '', nome), foneNo('span', '', sub));
+    const r = foneNo('div', 'dr'); r.append(foneNo('em', '', hora)); if (novas) r.append(foneNo('u', '', String(novas))); b.append(a, m, r); b.onclick = () => foneAbre('conv', q); L.append(b); };
+  if (!on) L.append(foneNo('div', 'kv', 'Você está jogando sozinho. Entre no online para conversar com a galera.'));
+  else { const H = N.hist.filter(h => !h.sys), u = H[H.length - 1]; linha('grupo', koeGrupoNome(), u ? (u.mine ? 'Você' : u.who) + ': ' + u.m : 'Todo mundo que está online', FONE.nGrupo, u ? koeHora(u.t) : '', '#2f7f5f', '#'); }
+  const conv = [...FONE.C].filter(([, c]) => c.L.length).sort((a, b) => b[1].L[b[1].L.length - 1].t - a[1].L[a[1].L.length - 1].t);
+  if (conv.length) { L.append(foneNo('div', 'gl', 'CONVERSAS')); for (const [k, c] of conv) { const u = c.L[c.L.length - 1], n = koeNome(k); linha(k, n, (koeBloqueado(k) ? '🚫 ' : '') + (u.mine ? 'Você: ' : '') + u.m, c.novas, koeHora(u.t), koeCor(n), n[0]); } }
+  if (on) { const G = [...N.others].filter(([k]) => !(FONE.C.get(k) && FONE.C.get(k).L.length)); L.append(foneNo('div', 'gl', 'ONLINE AGORA (' + N.others.size + ')'));
+    if (!N.others.size) L.append(foneNo('div', 'kv', 'Só você por enquanto.')); for (const [k, o] of G) linha(k, o.n || '?', koeBloqueado(k) ? '🚫 bloqueado' : 'Toque para mandar mensagem', 0, '', koeCor(o.n || '?'), (o.n || '?')[0]); }
+  const bl = Object.keys(FONE.bloq).filter(k => !FONE.C.has(k) && !(N && N.others.has(k))); if (bl.length) { L.append(foneNo('div', 'gl', 'BLOQUEADOS')); for (const k of bl) linha(k, FONE.bloq[k], 'Toque para desbloquear', 0, '', '#56606e', '🚫'); }
+}
+// ---- Koé: uma conversa ----
+function koeBalao(h, grupo) {
+  if (h.sys) return foneNo('div', 'ks', h.m); const d = foneNo('div', 'kbal' + (h.mine ? ' eu' : ''));
+  if (grupo && !h.mine) { const n = foneNo('b', '', h.who); n.style.color = h.cr ? '#c25a00' : koeCor(h.who); d.append(n); }
+  d.append(foneNo('span', '', h.m), foneNo('em', h.st === 'x' ? 'x' : '', h.st === 'x' ? '⚠ não entregue' : koeHora(h.t) + (h.mine && !grupo ? h.st === 'ok' ? ' ✓' : ' …' : ''))); return d; }
+function koeConversa() {
+  const M = foneEl('koeM'), N = foneNet(), g = FONE.conv === 'grupo', c = FONE.C.get(FONE.conv), on = !!(N && N.online); M.textContent = '';
+  const L = g ? N ? N.hist : [] : c ? c.L : []; for (const h of L.slice(-120)) M.append(koeBalao(h, g)); if (g) FONE.nGrupo = 0; else if (c) c.novas = 0;
+  if (!g && !L.length) M.append(foneNo('div', 'ks', '🔒 Só vocês dois veem esta conversa.'));
+  const pode = on && (g || (!FONE.sem && N.others.has(FONE.conv) && !koeBloqueado(FONE.conv))), I = foneEl('koeIn');
+  I.disabled = foneEl('koeVai').disabled = !pode; I.placeholder = pode ? 'Mensagem' : !on ? 'Entre no online para conversar' : FONE.sem && !g ? 'Conversa privada ainda não ligada' : koeBloqueado(FONE.conv) ? 'Você bloqueou esta pessoa' : 'Esta pessoa saiu do bairro';
+  M.scrollTop = M.scrollHeight; foneSelo(); }
+const koeAtualiza = () => { if (FONE.on && FONE.tela === 'conv') koeConversa(); else if (FONE.on && FONE.tela === 'koe') koeLista(); foneSelo(); };
+// ---- conversas privadas ----
+const koeGuarda = () => { try { sessionStorage.setItem('mdc_koe', JSON.stringify({ u: FONE.uid, C: [...FONE.C].slice(-20).map(([k, c]) => [k, { n: c.n, novas: c.novas, L: c.L.slice(-80) }]) })); } catch (e) { /* sem armazenamento: vale só até recarregar */ } };
+function koePoe(u, n, h) { let c = FONE.C.get(u); if (!c) FONE.C.set(u, c = { n, novas: 0, L: [] }); if (n) c.n = n; c.L.push(h); if (c.L.length > 80) c.L.shift(); koeGuarda(); return c; }
+function koeAviso(q, nome, m) {   // chegou mensagem privada: o celular treme e mostra um aviso
+  const a = foneEl('foneAviso'), b = foneEl('btnFone'); a.textContent = ''; a.append(foneNo('b', '', nome), foneNo('span', '', m)); a.onclick = () => foneAbre('conv', q); a.classList.add('on'); clearTimeout(FONE.avT); FONE.avT = setTimeout(() => a.classList.remove('on'), 6000);
+  b.classList.remove('treme'); void b.offsetWidth; b.classList.add('treme'); try { if (navigator.vibrate) navigator.vibrate([60, 60, 60]); } catch (e) { /* sem vibração */ } koeSom(); }
+function koeSom() { if (!AMB.ac || AMB.ac.state !== 'running' || !AMB.on) return; const t = AMB.ac.currentTime + 0.02; tone(t, 0.09, [660, 660], 0.12, AMB.ac.destination, { at: 0.005 }); tone(t + 0.12, 0.16, [990, 990], 0.12, AMB.ac.destination, { at: 0.005 }); }
+function koeLiga() {   // chamado ao entrar no online
+  const N = foneNet(); koeDesliga(); FONE.sem = false; FONE.nGrupo = 0;
+  if (FONE.uid !== N.uid) { FONE.uid = N.uid; FONE.C.clear(); try { const s = JSON.parse(sessionStorage.getItem('mdc_koe') || 'null'); if (s && s.u === N.uid) for (const [k, c] of s.C) FONE.C.set(k, c); } catch (e) { /* começa vazio */ } }
+  const r = FONE.ref = N.db.ref('koe/' + N.uid); for (const k in FONE.bloq) N.db.ref('koeBloq/' + N.uid + '/' + k).set(true).catch(() => {});
+  r.on('child_added', s => { const v = s.val(); r.child(s.key).remove().catch(() => {}); if (!v || typeof v.m !== 'string' || typeof v.u !== 'string' || koeBloqueado(v.u)) return;
+    const o = N.others.get(v.u), nome = (o && o.n) || String(v.n || '?').slice(0, 16), c = koePoe(v.u, nome, { m: v.m.slice(0, 300), t: (v.t || 0) - N.offset });
+    if (koeVendo(v.u)) koeConversa(); else { c.novas++; koeGuarda(); koeAviso(v.u, nome, v.m.slice(0, 80)); koeAtualiza(); } },
+  () => { FONE.sem = true; koeAtualiza(); });   // as regras novas ainda não foram coladas no Firebase
+  koeAtualiza(); }
+function koeDesliga() { if (FONE.ref) { try { FONE.ref.off(); } catch (e) { /* já desligado */ } FONE.ref = null; } if (FONE.on) koeAtualiza(); }
+function koeManda() {
+  const I = foneEl('koeIn'), m = I.value.trim(), N = foneNet(), q = FONE.conv, ag = performance.now(); if (!m || !N || !N.online || I.disabled || ag - FONE.ultimo < 600) return; FONE.ultimo = ag; I.value = '';
+  if (q === 'grupo') { N.sendChat(m.slice(0, 120)); return; }
+  const h = { m: m.slice(0, 300), mine: true, t: Date.now(), st: '' }; koePoe(q, koeNome(q), h); koeConversa();
+  const fim = st => { h.st = st; koeGuarda(); if (koeVendo(q)) koeConversa(); };
+  N.db.ref('koe/' + q).push().set({ u: N.uid, n: N.name, m: h.m, t: firebase.database.ServerValue.TIMESTAMP }).then(() => fim('ok'), () => fim('x')); }
+function koeBloqueia(u) {
+  const N = foneNet(), r = N && N.db && N.uid ? N.db.ref('koeBloq/' + N.uid + '/' + u) : null;
+  if (koeBloqueado(u)) { delete FONE.bloq[u]; if (r) r.remove().catch(() => {}); } else { FONE.bloq[u] = koeNome(u); if (r) r.set(true).catch(() => {}); }
+  try { localStorage.setItem('mdc_koe_bloq', JSON.stringify(FONE.bloq)); } catch (e) { /* vale só para esta visita */ } foneTela(); }
+window.__koe = { liga: koeLiga, desliga: koeDesliga, bloqueado: koeBloqueado, gente: () => { if (FONE.on && (FONE.tela === 'koe' || (FONE.tela === 'conv' && FONE.conv !== 'grupo' && foneEl('koeIn').disabled === foneNet().others.has(FONE.conv)))) koeAtualiza(); if (FONE.on && FONE.tela === 'mapa') mapSideRender(); },
+  msg: h => { if (koeVendo('grupo')) koeConversa(); else { if (!h.sys && !h.mine) FONE.nGrupo++; koeAtualiza(); } },
+  escreve: () => { if (!FONE.on || FONE.tela !== 'conv' || foneEl('koeIn').disabled) return false; foneEl('koeIn').focus(); for (const k in keys) keys[k] = false; return true; } };
+// ---- o personagem tira o celular do bolso, segura olhando para ele e guarda ao fechar (campo fo no online) ----
+function foneEstado(p, EM) {   // w: quanto o braço direito obedece; r: 0 = mão no bolso, 1 = celular na frente do rosto; tem: celular na mão
+  const quer = (p === player ? FONE.on : p.fo === 1) && !EM && !p.car && p.gun === undefined, ag = performance.now(), dt = Math.min(0.1, (ag - (p.foN || ag)) / 1000); p.foN = ag;
+  const q = p.foQ = Math.max(0, Math.min(1, (p.foQ || 0) + (quer ? dt / 0.95 : -dt / 0.75))); return (p.foE = { w: sm01(q / 0.38), r: sm01((q - 0.42) / 0.58), tem: q > 0.4 }); }
+function foneBraco(F, sw, el, erz, cabecao) {   // bolso da frente da calça -> na altura do peito
+  const L = (a, b, k) => a + (b - a) * k, S = cabecao ? [0.72, 0.95, 0.05] : [0.55, 1.72, 0.3]; return [L(sw, L(-0.22, S[0], F.r), F.w), L(el, L(0.8, S[1], F.r), F.w), L(erz, L(0.1, S[2], F.r), F.w)]; }
+function foneVox(out, FA) {   // celular em cubinhos (metade do tamanho), tela virada para o rosto
+  const pt = vxPart('fone', (b, put) => { b(-2, 2, -9, 0, 0, 0, hex('#20242f')); b(-1, 1, -8, -1, 1, 1, hex('#6fc3e8')); b(-1, 1, -8, -8, 1, 1, hex('#f4f7fa')); b(-1, 0, -6, -5, 1, 1, hex('#f4f7fa')); b(0, 1, -3, -2, 1, 1, hex('#8fe08a')); put(0, -8, -1, hex('#c9ccd2')); });
+  out.push([pt, { R: FA.R.map(v => v * 0.5), t: vMV(FA.R, [-0.5, -3.6, 0.9]).map((x, i) => x + FA.t[i]) }]); }
+function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do modelo 3D
+  const jm = M.id('RightHandMiddle1'), ji = M.id('RightHandIndex1'), J = M.J[jm >= 0 ? jm : ji >= 0 ? ji : M.id('RightHand')], e = 1 / k;
+  const W_ = v => { const q = vMV(R, [v[0] * e, v[1] * e, v[2] * e]), x = J[0] + q[0], y = J[1] + q[1], z = J[2] + q[2]; return [0, 1, 2].map(i => o[i] + (ax[i] * z + ay[i] * y - az[i] * x) * f); };
+  const cx = 0, cy = -0.03, cz = 0.035, cx1 = 0.038, cy1 = 0.078, cz1 = 0.005, P_ = (a, b, c) => W_([cx + a * cx1, cy + b * cy1, cz + c * cz1]), N_ = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };
+  const O = W_([cx, cy, cz]), face = (a, b, c, d, n, col, fl) => B.quad(P_(...a), P_(...b), P_(...c), P_(...d), N_(O, W_([cx + n[0], cy + n[1], cz + n[2]])), col, fl), PR = [34, 37, 46], CZ = [150, 155, 165];
+  face([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], [0, 0, 1], PR, F_PLAIN); face([1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1], [0, 0, -1], PR, F_PLAIN);
+  face([1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1], [1, 0, 0], CZ, F_PLAIN); face([-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, 0, 0], CZ, F_PLAIN);
+  face([-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1], [0, 1, 0], CZ, F_PLAIN); face([-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1], [0, -1, 0], CZ, F_PLAIN);
+  const tela = (x0, x1, y0, y1, z, c) => face([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, 1], c, F_GLOW); tela(-0.88, 0.88, -0.93, 0.93, 1.25, [111, 195, 232]); tela(-0.88, 0.88, -0.93, -0.74, 1.5, [31, 110, 82]); tela(-0.7, 0.3, -0.5, -0.25, 1.5, [244, 247, 250]); tela(-0.3, 0.7, -0.1, 0.15, 1.5, [205, 238, 185]); }
+// ---- botões ----
+foneEl('btnFone').onclick = () => FONE.on ? foneFecha() : foneAbre('casa'); foneEl('foneX').onclick = foneFecha;
+foneEl('foneVolta').onclick = () => foneAbre(FONE.tela === 'conv' ? 'koe' : 'casa');
+foneEl('fone').querySelectorAll('[data-app]').forEach(b => { b.onclick = () => { const a = b.dataset.app; if (a === 'album') { foneFecha(); albumToggle(); } else { FONE.cx = null; foneAbre(a); } }; });
+foneEl('foneVer').onclick = () => { const o = foneNet().others.get(FONE.conv); if (!o || (window.__hunt && window.__hunt.active())) return; FONE.cx = o.x; FONE.cz = o.z; foneAbre('mapa'); };
+foneEl('foneBloq').onclick = () => { const b = foneEl('foneBloq'); if (!koeBloqueado(FONE.conv) && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'CONFIRMAR?'; return; } koeBloqueia(FONE.conv); };
+foneEl('koeF').addEventListener('submit', e => { e.preventDefault(); koeManda(); }); foneEl('koeIn').addEventListener('focus', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && FONE.on) foneFecha(); });
+for (const id of ['fone', 'btnFone', 'foneAviso']) foneEl(id).addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+if (window.visualViewport) { const vv = window.visualViewport, aj = () => { const f = foneEl('fone').style; f.setProperty('--vh', vv.height + 'px'); f.setProperty('--vt', vv.offsetTop + 'px'); if (FONE.on && FONE.tela === 'conv') foneEl('koeM').scrollTop = 1e9; }; vv.addEventListener('resize', aj); vv.addEventListener('scroll', aj); aj(); }   // teclado do celular aberto: o aparelho encolhe junto
+function foneHora(h) { const t = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0'); if (FONE.hora !== t) { FONE.hora = t; foneEl('foneHr').textContent = foneEl('foneHora').textContent = t; } }
+foneSelo();
 // ---------------- loop ----------------
 let last = performance.now(), T0 = last, frames = 0, fpsT = 0, fps = 0;
 function step(dt) {
@@ -12369,7 +12550,7 @@ const GUIDE = window.__guide = { tour: lsGet('mdc_tour', '0') === '1', step: -1,
 const TOUR = () => [
   `E aí${player.n ? ', ' + esc(player.n) : ''}! Sou o Portela, o porteiro. Bem-vindo à Morada da Colina! ` + (TOUCH ? 'Para andar, arraste o dedo no <b>lado esquerdo</b> da tela (empurre até o fim para correr). Para girar a câmera, arraste no <b>lado direito</b>.' : 'Para andar, use <b>WASD</b> ou as <b>setas</b> (<b>Shift</b> corre). Para girar a câmera, <b>arraste o mouse</b>.'),
   'Pelo bairro tem <b>fotos e fitas VHS</b> da galera escondidas. Procure um <b>brilho dourado no chão</b> e chegue perto para ver.',
-  'Tudo o que você achar vai para o <b>álbum 📔</b> lá em cima' + (TOUCH ? '' : ' (ou tecla <b>B</b>)') + '. O <b>mapa grande</b> abre ' + (TOUCH ? 'tocando no mapinha' : 'no mapinha ou com <b>M</b>') + '.' + (tourCloud() ? '' : ' Boa volta pelo bairro!'),
+  'Tudo o que você achar vai para o <b>álbum 📔</b> lá em cima' + (TOUCH ? '' : ' (ou tecla <b>B</b>)') + '. O <b>mapa</b> e as <b>mensagens</b> ficam no seu <b>celular 📱</b>, no canto de baixo' + (TOUCH ? '' : ' (ou tecla <b>K</b>)') + '.' + (tourCloud() ? '' : ' Boa volta pelo bairro!'),
   ...(tourCloud() ? ['Ah, uma coisa: por enquanto o que você acha fica guardado <b>só neste aparelho</b>. Para não perder nada e continuar de outro celular ou computador, entre com o <b>Google</b> na <b>⚙</b> (ou crie um <b>código</b> para anotar). Boa volta pelo bairro!<br><button class="tbtn" id="tourGoogle" style="margin-top:8px;background:#fff;color:#1a1f2e">ENTRAR COM GOOGLE</button>'] : [])];
 function tourCloud() { const N = window.__net; return !!(window.FIREBASE_CONFIG && N && N.cloud && !N.cloud.mode); }   // passo extra só para quem ainda não salva na nuvem
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
@@ -12393,7 +12574,7 @@ const DICAS = [
   { k: 'correr', when: G => G.playT > 25 && G.walk > 60 && !player.car, used: () => player.running, t: () => TOUCH ? 'Dica: empurre o joystick <b>até o fim</b> para correr' : 'Dica: segure <b>Shift</b> para correr' },
   { k: 'bike', when: G => G.playT > 45 && G.walk > 120, used: () => player.car, t: () => TOUCH ? 'Dica: toque no <b>🚲</b> para andar de bicicleta' : 'Dica: aperte <b>C</b> para andar de bicicleta' },
   { k: 'camera', when: G => !TOUCH && G.playT > 35 && !G.camMoved, used: G => G.camMoved, t: () => 'Dica: <b>arraste o mouse</b> (ou <b>Q</b>/<b>E</b>) para girar a câmera' },
-  { k: 'mapa', when: G => G.playT > 80, used: () => document.getElementById('mini').classList.contains('big'), t: () => TOUCH ? 'Dica: toque no <b>mapinha</b> para abrir o mapa grande' : 'Dica: aperte <b>M</b> para abrir o mapa grande' },
+  { k: 'mapa', when: G => G.playT > 80, used: () => document.getElementById('mini').classList.contains('big'), t: () => TOUCH ? 'Dica: toque no <b>celular 📱</b> para ver o mapa' : 'Dica: aperte <b>M</b> para ver o mapa no celular' },
   { k: 'conta', when: G => G.playT > 240 && tourCloud() && (() => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } })(), used: () => !tourCloud(), t: () => 'Dica: entre com o <b>Google</b> na <b>⚙</b> para suas conquistas ficarem salvas e não se perderem' },
   { k: 'album', when: () => { try { return JSON.parse(localStorage.getItem('mdc_fotos') || '[]').length + JSON.parse(localStorage.getItem('mdc_fitas') || '[]').length > 0; } catch (e) { return false; } }, used: () => typeof ALBUM !== 'undefined' && ALBUM.open, t: () => 'Sua memória foi para o <b>álbum 📔</b>' + (TOUCH ? ' — toque nele lá em cima' : ' — abra com <b>B</b>') },
   { k: 'emote', when: G => G.playT > 150, used: () => !!player.emN, t: () => TOUCH ? 'Dica: toque no <b>😀</b> para acenar, rir, dançar ou mandar um salve' : 'Dica: aperte <b>1</b>, <b>2</b>, <b>3</b> ou <b>4</b> para acenar, rir ou dançar' },
@@ -15281,7 +15462,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261225193200";
+  const BUILD = "v20261225202511";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

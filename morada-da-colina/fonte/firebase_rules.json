@@ -218,6 +218,39 @@
         }
       }
     },
+    "koe": {
+      "$para": {
+        ".read": "auth != null && auth.uid === $para",
+        "$msg": {
+          ".write": "auth != null && ((auth.uid === $para && !newData.exists()) || (auth.uid !== $para && !data.exists() && newData.exists() && !root.child('koeBloq').child($para).child(auth.uid).exists()))",
+          ".validate": "newData.hasChildren(['u','n','m','t'])",
+          "u": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "m": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+          },
+          "t": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "$outro": {
+            ".validate": "false"
+          }
+        }
+      }
+    },
+    "koeBloq": {
+      "$eu": {
+        ".read": "auth != null && auth.uid === $eu",
+        "$pessoa": {
+          ".write": "auth != null && auth.uid === $eu",
+          ".validate": "newData.val() === true && $pessoa.length <= 128"
+        }
+      }
+    },
     "saves": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",

@@ -23,6 +23,7 @@ Aqui ficam só as regras essenciais. Antes de mudar algo de um assunto abaixo, l
 - `telao.md` — vídeo do YouTube no telão do palco, fitas VHS.
 - `camera-rosto.md` — rosto da câmera no personagem, cabeça, vídeo ao vivo (WebRTC).
 - `tela-controle.md` — botões e HUD em cada tamanho de tela, controle de videogame.
+- `celular-koe.md` — celular do personagem: mapa, Koé (mensagens em grupo e privadas), bloqueio, gesto de pegar o celular.
 - `natal.md` — Natal brasileiro, só em 24 e 25 de dezembro (`24a-natal-modelos.js`, `24b-natal.js`, `24c-natal-treno.js`, `24d-natal-chegada.js`, `24e-natal-gorros.js`).
 - `festas.md` — Ano-Novo, Carnaval e Páscoa, cada um só na sua data (`24f-festas.js`, `24g-ano-novo.js`, `24h-carnaval.js`, `24i-pascoa.js`, `24j-mascara-coelho.js`).
 
