@@ -122,14 +122,14 @@ function frame_() {
   if (WX.rain > 0.02) fogR = [fogR[0] * (1 - 0.45 * WX.rain), fogR[1] * (1 - 0.3 * WX.rain)];   // chuva: tudo mais enevoado   // modo leve: neblina mais perto = muito menos coisa desenhada
 
   // shadow pass
-  const SR = Math.min(VG ? 260 : 170, 70 + CD * 1.2), sx0 = VG ? tgt[0] : player.x, sz0 = VG ? tgt[2] : player.z, sk0 = VG ? 0.35 * (1 - VG.k) : 0.35;
+  const SR = Math.min(VG ? 260 : 170, Math.ceil((70 + CD * 1.2) / 10) * 10), sx0 = VG ? tgt[0] : player.x, sz0 = VG ? tgt[2] : player.z, sk0 = VG ? 0.35 * (1 - VG.k) : 0.35;
   const sc = [sx0 - Math.sin(cam.yaw) * SR * sk0, VG ? tgt[1] : gy, sz0 - Math.cos(cam.yaw) * SR * sk0];
   const SKY = window.__sky || skyState(), LD = SKY.lightDir;
   const sEye = [sc[0] + LD[0] * 400, sc[1] + LD[1] * 400, sc[2] + LD[2] * 400];
   const sProj = ortho(-SR, SR, -SR, SR, 50, 800);
   let SVP = mul(sProj, lookAt(sEye, sc, [0, 1, 0]));
-  { // texel snapping to avoid shimmering
-    const o = xform(SVP, [0, 0, 0]); const hs = SMS / 2;
+  { // a grade do mapa de sombra fica presa a um ponto fixo PERTO do jogador (de 32 em 32 m): presa ao centro do mundo, ela escorregava vários pontos por segundo conforme o sol andava, e as sombras tremiam
+    const o = xform(SVP, [Math.round(sx0 / 32) * 32, Math.round(sc[1] / 16) * 16, Math.round(sz0 / 32) * 32]); const hs = SMS / 2;
     const ox = (Math.round(o[0] * hs) - o[0] * hs) / hs, oy = (Math.round(o[1] * hs) - o[1] * hs) / hs;
     SVP[12] += ox; SVP[13] += oy;
   }

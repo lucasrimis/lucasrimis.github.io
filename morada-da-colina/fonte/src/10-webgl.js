@@ -24,8 +24,10 @@ uniform float uRef;uniform sampler2D uHM;uniform vec4 uHMO;uniform vec4 uFt[12];
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float unpack(vec4 c){return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}
 float shTap(vec2 uv,float z){return z-0.00035>unpack(texture2D(uSM,uv))?0.0:1.0;}   // desconto pequeno (o resto vem do empurrão pela normal, uSNo): a sombra encosta nos pés
-float shBil(vec2 p,float z){vec2 t=p*2048.0-0.5;vec2 f=fract(t);vec2 b=(floor(t)+0.5)/2048.0;float k=1.0/2048.0;
- return mix(mix(shTap(b,z),shTap(b+vec2(k,0.0),z),f.x),mix(shTap(b+vec2(0.0,k),z),shTap(b+vec2(k,k),z),f.x),f.y);}
+float shLin(vec2 b,float z,vec3 w){float k=1.0/2048.0;return w.x*shTap(b-vec2(k,0.0),z)+w.y*shTap(b,z)+w.z*shTap(b+vec2(k,0.0),z);}
+float shSua(vec2 p,float z){vec2 t=p*2048.0;vec2 c=floor(t)+0.5;vec2 f=t-c;vec2 b=c/2048.0;   // 9 pontos com peso em curva (B-spline): a borda anda junto com o sol, sem pular de ponto em ponto do mapa
+ vec2 a0=0.5*(0.5-f)*(0.5-f),a1=0.75-f*f,a2=0.5*(0.5+f)*(0.5+f);vec3 wx=vec3(a0.x,a1.x,a2.x);float k=1.0/2048.0;
+ return a0.y*shLin(b-vec2(0.0,k),z,wx)+a1.y*shLin(b,z,wx)+a2.y*shLin(b+vec2(0.0,k),z,wx);}
 float b2(vec2 q){return mod(q.x*2.0+q.y*3.0,4.0);}
 float bayer(vec2 p){p=floor(mod(p,4.0));return (4.0*b2(mod(p,2.0))+b2(floor(p/2.0)))/16.0;}
 void main(){
@@ -57,11 +59,11 @@ void main(){
   base=mix(base,vec3(0.5,0.78,0.95),smoothstep(1.0,2.4,w)*0.5);if(w>2.6)base=vec3(0.95,0.98,1.0);}
  float sh=1.0;
  if(uShadowOn>0.5){vec3 s=vS.xyz/vS.w*0.5+0.5;
-  if(s.x>0.0&&s.x<1.0&&s.y>0.0&&s.y<1.0&&s.z<1.0){vec2 o=vec2(0.55,0.3)/2048.0;sh=0.5*(shBil(s.xy+o,s.z)+shBil(s.xy-o,s.z));}}   // sombra filtrada: a borda desliza suave em vez de pular de pixel em pixel
- float dif=max(dot(N,uL),0.0)*sh;float difR=dif;
+  if(s.x>0.0&&s.x<1.0&&s.y>0.0&&s.y<1.0&&s.z<1.0)sh=shSua(s.xy,s.z);}
+ float dif=max(dot(N,uL),0.0);float difR=dif*sh;
  vec3 amb,col;vec3 V=normalize(uEye-vW);
  if(uGfx>0.5){   // gráfico novo: luz do céu azulada na sombra, rebatida quente do chão, 4 faixas de luz e brilho de contorno no fim da tarde
-  dif=floor(dif*4.0+0.55)/4.0;
+  dif=floor(dif*4.0+0.55)/4.0*sh;   // as faixas são só da luz: a borda da sombra fica de fora, senão ela treme ao se mover
   amb=mix(vec3(0.46,0.40,0.34),vec3(0.52,0.62,0.82),N.y*0.5+0.5);
   amb=mix(amb,amb*vec3(0.8,0.93,1.25),(1.0-sh)*max(dot(N,uL)*1.5,0.4));
   col=base*(amb*0.9*uAmbC+uSunC*vec3(1.07,1.0,0.88)*dif*1.06);
@@ -69,7 +71,7 @@ void main(){
   float lum=dot(col,vec3(0.299,0.587,0.114));col=max(mix(vec3(lum),col,1.2),0.0);
   if(skin){float lit=pid<242.5?uSkA.x:pid<243.5?uSkA.y:pid<244.5?uSkA.z:pid<245.5?uSkA.w:uSkB;lit=mix(lit,0.4,fW);vec3 Ls=uSunC*vec3(1.07,1.0,0.88)*1.06;col=base*mix(amb*0.9*uAmbC+Ls*0.56,amb*0.9*uAmbC+Ls*difR,lit)+base*uSunC*rim*0.18;}   // pele com textura: foto (já tem luz e sombra) leva só um toque da luz do jogo (lit 0,35); textura só de cor (L3D4) leva a luz inteira, sem faixas
  } else {
-  dif=floor(dif*3.0+0.6)/3.0;
+  dif=floor(dif*3.0+0.6)/3.0*sh;
   amb=mix(vec3(0.40,0.38,0.40),vec3(0.56,0.63,0.78),N.y*0.5+0.5);
   col=base*(amb*0.9*uAmbC+uSunC*dif);
  }
