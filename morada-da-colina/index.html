@@ -7389,7 +7389,7 @@ const PLACES = (() => {
   add('Parque Colina', poi('Parque Colina')); add('Campo de futebol', poi('Campo')); add('Igreja', poi('Igreja'));
   add('Padóca', lmF(l => l.type === 'padoca', 20, 2)); add('Casa 116', lmF(l => l.type === 'casa127', 7.5, 1)); add('Casa da Layca', SOB9_FOTOS && SOB9_FOTOS[1]);
   add('Casa da Pantufa', lmF(l => l.id === '389', 8, 2)); add('Portaria (Portela)', poi('Portela')); add('Lago', poi('Lago')); add('Pracinha do alto', [-15.7, 121.9]);
-  add('Alto do morro', [-208, 515]); add('AEDB · Dom Bosco', poi('AEDB · Dom Bosco'));
+  add('Alto do morro', [-208, 515]); add('AEDB · Dom Bosco', poi('AEDB · Dom Bosco')); { const b = BUS_STOPS.find(q => q.kind === 'serrinha'); add('Serrinha', b && [b.x, b.z]); }   // aparece depois da 1ª ida de ônibus
   return out;
 })();
 const VISIT = { set: (() => { try { return new Set(JSON.parse(lsGet('mdc_visitados', '[]'))); } catch (e) { return new Set(); } })(), t: 0 };
@@ -15627,7 +15627,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261225211957";
+  const BUILD = "v20261225213003";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
