@@ -2,6 +2,7 @@
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   if (document.getElementById('lobby').style.display !== 'none') return;
+  if (VIAGEM.on) { if (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); viagemFim(); } return; }   // viajando pelo mapa (21b)
   if (typeof VHS !== 'undefined' && VHS.open) return;
   if (typeof PH !== 'undefined' && PH.open) return;
   if (e.code === 'KeyB' && typeof albumToggle !== 'undefined') { albumToggle(); return; }
@@ -234,9 +235,9 @@ function bigMapOverlay(s) {
   }
   g.restore();
 }
-function travelTo(x, z, n) {   // viagem rápida: procura um lugar livre por perto e aparece lá
+function travelTo(x, z, n) {   // viagem rápida: procura um lugar livre por perto e vai até lá pelo alto (21b)
   for (let r = 1.5; r < 14; r += 1.5) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (freeAt(px, pz, 0.45)) { player.car = false; player.sit = null; player.x = px; player.z = pz; player.speed = 0; foneFecha(); const d = document.getElementById('dica'); d.innerHTML = '📍 ' + esc(n); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 2500); return; } }
+    if (freeAt(px, pz, 0.45)) { viagemVai(px, pz, n); return; } }
 }
 function mapSideRender() {
   const el = document.getElementById('mapSide'), on = mini.classList.contains('big'); el.classList.toggle('on', on); if (!on) return;

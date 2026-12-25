@@ -229,7 +229,7 @@ function bolaKey(down) {
 }
 // o que fica longe da câmera (ou bem atrás dela) não precisa ser montado a cada quadro
 const NULLB = { quad() {}, tri() {}, v() {}, n: 0 };
-function farOff(x, z, maxD) { const e = CAM_EYE || [player.x, 0, player.z], dx = x - e[0], dz = z - e[2], d = Math.hypot(dx, dz); if (d > maxD) return true;
+function farOff(x, z, maxD) { const e = CAM_EYE || [player.x, 0, player.z], dx = x - e[0], dz = z - e[2], d = Math.hypot(dx, dz); if (d > maxD) return true; if (VIAGEM.on) return false;   // vista de cima: não existe "atrás da câmera"
   return d > 35 && (-dx * Math.sin(cam.yaw) - dz * Math.cos(cam.yaw)) < -0.35 * d; }
 function carLow(B, T, col) {   // carro de longe: só a caixa e a cabine (bem mais barato que o modelo completo)
   const c2 = col.map(x => Math.round(x * 0.8)); box(B, T, -2.0, 2.0, 0.25, 0.95, -0.85, 0.85, col, c2); box(B, T, -1.1, 0.9, 0.95, 1.45, -0.75, 0.75, hex('#2c3d50'), hex('#2c3d50'));

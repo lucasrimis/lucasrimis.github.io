@@ -20,7 +20,7 @@ function step(dt) {
   const jl = Math.max(joy.id !== null ? Math.min(1, Math.hypot(joy.dx, joy.dy)) : 0, GPAD.on ? Math.min(1, Math.hypot(GPAD.lx, GPAD.ly)) : 0);
   const run = keys.ShiftLeft || keys.ShiftRight || jl > 0.82;
   player.running = run && (jl > 0.05 || ix || iy);
-  if (player.onBus || player.busAnim) { ix = iy = 0; }
+  if (player.onBus || player.busAnim || VIAGEM.on) { ix = iy = 0; }
   if (player.sit) {   // sentado no banco: mexer levanta
     if (ix || iy || jl > 0.3 || player.car) { standUp(); }
     else { player.x = player.sit.x; player.z = player.sit.z; player.a = player.sit.a; player.speed = 0; ix = iy = 0; }
