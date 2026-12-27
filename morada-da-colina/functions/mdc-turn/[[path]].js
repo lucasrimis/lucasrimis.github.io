@@ -5,7 +5,7 @@
 //   TURN_KEY_ID     ID da chave TURN (Cloudflare > Realtime > TURN Server > Create)
 //   TURN_KEY_TOKEN  (secreta) o API token dessa chave
 // Rota: GET /mdc-turn/  -> { iceServers: [...] }   (credenciais valem 24 h; guardadas 6 h no Cache API)
-const ORIGENS = /^https:\/\/(lucasrimis\.github\.io|morada-da-colina\.pages\.dev)$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const ORIGENS = /^https:\/\/(lucasrimis\.github\.io|(morada-da-colina|kagehara)\.pages\.dev)$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const cors = o => ({ 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET,OPTIONS', 'Vary': 'Origin' });
 const J = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...h } });
 
