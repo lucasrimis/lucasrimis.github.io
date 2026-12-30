@@ -98,10 +98,10 @@ const VHS = { open: false, near: false, vis: false, cur: null, tapes: [
   { video: 'TTDyUocvb5s', u: 15.5, v: 24 },     // gramado do fundo
   { video: 'Nar-Da-umU8', u: 3.3, v: 17.6, floor: true },   // varanda de baixo, junto das fotos (flutua em cima do piso da varanda)
 ].map(o => Object.assign(o, { pos: o.pos || null, sx: -1e4, sy: -1e4, vis: false, near: false })) };
-['na calçada em frente ao terreno vazio, ao lado da casa 116', 'no fundo do quintal da casa 116', 'no meio da colina do sul, entre as árvores', 'na calçada da Av. Darcy Ribeiro, na entrada oeste do bairro',
- 'no terreno baldio', 'ao lado do banco da praça da rotatória', 'no terreno do sobrado da Layca, junto ao muro', 'colada na outra fita, no mesmo muro da Layca', 'no muro do fundo da casa 116, junto da hera',
+['na calçada em frente ao terreno vazio, ao lado da casa do Rimis', 'no fundo do quintal da casa do Rimis', 'no meio da colina do sul, entre as árvores', 'na calçada da Av. Darcy Ribeiro, na entrada oeste do bairro',
+ 'no terreno baldio', 'ao lado do banco da praça da rotatória', 'no terreno da casa do Kiko, junto ao muro', 'colada na outra fita, no mesmo muro da casa do Kiko', 'no muro do fundo da casa do Rimis, junto da hera',
  'na Serrinha, perto das barracas, do lado da casa', 'na Serrinha, perto das barracas, do lado da piscina', 'na Serrinha, em cima do sofá de concreto da sala',
- 'no gramado do quintal da casa 116, perto do muro da frente', 'no gramado do quintal da casa 116, junto do muro do lado do mato', 'no gramado do fundo da casa 116', 'na varanda de baixo da casa 116, perto das fotos']
+ 'no gramado do quintal da casa do Rimis, perto do muro da frente', 'no gramado do quintal da casa do Rimis, junto do muro do lado do mato', 'no gramado do fundo da casa do Rimis', 'na varanda de baixo da casa do Rimis, perto das fotos']
   .forEach((h, i) => { if (VHS.tapes[i]) VHS.tapes[i].hint = h; });
 function vhsPos(o = VHS.tapes[0]) {
   if (o.pos) return o.pos;
@@ -227,10 +227,10 @@ const PHOTOS = [   // raio: distância em que o botão de ver aparece (padrão 2
 ].filter(o => o.pos).map(o => Object.assign(o, { near: false, px: null }));
 // pistas do álbum para cada foto ainda escondida
 { const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
-    'praca.jpg': 'na pracinha redonda do alto do bairro, junto da gangorra', 'sobrado-layca.jpg': 'no terreno do sobrado da Layca, perto das fitas', 'carro.jpg': 'na calçada da frente da casa da Layca',
-    'pao-de-queijo.jpg': 'no jardim da frente do sobrado da Layca (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa 116, à direita do portão',
-    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'na varanda de baixo da casa 116, entre a janela da cozinha e a porta da sala', 'aniversario-116.jpg': 'também na varanda de baixo da casa 116, em frente à janela da cozinha', 'roda-gramado-116.jpg': 'no gramado do quintal da casa 116', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
-    'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão',
+    'praca.jpg': 'na pracinha redonda do alto do bairro, junto da gangorra', 'sobrado-layca.jpg': 'no terreno da casa do Kiko, perto das fitas', 'carro.jpg': 'na calçada da frente da casa do Kiko',
+    'pao-de-queijo.jpg': 'no jardim da frente da casa do Kiko (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa do Rimis, à direita do portão',
+    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'na varanda de baixo da casa do Rimis, entre a janela da cozinha e a porta da sala', 'aniversario-116.jpg': 'também na varanda de baixo da casa do Rimis, em frente à janela da cozinha', 'roda-gramado-116.jpg': 'no gramado do quintal da casa do Rimis', 'pantufa-1.jpg': 'no quintal da frente da casa da Camila, perto do muro',
+    'pantufa-2.jpg': 'também na casa da Camila, entre a porta e o portão',
     'aedb-time.jpg': 'na AEDB, em frente às colunas do prédio principal', 'aedb-9ano-2010.jpg': 'na AEDB, bem no meio do pórtico de colunas', 'aedb-turma.jpg': 'na AEDB, ao lado do pórtico de colunas',
     'serrinha-barraca-azul.jpg': 'na Serrinha, na roda das barracas, do lado oposto à piscina', 'serrinha-barraca-dupla.jpg': 'na Serrinha, entre as barracas, do lado da casa', 'serrinha-fogueira.jpg': 'na Serrinha, entre as barracas, do lado da piscina', 'serrinha-marshmallow.jpg': 'na Serrinha, entre as barracas, do lado da entrada', 'serrinha-mesa-amarela.jpg': 'na Serrinha, em cima da mesa amarela, na varanda da casa', 'serrinha-churrasqueira.jpg': 'na Serrinha, na churrasqueira atrás da casa', 'serrinha-roda-fogueira.jpg': 'na Serrinha, por fora da roda das barracas, do lado da entrada' };
   for (const o of PHOTOS) o.hint = H[String(o.src).split('/').pop()] || ''; }

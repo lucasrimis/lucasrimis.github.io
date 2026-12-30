@@ -58,7 +58,7 @@ function caudinhoLines(n) {
   if (FESTA.id) L.push(pickL({ anonovo: ['Minha promessa de Ano-Novo? Pegar o Kiko!', 'Ano novo, Kiko velho. Continuo procurando.'], carnaval: ['Aposto que o Kiko tá fantasiado no meio do bloco!', 'Quem é aquele de máscara ali? É o Kiko?!'], pascoa: ['O Kiko comeu o meu ovo de Páscoa, eu tenho certeza!', 'Procurei ovo e procurei o Kiko. Só achei ovo.'] }[FESTA.id]));
   if (X.rain > 0.25) L.push('Nem essa chuva vai salvar o Kiko.');
   if (X.h >= 19 || X.h < 5) L.push('De noite esse Kiko some... mas uma hora ele aparece.');
-  L.push(pickL([`Se você${nm ? ', ' + nm + ',' : ''} vir o Kiko, me avisa, hein!`, 'Ele roubou a lâmpada de novo, você acredita?', 'Eu tô calmo. Eu tô MUITO calmo.']));
+  L.push(pickL([`Se você${nm ? ', ' + nm + ',' : ''} vir o Kiko, me avisa, hein!`, 'Ele roubou a lâmpada da casa do Rimis de novo, você acredita?', 'Eu tô calmo. Eu tô MUITO calmo.']));
   return L;
 }
 // ---- Caudinho x Kiko: quem entra no campinho como Kiko é perseguido; dois ou mais Kikos perto dele e ele desmaia de susto ----
@@ -88,7 +88,7 @@ function caudinhoUpdate(n, dt) {
   if (alvo && now > (S.chase || 0) && S.st !== 'pegou') {
     if (S.st !== 'corre') { S.st = 'corre'; say(pickL(['KIKOOO! Vem cá!', 'AGORA EU TE PEGO, KIKO!', 'Achei você, Kiko!']), 2.2); }
     const d = step(alvo.x, alvo.z, 6.4);
-    if (d < 1.0) { S.st = 'pegou'; S.t = now; n.cspd = 0; say(pickL(['TE PEGUEI, KIKO! Cadê minha lâmpada?!', 'Peguei! Agora você vai ver!', 'Pegueeei!']), 2.6);
+    if (d < 1.0) { S.st = 'pegou'; S.t = now; n.cspd = 0; say(pickL(['TE PEGUEI, KIKO! Cadê a lâmpada do Rimis?!', 'Peguei! Agora você vai ver!', 'Pegueeei!']), 2.6);
       if (alvo === player) { const a = Math.atan2(player.z - n.z, player.x - n.x); for (let k = 0; k < 6; k++) { const nx = player.x + Math.cos(a) * 0.4, nz = player.z + Math.sin(a) * 0.4; if (!freeAt(nx, nz, 0.3)) break; player.x = nx; player.z = nz; } player.jv = 4; } }
     return;
   }

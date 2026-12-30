@@ -201,18 +201,19 @@ function drawMini() {   // o mapa fica no celular (20b): só é desenhado com el
 // ---------------- mapa grande: memórias, lugares visitados, amigos online e viagem rápida ----------------
 const PLACES = (() => {
   const out = [], lmF = (f, u, v) => { const L = (W.landmarks || []).find(f); return L && L.u ? [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v] : null; }, poi = n => { const p = POIS.find(q => q.n === n); return p ? [p.x, p.z] : null; };
-  const add = (n, p) => { if (p) out.push({ n, x: p[0], z: p[1] }); };
+  const add = (n, p, k) => { if (p) out.push({ n, k: k || n, x: p[0], z: p[1] }); };   // k: nome guardado nas visitas (no aparelho e na conta); se mudar o nome na tela, mantenha o k antigo
   add('Parque Colina', poi('Parque Colina')); add('Campo de futebol', poi('Campo')); add('Igreja', poi('Igreja'));
-  add('Padóca', lmF(l => l.type === 'padoca', 20, 2)); add('Casa 116', lmF(l => l.type === 'casa127', 7.5, 1)); add('Casa da Layca', SOB9_FOTOS && SOB9_FOTOS[1]);
-  add('Casa da Pantufa', lmF(l => l.id === '389', 8, 2)); add('Portaria (Portela)', poi('Portela')); add('Lago', poi('Lago')); add('Pracinha do alto', [-15.7, 121.9]);
+  add('Padóca', lmF(l => l.type === 'padoca', 20, 2)); add('Casa do Rimis', lmF(l => l.type === 'casa127', 7.5, 1), 'Casa 116'); add('Casa do Kiko', SOB9_FOTOS && SOB9_FOTOS[1], 'Casa da Layca');
+  add('Casa da Camila', lmF(l => l.id === '389', 8, 2), 'Casa da Pantufa'); add('Casa do Bruno', lmF(l => l.id === '489', 0, 2)); add('Portaria (Portela)', poi('Portela')); add('Lago', poi('Lago')); add('Pracinha do alto', [-15.7, 121.9]);
   add('Alto do morro', [-208, 515]); add('AEDB · Dom Bosco', poi('AEDB · Dom Bosco')); { const b = BUS_STOPS.find(q => q.kind === 'serrinha'); add('Serrinha', b && [b.x, b.z]); }   // aparece depois da 1ª ida de ônibus
+  if (TELAO.c) { let d = 15; const [x, , z] = TELAO.c, [a, , b] = TELAO.nrm; while (d < 60 && !freeAt(x + a * d, z + b * d, 0.6)) d += 0.5; add('Parque de Exposições', [x, z]); out[out.length - 1].go = [x + a * d, z + b * d]; }   // chega no meio do público, de frente para o telão
   { const p = out.find(q => q.n === 'Lago'); if (p) { let d = 5; while (d < 80 && !freeAt(p.x + 0.934 * d, p.z + 0.358 * d, 0.45)) d += 0.5; p.go = [p.x + 0.934 * (d + 2), p.z + 0.358 * (d + 2)]; } }   // o ponto do Lago é o meio da água: a viagem chega na margem leste (plana), de frente para ele
   return out;
 })();
 const VISIT = { set: (() => { try { return new Set(JSON.parse(lsGet('mdc_visitados', '[]'))); } catch (e) { return new Set(); } })(), t: 0 };
 function visitFrame(dt) {   // marca os lugares por onde a pessoa já passou (a viagem rápida só vai para eles)
   if ((VISIT.t += dt) < 1) return; VISIT.t = 0;
-  for (const p of PLACES) if (!VISIT.set.has(p.n) && (Math.hypot(player.x - p.x, player.z - p.z) < 30 || (p.go && Math.hypot(player.x - p.go[0], player.z - p.go[1]) < 30))) { VISIT.set.add(p.n); lsSet('mdc_visitados', JSON.stringify([...VISIT.set])); if (document.getElementById('mapSide').classList.contains('on')) mapSideRender(); }
+  for (const p of PLACES) if (!VISIT.set.has(p.k) && (Math.hypot(player.x - p.x, player.z - p.z) < 30 || (p.go && Math.hypot(player.x - p.go[0], player.z - p.go[1]) < 30))) { VISIT.set.add(p.k); lsSet('mdc_visitados', JSON.stringify([...VISIT.set])); if (document.getElementById('mapSide').classList.contains('on')) mapSideRender(); }
 }
 const jit2 = (k, a) => { const h = Math.sin(k * 91.7 + a * 13.1) * 43758.5; return (h - Math.floor(h)) * 2 - 1; };
 function bigMapOverlay(s) {
@@ -230,7 +231,7 @@ function bigMapOverlay(s) {
     else { g.fillStyle = '#0d1018'; g.fillRect(x - 15, z - 10, 30, 20); g.fillStyle = '#1b1b1e'; g.fillRect(x - 12, z - 7, 24, 14); g.fillStyle = '#f1ede2'; g.fillRect(x - 10, z - 7, 20, 5); g.fillStyle = '#9aa0a6'; g.beginPath(); g.arc(x - 5, z + 3, 3, 0, 7); g.arc(x + 5, z + 3, 3, 0, 7); g.fill(); }
   });
   g.font = 'bold 20px monospace';
-  for (const p of PLACES) if (VISIT.set.has(p.n)) { const x = X(p.x), z = Z(p.z); g.fillStyle = '#fff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 7, 0, 7); g.stroke(); g.fill(); g.lineWidth = 5; g.strokeText(p.n, x, z - 20); g.fillText(p.n, x, z - 20); }
+  for (const p of PLACES) if (VISIT.set.has(p.k)) { const x = X(p.x), z = Z(p.z); g.fillStyle = '#fff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 7, 0, 7); g.stroke(); g.fill(); g.lineWidth = 5; g.strokeText(p.n, x, z - 20); g.fillText(p.n, x, z - 20); }
   if (window.__net && window.__net.online && window.__net.others && !(window.__hunt && window.__hunt.active())) for (const o of window.__net.others.values()) {   // amigos online
     const x = X(o.x), z = Z(o.z); g.fillStyle = '#4fd1ff'; g.strokeStyle = '#0d1018'; g.lineWidth = 4; g.beginPath(); g.arc(x, z, 11, 0, 7); g.stroke(); g.fill();
     g.font = 'bold 22px monospace'; g.lineWidth = 6; g.strokeText(o.n || '?', x, z - 24); g.fillStyle = '#bff0ff'; g.fillText(o.n || '?', x, z - 24);
@@ -244,7 +245,7 @@ function travelTo(x, z, n, olha) {   // viagem rápida: procura um lugar livre p
 function mapSideRender() {
   const el = document.getElementById('mapSide'), on = mini.classList.contains('big'); el.classList.toggle('on', on); if (!on) return;
   let h = '<div class="gl">📍 IR PARA</div>';
-  PLACES.forEach((p, i) => { const ok = VISIT.set.has(p.n); h += '<button class="tbtn' + (ok ? '' : ' off') + '" data-go="' + i + '">' + (ok ? esc(p.n) : '??? (ainda não visitado)') + '</button>'; });
+  PLACES.forEach((p, i) => { const ok = VISIT.set.has(p.k); h += '<button class="tbtn' + (ok ? '' : ' off') + '" data-go="' + i + '">' + (ok ? esc(p.n) : '??? (ainda não visitado)') + '</button>'; });
   if (window.__net && window.__net.online && window.__net.others && window.__net.others.size && !(window.__hunt && window.__hunt.active())) { h += '<div class="gl">👥 AMIGOS ONLINE</div>'; for (const [k, o] of window.__net.others) h += '<button class="tbtn" data-friend="' + esc(k) + '">ir até ' + esc(o.n || '?') + '</button>'; }
   const fF = photosFound(), fT = tapesFound();
   h += '<div class="gl">MEMÓRIAS</div><div class="lg">🖼 ' + PHOTOS.filter(o => fF.has(photoId(o))).length + '/' + PHOTOS.length + ' fotos · 📼 ' + VHS.tapes.filter(o => fT.has(tapeId(o))).length + '/' + VHS.tapes.length + ' fitas<br><span style="color:#ffd84a">?</span> = ainda escondida por ali (pista no álbum 📔)</div>';

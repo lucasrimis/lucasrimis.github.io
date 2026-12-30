@@ -1019,7 +1019,7 @@ await LOADY(72, 'Pondo os telhados');   // tela de carregamento: atualiza e deix
         box(B, Tb, -0.03, 0.03, HC - 0.45, HC - 0.42, -0.03, 0.03, hex('#8f8a80'), hex('#8f8a80'));                  // rosca vazia
         box(B, Tb, -0.06, 0.06, HC - 0.02, HC, -0.06, 0.06, hex('#d9d6cd'), hex('#d9d6cd'));                         // canopla
         const p = P(Tb, 0, 0, 0);
-        LATE_NOTES.push({ name: '', style: 'note', x: p[0], z: p[2], y: gy + 1.25, base: 0, look: 0, t: 0, r: 2.2, says: ['O Kiko roubou a lâmpada de novo.'] }); }
+        LATE_NOTES.push({ name: '', style: 'note', x: p[0], z: p[2], y: gy + 1.25, base: 0, look: 0, t: 0, r: 2.2, says: ['O Kiko roubou a lâmpada do Rimis de novo.'] }); }
       // laje de cobertura + verga de pedra na frente (mais alta que o muro)
       box(B, T, uN, uS, HC, HC + 0.18, MV - 0.25, BV + 0.15, hex('#c4c1b8'), hex('#a9a69e'));
       box(B, T, uN, uS, HC + 0.18, TOP, MV - 0.24, MV + 0.24, ST[1], ST[0]); stones(T, uN, uS, HC, TOP, MV - 0.25);
