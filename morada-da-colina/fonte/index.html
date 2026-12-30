@@ -10010,7 +10010,8 @@ const FOTO_PANTUFA = 'fotos/pantufa-1.jpg';
 const FOTO_PANTUFA2 = 'fotos/pantufa-2.jpg';
 const FOTO_LAYCA_FUNDOS = 'fotos/layca-fundos.jpg';
 const FOTO_AEDB_TIME = 'fotos/aedb-time.jpg', FOTO_AEDB_TURMA = 'fotos/aedb-turma.jpg', FOTO_AEDB_9ANO = 'fotos/aedb-9ano-2010.jpg';
-const PHOTOS = [
+const casa116Em = (L, u, v) => [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v];
+const PHOTOS = [   // raio: distância em que o botão de ver aparece (padrão 2,8 m)
   { pos: [47.7, 56.15], src: FOTO_MOLECADA, caption: 'Neste local aconteceu o último pique‑esconde da molecada.' },   // calçada da R. João Manoel M. Guedes Maneco, em frente à grade verde
   { pos: [-208.2, 515.2], src: FOTO_MORRO, caption: '' },   // no alto do morro, ao lado da fita entre as árvores
   { pos: [-17.18, 131.03], src: FOTO_PRACA, caption: '' },   // praça redonda do alto do bairro, junto da gangorra (caixa de areia redonda)
@@ -10020,8 +10021,8 @@ const PHOTOS = [
   { pos: SOB9_FOTOS && SOB9_FOTOS[3], src: FOTO_LAYCA_FUNDOS, caption: '' },   // quintal dos fundos do sobrado da Layca
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 1.5, v = 3.3; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116, caption: '' },   // calçada da casa 116, um pouco à direita do portão (olhando da rua)
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'padoca'); if (!L) return null; const u = 6, v = 3; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PADOCA, caption: '' },   // calçada da Padóca, do lado direito (olhando da rua), em frente às mesinhas perto da esquina
-  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 19.85; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '', ay: H116_FL !== null ? H116_FL + 1.3 : undefined },   // varanda de baixo da casa 116, entre a janela da cozinha e a porta de correr da sala
-  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 21.95; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116C, caption: '', ay: H116_FL !== null ? H116_FL + 1.3 : undefined },   // varanda de baixo da casa 116, do lado da outra (mais perto da janela da cozinha): o bolo
+  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 2.75, v = 19.85; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116B, caption: '', raio: 2.4, ay: H116_FL !== null ? H116_FL + 1.3 : undefined },   // varanda de baixo da casa 116, entre a janela da cozinha e a porta de correr da sala
+  { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; return casa116Em(L, 2.75, 22.9); })(), id0: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); return L && casa116Em(L, 2.75, 21.95); })(), raio: 2.4, src: FOTO_116C, caption: '', ay: H116_FL !== null ? H116_FL + 1.3 : undefined },   // varanda de baixo da casa 116, em frente à janela da cozinha: o bolo (id0: lugar antigo, que continua sendo o nome dela no álbum de quem já achou)
   { pos: (() => { const L = (W.landmarks || []).find(l => l.type === 'casa127'); if (!L) return null; const u = 12.5, v = 20; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_116D, caption: '' },   // gramado do quintal da casa 116: a roda sentada na grama
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 12, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA, caption: '' },   // quintal da frente da casa 389 (casa da Pantufa), logo depois do portão de madeira, longe do cantinho onde ela dorme
   { pos: (() => { const L = (W.landmarks || []).find(l => l.id === '389'); if (!L) return null; const u = 8.2, v = 8.6; return [L.x + L.u[0] * u + L.v[0] * v, L.z + L.u[1] * u + L.v[1] * v]; })(), src: FOTO_PANTUFA2, caption: '' },   // segunda foto no quintal da frente da casa 389, no meio, entre a porta e o portão
@@ -10039,7 +10040,7 @@ const PHOTOS = [
 { const H = { 'molecada.jpg': 'onde foi o último pique-esconde: na calçada, em frente a uma grade verde', 'morro.jpg': 'lá no alto do morro, no sul do bairro, entre as árvores',
     'praca.jpg': 'na pracinha redonda do alto do bairro, junto da gangorra', 'sobrado-layca.jpg': 'no terreno do sobrado da Layca, perto das fitas', 'carro.jpg': 'na calçada da frente da casa da Layca',
     'pao-de-queijo.jpg': 'no jardim da frente do sobrado da Layca (dá para girar!)', 'layca-fundos.jpg': 'no quintal dos fundos, onde a Layca passeia', 'calcada-116.jpg': 'na calçada da casa 116, à direita do portão',
-    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'na varanda de baixo da casa 116, entre a janela da cozinha e a porta da sala', 'aniversario-116.jpg': 'também na varanda de baixo da casa 116, do lado da outra foto', 'roda-gramado-116.jpg': 'no gramado do quintal da casa 116', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
+    'padoca.jpg': 'na calçada da Padóca, perto das mesinhas da esquina', 'quintal-116.jpg': 'na varanda de baixo da casa 116, entre a janela da cozinha e a porta da sala', 'aniversario-116.jpg': 'também na varanda de baixo da casa 116, em frente à janela da cozinha', 'roda-gramado-116.jpg': 'no gramado do quintal da casa 116', 'pantufa-1.jpg': 'no quintal da frente da casa da Pantufa, perto do muro',
     'pantufa-2.jpg': 'também na casa da Pantufa, entre a porta e o portão',
     'aedb-time.jpg': 'na AEDB, em frente às colunas do prédio principal', 'aedb-9ano-2010.jpg': 'na AEDB, bem no meio do pórtico de colunas', 'aedb-turma.jpg': 'na AEDB, ao lado do pórtico de colunas',
     'serrinha-barraca-azul.jpg': 'na Serrinha, na roda das barracas, do lado oposto à piscina', 'serrinha-barraca-dupla.jpg': 'na Serrinha, entre as barracas, do lado da casa', 'serrinha-fogueira.jpg': 'na Serrinha, entre as barracas, do lado da piscina', 'serrinha-marshmallow.jpg': 'na Serrinha, entre as barracas, do lado da entrada', 'serrinha-mesa-amarela.jpg': 'na Serrinha, em cima da mesa amarela, na varanda da casa', 'serrinha-churrasqueira.jpg': 'na Serrinha, na churrasqueira atrás da casa', 'serrinha-roda-fogueira.jpg': 'na Serrinha, por fora da roda das barracas, do lado da entrada' };
@@ -10060,7 +10061,7 @@ function photoLoad(o) { if (o.loading) return; o.loading = true; const im = new 
   const land = im.width > im.height, w = land ? 16 : 12, h = land ? 12 : 16, c = document.createElement('canvas'); o.land = land; c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h).data; o.px = { w, h, c: [] }; for (let i = 0; i < w * h; i++) o.px.c.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map(v => Math.min(255, v * 1.6 + 20))); }; im.onerror = () => { setTimeout(() => { o.loading = false; }, 15000); }; im.src = o.src; }
 function photoFrame(B, t) {
-  PH.near = false;
+  PH.near = false; let perto = 9;   // com duas fotos ao alcance, vale a mais próxima
   for (const o of PHOTOS) {
     const [x, z] = o.pos; if (Math.abs(x - player.x) > 200 || Math.abs(z - player.z) > 200) continue;
     if (!o.loading) photoLoad(o); if (o.back && !o.loadingB) photoLoadBack(o);
@@ -10079,8 +10080,9 @@ function photoFrame(B, t) {
     // brilho no chão, igual ao das fitas
     const k = 0.55 + 0.45 * Math.sin(t * 3), col = [255, Math.round(190 + 50 * k), Math.round(90 + 60 * k)], R0 = 0.7 + 0.08 * k, gy = g + 0.04;
     for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 1) / 16 * Math.PI * 2, P0 = (r, aa) => [x + Math.cos(aa) * r, gy, z + Math.sin(aa) * r]; B.quad(P0(R0, a0), P0(R0, a1), P0(R0 - 0.07, a1), P0(R0 - 0.07, a0), UP, col, F_GLOW); }
-    o.near = Math.hypot(player.x - x, player.z - z) < 2.8; if (o.near) { PH.near = true; PH.cur = o; }
+    const dp = Math.hypot(player.x - x, player.z - z); o.near = dp < (o.raio || 2.8); if (o.near && dp < perto) { perto = dp; PH.near = true; PH.cur = o; }
   }
+  if (PH.near && VHS.near && VHS.cur) { const q = vhsPos(VHS.cur); if (q && perto < Math.hypot(player.x - q[0], player.z - q[1])) { VHS.near = false; const bv = document.getElementById('btnVhs'); if (bv) bv.style.display = 'none'; } }   // foto mais perto do que a fita: o botão (e a tecla F) é da foto
   const btn = document.getElementById('btnFoto'); if (btn) btn.style.display = PH.near && !PH.open && !(VHS && VHS.near) ? '' : 'none';
 }
 function photoOpen(o) {
@@ -10100,7 +10102,7 @@ document.getElementById('btnFoto').addEventListener('click', e => { e.stopPropag
 document.getElementById('btnFoto').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 addEventListener('keydown', e => { if (e.key === 'Escape' && PH.open) photoClose(); });
 // ---------------- álbum de memórias: fotos e fitas já encontradas (guardadas no navegador) ----------------
-const FOTO_KEY = 'mdc_fotos', photoId = o => 'f@' + Math.round(o.pos[0]) + ',' + Math.round(o.pos[1]);
+const FOTO_KEY = 'mdc_fotos', photoId = o => { const p = o.id0 || o.pos; return 'f@' + Math.round(p[0]) + ',' + Math.round(p[1]); };
 function photosFound() { try { return new Set(JSON.parse(localStorage.getItem(FOTO_KEY) || '[]')); } catch (e) { return new Set(PH.found || []); } }
 function photoFound(o) {
   const f = photosFound(), id = photoId(o); if (f.has(id)) return;
@@ -15629,7 +15631,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261225213344";
+  const BUILD = "v20261230231316";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
