@@ -24,4 +24,4 @@ async def abrir(p, w=600, h=420, erros=None, init=None):
     return b, pg
 
 async def hora(pg, h):   # muda a hora do jogo (13 = dia, 20.5 = noite)
-    await pg.evaluate(f"(()=>{{const a=__gameH(); window.__timeShift=(window.__timeShift||0)+({h}-a)*60;}})()")
+    await pg.evaluate(f"(()=>{{const a=__gameH(); window.__timeShift=(window.__timeShift||0)+({h}-a)*3600;}})()")

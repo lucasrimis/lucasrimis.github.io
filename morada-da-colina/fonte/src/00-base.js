@@ -156,8 +156,12 @@ const LATE_NOTES = [];
 const XLIGHTS = [];   // luzes fixas extras que acendem o chão à noite (cobertura do posto...)   // mensagens criadas antes da lista de NPCs existir
 const DOGS = [];
 const DOG_NAMES = { pitbull: 'Marley', bull: 'Branca', yorkieRoupa: 'Bob', yorkie: 'Junior', beagle: 'Pantufa', labrador: 'Balu', pastor: 'Zatara', golden: 'Layca' };         // cachorros soltos em quintais (andam sozinhos)
-// relógio do jogo: 1 hora do jogo = 1 minuto real (o dia inteiro dura 24 minutos), igual para todos os jogadores
-const DAY_SEC = 24 * 60;
+// relógio do jogo: a hora de verdade de Resende (horário de Brasília, UTC-3, sem horário de verão), igual para todos os jogadores
+const DAY_SEC = 86400, HORA_S = 3600, FUSO_S = 3 * 3600;
+const diaIni = sec => Math.floor((sec - FUSO_S) / DAY_SEC) * DAY_SEC + FUSO_S, horaDe = sec => (sec - diaIni(sec)) / HORA_S;   // sec: segundos desde 1970 (UTC) → 0h daquele dia em Resende, e a hora (0 a 24)
+{ // para testar outra hora ou data (só o céu e as rotinas mudam; as festas têm os endereços delas): ?hora=21:30 e ?data=2027-06-21
+  const q = location.search, h = /[?&]hora=(\d{1,2})(?:[:h](\d{2}))?/.exec(q), d = /[?&]data=(\d{4})-(\d{2})-(\d{2})/.exec(q), s = Date.now() / 1000;
+  if (h || d) { const dia = d ? Date.UTC(+d[1], +d[2] - 1, +d[3]) / 1000 + FUSO_S : diaIni(s), hr = h ? +h[1] + (+h[2] || 0) / 60 : horaDe(s), alvo = dia + hr * HORA_S - s; if (isFinite(alvo)) window.__timeShift = (window.__timeShift || 0) + alvo; } }
 let CLOCK_OFF = 0;   // diferença para o relógio do servidor quando online: todos veem o mesmo horário e as mesmas animações
 function nowMs() { return Date.now() + CLOCK_OFF; }
 function srand(a, b) { let h = Math.imul((a | 0) + 0x9e3779b9, 2654435761) ^ Math.imul((b | 0) + 0x85ebca6b, 1597334677); h = Math.imul(h ^ h >>> 15, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
@@ -167,8 +171,8 @@ function nearestP(x, z) { let b = player, bd = 1e9; for (const p of allPlayers()
 const NATAL = { on: false, feito: false, pedacos: new Map(), malhas: [], gente: [], luz: [], col: [], cabecas: new Set(), tri: 0, ms: 0, h: 12, oi: false, estouro: 0, compasso: -1, fxT: 0, igreja: null, vent: null, saco: null };   // Natal brasileiro, 24 e 25/12 (24b)
 const FESTA = { id: '', D: null, dados: {}, mov: [], ant: null, oi: false, t0: 0 };   // Ano-Novo, Carnaval e Páscoa (24f)
 let WORLD_PUPPET = false;   // online e outro jogador é o "dono" do mundo: aqui só mostramos o que ele manda
-function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0); const day = Math.floor(sec / DAY_SEC); return { day, h: (sec - day * DAY_SEC) / 60, sec, dayStart: day * DAY_SEC }; }
-let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra: o sol nasce e se põe atrás dele
+function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0), dayStart = diaIni(sec); return { day: Math.floor((sec - FUSO_S) / DAY_SEC), h: (sec - dayStart) / HORA_S, sec, dayStart }; }
+let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra
 let PORTELA_PARK = null, GUARITA_TV = null;   // GUARITA_TV: janela e porta da guarita (luz da TV à noite)     // onde a bicicleta do Portela fica parada
 let AEDB_GATES = [], AEDB_FB_END = 0;          // portões de correr laterais da AEDB
 let GATE116 = null, H116_FL = null;   // H116_FL: altura do piso da varanda de baixo da casa 116          // portão de correr da casa 116

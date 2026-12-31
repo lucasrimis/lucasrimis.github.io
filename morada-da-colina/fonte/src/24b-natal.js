@@ -1,6 +1,6 @@
 // ================= Natal brasileiro (só nos dias 24 e 25 de dezembro, todo ano) =================
 // Natal de verão: nada de neve. Árvore e ceia no Parque Colina, Papai Noel de bermuda e chinelo com água de coco, presépio e Folia de Reis
-// na igreja, pisca-pisca nos muros e nos postes, guirlanda nos portões, gorro no Portela e no Caudinho, sino e fogos à meia-noite do jogo.
+// na igreja, pisca-pisca nos muros e nos postes, guirlanda nos portões, gorro no Portela e no Caudinho, sino e fogos à meia-noite.
 // Liga e desliga sozinho pelo relógio do servidor, no horário de Brasília. Para ver fora da data: ?natal=1 (e ?natal=0 desliga).
 const NATAL_URL = (/[?&]natal=([01]|partida|chegada)/.exec(location.search) || [])[1];
 function natalOn() {
@@ -174,10 +174,11 @@ function natalMalhas(sombra) {
   if (!NATAL.on && !FESTA.id) return meshes; const noite = window.__sky ? window.__sky.night : 0, f = Math.floor(nowMs() / 650) % 3;
   return meshes.concat((NATAL.on ? NATAL.malhas : FESTA.D.malhas).filter(c => sombra ? c.tipo === 'solido' : c.tipo[0] !== 'l' || (noite > 0.25 && +c.tipo[3] !== f)));
 }
-// ---- fogos: à meia-noite do jogo e, por 3 minutos, na meia-noite de verdade do dia 24 para o 25 (iguais para todo mundo, saem do relógio) ----
+// ---- fogos: 40 s em cada hora cheia da noite (20h às 23h) e 3 minutos na meia-noite do dia 24 para o 25 (iguais para todo mundo, saem do relógio) ----
+const fogosHora = h => { const s = h % 1 * HORA_S; return h >= 20 && s < 40; };   // hora cheia da noite: 40 segundos de fogos
 function natalFogos(B, h) {
   const d = new Date(nowMs() - 3 * 3600e3), viraDia = d.getUTCDate() === 25 && d.getUTCHours() === 0 && d.getUTCMinutes() < 3;
-  if (h > 23.92 || h < 0.6 || viraDia) natalFogosNoCeu(B, 0.42, NT_CORES);
+  if (fogosHora(h) || viraDia) natalFogosNoCeu(B, 0.42, NT_CORES);
 }
 function natalFogosNoCeu(B, PASSO, CORES, centro) {   // PASSO: segundos entre um foguete e outro; centro: [x, z] (sem ele, em cima do Parque Colina)
   if (WX.rain > 0.4) return;
@@ -222,7 +223,7 @@ function natalFrame(B, dt, t) {
   const on = natalOn(); if (on !== NATAL.on) { NATAL.on = on; if (on && !NATAL.feito) natalMonta(); if (!on) for (const n of NATAL.gente) if (n.el) n.el.style.display = 'none'; }
   if (!on) return; const h = gameClock().h, jogando = document.getElementById('lobby').style.display === 'none';
   if (jogando && !NATAL.oi && GUIDE.tour) { NATAL.oi = true; natalFaixa('🎄 FELIZ NATAL! 🎄', natalChegou() ? 'A ceia está na mesa do Parque Colina e o presépio está na igreja. As renas e o trenó estão no Parque de Exposições!' : 'A ceia está na mesa do Parque Colina e o presépio está na igreja. O Papai Noel chega de trenó dia 24, ao meio-dia, no Parque de Exposições!'); }
-  if (NATAL.h > 23 && h < 1 && jogando) { natalFaixa('🎆 MEIA-NOITE! FELIZ NATAL! 🎆', 'Olhe para o céu, em cima do Parque Colina!'); if (natalSom()) sndSino(AMB.ac.currentTime + 0.2, 1, 6); } NATAL.h = h;
+  if (NATAL.h > 23 && h < 1 && jogando && !(natalPartT() > -60 && natalPartT() < 60)) { natalFaixa('🎆 MEIA-NOITE! FELIZ NATAL! 🎆', 'Olhe para o céu, em cima do Parque Colina!'); if (natalSom()) sndSino(AMB.ac.currentTime + 0.2, 1, 6); } NATAL.h = h;
   natalPartidaFrame(B, t, jogando);
   natalGenteFrame(NATAL.gente, B, dt, t);
   if (NATAL.vent && Math.hypot(NATAL.vent.o[0] - player.x, NATAL.vent.o[2] - player.z) < 40) for (let k = 0; k < 3; k++) { const a = t * 17 + k * 2.094, V = NATAL.vent; beam(B, P(V, 0, 1.3, -0.02), P(V, Math.cos(a) * 0.23, 1.3 + Math.sin(a) * 0.23, -0.02), 0.07, hex('#7fb2d6')); }   // pás do ventilador

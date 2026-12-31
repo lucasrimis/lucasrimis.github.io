@@ -18,7 +18,6 @@ function xform(m, p) { const x = p[0], y = p[1], z = p[2]; const w = m[3] * x + 
 const FOG = [0.72, 0.82, 0.90];
 // ---------------- dia e noite ----------------
 const mixv = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), sstepC = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function moonPhase() { if (window.__moonPh !== undefined) return window.__moonPh; const d = Date.now() / 86400000 - 10962.7597; return ((d / 29.530588853) % 1 + 1) % 1; }
 window.__skyState = () => skyState();
 // mapa da lua (lado visível): mares escuros nos lugares de verdade, crateras e as raias de Tycho; visto do hemisfério sul (de cabeça para baixo em relação à Europa)
 const MOON_N = 40, MOON_ALB = (() => { const N = MOON_N, A = new Float32Array(N * N);
@@ -33,38 +32,33 @@ const MOON_N = 40, MOON_ALB = (() => { const N = MOON_N, A = new Float32Array(N 
     const co = Math.hypot(u + 0.3, v - 0.2); if (co < 0.05) a = 0.98;   // Copérnico
     A[j * N + i] = Math.max(0.45, Math.min(1.02, a)); }
   return A; })();
-function skyState() {
-  const c = gameClock(), h = natalCeuH(c.h);   // (anoitece na partida do Papai Noel, 24c)
-  const f = (h - 6) / 12;                                 // 0 = nascer (06:00), 1 = pôr (18:00)
-  const e = -0.14 + Math.sin(Math.PI * f) * 1.38;          // altura do sol: sai de trás do pico e volta para trás dele
-  const az = PEAK_A + 0.45 * Math.sin(2 * Math.PI * f);
-  const sunDir = [Math.cos(e) * Math.cos(az), Math.sin(e), Math.cos(e) * Math.sin(az)];
-  // lua de verdade: fase do dia de hoje (mês sinódico); ela nasce ~50 min mais tarde a cada dia (cheia nasce no pôr do sol, nova anda junto com o sol)
-  const ph = moonPhase(), mh = ((h - ph * 24.84) % 24 + 24) % 24, fm = (mh - 6) / 12, me = -0.14 + Math.sin(Math.PI * fm) * 1.25, maz = PEAK_A + 0.45 * Math.sin(2 * Math.PI * fm);
-  const moonDir = [Math.cos(me) * Math.cos(maz), Math.sin(me), Math.cos(me) * Math.sin(maz)];
-  const day = sstepC(-0.12, 0.22, e), gold = (1 - sstepC(0.05, 0.4, e)) * sstepC(-0.16, 0.02, e);   // dia e "hora dourada"
-  const night = 1 - day;
-  const lightDir = day > 0.35 || me < 0.05 ? (e > 0.04 ? sunDir : [sunDir[0], 0.05, sunDir[2]]) : moonDir;
-  const sunC = mixv(mixv([0.72, 0.68, 0.58], [0.72, 0.5, 0.32], gold), [0.17, 0.2, 0.3], night);
+function skyState() {   // Sol, Lua e cores do céu de agora: posições de verdade para Resende (10b-astronomia)
+  const c = gameClock(), h = natalCeuH(c.h), t = c.sec + (((h - c.h + 36) % 24) - 12) * HORA_S;   // (as demonstrações das festas podem forçar a hora do céu)
+  const A = ceuAstros(t), e = A.e, me = A.me, sunDir = A.sol, moonDir = A.lua;
+  const day = sstepC(-0.17, 0.06, e), gold = (1 - sstepC(0.04, 0.24, e)) * sstepC(-0.14, 0.0, e);   // dia (clareia a partir de 10° abaixo do horizonte) e "hora dourada"
+  const night = 1 - day, sol = sstepC(-0.012, 0.07, e), lua = sstepC(0.03, 0.14, me) * (1 - sstepC(-0.1, -0.012, e));   // força da luz direta de cada um: apagam antes de um passar a vez para o outro
+  const deSol = e > -0.012 || lua <= 0, baixo = Math.max(0.05, sunDir[1]), lightDir = deSol ? [sunDir[0], baixo, sunDir[2]] : moonDir;
+  const sunC = (deSol ? mixv([0.72, 0.68, 0.58], [0.72, 0.5, 0.32], gold).map(v => v * sol) : [0.17, 0.2, 0.3].map(v => v * lua * (0.4 + 0.75 * A.ill)));
   const ambC = mixv(mixv([1, 1, 1], [1.02, 0.86, 0.8], gold), [0.6, 0.66, 0.92], night);
   const fog = mixv(mixv(FOG, [0.94, 0.72, 0.56], gold * 0.9), [0.19, 0.23, 0.36], night);
   const tint = mixv(mixv([1, 1, 1], [0.95, 0.72, 0.62], gold), [0.38, 0.44, 0.62], night);
-  const ill = (1 - Math.cos(ph * Math.PI * 2)) / 2;   // quanto da lua está iluminada (0 = nova, 1 = cheia)
-  return wxSky({ h, e, sunDir, moonDir, lightDir, sunC, ambC, fog, tint, night, gold, moonPh: ph, moonIll: ill, moonE: me, shadowK: day > 0.35 ? 1 : (me > 0.1 ? 0.6 * Math.sqrt(ill) : 0) });
+  return wxSky({ h, hb: A.hb, t, e, me, sunDir, moonDir, lightDir, sunC, ambC, fog, tint, night, gold, moonEl: A.el, moonIll: A.ill, moonE: me, shadowK: deSol ? (sol > 0.01 ? 1 : 0) : 0.6 * Math.sqrt(A.ill) });
 }
-// lua "pixelada" de verdade: mapa com os mares, fase certa do dia (a parte acesa aponta para o sol) e borda um pouco mais escura
+// lua "pixelada" de verdade: mapa com os mares, fase e inclinação de verdade (a parte acesa aponta para o sol) e borda um pouco mais escura
 function drawMoon(B, eye, S, mf) {
   const dir = S.moonDir; if (S.moonE < -0.03) return;
   const dist = 2200, R = 82, N = MOON_N, c = [eye[0] + dir[0] * dist, eye[1] + dir[1] * dist, eye[2] + dir[2] * dist];
   let rt = [-dir[2], 0, dir[0]]; const rl = Math.hypot(rt[0], rt[2]) || 1; rt = [rt[0] / rl, 0, rt[2] / rl];
   const up = [rt[1] * dir[2] - rt[2] * dir[1], rt[2] * dir[0] - rt[0] * dir[2], rt[0] * dir[1] - rt[1] * dir[0]];
   let sx = S.sunDir[0] * rt[0] + S.sunDir[1] * rt[1] + S.sunDir[2] * rt[2], sy = S.sunDir[0] * up[0] + S.sunDir[1] * up[1] + S.sunDir[2] * up[2]; const sl = Math.hypot(sx, sy) || 1; sx /= sl; sy /= sl;
-  const phi = S.moonPh * Math.PI * 2, Lx = sx * Math.sin(phi), Ly = sy * Math.sin(phi), Lz = -Math.cos(phi);
+  const phi = S.moonEl, Lx = sx * Math.sin(phi), Ly = sy * Math.sin(phi), Lz = -Math.cos(phi);   // ângulo entre Lua e Sol: 0 = nova, 180° = cheia
+  let nu = CEU_POLO[1] * rt[1] + CEU_POLO[2] * rt[2], nv = CEU_POLO[1] * up[1] + CEU_POLO[2] * up[2]; const nl = Math.hypot(nu, nv) || 1; nu /= nl; nv /= nl;   // norte da Lua na tela: ela nasce deitada, vira e se põe deitada para o outro lado, como de verdade
   const day = 1 - S.night, nn = [-dir[0], -dir[1], -dir[2]], px = 2 * R / N;
   const P_ = (a, b) => [c[0] + rt[0] * a + up[0] * b, c[1] + rt[1] * a + up[1] * b, c[2] + rt[2] * a + up[2] * b];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = (i + 0.5) / N * 2 - 1, v = 1 - (j + 0.5) / N * 2, r2 = u * u + v * v; if (r2 > 1) continue;
     const nz = Math.sqrt(1 - r2), lam = u * Lx + v * Ly + nz * Lz, lit = Math.max(0, Math.min(1, (lam + 0.03) / 0.16)); if (lit < 0.05) continue;
-    const a = MOON_ALB[j * N + i] * lit * (0.8 + 0.2 * nz), k = 0.55 + 0.45 * mf;
+    const mu = -(u * nv - v * nu), mv = -(u * nu + v * nv), mi = Math.max(0, Math.min(N - 1, Math.floor((mu + 1) / 2 * N))), mj = Math.max(0, Math.min(N - 1, Math.floor((1 - mv) / 2 * N)));
+    const a = MOON_ALB[mj * N + mi] * lit * (0.8 + 0.2 * nz), k = 0.55 + 0.45 * mf;
     const col = day > 0.5 ? [Math.round(150 + 80 * a), Math.round(165 + 72 * a), Math.round(190 + 55 * a)]   // de dia: pálida, puxando para o azul do céu
                           : [Math.round(Math.min(255, 255 * a * k + 18)), Math.round(Math.min(255, 250 * a * k + 18)), Math.round(Math.min(255, 238 * a * k + 26))];
     const x0 = -R + i * px, y0 = R - (j + 1) * px; B.tri(P_(x0, y0), P_(x0 + px, y0), P_(x0 + px, y0 + px), nn, col, F_GLOW); B.tri(P_(x0, y0), P_(x0 + px, y0 + px), P_(x0, y0 + px), nn, col, F_GLOW); }
@@ -83,11 +77,7 @@ function drawSky(B, eye, S) {   // sol, lua, estrelas e luz dos postes
   const cl = S.cloud || 0;
   if (S.e > -0.25 && cl < 0.6) disc(S.sunDir, 2250, 62, mixv([255, 246, 205], [255, 170, 80], S.gold).map(Math.round), 12);
   if (cl < 0.7) drawMoon(B, eye, S, S.night * (1 - cl));   // (de dia também aparece, clarinha, quando está acima do horizonte)
-  if (S.night > 0.05 && cl < 0.7) {
-    const mf = S.night * (1 - cl);
-    if (mf > 0.3) { let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
-      for (let k = 0; k < 90; k++) { const a = rnd() * Math.PI * 2, el = 0.12 + rnd() * 1.3, d = [Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a)], b = Math.round(120 + 135 * mf * (0.5 + 0.5 * rnd())); disc(d, 2150, 4 + rnd() * 3, [b, b, Math.min(255, b + 10)], 4); } }
-  }
+  ceuDesenha(B, eye, S);
 }
 function lampState(S, cx, cz) {   // os 8 postes de luz mais próximos acendem a rua em volta
   const out = new Float32Array(32); if (S.night < 0.01) return out;

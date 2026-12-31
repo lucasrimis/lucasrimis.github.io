@@ -127,7 +127,7 @@ function frame_() {
   const SKY = window.__sky || skyState(), LD = SKY.lightDir;
   const sEye = [sc[0] + LD[0] * 400, sc[1] + LD[1] * 400, sc[2] + LD[2] * 400];
   const sProj = ortho(-SR, SR, -SR, SR, 50, 800);
-  let SVP = mul(sProj, lookAt(sEye, sc, [0, 1, 0]));
+  let SVP = mul(sProj, lookAt(sEye, sc, CEU_POLO));
   { // a grade do mapa de sombra fica presa a um ponto fixo PERTO do jogador (de 32 em 32 m): presa ao centro do mundo, ela escorregava vários pontos por segundo conforme o sol andava, e as sombras tremiam
     const o = xform(SVP, [Math.round(sx0 / 32) * 32, Math.round(sc[1] / 16) * 16, Math.round(sz0 / 32) * 32]); const hs = SMS / 2;
     const ox = (Math.round(o[0] * hs) - o[0] * hs) / hs, oy = (Math.round(o[1] * hs) - o[1] * hs) / hs;
@@ -154,7 +154,7 @@ function frame_() {
   gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uSVP, false, SVP);
   gl.uniform3fv(U.uL, LD); gl.uniform3fv(U.uEye, eye); gl.uniform3fv(U.uFog, SKY.fog); gl.uniform2fv(U.uFogR, fogR);
   gl.uniform1f(U.uGfx, GFX_NOVO ? 1 : 0); gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, grassR()); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
-  gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night); gl.uniform1f(U.uWin, winFrac(SKY.h != null ? SKY.h : 12));
+  gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night); gl.uniform1f(U.uWin, SKY.h == null ? 0 : winFrac(SKY.h >= 22 || SKY.h < 5 ? SKY.h : Math.max(5, Math.min(21.9, SKY.hb))));
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
   gl.uniform1f(U.uSNo, 2 * SR / SMS * 1.5);   // empurrão da sombra pela normal: 1,5 pixel do mapa de sombra
   { const a = new Float32Array(48); FEET.forEach((F, i) => a.set(F, i * 4)); gl.uniform4fv(U.uFt, a); }
@@ -191,6 +191,7 @@ function frame_() {
   if (POSTON) POST.draw(CAM_N, 2600);
 
 
+  ceuNomes(VP, [player.x, groundAt(player.x, player.z) + 2, player.z]);
   // labels
   for (const p of POIS) { if (!p.el) continue;
     const d = Math.hypot(p.x - player.x, p.z - player.z);

@@ -22,11 +22,11 @@ function festaDemoT(qual) {   // segundos desde o começo da demonstração (8 s
   if (FESTA_URL !== qual) return null; if (!FESTA.t0) { if (document.getElementById('lobby').style.display !== 'none') return -1e6; FESTA.t0 = nowMs() + 8000; } return (nowMs() - FESTA.t0) / 1000;
 }
 const festaMeiaNoite = dia => dia * DIA_MS + 3 * 3600e3;   // instante da 0h de Brasília daquele dia
-// céu e relógio da tela: na virada do ano a meia-noite de verdade cai ao meio-dia do jogo, então o céu escurece só durante os fogos (24g)
+// céu e relógio da tela: na virada de verdade já é meia-noite; só as demonstrações (?festa=virada, desfile, coelho) forçam a hora do céu
 function festaCeuH(h) {
   if (FESTA.id === 'pascoa' && FESTA_URL === 'coelho') return 10; if (FESTA.id === 'carnaval' && FESTA_URL === 'desfile') return 21;
-  if (FESTA.id !== 'anonovo') return h; const T = viradaT(), k = Math.min(sm01((T + 75) / 50), 1 - sm01((T - VIRADA_FIM) / 30)); if (k <= 0) return h;
-  const d = ((20.5 - h + 36) % 24) - 12; return (h + d * k + 24) % 24;
+  if (FESTA.id !== 'anonovo') return h; const T = viradaT(), k = Math.min(sm01((T + 75) / 50), 1 - sm01((T - VIRADA_FIM) / 30)); if (k <= 0 || h >= 19.6 || h < 4.5) return h;
+  const d = (21 - h + 24) % 24; return (h + d * k + 24) % 24;
 }
 for (const [k, g] of Object.entries({ 0: ['111', '101', '101', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'], B: ['110', '101', '110', '101', '110'], C: ['111', '100', '100', '100', '111'], F: ['111', '100', '110', '100', '100'], I: ['111', '010', '010', '010', '111'], L: ['100', '100', '100', '100', '111'], M: ['101', '111', '111', '101', '101'], O: ['111', '101', '101', '101', '111'], P: ['111', '101', '111', '100', '100'], V: ['101', '101', '101', '101', '010'], 'Á': ['010', '101', '111', '101', '101'], ':': ['000', '010', '000', '010', '000'] })) if (!GLYPH[k]) GLYPH[k] = g;
 const FT_CORES = { anonovo: [hex('#ffd45a'), hex('#fff6dc'), hex('#ffe9a8'), hex('#e8f1ff'), hex('#ffc02e')], carnaval: ['#ff3f8e', '#ffd23f', '#2fd06a', '#2f9bff', '#a45bff'].map(hex), pascoa: ['#ff9ec4', '#8fd6ff', '#ffe27a', '#a9e88f', '#c9a5ff'].map(hex) };

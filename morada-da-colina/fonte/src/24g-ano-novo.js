@@ -1,5 +1,5 @@
 // ================= Ano-Novo (31/12 e 1º/1): festa da virada no Parque Colina, contagem regressiva, fogos sem estampido e as sete ondas =================
-// T = segundos desde a meia-noite de Brasília do dia 1º (negativo antes). À meia-noite de verdade o céu do jogo escurece, o telão conta de 10 a 0,
+// T = segundos desde a meia-noite de Brasília do dia 1º (negativo antes). O telão conta de 10 a 0,
 // os fogos escrevem o ano novo no céu e a festa dura sete minutos. Para ver fora da data: ?festa=virada (começa 50 s antes). Testes: window.__virada = T.
 const VIRADA_FIM = 420, AN_MUS = { TP: 0.56, bt: 4, pausa: 6, brilho: 1900, tipo: 'sawtooth', marca: -1,   // "Valsa da Despedida" (melodia tradicional escocesa, domínio público)
   mel: ftMel('-:3 G4:1|C5:1.5 C5:.5 C5:1 E5:1|D5:1.5 C5:.5 D5:1 E5:1|C5:1.5 C5:.5 E5:1 G5:1|A5:3 A5:1|G5:1.5 E5:.5 E5:1 C5:1|D5:1.5 C5:.5 D5:1 E5:1|C5:1.5 A4:.5 A4:1 G4:1|C5:3 A5:1|G5:1.5 E5:.5 E5:1 C5:1|D5:1.5 C5:.5 D5:1 A5:1|G5:1.5 E5:.5 E5:1 G5:1|A5:3 A5:1|G5:1.5 E5:.5 E5:1 C5:1|D5:1.5 C5:.5 D5:1 E5:1|C5:1.5 A4:.5 A4:1 G4:1|C5:4'), ac: 'CCGCFCGFCCGCFCGFC' };
@@ -65,9 +65,9 @@ function anoNovoFrame(B, dt, t, jogando) {
     for (const g of [1, -1]) { const q = { o: D.telao.o, ax: D.telao.ax.map(v => v * g), ay: D.telao.ay, az: D.telao.az.map(v => v * g) }, tit = f ? 'FALTAM' : 'FELIZ', w = tit.length * 4 - 1; anTexto(B, q, tit, -w * 0.09 / 2, 4.65, 0.16, 0.09, NT_BRANCO); anTexto(B, q, txt, -(txt.length * 4 - 1) * px / 2, 3.35 + px * 2.5, 0.16, px, pisca); } }
   // ---- sete ondas correndo pela piscina ----
   if (D.piscina && Math.hypot(D.piscina.o[0] - ce[0], D.piscina.o[2] - ce[2]) < 90) { const q = D.piscina; for (let k = 0; k < 47; k++) { const u = -4.6 + k * 0.196, f = ((u / 9.2 * 7 - sec * 0.55) % 1 + 1) % 1, y = 0.13 + (f < 0.35 ? Math.sin(f / 0.35 * Math.PI) * 0.17 : 0), c = f > 0.1 && f < 0.24 ? hex('#f2fbff') : f < 0.35 ? hex('#5cc0ee') : hex('#3aa6e0'); box(B, q, u, u + 0.196, 0.02, y, -1.37, 1.37, c, shade(c, 0.85)); } }
-  // ---- fogos: meia-noite do jogo e a virada de verdade, com o ano escrito no céu ----
+  // ---- fogos: 40 s em cada hora cheia da noite e a virada, com o ano escrito no céu ----
   if (T >= 0 && T < VIRADA_FIM - 20) { natalFogosNoCeu(B, LITE ? 0.4 : T < 40 || T > VIRADA_FIM - 60 ? 0.2 : 0.3, T % 60 < 30 ? FT_CORES.anonovo : NT_CORES); const e = T % 45; if (F && e > 2 && e < 12 && WX.rain < 0.4) anoNoCeu(B, F, ano, e - 2); }
-  else if (T < -120 || T > VIRADA_FIM) { if (h > 23.92 || h < 0.6) natalFogosNoCeu(B, 0.42, FT_CORES.anonovo); }
+  else if (T < -120 || T > VIRADA_FIM) { if (fogosHora(h)) natalFogosNoCeu(B, 0.42, FT_CORES.anonovo); }
   if (F) { const p = F.WP(42, 17); if (T > 8 && T < VIRADA_FIM) { AN_MUS.t0 = () => sec - T + 8; festaToca(AN_MUS, p[0], p[2], 0.55, 170); } else if (!(T > -20 && T < 8)) { AN_MUS.t0 = () => 0; festaToca(AN_MUS, p[0], p[2], 0.35, 55); } }
 }
 function anTexto(B, T, txt, u0, y0, v, px, cor) { let u = u0; for (const ch of txt) { const g = GLYPH[ch]; if (g) g.forEach((r, i) => { for (let k = 0; k < 3; k++) if (r[k] === '1') { const a = u + k * px, y = y0 - i * px; B.quad(P(T, a, y - px * 0.92, v), P(T, a + px * 0.92, y - px * 0.92, v), P(T, a + px * 0.92, y, v), P(T, a, y, v), N(T, 0, 0, 1), cor, F_GLOW); } }); u += px * 4; } }   // letreiro aceso

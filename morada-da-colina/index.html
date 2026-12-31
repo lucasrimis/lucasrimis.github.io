@@ -129,6 +129,7 @@
   #help b{color:#ffd84a;font-weight:normal}
   #help .h{font-family:'Silkscreen',monospace;font-size:12px;color:#ffd84a;margin-bottom:4px}
   #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .ceuN{position:absolute;left:0;top:0;font-family:'Silkscreen',monospace;font-size:11px;color:#a9cdf5;opacity:.85;text-shadow:0 1px 3px #0d1018;white-space:nowrap}.ceuN.pl{color:#ffe2a8}
   .lbl{position:absolute;left:0;top:0;font-family:'Silkscreen',monospace;font-size:11px;padding:2px 6px;background:rgba(22,26,38,.75);border:2px solid #0d1018;white-space:nowrap;display:none}
   .bubble{position:absolute;left:0;top:0;max-width:240px;font-size:19px;line-height:1.05;color:#1a1f2e;background:#fffbea;border:3px solid #0d1018;padding:6px 9px;box-shadow:3px 3px 0 rgba(0,0,0,.35);display:none}
   .bubble b{color:#b5532f;font-weight:normal}
@@ -437,6 +438,9 @@
   <div class="gl">GRAMA</div>
   <div class="gopts g3"><button class="tbtn" data-grass="0">DESLIGADA</button><button class="tbtn" data-grass="1">PERTO</button><button class="tbtn" data-grass="2">LONGE</button></div>
   <div class="gn">Tufos de capim balançando em volta do personagem: PERTO até 24 m, LONGE até 40 m (mais rala de longe). No modo leve fica só bem perto. Se o jogo ficar lento, use PERTO ou DESLIGADA.</div>
+  <div class="gl">CONSTELAÇÕES</div>
+  <div class="gopts"><button class="tbtn" data-ceu="0">SÓ ESTRELAS</button><button class="tbtn" data-ceu="1">TRAÇOS E NOMES</button></div>
+  <div class="gn">As estrelas são as de verdade, vistas de Resende na data e na hora de agora. Com TRAÇOS E NOMES, o céu da noite mostra o desenho e o nome de cada constelação.</div>
   <div class="gl">PAINEL DE INFORMAÇÕES</div>
   <div class="gopts"><button class="tbtn" data-hud="1">MOSTRAR</button><button class="tbtn" data-hud="0">ESCONDER</button></div>
   <div class="gn">O quadro do canto com o bairro, a rua, a velocidade, a altitude e a hora.</div>
@@ -1468,8 +1472,12 @@ const LATE_NOTES = [];
 const XLIGHTS = [];   // luzes fixas extras que acendem o chão à noite (cobertura do posto...)   // mensagens criadas antes da lista de NPCs existir
 const DOGS = [];
 const DOG_NAMES = { pitbull: 'Marley', bull: 'Branca', yorkieRoupa: 'Bob', yorkie: 'Junior', beagle: 'Pantufa', labrador: 'Balu', pastor: 'Zatara', golden: 'Layca' };         // cachorros soltos em quintais (andam sozinhos)
-// relógio do jogo: 1 hora do jogo = 1 minuto real (o dia inteiro dura 24 minutos), igual para todos os jogadores
-const DAY_SEC = 24 * 60;
+// relógio do jogo: a hora de verdade de Resende (horário de Brasília, UTC-3, sem horário de verão), igual para todos os jogadores
+const DAY_SEC = 86400, HORA_S = 3600, FUSO_S = 3 * 3600;
+const diaIni = sec => Math.floor((sec - FUSO_S) / DAY_SEC) * DAY_SEC + FUSO_S, horaDe = sec => (sec - diaIni(sec)) / HORA_S;   // sec: segundos desde 1970 (UTC) → 0h daquele dia em Resende, e a hora (0 a 24)
+{ // para testar outra hora ou data (só o céu e as rotinas mudam; as festas têm os endereços delas): ?hora=21:30 e ?data=2027-06-21
+  const q = location.search, h = /[?&]hora=(\d{1,2})(?:[:h](\d{2}))?/.exec(q), d = /[?&]data=(\d{4})-(\d{2})-(\d{2})/.exec(q), s = Date.now() / 1000;
+  if (h || d) { const dia = d ? Date.UTC(+d[1], +d[2] - 1, +d[3]) / 1000 + FUSO_S : diaIni(s), hr = h ? +h[1] + (+h[2] || 0) / 60 : horaDe(s), alvo = dia + hr * HORA_S - s; if (isFinite(alvo)) window.__timeShift = (window.__timeShift || 0) + alvo; } }
 let CLOCK_OFF = 0;   // diferença para o relógio do servidor quando online: todos veem o mesmo horário e as mesmas animações
 function nowMs() { return Date.now() + CLOCK_OFF; }
 function srand(a, b) { let h = Math.imul((a | 0) + 0x9e3779b9, 2654435761) ^ Math.imul((b | 0) + 0x85ebca6b, 1597334677); h = Math.imul(h ^ h >>> 15, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
@@ -1479,8 +1487,8 @@ function nearestP(x, z) { let b = player, bd = 1e9; for (const p of allPlayers()
 const NATAL = { on: false, feito: false, pedacos: new Map(), malhas: [], gente: [], luz: [], col: [], cabecas: new Set(), tri: 0, ms: 0, h: 12, oi: false, estouro: 0, compasso: -1, fxT: 0, igreja: null, vent: null, saco: null };   // Natal brasileiro, 24 e 25/12 (24b)
 const FESTA = { id: '', D: null, dados: {}, mov: [], ant: null, oi: false, t0: 0 };   // Ano-Novo, Carnaval e Páscoa (24f)
 let WORLD_PUPPET = false;   // online e outro jogador é o "dono" do mundo: aqui só mostramos o que ele manda
-function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0); const day = Math.floor(sec / DAY_SEC); return { day, h: (sec - day * DAY_SEC) / 60, sec, dayStart: day * DAY_SEC }; }
-let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra: o sol nasce e se põe atrás dele
+function gameClock() { const sec = nowMs() / 1000 + (window.__timeShift || 0), dayStart = diaIni(sec); return { day: Math.floor((sec - FUSO_S) / DAY_SEC), h: (sec - dayStart) / HORA_S, sec, dayStart }; }
+let PEAK_A = -Math.PI / 2;   // direção (a partir do centro do mapa) do pico mais alto da serra
 let PORTELA_PARK = null, GUARITA_TV = null;   // GUARITA_TV: janela e porta da guarita (luz da TV à noite)     // onde a bicicleta do Portela fica parada
 let AEDB_GATES = [], AEDB_FB_END = 0;          // portões de correr laterais da AEDB
 let GATE116 = null, H116_FL = null;   // H116_FL: altura do piso da varanda de baixo da casa 116          // portão de correr da casa 116
@@ -6949,6 +6957,116 @@ gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER,
 const shadowOK = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
 gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+// ================= o céu de verdade de Resende (RJ): Sol, Lua, planetas e estrelas no lugar certo para a data e a hora =================
+// Tudo é calculado aqui, sem internet. t = segundos desde 1970 (UTC). Direções no mundo do jogo: leste = +x, norte = -z, para cima = +y.
+// Conferido com o Observatório Naval dos EUA (aa.usno.navy.mil/api): ver guia/ceu.md.
+const CEU_LAT = -22.47, CEU_LON = -44.45, GR_ = Math.PI / 180, ceuSe = g => Math.sin(g * GR_), ceuCo = g => Math.cos(g * GR_);
+const CEU_SP = Math.sin(CEU_LAT * GR_), CEU_CP = Math.cos(CEU_LAT * GR_), CEU_POLO = [0, CEU_SP, -CEU_CP];   // polo norte celeste (fica abaixo do horizonte); o eixo do céu serve de "para cima" estável para o mapa de sombra
+const ceuDia = t => t / 86400 - 10957.5;   // dias desde J2000
+const ceuLst = d => ((280.46061837 + 360.98564736629 * d + CEU_LON) % 360 + 360) % 360;   // hora sideral local, em graus
+function ceuHoriz(ra, dec, lst, par) {   // ascensão reta e declinação (graus) → direção no jogo; par = paralaxe horizontal (só a Lua)
+  const H = lst - ra, cd = ceuCo(dec), sd = ceuSe(dec), cH = ceuCo(H); let up = sd * CEU_SP + cd * cH * CEU_CP, e = -cd * ceuSe(H), n = sd * CEU_CP - cd * cH * CEU_SP;
+  let al = Math.asin(Math.max(-1, Math.min(1, up))) / GR_; const al0 = al; if (par) al -= par * Math.cos(al * GR_);
+  if (al > -1.2) al += 1.02 / Math.tan((al + 10.3 / (al + 5.11)) * GR_) / 60;   // refração da atmosfera: levanta o que está perto do horizonte
+  const k = Math.cos(al * GR_) / Math.max(1e-9, Math.cos(al0 * GR_)); return [e * k, Math.sin(al * GR_), -n * k];
+}
+function ceuEq(lam, bet, d) {   // eclíptica da data → equador da data
+  const ob = 23.4393 - 3.563e-7 * d, x = ceuCo(lam) * ceuCo(bet), y0 = ceuSe(lam) * ceuCo(bet), z0 = ceuSe(bet), y = y0 * ceuCo(ob) - z0 * ceuSe(ob), z = y0 * ceuSe(ob) + z0 * ceuCo(ob);
+  return [(Math.atan2(y, x) / GR_ + 360) % 360, Math.asin(z) / GR_];
+}
+function ceuSol(d) { const g = 357.529 + 0.98560028 * d; return { lam: 280.459 + 0.98564736 * d + 1.915 * ceuSe(g) + 0.02 * ceuSe(2 * g) - 0.0057, r: 1.00014 - 0.01671 * ceuCo(g) - 0.00014 * ceuCo(2 * g) }; }
+function ceuLua(d) {   // termos principais da teoria da Lua (Meeus, cap. 47): erro de poucos centésimos de grau
+  const T = d / 36525, L = 218.3164477 + 481267.88123421 * T, D = 297.8501921 + 445267.1114034 * T, M = 357.5291092 + 35999.0502909 * T, N = 134.9633964 + 477198.8675055 * T, F = 93.272095 + 483202.0175233 * T, s = ceuSe, c = ceuCo;
+  const lam = L + 6.288774 * s(N) + 1.274027 * s(2 * D - N) + 0.658314 * s(2 * D) + 0.213618 * s(2 * N) - 0.185116 * s(M) - 0.114332 * s(2 * F) + 0.058793 * s(2 * D - 2 * N) + 0.057066 * s(2 * D - M - N) + 0.053322 * s(2 * D + N) + 0.045758 * s(2 * D - M) - 0.040923 * s(M - N) - 0.03472 * s(D) - 0.030383 * s(M + N) + 0.015327 * s(2 * D - 2 * F) - 0.012528 * s(N + 2 * F) + 0.01098 * s(N - 2 * F) + 0.010675 * s(4 * D - N) + 0.010034 * s(3 * N);
+  const bet = 5.128122 * s(F) + 0.280602 * s(N + F) + 0.277693 * s(N - F) + 0.173237 * s(2 * D - F) + 0.055413 * s(2 * D - N + F) + 0.046271 * s(2 * D - N - F) + 0.032573 * s(2 * D + F) + 0.017198 * s(2 * N + F) + 0.009266 * s(2 * D + N - F);
+  const r = 385000.56 - 20905.355 * c(N) - 3699.111 * c(2 * D - N) - 2955.968 * c(2 * D) - 569.925 * c(2 * N) + 48.888 * c(M); return { lam, bet, par: Math.asin(6378.14 / r) / GR_ };
+}
+// planetas visíveis a olho nu: elementos de Kepler (JPL, 1800–2050): a, e, i, L, longitude do periélio, nodo e quanto cada um muda por século; brilho e cor
+const CEU_PLAN = [['Mercúrio', [0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593], [3.7e-7, 1.906e-5, -0.00594749, 149472.67411175, 0.16047689, -0.12534081], -0.4, [230, 220, 205]],
+  ['Vênus', [0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255], [3.9e-6, -4.107e-5, -0.0007889, 58517.81538729, 0.00268329, -0.27769418], -4.4, [255, 252, 236]],
+  ['Marte', [1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891], [1.847e-5, 7.882e-5, -0.00813131, 19140.30268499, 0.44441088, -0.29257343], -1.5, [255, 170, 120]],
+  ['Júpiter', [5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909], [-1.1607e-4, -1.3253e-4, -0.00183714, 3034.74612775, 0.21252668, 0.20469106], -9.4, [255, 244, 220]],
+  ['Saturno', [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448], [-0.0012506, -5.0991e-4, 0.00193609, 1222.49362201, -0.41897216, -0.28867794], -8.8, [250, 232, 190]]];
+const CEU_TERRA = [[1.00000261, 0.01671123, -1.531e-5, 100.46457166, 102.93768193, 0], [5.62e-6, -4.392e-5, -0.01294668, 35999.37244981, 0.32327364, 0]];
+function ceuKepler(E0, E1, T) {
+  const [a, e, i, L, w, O] = E0.map((v, k) => v + E1[k] * T), M = (L - w) % 360 * GR_; let E = M; for (let k = 0; k < 7; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const x = a * (Math.cos(E) - e), y = a * Math.sqrt(1 - e * e) * Math.sin(E), o = w - O, X = x * ceuCo(o) - y * ceuSe(o), Y = x * ceuSe(o) + y * ceuCo(o); return [X * ceuCo(O) - Y * ceuSe(O) * ceuCo(i), X * ceuSe(O) + Y * ceuCo(O) * ceuCo(i), Y * ceuSe(i)];
+}
+function ceuPlanetas(d) {
+  const T = d / 36525, t0 = ceuKepler(CEU_TERRA[0], CEU_TERRA[1], T); return CEU_PLAN.map(([n, a, b, H, cor]) => {
+    let p = ceuKepler(a, b, T), r = Math.hypot(...p), v = p.map((q, k) => q - t0[k]), D = Math.hypot(...v); p = ceuKepler(a, b, (d - D * 0.0057755) / 36525); v = p.map((q, k) => q - t0[k]);   // (a luz demora a chegar)
+    const [ra, dec] = ceuEq(Math.atan2(v[1], v[0]) / GR_ + 1.39697 * T, Math.asin(v[2] / D) / GR_, d); return { n, ra, dec, mag: H + 5 * Math.log10(r * D), cor }; });
+}
+// ---- estrelas: as 350 mais brilhantes do céu de Resende. Nome curto, ascensão reta (h), declinação (°), magnitude (menor = mais brilhante), cor: a azulada, b branca, c amarela, d laranja, e avermelhada ----
+const CEU_COR = { a: [205, 222, 255], b: [255, 255, 255], c: [255, 246, 214], d: [255, 218, 165], e: [255, 178, 128] };
+const CEU_EST = (() => { const M = {}; for (const q of (
+  'bet 5.919 7.407 .5 e,rig 5.242 -8.202 .13 a,bel 5.419 6.350 1.64 a,min 5.533 -.299 2.23 a,nil 5.604 -1.202 1.69 a,nit 5.679 -1.943 1.77 a,sai 5.796 -9.670 2.06 a,mei 5.585 9.934 3.4 a,pi3 4.831 6.961 3.19 b,esp 5.591 -5.910 2.77 a,'
+  + 'sir 6.752 -16.716 -1.46 a,adh 6.977 -28.972 1.5 a,wez 7.140 -26.393 1.84 c,mir 6.378 -17.956 1.98 a,alu 7.402 -29.303 2.45 a,fur 6.338 -30.063 3.02 a,om2 7.050 -23.833 3.02 a,pro 7.655 5.225 .34 c,gom 7.453 8.289 2.9 a,'
+  + 'ald 4.599 16.509 .86 d,eln 5.438 28.608 1.65 a,ztau 5.627 21.143 3.0 a,alc 3.791 24.105 2.87 a,atl 3.819 24.053 3.63 a,ele 3.748 24.113 3.7 a,mai 3.763 24.368 3.87 a,mer 3.772 23.948 4.18 a,tay 3.753 24.467 4.3 a,gtau 4.330 15.628 3.65 d,etau 4.477 19.180 3.53 d,dtau 4.382 17.543 3.77 d,ttau 4.478 15.871 3.4 b,ltau 4.011 12.490 3.47 a,'
+  + 'cas 7.577 31.888 1.58 b,pol 7.755 28.026 1.14 d,alh 6.629 16.399 1.93 b,tej 6.383 22.514 2.87 e,meb 6.732 25.131 3.0 c,was 7.335 21.982 3.5 b,mek 7.068 20.570 3.9 c,ege 6.248 22.507 3.3 e,xge 6.755 12.896 3.35 b,lge 7.302 16.540 3.58 b,kge 7.741 24.398 3.57 c,'
+  + 'cap 5.278 45.998 .08 c,men 5.992 44.947 1.9 b,tau5 5.995 37.213 2.62 b,iau 4.950 33.166 2.69 d,eau 5.109 41.234 3.17 a,arn 5.545 -17.822 2.58 c,nih 5.471 -20.759 2.84 c,mle 5.216 -16.206 3.3 a,ele2 5.091 -22.371 3.19 d,gle 5.741 -22.448 3.6 c,dle 5.855 -20.879 3.8 d,zle 5.783 -14.822 3.55 b,hle 5.940 -14.168 3.7 b,'
+  + 'pha 5.661 -34.074 2.65 a,waz 5.849 -35.768 3.12 d,eco 5.520 -35.470 3.87 d,can 6.399 -52.696 -.74 b,mia 9.220 -69.717 1.67 b,avi 8.375 -59.510 1.86 d,asp 9.285 -59.275 2.21 b,tca 10.716 -64.394 2.74 a,uca 9.785 -65.072 2.97 b,xca 7.947 -52.982 3.46 a,oca 10.229 -70.038 3.3 a,pca 10.534 -61.685 3.3 a,'
+  + 'gve 8.159 -47.337 1.75 a,dve 8.745 -54.709 1.93 b,kve 9.369 -55.011 2.47 a,suh 9.133 -43.433 2.21 d,mve 10.779 -49.420 2.69 c,fve 9.948 -54.568 3.5 a,nao 8.060 -40.003 2.21 a,ppu 7.286 -37.097 2.7 d,rpu 8.126 -24.304 2.81 b,xpu 7.822 -24.860 3.34 c,tpu 6.832 -50.615 2.94 d,npu 6.629 -43.196 3.17 a,spu 7.487 -43.301 3.25 d,'
+  + 'acr 12.443 -63.099 .77 a,mim 12.795 -59.689 1.25 a,gac 12.519 -57.113 1.59 e,imai 12.252 -58.749 2.79 a,itr 12.356 -60.401 3.59 d,rgk 14.660 -60.834 -.27 c,had 14.064 -60.373 .61 a,mnk 14.111 -36.370 2.06 d,ecn 13.665 -53.466 2.3 a,hcn 14.592 -42.158 2.35 a,gcn 12.692 -48.960 2.17 b,dcn 12.139 -50.722 2.6 a,zcn 13.926 -47.288 2.55 a,icn 13.343 -36.712 2.75 b,lcn 11.596 -63.020 3.1 a,ncn 13.825 -41.688 3.4 a,mcn 13.827 -42.474 3.4 a,kcn 14.986 -42.104 3.13 a,'
+  + 'amu 12.620 -69.136 2.69 a,bmu 12.771 -68.108 3.05 a,atr 16.811 -69.028 1.91 d,btr 15.919 -63.431 2.85 b,gtr 15.315 -68.680 2.89 b,aci 14.708 -64.975 3.19 b,alu2 14.699 -47.388 2.3 a,blu 14.975 -43.134 2.68 a,glu 15.586 -41.167 2.78 a,dlu 15.356 -40.648 3.22 a,elu 15.378 -44.690 3.37 a,zlu 15.205 -52.099 3.41 c,hlu 16.002 -38.397 3.41 a,'
+  + 'bar 17.422 -55.530 2.85 d,aar 17.531 -49.876 2.95 a,zar 16.977 -55.990 3.13 d,gar 17.423 -56.378 3.34 a,dar 17.518 -60.684 3.6 a,har 16.830 -59.041 3.76 d,ant 16.490 -26.432 1.0 e,gra 16.091 -19.805 2.6 a,dsc 16.006 -22.622 2.3 a,psc 15.981 -26.114 2.89 a,ssc 16.353 -25.593 2.89 a,tsc 16.598 -28.216 2.82 a,esc 16.836 -34.293 2.29 d,msc 16.864 -38.047 3.0 a,zsc 16.910 -42.361 3.62 d,hsc 17.203 -43.239 3.33 b,sar 17.622 -42.998 1.87 b,isc 17.793 -40.127 3.0 b,ksc 17.708 -39.030 2.41 a,sha 17.560 -37.104 1.63 a,les 17.513 -37.296 2.7 a,'
+  + 'kau 18.403 -34.385 1.85 a,nun 18.921 -26.297 2.05 a,asc 19.043 -29.880 2.6 b,kme 18.350 -29.828 2.7 d,kbo 18.466 -25.422 2.81 d,fsg 18.761 -26.991 3.17 a,aln 18.097 -30.424 2.99 d,tsg 19.116 -27.670 3.32 d,psg 19.163 -21.024 2.89 b,hsg 18.294 -36.762 3.1 e,acs 19.158 -37.905 4.1 b,bcs 19.167 -39.341 4.1 d,gcs 19.107 -37.063 4.2 b,dcs 19.139 -40.497 4.6 d,'
+  + 'ras 17.582 12.560 2.08 b,bop 17.725 4.567 2.77 d,sab 17.173 -15.725 2.43 b,zop 16.619 -10.567 2.56 a,yed 16.239 -3.694 2.74 e,yep 16.305 -4.693 3.24 d,kop 16.961 9.375 3.2 d,nop 17.984 -9.774 3.34 d,unu 15.738 6.426 2.63 d,zge 14.848 -16.042 2.75 b,zes 15.283 -9.383 2.61 a,sli 15.068 -25.282 3.25 e,gli 15.592 -14.789 3.9 d,'
+  + 'spi 13.420 -11.161 .98 a,por 12.694 -1.449 2.74 b,vin 13.036 10.959 2.85 c,dvi 12.927 3.397 3.4 e,zvi 13.578 -.596 3.38 b,bvi 11.845 1.765 3.6 c,hvi 12.332 -.667 3.89 b,gie 12.263 -17.542 2.58 a,alg 12.498 -16.515 2.94 a,kra 12.573 -23.397 2.65 c,mnc 12.169 -22.620 3.0 d,'
+  + 'reg 10.140 11.967 1.36 a,den 11.818 14.572 2.14 b,alb 10.333 19.842 2.0 d,zos 11.235 20.524 2.56 b,tle 11.237 15.430 3.33 b,hle2 10.122 16.763 3.5 b,zle2 10.278 23.417 3.4 b,ele3 9.764 23.774 2.98 c,mle2 9.879 26.007 3.9 d,alp 9.460 -8.659 1.99 d,zhy 8.923 5.946 3.1 d,ehy 8.780 6.419 3.38 c,ghy 13.315 -23.171 3.0 c,nhy 10.827 -16.194 3.1 d,phy 14.106 -26.682 3.25 d,xhy 11.550 -31.858 3.54 c,lhy 10.176 -12.354 3.6 d,'
+  + 'arc 14.261 19.182 -.05 d,iza 14.750 27.074 2.4 d,mup 13.911 18.398 2.68 c,seg2 14.535 38.308 3.0 b,nek 15.032 40.391 3.5 c,dbo 15.258 33.315 3.5 c,rbo 14.531 30.371 3.6 d,alf 15.578 26.715 2.23 b,bcb 15.464 29.106 3.7 b,gcb 15.712 26.296 3.8 b,tcb 15.549 31.359 4.1 a,dcb 15.827 26.068 4.6 c,ecb 15.960 26.878 4.1 d,'
+  + 'kor 16.504 21.490 2.77 c,zhe 16.688 31.603 2.8 c,phe 17.251 36.809 3.16 d,hhe 16.715 38.922 3.5 c,ehe 17.005 30.926 3.9 b,dhe 17.251 24.839 3.1 b,rat 17.244 14.390 2.78 e,veg 18.616 38.784 .03 a,sul 18.982 32.690 3.24 a,she 18.835 33.363 3.5 b,dly 18.908 36.899 4.2 e,zly 18.746 37.605 4.3 b,'
+  + 'dnb 20.690 45.280 1.25 b,sad 20.370 40.257 2.2 c,alr 19.512 27.960 3.0 d,dcy 19.750 45.131 2.87 a,ecy 20.770 33.970 2.48 d,hcy 19.938 35.083 3.9 d,alt 19.846 8.868 .76 b,tar 19.771 10.613 2.72 d,als 19.922 6.407 3.7 c,zaq 19.090 13.863 2.99 b,laq 19.104 -4.883 3.43 a,taq 20.188 -.821 3.2 a,daq 19.425 3.115 3.36 b,'
+  + 'ade 20.661 15.912 3.8 a,bde 20.626 14.595 3.6 b,gde 20.777 16.124 4.27 d,dde 20.724 15.075 4.4 b,ede 20.554 11.303 4.0 a,agd 20.301 -12.545 3.57 c,dab 20.350 -14.781 3.05 d,dcp 21.784 -16.127 2.85 b,gcp 21.668 -16.662 3.7 b,zcp 21.444 -22.411 3.7 c,pcp 20.768 -25.271 4.1 b,ocp 20.864 -26.919 4.1 e,tcp 21.099 -17.233 4.07 b,'
+  + 'sds 21.526 -5.571 2.9 c,sdm 22.096 -.320 2.95 c,ska 22.911 -15.821 3.27 b,laqr 22.877 -7.580 3.7 e,gaq 22.361 -1.387 3.85 b,zaqr 22.480 -.020 3.65 b,eaq 20.795 -9.496 3.77 b,fom 22.961 -29.622 1.16 b,alna 22.137 -46.961 1.74 a,bgr 22.711 -46.885 2.1 e,ggr 21.899 -37.365 3.0 a,egr 22.809 -51.317 3.5 b,dgr 22.488 -43.496 4.0 c,'
+  + 'ank .438 -42.306 2.4 d,bph 1.101 -46.719 3.3 c,gph 1.473 -43.318 3.4 e,eph .157 -45.747 3.9 d,ach 1.629 -57.237 .46 a,cur 5.131 -5.086 2.79 b,zau 3.967 -13.509 2.95 e,aca 2.971 -40.305 2.9 b,der 3.721 -9.763 3.5 d,eer 3.549 -9.458 3.73 d,ter 3.325 -21.758 3.7 e,fer 2.275 -51.512 3.56 a,xer 1.932 -51.609 3.7 c,uer 4.298 -33.798 3.56 a,ver 4.593 -30.562 3.8 d,ker 2.450 -47.704 4.2 a,'
+  + 'bhi .429 -77.254 2.8 c,ahi 1.980 -61.570 2.86 b,ghi 3.787 -74.239 3.24 e,atu 22.308 -60.260 2.86 d,gtu 23.290 -58.236 4.0 b,btu .526 -62.958 4.36 a,ztu .335 -64.875 4.2 c,pav 20.427 -56.735 1.94 a,bpa 20.749 -66.203 3.4 b,dpa 20.145 -66.182 3.55 c,ain 20.626 -47.292 3.1 d,'
+  + 'dip .726 -17.987 2.04 d,mka 3.038 4.090 2.53 e,hce 1.143 -10.182 3.45 d,gce 2.722 3.236 3.47 b,zce 1.857 -10.335 3.7 d,tce 1.734 -15.937 3.5 c,ice .324 -8.824 3.56 d,tce2 1.400 -8.183 3.6 d,ham 2.120 23.462 2.0 d,shr 1.911 20.808 2.64 b,mes 1.892 19.294 3.9 b,btr2 2.159 34.987 3.0 b,atr2 1.885 29.579 3.4 c,gtr2 2.289 33.847 4.0 b,'
+  + 'mkb 23.079 15.205 2.48 a,scb 23.063 28.083 2.42 e,agb .221 15.184 2.83 a,eni 21.736 9.875 2.39 d,zpe 22.691 10.831 3.4 a,hpe 22.717 30.221 2.94 c,tpe 22.170 6.198 3.5 b,apz .140 29.090 2.06 a,mrc 1.162 35.621 2.05 e,amc 2.065 42.330 2.1 d,dan .655 30.861 3.27 d,'
+  + 'sch .675 56.537 2.24 d,cph .153 59.150 2.28 b,gca .945 60.717 2.4 a,ruc 1.430 60.235 2.68 b,seg 1.907 63.670 3.37 a,mrf 3.405 49.861 1.79 c,ago 3.136 40.956 2.1 a,gpe 3.080 53.506 2.9 c,dpe 3.715 47.788 3.0 a,epe 3.964 40.010 2.9 a,zpr 3.902 31.884 2.85 a,'
+  + 'dub 11.062 61.751 1.79 d,mrk 11.031 56.382 2.37 b,phe2 11.897 53.695 2.44 b,meg 12.257 57.033 3.3 b,ali 12.900 55.960 1.77 b,miz 13.399 54.925 2.23 b,alk 13.792 49.313 1.86 a,cor 12.934 38.318 2.9 b,elt 17.943 51.489 2.24 d,rab 17.507 52.301 2.8 c,'
+  + 'bcn 8.275 9.186 3.5 d,dcc 8.745 18.154 3.94 d,acc 8.975 11.858 4.25 b,gcc 8.721 21.469 4.66 b,aly 9.351 34.393 3.1 e,x1 5.033 43.823 3.03 b,x2 8.987 48.042 3.12 b,x3 9.520 -57.034 3.16 d,x4 9.548 51.677 3.17 b,x5 10.372 41.499 3.06 e,x6 11.161 44.498 3.0 d,x7 15.415 58.966 3.29 d,x8 16.400 61.514 2.73 c,x9 17.146 65.715 3.17 a,x10 17.367 -25.000 3.27 a,x11 17.831 -37.043 3.19 d,x12 18.355 -2.899 3.23 d,x13 21.216 30.227 3.21 c,x14 21.310 62.586 2.45 b,ado 4.567 -55.045 3.3 a,bdo 5.560 -62.490 3.76 c,are 4.240 -62.474 3.3 c,api 6.803 -61.941 3.3 b,hps 1.525 15.346 3.6 c,aps 2.034 2.764 3.8 b,gps 23.286 3.282 3.7 c,ops 23.988 6.863 4.0 b').split(',')) { const [k, r, d, m, c] = q.split(' '); M[k] = { k, ra: +r * 15, dec: +d, mag: +m, cor: CEU_COR[c] }; } return M; })();
+// ---- constelações: nome e traços (cada trecho separado por espaço liga estrelas em sequência). O nome aparece no meio delas ----
+const CEU_CONST = Object.entries({ 'Órion (Três Marias)': 'min-nil-nit bet-nit-sai-rig-min-bel-bet-mei-bel-pi3', 'Cão Maior': 'mir-sir-om2-wez-alu wez-adh-fur', 'Cão Menor': 'pro-gom', Touro: 'ltau-gtau-ttau-ald-ztau gtau-dtau-etau-eln', 'Plêiades': 'atl-alc-mer-ele-tay-mai-alc', 'Gêmeos': 'cas-meb-tej-ege pol-was-mek-alh pol-cas was-lge-xge kge-pol', Cocheiro: 'cap-men-tau5-eln-iau-eau-cap', Lebre: 'mle-arn-zle-hle arn-nih-gle-dle mle-ele2-nih', Pomba: 'eco-pha-waz',
+  Carina: 'can-xca-avi-asp-pca-tca-oca-mia-uca-asp', Vela: 'gve-suh-mve-fve-kve-dve-gve', Popa: 'nao-rpu-xpu-ppu-npu-can-tpu-spu-nao', 'Cruzeiro do Sul': 'acr-gac imai-mim', Centauro: 'rgk-had-ecn-zcn-mcn-ncn-icn ncn-mnk zcn-hcn-kcn ecn-gcn-dcn-lcn', Mosca: 'amu-bmu', 'Triângulo Austral': 'atr-btr-gtr-atr', Compasso: 'aci-aci', Lobo: 'zlu-alu2-blu-dlu-glu-hlu glu-elu-zlu', Altar: 'aar-bar-gar-dar-har-zar-aar',
+  'Escorpião': 'gra-dsc-psc dsc-ssc-ant-tsc-esc-msc-zsc-hsc-sar-isc-ksc-sha-les', 'Sagitário': 'aln-kme-kau-aln kme-kbo-fsg-kme fsg-nun-tsg-asc-fsg kau-asc nun-psg kau-hsg', 'Coroa Austral': 'gcs-acs-bcs-dcs', 'Ofiúco': 'ras-kop-yed-yep-zop-sab-nop-bop-ras', Libra: 'sli-zge-zes-gli zge-gli', Virgem: 'spi-por-hvi-bvi por-dvi-vin spi-zvi-dvi', Corvo: 'gie-alg-kra-mnc-gie', 'Leão': 'reg-hle2-alb-zle2-mle2-ele3 alb-zos-den-tle-reg zos-tle', Hidra: 'ehy-zhy-alp-lhy-nhy-xhy-ghy-phy', 'Câncer': 'bcn-dcc-acc dcc-gcc',
+  Boieiro: 'mup-arc-iza-dbo-nek-seg2-rbo-arc', 'Coroa Boreal': 'tcb-bcb-alf-gcb-dcb-ecb', 'Hércules': 'rat-kor-zhe-hhe-phe-ehe-zhe rat-dhe-ehe', Lira: 'veg-zly-she-sul-dly-zly', Cisne: 'dnb-sad-hcy-alr dcy-sad-ecy', 'Águia': 'tar-alt-als-taq zaq-tar alt-daq-laq zaq-daq', Golfinho: 'ede-bde-ade-gde-dde-bde', 'Capricórnio': 'agd-dab-pcp-ocp-zcp-dcp-gcp-tcp-dab', 'Aquário': 'eaq-sds-sdm-gaq-zaqr-laqr-ska', 'Peixe Austral': 'fom-fom', Grou: 'ggr-dgr-alna bgr-dgr bgr-egr', 'Índio': 'ain-ain',
+  'Fênix': 'eph-ank-bph-gph bph-eph', Eridano: 'cur-der-eer-ter-uer-ver-aca-ker-fer-xer-ach zau-der', 'Hidra Macho': 'ahi-bhi-ghi-ahi', Tucano: 'atu-gtu-btu-ztu', 'Pavão': 'pav-bpa-dpa-pav', Baleia: 'mka-gce-zce-tce2-hce-ice-dip-tce-zce', 'Áries': 'ham-shr-mes', 'Triângulo': 'atr2-btr2-gtr2-atr2', 'Pégaso': 'mkb-scb-apz-agb-mkb-zpe-tpe-eni scb-hpe', 'Andrômeda': 'apz-dan-mrc-amc', 'Peixes': 'hps-aps-ops-gps', 'Cassiopeia': 'cph-sch-gca-ruc-seg', Perseu: 'gpe-mrf-dpe-epe-zpr mrf-ago-epe', 'Ursa Maior': 'dub-mrk-phe2-meg-ali-miz-alk meg-dub', Dourado: 'ado-bdo' })
+  .map(([n, s]) => { const L = []; for (const p of s.split(' ')) { const q = p.split('-').map(k => CEU_EST[k]); for (let i = 1; i < q.length; i++) if (q[i] !== q[i - 1]) L.push([q[i - 1], q[i]]); } return { n, L, E: [...new Set(s.split(/[ -]/))].map(k => CEU_EST[k]), el: null }; });
+const CEU = { lin: 0, t: -1e18, plan: [], prec: 0, cl: 0, lim: -9 };
+try { CEU.lin = localStorage.getItem('mdc_const') === '1' ? 1 : 0; } catch (e) {}
+function ceuAtualiza(t) {   // direções das estrelas e dos planetas (de 2 em 2 s: o céu gira devagar)
+  if (Math.abs(t - CEU.t) < 2) return; CEU.t = t; const d = ceuDia(t), lst = ceuLst(d);
+  if (Math.abs(d - CEU.prec) > 30) { CEU.prec = d; const y = d / 365.25; for (const s of Object.values(CEU_EST)) { s.r = s.ra + y * (3.075 + 1.336 * ceuSe(s.ra) * Math.tan(s.dec * GR_)) / 240; s.d = s.dec + y * 20.04 / 3600 * ceuCo(s.ra); } }   // precessão: o eixo da Terra muda devagar
+  for (const s of Object.values(CEU_EST)) s.v = ceuHoriz(s.r, s.d, lst); CEU.plan = ceuPlanetas(d); for (const p of CEU.plan) p.v = ceuHoriz(p.ra, p.dec, lst);
+}
+function ceuAstros(t) {   // Sol e Lua agora: direções, altura (radianos), fase e a hora "solar" (6 = nascer, 18 = pôr, em qualquer época do ano)
+  const d = ceuDia(t), lst = ceuLst(d), S = ceuSol(d), [sr, sd] = ceuEq(S.lam, 0, d), M = ceuLua(d), [mr, md] = ceuEq(M.lam, M.bet, d), sol = ceuHoriz(sr, sd, lst), lua = ceuHoriz(mr, md, lst, M.par);
+  const el = Math.acos(Math.max(-1, Math.min(1, ceuCo(M.bet) * ceuCo(M.lam - S.lam)))), H = ((lst - sr + 540) % 360 - 180) / 15, H0 = Math.acos((ceuSe(-0.833) - CEU_SP * ceuSe(sd)) / (CEU_CP * ceuCo(sd))) / GR_ / 15, a = Math.abs(H), hb = 12 + Math.sign(H) * (a <= H0 ? a / H0 * 6 : 6 + (a - H0) / (12 - H0) * 6);
+  return { sol, lua, e: Math.asin(sol[1]), me: Math.asin(lua[1]), el, ill: (1 - Math.cos(el)) / 2, cresce: ceuSe(M.lam - S.lam) > 0, hb };
+}
+// estrelas, planetas e (se a pessoa ligar nos AJUSTES) os traços das constelações
+function ceuDesenha(B, eye, S) {
+  const cl = S.cloud || 0; CEU.cl = cl; CEU.lim = -9; const lim = CEU.lim = Math.min(5, -3 + (-S.e - 0.04) * 30) - (S.me > 0 ? 1.1 * S.moonIll * Math.min(1, S.me * 4) : 0); if (lim < -4.5 || cl > 0.7) return;
+  ceuAtualiza(S.t); const fundo = S.fog.map(v => v * 255), R = 2150, agora = performance.now() / 1000;
+  const ponto = (v, r, c) => { const l = Math.hypot(v[0], v[2]) || 1, rx = -v[2] / l, rz = v[0] / l, ux = -rz * v[1], uy = rz * v[0] - rx * v[2], uz = rx * v[1], P_ = (a, b) => [eye[0] + v[0] * R + (rx * a + ux * b) * r, eye[1] + v[1] * R + uy * b * r, eye[2] + v[2] * R + (rz * a + uz * b) * r], n = [-v[0], -v[1], -v[2]];
+    const p = [P_(-1, -1), P_(1, -1), P_(1, 1), P_(-1, 1)]; B.tri(p[0], p[1], p[2], n, c, F_GLOW); B.tri(p[0], p[2], p[3], n, c, F_GLOW); };
+  const cor = (c, a) => c.map((q, i) => Math.round(Math.max(0, Math.min(255, fundo[i] + (q - fundo[i]) * a))));
+  const astro = (s, k, plan) => { if (s.v[1] < 0.005 || S.moonE > -0.03 && s.v[0] * S.moonDir[0] + s.v[1] * S.moonDir[1] + s.v[2] * S.moonDir[2] > 0.99925) return; const ar = Math.min(1, 0.35 + s.v[1] * 3), a = Math.min(1, lim - s.mag) * (1 - cl) * ar * Math.max(0.42, Math.min(1, 1.12 - s.mag * 0.15)); if (a < 0.04) return;
+    const pisca = plan ? 1 : 1 - 0.14 * (0.5 + 0.5 * Math.sin(agora * (3 + k % 5) + k * 1.7)); ponto(s.v, Math.max(3.6, 10.5 - s.mag * 1.7), cor(s.cor, a * pisca)); };   // perto do horizonte o ar apaga um pouco; as estrelas piscam, os planetas não
+  let k = 0; for (const n in CEU_EST) astro(CEU_EST[n], k++, false); for (const p of CEU.plan) astro(p, 0, true);
+  if (CEU.lin && lim > 1) { const c = cor([120, 170, 235], 0.42 * (1 - cl) * Math.min(1, lim - 1)); for (const C of CEU_CONST) for (const [a, b] of C.L) { if (a.v[1] < 0.02 || b.v[1] < 0.02) continue;
+    const p = a.v, q = b.v, n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(...n) || 1, w = 1.9 / l, D = R + 12, f = Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])), g = Math.min(0.3, 0.012 / Math.max(0.001, f)), u = p.map((x, i) => x + (q[i] - x) * g), v = p.map((x, i) => x + (q[i] - x) * (1 - g)), P_ = (x, s) => [eye[0] + x[0] * D + n[0] * w * s, eye[1] + x[1] * D + n[1] * w * s, eye[2] + x[2] * D + n[2] * w * s], nn = [-p[0], -p[1], -p[2]];
+    B.tri(P_(u, -1), P_(v, -1), P_(v, 1), nn, c, F_GLOW); B.tri(P_(u, -1), P_(v, 1), P_(u, 1), nn, c, F_GLOW); } }
+}
+function ceuNomes(VP, eye, esconde) {   // nomes das constelações e dos planetas na tela, só com os traços ligados
+  const on = CEU.lin && CEU.lim > 1.5 && CEU.cl < 0.5 && !esconde, L = CEU_CONST.concat(CEU.rot || (CEU.rot = CEU_PLAN.map(p => ({ n: p[0], plan: true, el: null }))));
+  for (const C of L) { let v = null; if (on) { if (C.plan) { const p = CEU.plan.find(q => q.n === C.n); if (p && p.v[1] > 0.06 && p.mag < CEU.lim) v = [p.v[0], p.v[1] - 0.022, p.v[2]]; } else { let m = 0; const s = [0, 0, 0]; for (const e of C.E) { if (e.v[1] > 0.04) m++; s[0] += e.v[0]; s[1] += e.v[1]; s[2] += e.v[2]; } if (m >= C.E.length * 0.6) { const l = Math.hypot(...s); v = s.map(q => q / l); const mn = Math.min(...C.E.map(e => e.v[1])); if (v[1] - mn < 0.13) v[1] = mn - 0.03; } } }
+    const q = v && xform(VP, [eye[0] + v[0] * 2000, eye[1] + v[1] * 2000, eye[2] + v[2] * 2000]), ve = q && q[3] > 0 && Math.abs(q[0]) < 1 && Math.abs(q[1]) < 1;
+    if (!ve) { if (C.el) C.el.style.display = 'none'; continue; } if (!C.el) { C.el = document.createElement('div'); C.el.className = 'ceuN' + (C.plan ? ' pl' : ''); C.el.textContent = C.n; document.getElementById('labels').appendChild(C.el); }
+    C.el.style.display = ''; C.el.style.transform = `translate(-50%,-50%) translate(${((q[0] + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - q[1]) / 2 * innerHeight).toFixed(1)}px)`; }
+}
+window.__ceu = { CEU, est: CEU_EST, cons: CEU_CONST, astros: ceuAstros, plan: ceuPlanetas, atualiza: ceuAtualiza, horiz: ceuHoriz, dia: ceuDia, lst: ceuLst, set: v => { CEU.lin = v ? 1 : 0; lsSet('mdc_const', CEU.lin); }, lin: () => CEU.lin };
 // ---------------- matrices ----------------
 function mul(a, b) { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
 function persp(fy, asp, n, f) { const t = 1 / Math.tan(fy / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; }
@@ -6969,7 +7087,6 @@ function xform(m, p) { const x = p[0], y = p[1], z = p[2]; const w = m[3] * x + 
 const FOG = [0.72, 0.82, 0.90];
 // ---------------- dia e noite ----------------
 const mixv = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), sstepC = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function moonPhase() { if (window.__moonPh !== undefined) return window.__moonPh; const d = Date.now() / 86400000 - 10962.7597; return ((d / 29.530588853) % 1 + 1) % 1; }
 window.__skyState = () => skyState();
 // mapa da lua (lado visível): mares escuros nos lugares de verdade, crateras e as raias de Tycho; visto do hemisfério sul (de cabeça para baixo em relação à Europa)
 const MOON_N = 40, MOON_ALB = (() => { const N = MOON_N, A = new Float32Array(N * N);
@@ -6984,38 +7101,33 @@ const MOON_N = 40, MOON_ALB = (() => { const N = MOON_N, A = new Float32Array(N 
     const co = Math.hypot(u + 0.3, v - 0.2); if (co < 0.05) a = 0.98;   // Copérnico
     A[j * N + i] = Math.max(0.45, Math.min(1.02, a)); }
   return A; })();
-function skyState() {
-  const c = gameClock(), h = natalCeuH(c.h);   // (anoitece na partida do Papai Noel, 24c)
-  const f = (h - 6) / 12;                                 // 0 = nascer (06:00), 1 = pôr (18:00)
-  const e = -0.14 + Math.sin(Math.PI * f) * 1.38;          // altura do sol: sai de trás do pico e volta para trás dele
-  const az = PEAK_A + 0.45 * Math.sin(2 * Math.PI * f);
-  const sunDir = [Math.cos(e) * Math.cos(az), Math.sin(e), Math.cos(e) * Math.sin(az)];
-  // lua de verdade: fase do dia de hoje (mês sinódico); ela nasce ~50 min mais tarde a cada dia (cheia nasce no pôr do sol, nova anda junto com o sol)
-  const ph = moonPhase(), mh = ((h - ph * 24.84) % 24 + 24) % 24, fm = (mh - 6) / 12, me = -0.14 + Math.sin(Math.PI * fm) * 1.25, maz = PEAK_A + 0.45 * Math.sin(2 * Math.PI * fm);
-  const moonDir = [Math.cos(me) * Math.cos(maz), Math.sin(me), Math.cos(me) * Math.sin(maz)];
-  const day = sstepC(-0.12, 0.22, e), gold = (1 - sstepC(0.05, 0.4, e)) * sstepC(-0.16, 0.02, e);   // dia e "hora dourada"
-  const night = 1 - day;
-  const lightDir = day > 0.35 || me < 0.05 ? (e > 0.04 ? sunDir : [sunDir[0], 0.05, sunDir[2]]) : moonDir;
-  const sunC = mixv(mixv([0.72, 0.68, 0.58], [0.72, 0.5, 0.32], gold), [0.17, 0.2, 0.3], night);
+function skyState() {   // Sol, Lua e cores do céu de agora: posições de verdade para Resende (10b-astronomia)
+  const c = gameClock(), h = natalCeuH(c.h), t = c.sec + (((h - c.h + 36) % 24) - 12) * HORA_S;   // (as demonstrações das festas podem forçar a hora do céu)
+  const A = ceuAstros(t), e = A.e, me = A.me, sunDir = A.sol, moonDir = A.lua;
+  const day = sstepC(-0.17, 0.06, e), gold = (1 - sstepC(0.04, 0.24, e)) * sstepC(-0.14, 0.0, e);   // dia (clareia a partir de 10° abaixo do horizonte) e "hora dourada"
+  const night = 1 - day, sol = sstepC(-0.012, 0.07, e), lua = sstepC(0.03, 0.14, me) * (1 - sstepC(-0.1, -0.012, e));   // força da luz direta de cada um: apagam antes de um passar a vez para o outro
+  const deSol = e > -0.012 || lua <= 0, baixo = Math.max(0.05, sunDir[1]), lightDir = deSol ? [sunDir[0], baixo, sunDir[2]] : moonDir;
+  const sunC = (deSol ? mixv([0.72, 0.68, 0.58], [0.72, 0.5, 0.32], gold).map(v => v * sol) : [0.17, 0.2, 0.3].map(v => v * lua * (0.4 + 0.75 * A.ill)));
   const ambC = mixv(mixv([1, 1, 1], [1.02, 0.86, 0.8], gold), [0.6, 0.66, 0.92], night);
   const fog = mixv(mixv(FOG, [0.94, 0.72, 0.56], gold * 0.9), [0.19, 0.23, 0.36], night);
   const tint = mixv(mixv([1, 1, 1], [0.95, 0.72, 0.62], gold), [0.38, 0.44, 0.62], night);
-  const ill = (1 - Math.cos(ph * Math.PI * 2)) / 2;   // quanto da lua está iluminada (0 = nova, 1 = cheia)
-  return wxSky({ h, e, sunDir, moonDir, lightDir, sunC, ambC, fog, tint, night, gold, moonPh: ph, moonIll: ill, moonE: me, shadowK: day > 0.35 ? 1 : (me > 0.1 ? 0.6 * Math.sqrt(ill) : 0) });
+  return wxSky({ h, hb: A.hb, t, e, me, sunDir, moonDir, lightDir, sunC, ambC, fog, tint, night, gold, moonEl: A.el, moonIll: A.ill, moonE: me, shadowK: deSol ? (sol > 0.01 ? 1 : 0) : 0.6 * Math.sqrt(A.ill) });
 }
-// lua "pixelada" de verdade: mapa com os mares, fase certa do dia (a parte acesa aponta para o sol) e borda um pouco mais escura
+// lua "pixelada" de verdade: mapa com os mares, fase e inclinação de verdade (a parte acesa aponta para o sol) e borda um pouco mais escura
 function drawMoon(B, eye, S, mf) {
   const dir = S.moonDir; if (S.moonE < -0.03) return;
   const dist = 2200, R = 82, N = MOON_N, c = [eye[0] + dir[0] * dist, eye[1] + dir[1] * dist, eye[2] + dir[2] * dist];
   let rt = [-dir[2], 0, dir[0]]; const rl = Math.hypot(rt[0], rt[2]) || 1; rt = [rt[0] / rl, 0, rt[2] / rl];
   const up = [rt[1] * dir[2] - rt[2] * dir[1], rt[2] * dir[0] - rt[0] * dir[2], rt[0] * dir[1] - rt[1] * dir[0]];
   let sx = S.sunDir[0] * rt[0] + S.sunDir[1] * rt[1] + S.sunDir[2] * rt[2], sy = S.sunDir[0] * up[0] + S.sunDir[1] * up[1] + S.sunDir[2] * up[2]; const sl = Math.hypot(sx, sy) || 1; sx /= sl; sy /= sl;
-  const phi = S.moonPh * Math.PI * 2, Lx = sx * Math.sin(phi), Ly = sy * Math.sin(phi), Lz = -Math.cos(phi);
+  const phi = S.moonEl, Lx = sx * Math.sin(phi), Ly = sy * Math.sin(phi), Lz = -Math.cos(phi);   // ângulo entre Lua e Sol: 0 = nova, 180° = cheia
+  let nu = CEU_POLO[1] * rt[1] + CEU_POLO[2] * rt[2], nv = CEU_POLO[1] * up[1] + CEU_POLO[2] * up[2]; const nl = Math.hypot(nu, nv) || 1; nu /= nl; nv /= nl;   // norte da Lua na tela: ela nasce deitada, vira e se põe deitada para o outro lado, como de verdade
   const day = 1 - S.night, nn = [-dir[0], -dir[1], -dir[2]], px = 2 * R / N;
   const P_ = (a, b) => [c[0] + rt[0] * a + up[0] * b, c[1] + rt[1] * a + up[1] * b, c[2] + rt[2] * a + up[2] * b];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = (i + 0.5) / N * 2 - 1, v = 1 - (j + 0.5) / N * 2, r2 = u * u + v * v; if (r2 > 1) continue;
     const nz = Math.sqrt(1 - r2), lam = u * Lx + v * Ly + nz * Lz, lit = Math.max(0, Math.min(1, (lam + 0.03) / 0.16)); if (lit < 0.05) continue;
-    const a = MOON_ALB[j * N + i] * lit * (0.8 + 0.2 * nz), k = 0.55 + 0.45 * mf;
+    const mu = -(u * nv - v * nu), mv = -(u * nu + v * nv), mi = Math.max(0, Math.min(N - 1, Math.floor((mu + 1) / 2 * N))), mj = Math.max(0, Math.min(N - 1, Math.floor((1 - mv) / 2 * N)));
+    const a = MOON_ALB[mj * N + mi] * lit * (0.8 + 0.2 * nz), k = 0.55 + 0.45 * mf;
     const col = day > 0.5 ? [Math.round(150 + 80 * a), Math.round(165 + 72 * a), Math.round(190 + 55 * a)]   // de dia: pálida, puxando para o azul do céu
                           : [Math.round(Math.min(255, 255 * a * k + 18)), Math.round(Math.min(255, 250 * a * k + 18)), Math.round(Math.min(255, 238 * a * k + 26))];
     const x0 = -R + i * px, y0 = R - (j + 1) * px; B.tri(P_(x0, y0), P_(x0 + px, y0), P_(x0 + px, y0 + px), nn, col, F_GLOW); B.tri(P_(x0, y0), P_(x0 + px, y0 + px), P_(x0, y0 + px), nn, col, F_GLOW); }
@@ -7034,11 +7146,7 @@ function drawSky(B, eye, S) {   // sol, lua, estrelas e luz dos postes
   const cl = S.cloud || 0;
   if (S.e > -0.25 && cl < 0.6) disc(S.sunDir, 2250, 62, mixv([255, 246, 205], [255, 170, 80], S.gold).map(Math.round), 12);
   if (cl < 0.7) drawMoon(B, eye, S, S.night * (1 - cl));   // (de dia também aparece, clarinha, quando está acima do horizonte)
-  if (S.night > 0.05 && cl < 0.7) {
-    const mf = S.night * (1 - cl);
-    if (mf > 0.3) { let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
-      for (let k = 0; k < 90; k++) { const a = rnd() * Math.PI * 2, el = 0.12 + rnd() * 1.3, d = [Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a)], b = Math.round(120 + 135 * mf * (0.5 + 0.5 * rnd())); disc(d, 2150, 4 + rnd() * 3, [b, b, Math.min(255, b + 10)], 4); } }
-  }
+  ceuDesenha(B, eye, S);
 }
 function lampState(S, cx, cz) {   // os 8 postes de luz mais próximos acendem a rua em volta
   const out = new Float32Array(32); if (S.night < 0.01) return out;
@@ -7308,6 +7416,7 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
     G.querySelectorAll('[data-ctl]').forEach(b => b.classList.toggle('sel', +b.dataset.ctl === CTL));
     G.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('sel', (b.dataset.jump === '1') !== document.body.classList.contains('nojump')));
     G.querySelectorAll('[data-hud]').forEach(b => b.classList.toggle('sel', (b.dataset.hud === '1') !== document.body.classList.contains('nohud')));
+    G.querySelectorAll('[data-ceu]').forEach(b => b.classList.toggle('sel', +b.dataset.ceu === window.__ceu.lin()));
     G.querySelectorAll('[data-grass]').forEach(b => b.classList.toggle('sel', +b.dataset.grass === (window.__grass ? window.__grass.lv() : 2)));
     const vr = document.getElementById('cfgVol'), vv = document.getElementById('volVal'); if (vr) { vr.value = Math.round(VOL * 100); vv.textContent = Math.round(VOL * 100) + '%'; } };
   { const vr = document.getElementById('cfgVol');   // volume geral: muda na hora enquanto arrasta
@@ -7325,6 +7434,7 @@ try { if (localStorage.getItem('mdc_fp') === '1') setTimeout(() => setFP(true), 
       else if (k === 'go') { C().useCode(document.getElementById('cloudCode').value).then(() => { if (C().mode === 'code') box.classList.remove('using'); }); } });
     const ci = document.getElementById('cloudCode'); if (ci) ci.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') box.querySelector('[data-cl=go]').click(); });
   }
+  G.querySelectorAll('[data-ceu]').forEach(b => b.addEventListener('click', () => { window.__ceu.set(+b.dataset.ceu); mark(); }));
   G.querySelectorAll('[data-grass]').forEach(b => b.addEventListener('click', () => { if (window.__grass) window.__grass.set(+b.dataset.grass); mark(); }));
   window.__cfgMark = mark;
   G.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { pixel = +b.dataset.px; try { localStorage.setItem('mdc_px', String(pixel)); } catch (e) {} resize(); mark(); })); }
@@ -7509,8 +7619,8 @@ function portelaLines(n) {
   if (X.bus) C.push(X.bus.ser ? 'Indo pra Serrinha? Aproveita que lá é bonito demais!' : 'Voltou da Serrinha? Lá o ar é outro, né?');
   if (X.bike) C.push(pickL(['Olha a bicicleta! Cuidado com os carros na avenida.', 'Essa bike aí tá inteira, hein? Cuida bem dela.']));
   if (X.h >= 5 && X.h < 7) C.push('Cedo assim já na rua? Eu também, o porteiro não dorme!');
-  if (X.h >= 7 && X.h < 7.5) C.push('Daqui a pouquinho vou dar minha volta de bicicleta pelo bairro.');
-  if (X.h >= 15.8 && X.h < 16.5) C.push('Já já é hora da minha volta de bicicleta da tarde.');
+  if (X.h >= 7 && X.h < 7.4) C.push('Daqui a pouquinho vou dar minha volta de bicicleta pelo bairro.');
+  if (X.h >= 8 && X.h < 20.5 && X.h % 1 > 0.25 && X.h % 1 < 0.5) C.push('Já já é hora de mais uma volta de bicicleta.');
   if (X.h >= 20.5 && X.h < 22) C.push('Daqui a pouco eu entro na guarita pra ver minha novela.');
   if (X.h >= 11.5 && X.h < 13) C.push('Hora do almoço! Já comeu? Dizem que a padaria do Jorge tá com salgado quentinho.');
   if (X.fotos) { const f = X.fotos;
@@ -7585,7 +7695,7 @@ function caudChuva(sec) {   // { chove, casa } neste segundo do relógio (mesma 
   const ch = f > 0.2 && f < 0.85, casa = wxHash(blk * 13 + 5) < 0.5;
   return { chove: ch, casa: ch && casa, guarda: ch && !casa };
 }
-function caudEmCasa(sec) { const h = ((sec / 60) % 24 + 24) % 24; return h >= 18 || h < 10 || caudChuva(sec).casa; }
+function caudEmCasa(sec) { const h = horaDe(sec); return h >= 18 || h < 10 || caudChuva(sec).casa; }
 function caudCaminho(n) {   // caminho (uma vez): do lugar dele no campinho até a frente do portão, desviando de cerca, poste e muro (A* numa grade de 0,5 m)
   const C = CASA_CAUD; if (C.rota !== undefined) return C.rota; C.rota = null;
   if (!C.gate || !C.door) return null;
@@ -8051,7 +8161,7 @@ function bichosPop(B, dt) {
   const canFlee = !inLob && !pl.onBus && !pl.busAnim;
   for (const p of (BX.tocas || [])) if (Math.abs(p[0] - pl.x) < 70 && Math.abs(p[1] - pl.z) < 70) bxToca(B, p[0], p[1]);
   for (const e of BX.ents) {
-    const HR = SK.h != null ? SK.h : 12, day = e.k === 'sarue' ? night : e.k === 'coruja' ? !OWL_HUNT_ON(HR) : BIRD_DAY(HR);   // passarinhos param antes do pôr do sol; corujas à noite saem para caçar; saruê só de noite
+    const HR = SK.hb != null ? SK.hb : 12, day = e.k === 'sarue' ? night : e.k === 'coruja' ? !OWL_HUNT_ON(HR) : BIRD_DAY(HR);   // passarinhos param antes do pôr do sol; corujas à noite saem para caçar; saruê só de noite
     const s0 = e.spots[e.st.s] || e.spots[0], dd = Math.hypot(s0[0] - pl.x, s0[1] - pl.z);
     if (dd > 140) continue;
     let near = 1e9, cx = 0, cz = 0, cn = 0, flying = false, seen = false;
@@ -8105,8 +8215,8 @@ function bichosPop(B, dt) {
   if (night) for (const b of BX.bats) { if (Math.abs(b.x - pl.x) > 80 || Math.abs(b.z - pl.z) > 80) continue;
     for (let i = 0; i < b.n; i++) { const ph = t * (1.2 + i * 0.17) + b.ph + i * 2.1, an = ph + Math.sin(ph * 2.3) * 0.5, R = b.R * (1 + 0.25 * Math.sin(ph * 1.7));
       bichoMesh(B, 'morcego', b.x + Math.cos(an) * R, b.y + Math.sin(ph * 2.9) * 0.5 + i * 0.3, b.z + Math.sin(an) * R, an + Math.PI / 2, { flap: Math.sin(t * 16 + i * 3) * 0.9 }); } }
-  maritFrame(B, t, SK.h != null ? SK.h : 12);
-  owlHunt(B, t, SK.h != null ? SK.h : 12); ratsFrame(B, t, SK.h != null ? SK.h : 12);
+  maritFrame(B, t, SK.hb != null ? SK.hb : 12);
+  owlHunt(B, t, SK.hb != null ? SK.hb : 12); ratsFrame(B, t, SK.hb != null ? SK.hb : 12);
   bichosSnd(dt, t, night);
 }
 // ---- sons dos bichos (vêm do lugar onde o bicho está) ----
@@ -8131,7 +8241,7 @@ function bichosSnd(dt, t, night) {
     else if (e.k === 'coruja') { BIRDS.buraqueira(now, o); e.nx = now + 10 + Math.random() * 15; }
     else if (e.k === 'sarue') { e.nx = now + 30; }
   }
-  if (BIRD_DAY(SK.h) && rain < 0.4) maritSnd(now, at);
+  if (BIRD_DAY(SK.hb) && rain < 0.4) maritSnd(now, at);
   for (const O of OWLN) { const d = Math.hypot(O.x - pl.x, O.z - pl.z); if (d > 40) continue; O.e.nxN = O.e.nxN || now + 3; if (O.dive && !O.e.dv) { O.e.dv = 1; BIRDS.buraqueiraAlarme(now, at(O.x, O.z, 0.8, 40, O.y)); } if (!O.dive) O.e.dv = 0; if (now > O.e.nxN && !O.fly) { BIRDS.buraqueira(now, at(O.x, O.z, 0.6, 40, O.y)); O.e.nxN = now + 9 + Math.random() * 10; } }
   if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 15) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35, 15, b.y)); b.nx = now + 2 + Math.random() * 5; }
 }
@@ -8299,7 +8409,7 @@ window.__grass = { set: v => { GRASS_LV = Math.max(0, Math.min(2, +v || 0)); lsS
 // ficam vigiando a calçada, um rato aparece correndo, a coruja mergulha, pega o rato e volta voando para a toca com ele.
 // Tudo calculado pelo relógio do servidor (todo mundo vê a mesma caçada). Alguns ratos também andam pelas calçadas à noite.
 const OWL_HUNT_ON = h => h >= 18.6 || h < 5.4;
-const BIRD_DAY = h => h > 6.2 && h < 17.4;   // passarinhos e maritacas: param um pouco antes do pôr do sol (18h)
+const BIRD_DAY = h => h > 6.2 && h < 17.4;   // passarinhos e maritacas: param um pouco antes do pôr do sol (hora solar: 6 = nascer e 18 = pôr de verdade, em qualquer época)
 function ratParts(o) {
   const body = vxPart('rato_b', (b, put) => { vxEll(put, 0, 2.2, 0, 1.8, 1.7, 3.2, (x, y, z) => hex(y < 1.3 ? '#8b8178' : hn3(x, y, z) < 0.4 ? '#5c5149' : '#6c6157'));
     vxEll(put, 0, 2.2, 3.6, 1.3, 1.3, 1.6, hex('#6c6157')); put(0, 2, 5, hex('#d9a0a0')); for (const s of [-1, 1]) { put(s, 3, 4, hex('#101010')); put(s, 4, 3, hex('#d9a0a0')); put(s * 2, 4, 3, hex('#d9a0a0')); } });
@@ -11151,13 +11261,13 @@ function worldSetPuppet(on) {
   }
 }
 window.__world = { encDogs: worldEncDogs, recvDogs: worldRecvDogs, encCars: worldEncCars, recvCars: worldRecvCars, puppet: worldSetPuppet, pet: (x, z, i) => typeof i === 'number' ? dogPetAt(i, x, z) : beaglePetAt(x, z), setClock: off => { CLOCK_OFF = off || 0; } };
-// ---------------- Portela: volta de bicicleta pelo bairro, 2x por dia (07:30 e 16:30 do jogo) ----------------
+// ---------------- Portela: volta de bicicleta pelo bairro, uma por hora, das 7h30 às 20h30 (hora de verdade) ----------------
 const MOUNT_ON = 6, MOUNT_OFF = 5.5, RIDE_TA = 2.5, RIDE_TD = 3;   // segundos: subir na bike, descer, acelerar, frear
 function rideTimes(L) { const v = RIDE_SPEED, cr = Math.max(0, L - v * RIDE_TA / 2 - v * RIDE_TD / 2); return { end: RIDE_TA + cr / v + RIDE_TD, cr }; }
 function rideDist(t, L) { const v = RIDE_SPEED, T = rideTimes(L), a = v / RIDE_TA, d = v / RIDE_TD; if (t <= 0) return 0; if (t < RIDE_TA) return 0.5 * a * t * t;
   const t2 = t - RIDE_TA, cT = T.cr / v; if (t2 < cT) return v * RIDE_TA / 2 + v * t2; const t3 = Math.min(RIDE_TD, t2 - cT); return v * RIDE_TA / 2 + T.cr + v * t3 - 0.5 * d * t3 * t3; }
 function rideSpeed(t, L) { const v = RIDE_SPEED, T = rideTimes(L); if (t < RIDE_TA) return v * t / RIDE_TA; if (t > T.end - RIDE_TD) return Math.max(0, v * (T.end - t) / RIDE_TD); return v; }
-const RIDE_TIMES = [7.5, 16.5], RIDE_SPEED = 5.2, RIDE_SAYS = ['Opa! Tô dando minha volta de bicicleta!', 'Bom dia! Já já eu volto pra guarita.', 'Olha a bicicleta passando, hein!', 'Hoje o bairro tá tranquilo, viu?'];
+const RIDE_TIMES = Array.from({ length: 14 }, (_, k) => 7.5 + k), rideId = (day, k) => day * 14 + k, RIDE_SPEED = 5.2, RIDE_SAYS = ['Opa! Tô dando minha volta de bicicleta!', 'Já já eu volto pra guarita!', 'Olha a bicicleta passando, hein!', 'Hoje o bairro tá tranquilo, viu?'];
 let ROAD_G = null;
 function roadGraph() {   // grafo das ruas (sem calçadas/trilhas)
   if (ROAD_G) return ROAD_G;
@@ -11249,18 +11359,18 @@ function portelaMount(n, on, off) {
   }
 }
 window.__gameH = () => gameClock().h;
-window.__rideEnd = k => { const c = gameClock(), id = c.day * 2 + k; if (!RIDES.has(id)) RIDES.set(id, rideRoute(id)); const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; };
+window.__rideEnd = k => { const c = gameClock(), id = rideId(c.day, k); if (!RIDES.has(id)) RIDES.set(id, rideRoute(id)); const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; };
 // capa de chuva do Portela: quando a chuva começa ele entra na guarita e sai de capa; quando para, entra e volta à roupa normal.
 // Tudo pelo relógio (mesmos blocos de 12 min do wxTarget). Troca perto da volta de bicicleta: veste antes de montar; se a chuva
 // começar/parar durante a volta, troca quando voltar. À noite (dentro da guarita) troca sem aparecer.
 const CAPA_D = 14, CAPA_EV = new Map();
-function rideEndAt(id) { if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 6) RIDES.delete(RIDES.keys().next().value); } const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; }
+function rideEndAt(id) { if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 8) RIDES.delete(RIDES.keys().next().value); } const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; }
 function capaAdj(t, on) {
-  const day = Math.floor(t / DAY_SEC), ds = day * DAY_SEC;
-  for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = ds + RIDE_TIMES[k] * 60, a = t0 - MOUNT_ON, b = t0 + rideEndAt(day * 2 + k) + MOUNT_OFF + 1;
+  const ds = diaIni(t), day = Math.floor((t - FUSO_S) / DAY_SEC);
+  for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = ds + RIDE_TIMES[k] * HORA_S, a = t0 - MOUNT_ON; if (t < a - CAPA_D || t > t0 + 3000) continue; const b = t0 + rideEndAt(rideId(day, k)) + MOUNT_OFF + 1;
     if (on && t >= a - CAPA_D && t < a) { t = a - CAPA_D; break; }
     if (t >= a - CAPA_D && t < b) { t = b; break; } }
-  for (const d of [ds - DAY_SEC, ds]) if (t >= d + 22 * 60 - CAPA_D && t < d + DAY_SEC + 7.38 * 60) return { t, on, mudo: true };
+  for (const d of [ds - DAY_SEC, ds]) if (t >= d + 22 * HORA_S - CAPA_D && t < d + DAY_SEC + 7.38 * HORA_S) return { t, on, mudo: true };
   return { t, on };
 }
 function capaEventos(blk) {
@@ -11284,27 +11394,27 @@ window.__portelaCapa = (blk0, n) => { const o = []; for (let b = blk0; b < blk0 
 function portelaUpdate(n) {
   const c = gameClock(); let ride = null; const CP = portelaCapa(c.sec); n.capa = CP.capa;
   for (let k = 0; k < RIDE_TIMES.length; k++) {
-    const t0 = c.dayStart + RIDE_TIMES[k] * 60, id = c.day * 2 + k;
-    if (c.sec < t0) continue;
-    if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 6) RIDES.delete(RIDES.keys().next().value); }
+    const t0 = c.dayStart + RIDE_TIMES[k] * HORA_S, id = rideId(c.day, k);
+    if (c.sec < t0 || c.sec > t0 + 3000) continue;
+    if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 8) RIDES.delete(RIDES.keys().next().value); }
     const R = RIDES.get(id); if (!R) continue;
     const rel = c.sec - t0, T = rideTimes(R.len), sd = rideDist(rel, R.len);
     if (rel < T.end) ride = { R, sd, v: rideSpeed(rel, R.len) }; else if (rel < T.end + MOUNT_OFF) ride = { R, off: rel - T.end };
   }
   { // montar na bicicleta: 6 s antes da saída
-    for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = c.dayStart + RIDE_TIMES[k] * 60, rel = c.sec - t0; if (rel >= -MOUNT_ON && rel < 0 && !ride) ride = { on: rel + MOUNT_ON }; } }
+    for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = c.dayStart + RIDE_TIMES[k] * HORA_S, rel = c.sec - t0; if (rel >= -MOUNT_ON && rel < 0 && !ride) ride = { on: rel + MOUNT_ON }; } }
   n.mountK = undefined; n.mountSw = 0;
   if (ride && (ride.on !== undefined || ride.off !== undefined)) { portelaMount(n, ride.on !== undefined ? ride.on : null, ride.off !== undefined ? ride.off : null); return; }
   if (!ride) { if (n.riding) { Object.assign(n, { x: n.home.x, z: n.home.z, y: n.home.y, base: n.home.base, riding: false, says: undefined, near: false }); }
     // à noite fica dentro da guarita. 22h: vira, anda até a porta, a porta de enrolar sobe, ele entra e a porta desce.
     // 7h23: a porta sobe, ele sai, a porta desce e ele volta para o lugar dele (às 7h30 sai de bicicleta)
-    const h = ((c.sec - c.dayStart) / 60 % 24 + 24) % 24, G = GUARITA_TV; n.hidden = false; n.walking = false; if (G) G.open = 0;
+    const h = c.h, G = GUARITA_TV; n.hidden = false; n.walking = false; if (G) G.open = 0;
     if (G) {
       const ss = x => Math.max(0, Math.min(1, x)), sm = x => { x = ss(x); return x * x * (3 - 2 * x); }, lerpA = (a0, a1, k) => { let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a0 + d * k; };
       const H = n.home, O = G.dout, I = G.din, aTo = (p, q) => Math.atan2(q.z - p.z, q.x - p.x), aIn = aTo(O, I);
       const go = (p, q, k) => { n.x = p.x + (q.x - p.x) * k; n.z = p.z + (q.z - p.z) * k; n.walking = k > 0 && k < 1; n.wd = (n.wd || 0); };
       const at = (p) => { n.x = p.x; n.z = p.z; };
-      const D = 0.12;   // 0,12 h de jogo ≈ 7 s
+      const D = 7.2 / HORA_S;   // 7 segundos, em horas
       if (h >= 22 && h < 22 + D) { const s_ = (h - 22) / D;
         if (s_ < 0.12) { at(H); n.base = lerpA(H.base, aTo(H, O), sm(s_ / 0.12)); }
         else if (s_ < 0.45) { const k = sm((s_ - 0.12) / 0.33); go(H, O, k); n.base = aTo(H, O); n.wdist = Math.hypot(O.x - H.x, O.z - H.z) * k; }
@@ -11434,8 +11544,8 @@ function updateHUD() {
   const txt = inSer ? 'Serrinha' : best < 18 ? name : (inPoly(player.x, player.z, (W.areas.find(a => a.t === 'wood') || { pts: [[0, 0]] }).pts) ? 'Mata' : 'Morada da Colina');
   if (txt !== lastStreet) { hudStreet.textContent = txt; lastStreet = txt; }
   const v = player.car ? Math.abs(player.cv) : player.speed;
-  const gc = gameClock(); gc.h = natalCeuH(gc.h); foneHora(gc.h); const hh = Math.floor(gc.h), mm = Math.floor((gc.h - hh) * 60), isDay = gc.h >= 6 && gc.h < 18;
-  hudMode.textContent = (player.car ? 'BICICLETA ' : (player.running ? 'CORRENDO ' : 'A PÉ ')) + Math.round(v * 3.6) + ' km/h · alt. ' + Math.round((DEM ? DEM.base : 0) + groundAt(player.x, player.z)) + ' m · ' + (isDay ? '☀ ' : '☾ ') + String(hh).padStart(2, '0') + ':' + String(mm - mm % 10).padStart(2, '0');
+  const gc = gameClock(); gc.h = natalCeuH(gc.h); foneHora(gc.h); const hh = Math.floor(gc.h), mm = Math.floor((gc.h - hh) * 60), isDay = !window.__sky || window.__sky.e > -0.0145;
+  hudMode.textContent = (player.car ? 'BICICLETA ' : (player.running ? 'CORRENDO ' : 'A PÉ ')) + Math.round(v * 3.6) + ' km/h · alt. ' + Math.round((DEM ? DEM.base : 0) + groundAt(player.x, player.z)) + ' m · ' + (isDay ? '☀ ' : '☾ ') + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 }
 
 // ---------------- modo online (Firebase Realtime Database) ----------------
@@ -13236,7 +13346,7 @@ function ambFrame(dt, S) {
   if (S.night > 0.6 && now > N.frog) { if (r < 0.7) sndSapo(now); N.frog = now + 3 + Math.random() * 6; }
   // pássaros: só os bichos que estão no mapa cantam (bichosSnd), cada um do seu lugar e só quando o jogador está perto
   const hh = Math.floor(h);
-  if (AMB.hour >= 0 && hh !== AMB.hour && hh >= 6 && hh <= 21) sndSino(now + 0.1, 1, hh % 6 === 0 ? 3 : 1);   // sino na hora cheia (o dia do jogo dura 24 min): 1 badalada, 3 às 6h, 12h e 18h
+  if (AMB.hour >= 0 && hh !== AMB.hour && hh >= 6 && hh <= 21) sndSino(now + 0.1, 1, hh % 6 === 0 ? 3 : 1);   // sino na hora cheia: 1 badalada, 3 às 6h, 12h e 18h
   AMB.hour = hh;
 }
 window.__snd = { stepLayers, roadSurf, traffic, ambCars, ambSteps, bikeBell, play, BIRDS, sndDog, sndCigarra, sndGrilo, sndSino, sndSapo, birdFlock, ambRand };
@@ -14270,7 +14380,7 @@ function natalGorroCao(B, d, t, T, hu, hy, HR) {   // hu, hy: base da cabeça no
 }
 // ================= Natal brasileiro (só nos dias 24 e 25 de dezembro, todo ano) =================
 // Natal de verão: nada de neve. Árvore e ceia no Parque Colina, Papai Noel de bermuda e chinelo com água de coco, presépio e Folia de Reis
-// na igreja, pisca-pisca nos muros e nos postes, guirlanda nos portões, gorro no Portela e no Caudinho, sino e fogos à meia-noite do jogo.
+// na igreja, pisca-pisca nos muros e nos postes, guirlanda nos portões, gorro no Portela e no Caudinho, sino e fogos à meia-noite.
 // Liga e desliga sozinho pelo relógio do servidor, no horário de Brasília. Para ver fora da data: ?natal=1 (e ?natal=0 desliga).
 const NATAL_URL = (/[?&]natal=([01]|partida|chegada)/.exec(location.search) || [])[1];
 function natalOn() {
@@ -14444,10 +14554,11 @@ function natalMalhas(sombra) {
   if (!NATAL.on && !FESTA.id) return meshes; const noite = window.__sky ? window.__sky.night : 0, f = Math.floor(nowMs() / 650) % 3;
   return meshes.concat((NATAL.on ? NATAL.malhas : FESTA.D.malhas).filter(c => sombra ? c.tipo === 'solido' : c.tipo[0] !== 'l' || (noite > 0.25 && +c.tipo[3] !== f)));
 }
-// ---- fogos: à meia-noite do jogo e, por 3 minutos, na meia-noite de verdade do dia 24 para o 25 (iguais para todo mundo, saem do relógio) ----
+// ---- fogos: 40 s em cada hora cheia da noite (20h às 23h) e 3 minutos na meia-noite do dia 24 para o 25 (iguais para todo mundo, saem do relógio) ----
+const fogosHora = h => { const s = h % 1 * HORA_S; return h >= 20 && s < 40; };   // hora cheia da noite: 40 segundos de fogos
 function natalFogos(B, h) {
   const d = new Date(nowMs() - 3 * 3600e3), viraDia = d.getUTCDate() === 25 && d.getUTCHours() === 0 && d.getUTCMinutes() < 3;
-  if (h > 23.92 || h < 0.6 || viraDia) natalFogosNoCeu(B, 0.42, NT_CORES);
+  if (fogosHora(h) || viraDia) natalFogosNoCeu(B, 0.42, NT_CORES);
 }
 function natalFogosNoCeu(B, PASSO, CORES, centro) {   // PASSO: segundos entre um foguete e outro; centro: [x, z] (sem ele, em cima do Parque Colina)
   if (WX.rain > 0.4) return;
@@ -14492,7 +14603,7 @@ function natalFrame(B, dt, t) {
   const on = natalOn(); if (on !== NATAL.on) { NATAL.on = on; if (on && !NATAL.feito) natalMonta(); if (!on) for (const n of NATAL.gente) if (n.el) n.el.style.display = 'none'; }
   if (!on) return; const h = gameClock().h, jogando = document.getElementById('lobby').style.display === 'none';
   if (jogando && !NATAL.oi && GUIDE.tour) { NATAL.oi = true; natalFaixa('🎄 FELIZ NATAL! 🎄', natalChegou() ? 'A ceia está na mesa do Parque Colina e o presépio está na igreja. As renas e o trenó estão no Parque de Exposições!' : 'A ceia está na mesa do Parque Colina e o presépio está na igreja. O Papai Noel chega de trenó dia 24, ao meio-dia, no Parque de Exposições!'); }
-  if (NATAL.h > 23 && h < 1 && jogando) { natalFaixa('🎆 MEIA-NOITE! FELIZ NATAL! 🎆', 'Olhe para o céu, em cima do Parque Colina!'); if (natalSom()) sndSino(AMB.ac.currentTime + 0.2, 1, 6); } NATAL.h = h;
+  if (NATAL.h > 23 && h < 1 && jogando && !(natalPartT() > -60 && natalPartT() < 60)) { natalFaixa('🎆 MEIA-NOITE! FELIZ NATAL! 🎆', 'Olhe para o céu, em cima do Parque Colina!'); if (natalSom()) sndSino(AMB.ac.currentTime + 0.2, 1, 6); } NATAL.h = h;
   natalPartidaFrame(B, t, jogando);
   natalGenteFrame(NATAL.gente, B, dt, t);
   if (NATAL.vent && Math.hypot(NATAL.vent.o[0] - player.x, NATAL.vent.o[2] - player.z) < 40) for (let k = 0; k < 3; k++) { const a = t * 17 + k * 2.094, V = NATAL.vent; beam(B, P(V, 0, 1.3, -0.02), P(V, Math.cos(a) * 0.23, 1.3 + Math.sin(a) * 0.23, -0.02), 0.07, hex('#7fb2d6')); }   // pás do ventilador
@@ -14530,13 +14641,13 @@ function natalPartT() {   // segundos desde a partida (negativo: ainda não cheg
   const now = nowMs(); return (now - Date.UTC(new Date(now - 3 * 3600e3).getUTCFullYear(), 11, 26, 3)) / 1000;
 }
 // hora do céu e do relógio da tela na partida: anoitece enquanto o Papai Noel corre até o trenó, fica noite até ele sumir e volta em 25 s à hora de verdade.
-// Só o céu muda: a rotina dos moradores e dos bichos continua no gameClock (no horário de Brasília, a meia-noite de verdade cai ao meio-dia do jogo).
+// Na partida de verdade já é meia-noite e nada muda; isto só vale para as demonstrações (?natal=partida e ?natal=chegada) abertas em outra hora.
 function natalCeuH(h) {
   if (FESTA.id) return festaCeuH(h);
-  if (NATAL_URL === 'chegada') return (12 + Math.max(0, natalChegT()) / 60) % 24;   // demonstração: céu de meio-dia, como na chegada de verdade
+  if (NATAL_URL === 'chegada') return (12 + Math.max(0, natalChegT()) / HORA_S) % 24;   // demonstração: céu de meio-dia, como na chegada de verdade
   const T = natalPartT(), D = natalDur(); if (!(T > 0 && T < D + 25)) return h;
-  const h0 = ((h - T / 60) % 24 + 24) % 24; if (h0 >= 19.3 || h0 < 1.2) return h;   // já é noite do começo ao fim
-  const k = T < D ? sm01(T / 45) : 1 - sm01((T - D) / 25), alvo = h0 < 8 ? -3.5 : 20.5; return ((h + (alvo - h) * k) % 24 + 24) % 24;
+  const h0 = ((h - T / HORA_S) % 24 + 24) % 24; if (h0 >= 19.6 || h0 < 4.5) return h;   // já é noite do começo ao fim
+  const k = T < D ? sm01(T / 45) : 1 - sm01((T - D) / 25), alvo = h0 < 8 ? -3 : 21; return ((h + (alvo - h) * k) % 24 + 24) % 24;
 }
 function natalPonto(d, V = natalVoo()) {   // ponto do voo a d metros da largada e o frame inclinado na direção dele
   const n = V.p.length; let a = 0, b = n - 1; const q = Math.max(0, Math.min(V.L - 0.01, d)); while (b - a > 1) { const m = (a + b) >> 1; if (V.cum[m] <= q) a = m; else b = m; }
@@ -14837,11 +14948,11 @@ function festaDemoT(qual) {   // segundos desde o começo da demonstração (8 s
   if (FESTA_URL !== qual) return null; if (!FESTA.t0) { if (document.getElementById('lobby').style.display !== 'none') return -1e6; FESTA.t0 = nowMs() + 8000; } return (nowMs() - FESTA.t0) / 1000;
 }
 const festaMeiaNoite = dia => dia * DIA_MS + 3 * 3600e3;   // instante da 0h de Brasília daquele dia
-// céu e relógio da tela: na virada do ano a meia-noite de verdade cai ao meio-dia do jogo, então o céu escurece só durante os fogos (24g)
+// céu e relógio da tela: na virada de verdade já é meia-noite; só as demonstrações (?festa=virada, desfile, coelho) forçam a hora do céu
 function festaCeuH(h) {
   if (FESTA.id === 'pascoa' && FESTA_URL === 'coelho') return 10; if (FESTA.id === 'carnaval' && FESTA_URL === 'desfile') return 21;
-  if (FESTA.id !== 'anonovo') return h; const T = viradaT(), k = Math.min(sm01((T + 75) / 50), 1 - sm01((T - VIRADA_FIM) / 30)); if (k <= 0) return h;
-  const d = ((20.5 - h + 36) % 24) - 12; return (h + d * k + 24) % 24;
+  if (FESTA.id !== 'anonovo') return h; const T = viradaT(), k = Math.min(sm01((T + 75) / 50), 1 - sm01((T - VIRADA_FIM) / 30)); if (k <= 0 || h >= 19.6 || h < 4.5) return h;
+  const d = (21 - h + 24) % 24; return (h + d * k + 24) % 24;
 }
 for (const [k, g] of Object.entries({ 0: ['111', '101', '101', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'], B: ['110', '101', '110', '101', '110'], C: ['111', '100', '100', '100', '111'], F: ['111', '100', '110', '100', '100'], I: ['111', '010', '010', '010', '111'], L: ['100', '100', '100', '100', '111'], M: ['101', '111', '111', '101', '101'], O: ['111', '101', '101', '101', '111'], P: ['111', '101', '111', '100', '100'], V: ['101', '101', '101', '101', '010'], 'Á': ['010', '101', '111', '101', '101'], ':': ['000', '010', '000', '010', '000'] })) if (!GLYPH[k]) GLYPH[k] = g;
 const FT_CORES = { anonovo: [hex('#ffd45a'), hex('#fff6dc'), hex('#ffe9a8'), hex('#e8f1ff'), hex('#ffc02e')], carnaval: ['#ff3f8e', '#ffd23f', '#2fd06a', '#2f9bff', '#a45bff'].map(hex), pascoa: ['#ff9ec4', '#8fd6ff', '#ffe27a', '#a9e88f', '#c9a5ff'].map(hex) };
@@ -15079,7 +15190,7 @@ function festaFrame(B, dt, t) {
 }
 window.__festas = { FESTA, pascoaDia: festaPascoaDia, doDia: festaDoDia };
 // ================= Ano-Novo (31/12 e 1º/1): festa da virada no Parque Colina, contagem regressiva, fogos sem estampido e as sete ondas =================
-// T = segundos desde a meia-noite de Brasília do dia 1º (negativo antes). À meia-noite de verdade o céu do jogo escurece, o telão conta de 10 a 0,
+// T = segundos desde a meia-noite de Brasília do dia 1º (negativo antes). O telão conta de 10 a 0,
 // os fogos escrevem o ano novo no céu e a festa dura sete minutos. Para ver fora da data: ?festa=virada (começa 50 s antes). Testes: window.__virada = T.
 const VIRADA_FIM = 420, AN_MUS = { TP: 0.56, bt: 4, pausa: 6, brilho: 1900, tipo: 'sawtooth', marca: -1,   // "Valsa da Despedida" (melodia tradicional escocesa, domínio público)
   mel: ftMel('-:3 G4:1|C5:1.5 C5:.5 C5:1 E5:1|D5:1.5 C5:.5 D5:1 E5:1|C5:1.5 C5:.5 E5:1 G5:1|A5:3 A5:1|G5:1.5 E5:.5 E5:1 C5:1|D5:1.5 C5:.5 D5:1 E5:1|C5:1.5 A4:.5 A4:1 G4:1|C5:3 A5:1|G5:1.5 E5:.5 E5:1 C5:1|D5:1.5 C5:.5 D5:1 A5:1|G5:1.5 E5:.5 E5:1 G5:1|A5:3 A5:1|G5:1.5 E5:.5 E5:1 C5:1|D5:1.5 C5:.5 D5:1 E5:1|C5:1.5 A4:.5 A4:1 G4:1|C5:4'), ac: 'CCGCFCGFCCGCFCGFC' };
@@ -15145,9 +15256,9 @@ function anoNovoFrame(B, dt, t, jogando) {
     for (const g of [1, -1]) { const q = { o: D.telao.o, ax: D.telao.ax.map(v => v * g), ay: D.telao.ay, az: D.telao.az.map(v => v * g) }, tit = f ? 'FALTAM' : 'FELIZ', w = tit.length * 4 - 1; anTexto(B, q, tit, -w * 0.09 / 2, 4.65, 0.16, 0.09, NT_BRANCO); anTexto(B, q, txt, -(txt.length * 4 - 1) * px / 2, 3.35 + px * 2.5, 0.16, px, pisca); } }
   // ---- sete ondas correndo pela piscina ----
   if (D.piscina && Math.hypot(D.piscina.o[0] - ce[0], D.piscina.o[2] - ce[2]) < 90) { const q = D.piscina; for (let k = 0; k < 47; k++) { const u = -4.6 + k * 0.196, f = ((u / 9.2 * 7 - sec * 0.55) % 1 + 1) % 1, y = 0.13 + (f < 0.35 ? Math.sin(f / 0.35 * Math.PI) * 0.17 : 0), c = f > 0.1 && f < 0.24 ? hex('#f2fbff') : f < 0.35 ? hex('#5cc0ee') : hex('#3aa6e0'); box(B, q, u, u + 0.196, 0.02, y, -1.37, 1.37, c, shade(c, 0.85)); } }
-  // ---- fogos: meia-noite do jogo e a virada de verdade, com o ano escrito no céu ----
+  // ---- fogos: 40 s em cada hora cheia da noite e a virada, com o ano escrito no céu ----
   if (T >= 0 && T < VIRADA_FIM - 20) { natalFogosNoCeu(B, LITE ? 0.4 : T < 40 || T > VIRADA_FIM - 60 ? 0.2 : 0.3, T % 60 < 30 ? FT_CORES.anonovo : NT_CORES); const e = T % 45; if (F && e > 2 && e < 12 && WX.rain < 0.4) anoNoCeu(B, F, ano, e - 2); }
-  else if (T < -120 || T > VIRADA_FIM) { if (h > 23.92 || h < 0.6) natalFogosNoCeu(B, 0.42, FT_CORES.anonovo); }
+  else if (T < -120 || T > VIRADA_FIM) { if (fogosHora(h)) natalFogosNoCeu(B, 0.42, FT_CORES.anonovo); }
   if (F) { const p = F.WP(42, 17); if (T > 8 && T < VIRADA_FIM) { AN_MUS.t0 = () => sec - T + 8; festaToca(AN_MUS, p[0], p[2], 0.55, 170); } else if (!(T > -20 && T < 8)) { AN_MUS.t0 = () => 0; festaToca(AN_MUS, p[0], p[2], 0.35, 55); } }
 }
 function anTexto(B, T, txt, u0, y0, v, px, cor) { let u = u0; for (const ch of txt) { const g = GLYPH[ch]; if (g) g.forEach((r, i) => { for (let k = 0; k < 3; k++) if (r[k] === '1') { const a = u + k * px, y = y0 - i * px; B.quad(P(T, a, y - px * 0.92, v), P(T, a + px * 0.92, y - px * 0.92, v), P(T, a + px * 0.92, y, v), P(T, a, y, v), N(T, 0, 0, 1), cor, F_GLOW); } }); u += px * 4; } }   // letreiro aceso
@@ -15157,14 +15268,14 @@ function anoNoCeu(B, F, ano, e) {   // o ano em faíscas, virado para quem olha
 }
 // ================= Carnaval (sábado a terça, 47 dias antes da Páscoa): bloco de rua pelo bairro e escola de samba no Parque de Exposições =================
 // Bloco da Colina: anda sem parar num circuito fechado, do Parque Colina ao Parque de Exposições e de volta (pelo relógio, igual para todos).
-// Unidos da Colina: fica na concentração do pátio e dá a volta desfilando toda noite do jogo (19h30 às 23h30) e, às 21h de Brasília, no desfile de gala com fogos.
+// Unidos da Colina: fica na concentração do pátio e dá a volta desfilando às 18h30, 19h30, 20h30, 22h30 e 23h30 e, às 21h, no desfile de gala com fogos.
 // Para ver fora da data: ?festa=carnaval ou ?festa=desfile (começa 8 s depois de entrar). Testes: window.__desfile = T.
 const CV = { bloco: null, ala: null, gb: [], ge: [], T: -1, momo: null, dest: [], luzes: [], pb: null, av: false }, CV_VEL = 1.05, CV_DUR = 240, CV_D0 = 80, CV_Z = [-722, -742], CV_X = [-38, 82];
 const CV_MUS = { TP: 60 / 130, bt: 2, pausa: 7.4, brilho: 2600, tipo: 'sawtooth', marca: -1,   // marchinha feita para o jogo (nenhuma gravação nem música de verdade)
   mel: ftMel('G4:.5 C5:.5 C5:.5 E5:.5|D5:1 C5:1|A4:.5 D5:.5 D5:.5 F5:.5|E5:2|G5:.5 G5:.5 E5:.5 C5:.5|A4:1 D5:1|B4:.5 C5:.5 D5:.5 B4:.5|C5:2|E5:.5 E5:.5 F5:.5 E5:.5|D5:1 A4:1|D5:.5 D5:.5 E5:.5 D5:.5|C5:1 G4:1|A4:.5 A4:.5 C5:.5 F5:.5|E5:.5 D5:.5 C5:1|B4:.5 D5:.5 F5:.5 B4:.5|C5:1 -:1'), ac: 'CCDCCDGCAAGCFCGC' };
 function desfileT() {   // segundos desde o começo da volta (ou -1: parada na concentração); gala = às 21h de verdade
   if (window.__desfile !== undefined) return window.__desfile; const e = festaDemoT('desfile'); if (e !== null) return e >= 0 && e < CV_DUR ? e : -1;
-  const s = (nowMs() / 1000 - 3 * 3600) % 86400 - 21 * 3600; if (s >= 0 && s < CV_DUR && !FESTA_URL) return s; const g = (gameClock().h - 19.5) * 60; return g >= 0 && g < CV_DUR ? g : -1;
+  const s = (nowMs() / 1000 - 3 * 3600) % 86400 - 21 * 3600; if (s >= 0 && s < CV_DUR && !FESTA_URL) return s; const h = gameClock().h, g = (h % 1 - 0.5) * HORA_S; return h >= 18 && Math.floor(h) !== 21 && g >= 0 && g < CV_DUR ? g : -1;
 }
 const cvGala = () => { const s = (nowMs() / 1000 - 3 * 3600) % 86400 - 21 * 3600; return FESTA_URL === 'desfile' && desfileT() >= 0 || !FESTA_URL && s >= 0 && s < CV_DUR; };
 // ---- fantasias ----
@@ -15532,7 +15643,7 @@ function frame_() {
   const SKY = window.__sky || skyState(), LD = SKY.lightDir;
   const sEye = [sc[0] + LD[0] * 400, sc[1] + LD[1] * 400, sc[2] + LD[2] * 400];
   const sProj = ortho(-SR, SR, -SR, SR, 50, 800);
-  let SVP = mul(sProj, lookAt(sEye, sc, [0, 1, 0]));
+  let SVP = mul(sProj, lookAt(sEye, sc, CEU_POLO));
   { // a grade do mapa de sombra fica presa a um ponto fixo PERTO do jogador (de 32 em 32 m): presa ao centro do mundo, ela escorregava vários pontos por segundo conforme o sol andava, e as sombras tremiam
     const o = xform(SVP, [Math.round(sx0 / 32) * 32, Math.round(sc[1] / 16) * 16, Math.round(sz0 / 32) * 32]); const hs = SMS / 2;
     const ox = (Math.round(o[0] * hs) - o[0] * hs) / hs, oy = (Math.round(o[1] * hs) - o[1] * hs) / hs;
@@ -15559,7 +15670,7 @@ function frame_() {
   gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uSVP, false, SVP);
   gl.uniform3fv(U.uL, LD); gl.uniform3fv(U.uEye, eye); gl.uniform3fv(U.uFog, SKY.fog); gl.uniform2fv(U.uFogR, fogR);
   gl.uniform1f(U.uGfx, GFX_NOVO ? 1 : 0); gl.uniform1f(U.uT, t); gl.uniform3f(U.uPl, player.x, 0, player.z); gl.uniform1f(U.uGR, grassR()); gl.uniform1f(U.uLv, 22); gl.uniform1f(U.uShadowOn, shadowsOn && SKY.shadowK > 0 ? 1 : 0);
-  gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night); gl.uniform1f(U.uWin, winFrac(SKY.h != null ? SKY.h : 12));
+  gl.uniform3fv(U.uSunC, SKY.sunC); gl.uniform3fv(U.uAmbC, SKY.ambC); gl.uniform3fv(U.uTint, SKY.tint); gl.uniform1f(U.uNight, SKY.night); gl.uniform1f(U.uWin, SKY.h == null ? 0 : winFrac(SKY.h >= 22 || SKY.h < 5 ? SKY.h : Math.max(5, Math.min(21.9, SKY.hb))));
   gl.uniform4fv(U.uLamp, lampState(SKY, tgt[0], tgt[2]));
   gl.uniform1f(U.uSNo, 2 * SR / SMS * 1.5);   // empurrão da sombra pela normal: 1,5 pixel do mapa de sombra
   { const a = new Float32Array(48); FEET.forEach((F, i) => a.set(F, i * 4)); gl.uniform4fv(U.uFt, a); }
@@ -15596,6 +15707,7 @@ function frame_() {
   if (POSTON) POST.draw(CAM_N, 2600);
 
 
+  ceuNomes(VP, [player.x, groundAt(player.x, player.z) + 2, player.z]);
   // labels
   for (const p of POIS) { if (!p.el) continue;
     const d = Math.hypot(p.x - player.x, p.z - player.z);
@@ -15649,7 +15761,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261231114431";
+  const BUILD = "v20261231120048";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

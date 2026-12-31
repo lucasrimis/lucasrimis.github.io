@@ -33,8 +33,8 @@ function portelaLines(n) {
   if (X.bus) C.push(X.bus.ser ? 'Indo pra Serrinha? Aproveita que lá é bonito demais!' : 'Voltou da Serrinha? Lá o ar é outro, né?');
   if (X.bike) C.push(pickL(['Olha a bicicleta! Cuidado com os carros na avenida.', 'Essa bike aí tá inteira, hein? Cuida bem dela.']));
   if (X.h >= 5 && X.h < 7) C.push('Cedo assim já na rua? Eu também, o porteiro não dorme!');
-  if (X.h >= 7 && X.h < 7.5) C.push('Daqui a pouquinho vou dar minha volta de bicicleta pelo bairro.');
-  if (X.h >= 15.8 && X.h < 16.5) C.push('Já já é hora da minha volta de bicicleta da tarde.');
+  if (X.h >= 7 && X.h < 7.4) C.push('Daqui a pouquinho vou dar minha volta de bicicleta pelo bairro.');
+  if (X.h >= 8 && X.h < 20.5 && X.h % 1 > 0.25 && X.h % 1 < 0.5) C.push('Já já é hora de mais uma volta de bicicleta.');
   if (X.h >= 20.5 && X.h < 22) C.push('Daqui a pouco eu entro na guarita pra ver minha novela.');
   if (X.h >= 11.5 && X.h < 13) C.push('Hora do almoço! Já comeu? Dizem que a padaria do Jorge tá com salgado quentinho.');
   if (X.fotos) { const f = X.fotos;
@@ -109,7 +109,7 @@ function caudChuva(sec) {   // { chove, casa } neste segundo do relógio (mesma 
   const ch = f > 0.2 && f < 0.85, casa = wxHash(blk * 13 + 5) < 0.5;
   return { chove: ch, casa: ch && casa, guarda: ch && !casa };
 }
-function caudEmCasa(sec) { const h = ((sec / 60) % 24 + 24) % 24; return h >= 18 || h < 10 || caudChuva(sec).casa; }
+function caudEmCasa(sec) { const h = horaDe(sec); return h >= 18 || h < 10 || caudChuva(sec).casa; }
 function caudCaminho(n) {   // caminho (uma vez): do lugar dele no campinho até a frente do portão, desviando de cerca, poste e muro (A* numa grade de 0,5 m)
   const C = CASA_CAUD; if (C.rota !== undefined) return C.rota; C.rota = null;
   if (!C.gate || !C.door) return null;

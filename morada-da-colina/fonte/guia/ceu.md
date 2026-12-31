@@ -1,0 +1,12 @@
+# Relógio, Sol, Lua e estrelas de verdade (pedido do Lucas, 31/12/2026)
+
+- O jogo segue a hora de Resende (`gameClock` no 00-base: horário de Brasília, UTC-3 fixo, sem horário de verão). Antes um dia durava 24 minutos: não voltar. `sec` = segundos desde 1970 (UTC); `diaIni(sec)` = 0h daquele dia em Resende; `horaDe(sec)` = hora de 0 a 24; `HORA_S` = 3600. Se o Brasil voltar a ter horário de verão, mude `FUSO_S` (e os `3 * 3600e3` das festas).
+- `src/10b-astronomia.js` calcula tudo sem internet: Sol (`ceuSol`), Lua com paralaxe (`ceuLua`), cinco planetas (`ceuPlanetas`), hora sideral, precessão e refração. `CEU_EST` = cerca de 350 estrelas (nome curto, ascensão reta, declinação, magnitude, cor); `CEU_CONST` = traços e nome de cada constelação. Mundo: leste = +x, norte = -z.
+- Conferido em 31/12/2026 com o Observatório Naval dos EUA (`aa.usno.navy.mil/api/celnav` e `/rstt/oneday`), de 2027 a 2036: erro máximo de 0,08° e nascer/pôr com até 1 minuto de diferença. As estrelas foram comparadas uma a uma com o catálogo do d3-celestial.
+- `skyState` (11): cores pela altura do Sol (`e`, em radianos). `S.h` = hora do relógio; `S.hb` = hora solar (6 = nascer e 18 = pôr, em qualquer época do ano), usada pelos bichos (15) e pelas janelas acesas (25). A luz direta do Sol e a da Lua apagam antes de uma passar a vez para a outra, para as sombras não pularem.
+- Mapa de sombra: o "para cima" é o eixo do céu (`CEU_POLO`), e não [0, 1, 0], porque em dezembro o Sol passa a pino e a grade giraria.
+- Lua: fase e inclinação reais; `MOON_ALB` gira conforme o norte celeste.
+- Constelações: AJUSTES > TELA E GRÁFICO > CONSTELAÇÕES (`mdc_const`). O padrão é só estrelas; TRAÇOS E NOMES desenha as linhas (`ceuDesenha`) e os nomes (`ceuNomes`).
+- Rotinas na hora de verdade: Caudinho no campo das 10h às 18h; Portela na guarita das 22h às 7h23 e uma volta de bicicleta por hora, das 7h30 às 20h30 (`RIDE_TIMES`); sino da igreja nas horas cheias das 6h às 21h. A chuva continua em blocos de 12 minutos.
+- Festas: fogos de 40 s em cada hora cheia das 20h às 23h (`fogosHora`); a escola de samba desfila às 18h30, 19h30, 20h30, 22h30 e 23h30, com gala às 21h. `natalCeuH`/`festaCeuH` só forçam a hora do céu nos endereços de demonstração.
+- Para testar: `?hora=21:30` e `?data=2027-06-21` (juntos ou separados; mudam o céu e as rotinas, não as festas). No console: `window.__timeShift` em segundos de verdade (1 hora = 3600), `__ceu`, `__sky`; `__world.setClock(ms)` muda também as festas.

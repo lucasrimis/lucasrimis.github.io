@@ -28,13 +28,13 @@ function natalPartT() {   // segundos desde a partida (negativo: ainda não cheg
   const now = nowMs(); return (now - Date.UTC(new Date(now - 3 * 3600e3).getUTCFullYear(), 11, 26, 3)) / 1000;
 }
 // hora do céu e do relógio da tela na partida: anoitece enquanto o Papai Noel corre até o trenó, fica noite até ele sumir e volta em 25 s à hora de verdade.
-// Só o céu muda: a rotina dos moradores e dos bichos continua no gameClock (no horário de Brasília, a meia-noite de verdade cai ao meio-dia do jogo).
+// Na partida de verdade já é meia-noite e nada muda; isto só vale para as demonstrações (?natal=partida e ?natal=chegada) abertas em outra hora.
 function natalCeuH(h) {
   if (FESTA.id) return festaCeuH(h);
-  if (NATAL_URL === 'chegada') return (12 + Math.max(0, natalChegT()) / 60) % 24;   // demonstração: céu de meio-dia, como na chegada de verdade
+  if (NATAL_URL === 'chegada') return (12 + Math.max(0, natalChegT()) / HORA_S) % 24;   // demonstração: céu de meio-dia, como na chegada de verdade
   const T = natalPartT(), D = natalDur(); if (!(T > 0 && T < D + 25)) return h;
-  const h0 = ((h - T / 60) % 24 + 24) % 24; if (h0 >= 19.3 || h0 < 1.2) return h;   // já é noite do começo ao fim
-  const k = T < D ? sm01(T / 45) : 1 - sm01((T - D) / 25), alvo = h0 < 8 ? -3.5 : 20.5; return ((h + (alvo - h) * k) % 24 + 24) % 24;
+  const h0 = ((h - T / HORA_S) % 24 + 24) % 24; if (h0 >= 19.6 || h0 < 4.5) return h;   // já é noite do começo ao fim
+  const k = T < D ? sm01(T / 45) : 1 - sm01((T - D) / 25), alvo = h0 < 8 ? -3 : 21; return ((h + (alvo - h) * k) % 24 + 24) % 24;
 }
 function natalPonto(d, V = natalVoo()) {   // ponto do voo a d metros da largada e o frame inclinado na direção dele
   const n = V.p.length; let a = 0, b = n - 1; const q = Math.max(0, Math.min(V.L - 0.01, d)); while (b - a > 1) { const m = (a + b) >> 1; if (V.cum[m] <= q) a = m; else b = m; }

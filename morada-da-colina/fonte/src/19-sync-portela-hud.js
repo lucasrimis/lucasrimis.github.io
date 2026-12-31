@@ -67,13 +67,13 @@ function worldSetPuppet(on) {
   }
 }
 window.__world = { encDogs: worldEncDogs, recvDogs: worldRecvDogs, encCars: worldEncCars, recvCars: worldRecvCars, puppet: worldSetPuppet, pet: (x, z, i) => typeof i === 'number' ? dogPetAt(i, x, z) : beaglePetAt(x, z), setClock: off => { CLOCK_OFF = off || 0; } };
-// ---------------- Portela: volta de bicicleta pelo bairro, 2x por dia (07:30 e 16:30 do jogo) ----------------
+// ---------------- Portela: volta de bicicleta pelo bairro, uma por hora, das 7h30 às 20h30 (hora de verdade) ----------------
 const MOUNT_ON = 6, MOUNT_OFF = 5.5, RIDE_TA = 2.5, RIDE_TD = 3;   // segundos: subir na bike, descer, acelerar, frear
 function rideTimes(L) { const v = RIDE_SPEED, cr = Math.max(0, L - v * RIDE_TA / 2 - v * RIDE_TD / 2); return { end: RIDE_TA + cr / v + RIDE_TD, cr }; }
 function rideDist(t, L) { const v = RIDE_SPEED, T = rideTimes(L), a = v / RIDE_TA, d = v / RIDE_TD; if (t <= 0) return 0; if (t < RIDE_TA) return 0.5 * a * t * t;
   const t2 = t - RIDE_TA, cT = T.cr / v; if (t2 < cT) return v * RIDE_TA / 2 + v * t2; const t3 = Math.min(RIDE_TD, t2 - cT); return v * RIDE_TA / 2 + T.cr + v * t3 - 0.5 * d * t3 * t3; }
 function rideSpeed(t, L) { const v = RIDE_SPEED, T = rideTimes(L); if (t < RIDE_TA) return v * t / RIDE_TA; if (t > T.end - RIDE_TD) return Math.max(0, v * (T.end - t) / RIDE_TD); return v; }
-const RIDE_TIMES = [7.5, 16.5], RIDE_SPEED = 5.2, RIDE_SAYS = ['Opa! Tô dando minha volta de bicicleta!', 'Bom dia! Já já eu volto pra guarita.', 'Olha a bicicleta passando, hein!', 'Hoje o bairro tá tranquilo, viu?'];
+const RIDE_TIMES = Array.from({ length: 14 }, (_, k) => 7.5 + k), rideId = (day, k) => day * 14 + k, RIDE_SPEED = 5.2, RIDE_SAYS = ['Opa! Tô dando minha volta de bicicleta!', 'Já já eu volto pra guarita!', 'Olha a bicicleta passando, hein!', 'Hoje o bairro tá tranquilo, viu?'];
 let ROAD_G = null;
 function roadGraph() {   // grafo das ruas (sem calçadas/trilhas)
   if (ROAD_G) return ROAD_G;
@@ -165,18 +165,18 @@ function portelaMount(n, on, off) {
   }
 }
 window.__gameH = () => gameClock().h;
-window.__rideEnd = k => { const c = gameClock(), id = c.day * 2 + k; if (!RIDES.has(id)) RIDES.set(id, rideRoute(id)); const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; };
+window.__rideEnd = k => { const c = gameClock(), id = rideId(c.day, k); if (!RIDES.has(id)) RIDES.set(id, rideRoute(id)); const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; };
 // capa de chuva do Portela: quando a chuva começa ele entra na guarita e sai de capa; quando para, entra e volta à roupa normal.
 // Tudo pelo relógio (mesmos blocos de 12 min do wxTarget). Troca perto da volta de bicicleta: veste antes de montar; se a chuva
 // começar/parar durante a volta, troca quando voltar. À noite (dentro da guarita) troca sem aparecer.
 const CAPA_D = 14, CAPA_EV = new Map();
-function rideEndAt(id) { if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 6) RIDES.delete(RIDES.keys().next().value); } const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; }
+function rideEndAt(id) { if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 8) RIDES.delete(RIDES.keys().next().value); } const R = RIDES.get(id); return R ? rideTimes(R.len).end : 0; }
 function capaAdj(t, on) {
-  const day = Math.floor(t / DAY_SEC), ds = day * DAY_SEC;
-  for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = ds + RIDE_TIMES[k] * 60, a = t0 - MOUNT_ON, b = t0 + rideEndAt(day * 2 + k) + MOUNT_OFF + 1;
+  const ds = diaIni(t), day = Math.floor((t - FUSO_S) / DAY_SEC);
+  for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = ds + RIDE_TIMES[k] * HORA_S, a = t0 - MOUNT_ON; if (t < a - CAPA_D || t > t0 + 3000) continue; const b = t0 + rideEndAt(rideId(day, k)) + MOUNT_OFF + 1;
     if (on && t >= a - CAPA_D && t < a) { t = a - CAPA_D; break; }
     if (t >= a - CAPA_D && t < b) { t = b; break; } }
-  for (const d of [ds - DAY_SEC, ds]) if (t >= d + 22 * 60 - CAPA_D && t < d + DAY_SEC + 7.38 * 60) return { t, on, mudo: true };
+  for (const d of [ds - DAY_SEC, ds]) if (t >= d + 22 * HORA_S - CAPA_D && t < d + DAY_SEC + 7.38 * HORA_S) return { t, on, mudo: true };
   return { t, on };
 }
 function capaEventos(blk) {
@@ -200,27 +200,27 @@ window.__portelaCapa = (blk0, n) => { const o = []; for (let b = blk0; b < blk0 
 function portelaUpdate(n) {
   const c = gameClock(); let ride = null; const CP = portelaCapa(c.sec); n.capa = CP.capa;
   for (let k = 0; k < RIDE_TIMES.length; k++) {
-    const t0 = c.dayStart + RIDE_TIMES[k] * 60, id = c.day * 2 + k;
-    if (c.sec < t0) continue;
-    if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 6) RIDES.delete(RIDES.keys().next().value); }
+    const t0 = c.dayStart + RIDE_TIMES[k] * HORA_S, id = rideId(c.day, k);
+    if (c.sec < t0 || c.sec > t0 + 3000) continue;
+    if (!RIDES.has(id)) { RIDES.set(id, rideRoute(id)); if (RIDES.size > 8) RIDES.delete(RIDES.keys().next().value); }
     const R = RIDES.get(id); if (!R) continue;
     const rel = c.sec - t0, T = rideTimes(R.len), sd = rideDist(rel, R.len);
     if (rel < T.end) ride = { R, sd, v: rideSpeed(rel, R.len) }; else if (rel < T.end + MOUNT_OFF) ride = { R, off: rel - T.end };
   }
   { // montar na bicicleta: 6 s antes da saída
-    for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = c.dayStart + RIDE_TIMES[k] * 60, rel = c.sec - t0; if (rel >= -MOUNT_ON && rel < 0 && !ride) ride = { on: rel + MOUNT_ON }; } }
+    for (let k = 0; k < RIDE_TIMES.length; k++) { const t0 = c.dayStart + RIDE_TIMES[k] * HORA_S, rel = c.sec - t0; if (rel >= -MOUNT_ON && rel < 0 && !ride) ride = { on: rel + MOUNT_ON }; } }
   n.mountK = undefined; n.mountSw = 0;
   if (ride && (ride.on !== undefined || ride.off !== undefined)) { portelaMount(n, ride.on !== undefined ? ride.on : null, ride.off !== undefined ? ride.off : null); return; }
   if (!ride) { if (n.riding) { Object.assign(n, { x: n.home.x, z: n.home.z, y: n.home.y, base: n.home.base, riding: false, says: undefined, near: false }); }
     // à noite fica dentro da guarita. 22h: vira, anda até a porta, a porta de enrolar sobe, ele entra e a porta desce.
     // 7h23: a porta sobe, ele sai, a porta desce e ele volta para o lugar dele (às 7h30 sai de bicicleta)
-    const h = ((c.sec - c.dayStart) / 60 % 24 + 24) % 24, G = GUARITA_TV; n.hidden = false; n.walking = false; if (G) G.open = 0;
+    const h = c.h, G = GUARITA_TV; n.hidden = false; n.walking = false; if (G) G.open = 0;
     if (G) {
       const ss = x => Math.max(0, Math.min(1, x)), sm = x => { x = ss(x); return x * x * (3 - 2 * x); }, lerpA = (a0, a1, k) => { let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a0 + d * k; };
       const H = n.home, O = G.dout, I = G.din, aTo = (p, q) => Math.atan2(q.z - p.z, q.x - p.x), aIn = aTo(O, I);
       const go = (p, q, k) => { n.x = p.x + (q.x - p.x) * k; n.z = p.z + (q.z - p.z) * k; n.walking = k > 0 && k < 1; n.wd = (n.wd || 0); };
       const at = (p) => { n.x = p.x; n.z = p.z; };
-      const D = 0.12;   // 0,12 h de jogo ≈ 7 s
+      const D = 7.2 / HORA_S;   // 7 segundos, em horas
       if (h >= 22 && h < 22 + D) { const s_ = (h - 22) / D;
         if (s_ < 0.12) { at(H); n.base = lerpA(H.base, aTo(H, O), sm(s_ / 0.12)); }
         else if (s_ < 0.45) { const k = sm((s_ - 0.12) / 0.33); go(H, O, k); n.base = aTo(H, O); n.wdist = Math.hypot(O.x - H.x, O.z - H.z) * k; }
@@ -350,7 +350,7 @@ function updateHUD() {
   const txt = inSer ? 'Serrinha' : best < 18 ? name : (inPoly(player.x, player.z, (W.areas.find(a => a.t === 'wood') || { pts: [[0, 0]] }).pts) ? 'Mata' : 'Morada da Colina');
   if (txt !== lastStreet) { hudStreet.textContent = txt; lastStreet = txt; }
   const v = player.car ? Math.abs(player.cv) : player.speed;
-  const gc = gameClock(); gc.h = natalCeuH(gc.h); foneHora(gc.h); const hh = Math.floor(gc.h), mm = Math.floor((gc.h - hh) * 60), isDay = gc.h >= 6 && gc.h < 18;
-  hudMode.textContent = (player.car ? 'BICICLETA ' : (player.running ? 'CORRENDO ' : 'A PÉ ')) + Math.round(v * 3.6) + ' km/h · alt. ' + Math.round((DEM ? DEM.base : 0) + groundAt(player.x, player.z)) + ' m · ' + (isDay ? '☀ ' : '☾ ') + String(hh).padStart(2, '0') + ':' + String(mm - mm % 10).padStart(2, '0');
+  const gc = gameClock(); gc.h = natalCeuH(gc.h); foneHora(gc.h); const hh = Math.floor(gc.h), mm = Math.floor((gc.h - hh) * 60), isDay = !window.__sky || window.__sky.e > -0.0145;
+  hudMode.textContent = (player.car ? 'BICICLETA ' : (player.running ? 'CORRENDO ' : 'A PÉ ')) + Math.round(v * 3.6) + ' km/h · alt. ' + Math.round((DEM ? DEM.base : 0) + groundAt(player.x, player.z)) + ' m · ' + (isDay ? '☀ ' : '☾ ') + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 }
 

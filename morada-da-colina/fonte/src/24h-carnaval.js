@@ -1,13 +1,13 @@
 // ================= Carnaval (sábado a terça, 47 dias antes da Páscoa): bloco de rua pelo bairro e escola de samba no Parque de Exposições =================
 // Bloco da Colina: anda sem parar num circuito fechado, do Parque Colina ao Parque de Exposições e de volta (pelo relógio, igual para todos).
-// Unidos da Colina: fica na concentração do pátio e dá a volta desfilando toda noite do jogo (19h30 às 23h30) e, às 21h de Brasília, no desfile de gala com fogos.
+// Unidos da Colina: fica na concentração do pátio e dá a volta desfilando às 18h30, 19h30, 20h30, 22h30 e 23h30 e, às 21h, no desfile de gala com fogos.
 // Para ver fora da data: ?festa=carnaval ou ?festa=desfile (começa 8 s depois de entrar). Testes: window.__desfile = T.
 const CV = { bloco: null, ala: null, gb: [], ge: [], T: -1, momo: null, dest: [], luzes: [], pb: null, av: false }, CV_VEL = 1.05, CV_DUR = 240, CV_D0 = 80, CV_Z = [-722, -742], CV_X = [-38, 82];
 const CV_MUS = { TP: 60 / 130, bt: 2, pausa: 7.4, brilho: 2600, tipo: 'sawtooth', marca: -1,   // marchinha feita para o jogo (nenhuma gravação nem música de verdade)
   mel: ftMel('G4:.5 C5:.5 C5:.5 E5:.5|D5:1 C5:1|A4:.5 D5:.5 D5:.5 F5:.5|E5:2|G5:.5 G5:.5 E5:.5 C5:.5|A4:1 D5:1|B4:.5 C5:.5 D5:.5 B4:.5|C5:2|E5:.5 E5:.5 F5:.5 E5:.5|D5:1 A4:1|D5:.5 D5:.5 E5:.5 D5:.5|C5:1 G4:1|A4:.5 A4:.5 C5:.5 F5:.5|E5:.5 D5:.5 C5:1|B4:.5 D5:.5 F5:.5 B4:.5|C5:1 -:1'), ac: 'CCDCCDGCAAGCFCGC' };
 function desfileT() {   // segundos desde o começo da volta (ou -1: parada na concentração); gala = às 21h de verdade
   if (window.__desfile !== undefined) return window.__desfile; const e = festaDemoT('desfile'); if (e !== null) return e >= 0 && e < CV_DUR ? e : -1;
-  const s = (nowMs() / 1000 - 3 * 3600) % 86400 - 21 * 3600; if (s >= 0 && s < CV_DUR && !FESTA_URL) return s; const g = (gameClock().h - 19.5) * 60; return g >= 0 && g < CV_DUR ? g : -1;
+  const s = (nowMs() / 1000 - 3 * 3600) % 86400 - 21 * 3600; if (s >= 0 && s < CV_DUR && !FESTA_URL) return s; const h = gameClock().h, g = (h % 1 - 0.5) * HORA_S; return h >= 18 && Math.floor(h) !== 21 && g >= 0 && g < CV_DUR ? g : -1;
 }
 const cvGala = () => { const s = (nowMs() / 1000 - 3 * 3600) % 86400 - 21 * 3600; return FESTA_URL === 'desfile' && desfileT() >= 0 || !FESTA_URL && s >= 0 && s < CV_DUR; };
 // ---- fantasias ----

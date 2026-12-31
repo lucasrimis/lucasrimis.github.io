@@ -274,7 +274,7 @@ function bichosPop(B, dt) {
   const canFlee = !inLob && !pl.onBus && !pl.busAnim;
   for (const p of (BX.tocas || [])) if (Math.abs(p[0] - pl.x) < 70 && Math.abs(p[1] - pl.z) < 70) bxToca(B, p[0], p[1]);
   for (const e of BX.ents) {
-    const HR = SK.h != null ? SK.h : 12, day = e.k === 'sarue' ? night : e.k === 'coruja' ? !OWL_HUNT_ON(HR) : BIRD_DAY(HR);   // passarinhos param antes do pôr do sol; corujas à noite saem para caçar; saruê só de noite
+    const HR = SK.hb != null ? SK.hb : 12, day = e.k === 'sarue' ? night : e.k === 'coruja' ? !OWL_HUNT_ON(HR) : BIRD_DAY(HR);   // passarinhos param antes do pôr do sol; corujas à noite saem para caçar; saruê só de noite
     const s0 = e.spots[e.st.s] || e.spots[0], dd = Math.hypot(s0[0] - pl.x, s0[1] - pl.z);
     if (dd > 140) continue;
     let near = 1e9, cx = 0, cz = 0, cn = 0, flying = false, seen = false;
@@ -328,8 +328,8 @@ function bichosPop(B, dt) {
   if (night) for (const b of BX.bats) { if (Math.abs(b.x - pl.x) > 80 || Math.abs(b.z - pl.z) > 80) continue;
     for (let i = 0; i < b.n; i++) { const ph = t * (1.2 + i * 0.17) + b.ph + i * 2.1, an = ph + Math.sin(ph * 2.3) * 0.5, R = b.R * (1 + 0.25 * Math.sin(ph * 1.7));
       bichoMesh(B, 'morcego', b.x + Math.cos(an) * R, b.y + Math.sin(ph * 2.9) * 0.5 + i * 0.3, b.z + Math.sin(an) * R, an + Math.PI / 2, { flap: Math.sin(t * 16 + i * 3) * 0.9 }); } }
-  maritFrame(B, t, SK.h != null ? SK.h : 12);
-  owlHunt(B, t, SK.h != null ? SK.h : 12); ratsFrame(B, t, SK.h != null ? SK.h : 12);
+  maritFrame(B, t, SK.hb != null ? SK.hb : 12);
+  owlHunt(B, t, SK.hb != null ? SK.hb : 12); ratsFrame(B, t, SK.hb != null ? SK.hb : 12);
   bichosSnd(dt, t, night);
 }
 // ---- sons dos bichos (vêm do lugar onde o bicho está) ----
@@ -354,7 +354,7 @@ function bichosSnd(dt, t, night) {
     else if (e.k === 'coruja') { BIRDS.buraqueira(now, o); e.nx = now + 10 + Math.random() * 15; }
     else if (e.k === 'sarue') { e.nx = now + 30; }
   }
-  if (BIRD_DAY(SK.h) && rain < 0.4) maritSnd(now, at);
+  if (BIRD_DAY(SK.hb) && rain < 0.4) maritSnd(now, at);
   for (const O of OWLN) { const d = Math.hypot(O.x - pl.x, O.z - pl.z); if (d > 40) continue; O.e.nxN = O.e.nxN || now + 3; if (O.dive && !O.e.dv) { O.e.dv = 1; BIRDS.buraqueiraAlarme(now, at(O.x, O.z, 0.8, 40, O.y)); } if (!O.dive) O.e.dv = 0; if (now > O.e.nxN && !O.fly) { BIRDS.buraqueira(now, at(O.x, O.z, 0.6, 40, O.y)); O.e.nxN = now + 9 + Math.random() * 10; } }
   if (night) for (const b of BX.bats) { const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > 15) continue; b.nx = b.nx || now + Math.random() * 4; if (now < b.nx) continue; BIRDS.morcego(now, at(b.x, b.z, 0.35, 15, b.y)); b.nx = now + 2 + Math.random() * 5; }
 }
@@ -522,7 +522,7 @@ window.__grass = { set: v => { GRASS_LV = Math.max(0, Math.min(2, +v || 0)); lsS
 // ficam vigiando a calçada, um rato aparece correndo, a coruja mergulha, pega o rato e volta voando para a toca com ele.
 // Tudo calculado pelo relógio do servidor (todo mundo vê a mesma caçada). Alguns ratos também andam pelas calçadas à noite.
 const OWL_HUNT_ON = h => h >= 18.6 || h < 5.4;
-const BIRD_DAY = h => h > 6.2 && h < 17.4;   // passarinhos e maritacas: param um pouco antes do pôr do sol (18h)
+const BIRD_DAY = h => h > 6.2 && h < 17.4;   // passarinhos e maritacas: param um pouco antes do pôr do sol (hora solar: 6 = nascer e 18 = pôr de verdade, em qualquer época)
 function ratParts(o) {
   const body = vxPart('rato_b', (b, put) => { vxEll(put, 0, 2.2, 0, 1.8, 1.7, 3.2, (x, y, z) => hex(y < 1.3 ? '#8b8178' : hn3(x, y, z) < 0.4 ? '#5c5149' : '#6c6157'));
     vxEll(put, 0, 2.2, 3.6, 1.3, 1.3, 1.6, hex('#6c6157')); put(0, 2, 5, hex('#d9a0a0')); for (const s of [-1, 1]) { put(s, 3, 4, hex('#101010')); put(s, 4, 3, hex('#d9a0a0')); put(s * 2, 4, 3, hex('#d9a0a0')); } });
