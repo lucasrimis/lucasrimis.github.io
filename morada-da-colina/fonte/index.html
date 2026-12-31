@@ -14911,7 +14911,7 @@ function festaMolde(o) {
   const { grade, tufo, rd, plano, cx, cz, R, m, alto, NL, nv, sm } = o, f = nv > 1, NU = f ? 48 : nv ? 28 : 14, dir = a => [Math.sin(a), Math.cos(a)], TAU = Math.PI * 2;
   if (FESTA.id === 'carnaval') { festaMoldeBobo(o); return; }
   if (o.masc) mascaraMolde(o);   // prêmio da caça aos ovos (24j)
-  const A = (rd(0, Math.PI / 2) + rd(0, -Math.PI / 2)) / 2 + m, Bh = alto + m, arco = q => [cx + A * Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** 0.8, plano(cz) + Bh * Math.max(0, Math.cos(q)) ** 0.8, cz], nr = f ? 28 : nv ? 16 : 8; if (FESTA.id === 'anonovo') { festaMoldeAno(o, arco, nr); return; }   // tiara de pelúcia rosa e orelhas de coelho
+  const A = (rd(0, Math.PI / 2) + rd(0, -Math.PI / 2)) / 2 + m, Bh = alto + m, arco = q => [cx + A * Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** 0.8, plano(cz) + Bh * Math.max(0, Math.cos(q)) ** 0.8, cz], nr = f ? 28 : nv ? 16 : 8; if (FESTA.id === 'anonovo') { festaMoldeAno(o, nr); return; }   // tiara de pelúcia rosa e orelhas de coelho
   grade(f ? 10 : 6, nr, (i, j) => { const q = (j / nr - 0.5) * 3.05, c = arco(q), a = i / (f ? 10 : 6) * TAU, r = R * 0.07; return { p: [c[0] + Math.sin(q) * Math.cos(a) * r, c[1] + Math.cos(q) * Math.cos(a) * r, c[2] + Math.sin(a) * r * 1.5], c, g: 0 }; }, (q, i, j) => [240, 140, 176].map(c => c * (0.95 + (ntR(i * 7 + j * 31) - 0.5) * 0.1)));
   const no = f ? 24 : nv ? 16 : 8, na = f ? 18 : nv ? 12 : 6; for (const s of [-1, 1]) { const b = arco(s * 0.42), L = R * 1.75, dobra = s > 0 ? 0.75 : 0, eixo = t => { const e = Math.max(0, t - 0.55); return [b[0] + L * (0.2 * s * t + 0.05 * s * t * t), b[1] - R * 0.04 + L * (t - dobra * e * e * 1.5), b[2] + L * dobra * e * 1.0 - L * 0.06 * t]; }, W_ = t => R * 0.3 * Math.max(0.05, Math.sin(Math.PI * (0.14 + 0.86 * t))) ** 0.65;
     const ponto = (a, t) => { const c = eixo(t); return [c[0] + Math.sin(a) * W_(t), c[1], c[2] + (Math.cos(a) > 0 ? 0.35 : 1) * Math.cos(a) * R * 0.1 * Math.min(1, W_(t) / (R * 0.18))]; };
@@ -14931,18 +14931,35 @@ function festaMoldeBobo(o) {
     grade(ns, nj, (i, j) => { const t = j / nj, c = eixo(t), p0 = eixo(Math.max(0, t - 0.02)), p1 = eixo(Math.min(1, t + 0.02)), dr = (p1[0] - p0[0]) * sx + (p1[2] - p0[2]) * sz, dy = p1[1] - p0[1], l = Math.hypot(dr, dy) || 1, q = i / ns * TAU, w = R * (0.5 * (1 - t) ** 0.85 + 0.035) * Math.cos(q), e = R * 0.035 * Math.sin(q), curva = -R * 0.16 * (w / (R * 0.5)) ** 2 * (1 - t), nr = dy / l * e + curva, ny = -dr / l * e; return { p: [c[0] + sz * w + sx * nr, c[1] + ny, c[2] - sx * w + sz * nr], c: [c[0] + sx * curva, c[1], c[2] + sz * curva], g: t * t, d: Math.abs(Math.cos(q)) ** 6 }; }, feltro(cor));
     const T = eixo(1), rb = R * 0.17, n1 = f ? 18 : nv ? 10 : 6, n2 = f ? 10 : nv ? 6 : 4; grade(n1, n2, (i, j) => { const u = i / n1 * TAU, v = Math.max(0.03, Math.min(Math.PI - 0.03, j / n2 * Math.PI)), x = Math.sin(u) * Math.sin(v) * rb, z = Math.cos(u) * Math.sin(v) * rb; return { p: [T[0] + sx * rb * 0.6 + x, T[1] - rb * 0.35 + Math.cos(v) * rb * 0.72, T[2] + sz * rb * 0.6 + z], c: [T[0] + sx * rb * 0.6, T[1] - rb * 0.35, T[2] + sz * rb * 0.6], g: 1 }; }, feltro(AM)); }
 }
-// tiara de Ano-Novo dos 3D: arco dourado, plaquinha de glitter azul-marinho e o ano em tubinhos dourados, na frente e atrás
+// tiara de Ano-Novo dos 3D: arco dourado rente ao cabelo, leque de plumas brancas com estrelinhas e o ano em algarismos gordinhos, na frente e atrás (o Lucas não gostou da plaquinha azul: parecia placa de carro)
 const FT_TRACO = [null, [[0.2, 1.3], [0.55, 1.7], [0.55, 0]], [[0.06, 1.25], [0.15, 1.55], [0.5, 1.7], [0.85, 1.55], [0.92, 1.2], [0.7, 0.8], [0.05, 0.03], [0.97, 0.03]], [[0.08, 1.5], [0.4, 1.7], [0.8, 1.58], [0.88, 1.25], [0.7, 0.98], [0.4, 0.9], [0.76, 0.8], [0.95, 0.5], [0.8, 0.12], [0.4, 0], [0.05, 0.2]], [[0.72, 0], [0.72, 1.7], [0.05, 0.55], [1, 0.55]], [[0.9, 1.7], [0.2, 1.7], [0.12, 0.95], [0.5, 1.08], [0.88, 0.85], [0.92, 0.45], [0.7, 0.08], [0.35, 0], [0.05, 0.2]], [[0.82, 1.62], [0.45, 1.5], [0.15, 1], [0.05, 0.5], [0.25, 0.08], [0.6, 0], [0.92, 0.3], [0.88, 0.7], [0.55, 0.92], [0.12, 0.65]], [[0.05, 1.7], [0.95, 1.7], [0.4, 0]], [[0.5, 0.9], [0.12, 1.25], [0.3, 1.65], [0.7, 1.65], [0.88, 1.25], [0.5, 0.9], [0.08, 0.5], [0.25, 0.05], [0.75, 0.05], [0.92, 0.5], [0.5, 0.9]]];
 FT_TRACO[0] = [...Array(17)].map((_, k) => [0.5 + 0.45 * Math.sin(k / 16 * 6.2832), 0.85 + 0.85 * Math.cos(k / 16 * 6.2832)]); FT_TRACO[9] = FT_TRACO[6].map(([x, y]) => [1 - x, 1.7 - y]);
-function festaMoldeAno(o, arco, nr) {
-  const { grade, nv, R, cx, cz } = o, f = nv > 1, TAU = Math.PI * 2, gl_ = (i, j, k) => ntR(i * 17 + j * 53 + k), ouro = (q, i, j) => { const k = gl_(i, j, 300); return [232, 180, 58].map((c, r) => (c + (k > 0.8 ? [22, 50, 110][r] : 0)) * (0.88 + 0.16 * k)); };
-  grade(f ? 10 : 6, nr, (i, j) => { const q = (j / nr - 0.5) * 3.05, c = arco(q), a = i / (f ? 10 : 6) * TAU, r = R * 0.045; return { p: [c[0] + Math.sin(q) * Math.cos(a) * r, c[1] + Math.cos(q) * Math.cos(a) * r, c[2] + Math.sin(a) * r * 2], c, g: 0 }; }, ouro);
-  const W_ = R * 1.12, H = R * 0.44, y0 = arco(0)[1] + H * 0.9, e = R * 0.045, th = f ? 48 : nv ? 24 : 12, nj = f ? 12 : nv ? 8 : 4, sp = (v, k) => Math.sign(v) * Math.abs(v) ** k;
-  grade(th, nj * 2, (i, j) => { const a = i / th * TAU, s = Math.max(0.01, j <= nj ? j / nj : 2 - j / nj), z = (j <= nj ? 1 : -1) * e * Math.sqrt(Math.max(0, 1 - s ** 6)), x = sp(Math.sin(a), 0.5) * W_ * s, y = sp(Math.cos(a), 0.5) * H * s; return { p: [cx + x, y0 + y, cz + z], c: [cx + x * 0.9, y0 + y * 0.9, cz], s, g: 0 }; }, (q, i, j) => { if (q.s > 0.93) return ouro(q, i, j); const k = gl_(i, j, 900); return k > 0.86 ? [120, 140, 200] : [26, 34, 78].map(c => c * (0.85 + 0.4 * k)); });
-  const ano = String(viradaAno()), dh = R * 0.35, dw = R * 0.37, dx = R * 0.5, r = R * 0.05, na = f ? 8 : nv ? 6 : 4;
-  for (const lado of nv ? [1, -1] : [1, -1]) [...ano].forEach((d, k) => { const L = FT_TRACO[+d], S = [0]; for (let i = 1; i < L.length; i++) S.push(S[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); const T = S[S.length - 1], n = f ? 40 : nv ? 22 : 12, em = t => { const q = Math.max(0, Math.min(1, t)) * T; let i = 1; while (i < L.length - 1 && S[i] < q) i++; const g = (q - S[i - 1]) / (S[i] - S[i - 1] || 1); return [L[i - 1][0] + (L[i][0] - L[i - 1][0]) * g, L[i - 1][1] + (L[i][1] - L[i - 1][1]) * g]; };
-    const X = u => lado * ((k - 1.5) * dx + (u - 0.5) * dw), Y = v => y0 + (v / 1.7 - 0.5) * dh * 1.75;
-    grade(na, n, (i, j) => { const t = j / n, p = em(t), a0 = em(t - 0.02), a1 = em(t + 0.02), tx = X(a1[0]) - X(a0[0]), ty = Y(a1[1]) - Y(a0[1]), l = Math.hypot(tx, ty) || 1, a = i / na * TAU, rr = r * (d === '0' ? 1 : Math.min(1, 0.02 + Math.sqrt(Math.min(t, 1 - t) * 14))), c = [cx + X(p[0]), Y(p[1]), cz + lado * (e + r * 0.45)]; return { p: [c[0] - ty / l * Math.cos(a) * rr, c[1] + tx / l * Math.cos(a) * rr, c[2] + Math.sin(a) * rr], c, g: 0 }; }, ouro); });
+function festaMoldeAno(o, nr) {
+  const { grade, nv, R, cx, cz, plano, alto, V } = o, f = nv > 1, TAU = Math.PI * 2, gl_ = (i, j, k) => ntR(i * 17 + j * 53 + k), y0 = plano(cz), lim = (v, a, b) => Math.max(a, Math.min(b, v));
+  const brilho = (c, e) => (q, i, j) => { const k = gl_(i, j, 300); return c.map(v => (v + (k > 0.82 ? e : 0)) * (0.9 + 0.14 * k)); }, ouro = brilho([238, 178, 44], 40), bronze = brilho([150, 92, 22], 10);
+  // contorno do cabelo na fatia do meio da cabeça: o arco encosta nele em vez de ficar solto no ar
+  const NB = 32, QM = 1.5, B0 = new Float32Array(NB + 1); for (const q of V) { if (Math.abs(q[2] - cz) > R * 0.2) continue; const x = q[0] - cx, y = q[1] - y0, k = Math.round((Math.atan2(x, y) / QM + 1) / 2 * NB); if (k >= 0 && k <= NB) B0[k] = Math.max(B0[k], Math.hypot(x, y)); }
+  for (let k = 0; k <= NB; k++) if (!B0[k]) { let a = k, b = k; while (a > 0 && !B0[a]) a--; while (b < NB && !B0[b]) b++; B0[k] = Math.max(B0[a], B0[b]) || Math.max(R, alto); }
+  for (let it = 0; it < 6; it++) { const c = B0.slice(); for (let k = 0; k <= NB; k++) { const m = (c[Math.max(0, k - 1)] + 2 * c[k] + c[Math.min(NB, k + 1)]) / 4; B0[k] = it < 3 ? Math.max(c[k], m) : m; } }
+  const raio = q => { const u = lim((q / QM + 1) / 2 * NB, 0, NB - 1e-4), k = Math.floor(u); return B0[k] + (B0[k + 1] - B0[k]) * (u - k) + R * 0.025; };
+  const na = f ? 10 : nv ? 6 : 4; grade(na, nr, (i, j) => { const q = (j / nr * 2 - 1) * QM, a = i / na * TAU, r = raio(q), e = R * 0.035; return { p: [cx + Math.sin(q) * (r + Math.cos(a) * e), y0 + Math.cos(q) * (r + Math.cos(a) * e), cz + Math.sin(a) * e * 1.9], c: [cx + Math.sin(q) * r, y0 + Math.cos(q) * r, cz], g: 0 }; }, ouro);
+  // tudo o que fica em pé sai do mesmo centro, em leque; quanto mais alto, mais balança
+  const topo = y0 + raio(0), yc = topo - R * 0.95, peso = r => 0.3 * Math.max(0, r / R - 0.95) ** 2, em = (a, r, z) => [cx + Math.sin(a) * r, yc + Math.cos(a) * r, cz + z];
+  // plumas brancas: as de trás maiores, com a haste dourada
+  const NP = 11, np = f ? 12 : nv ? 10 : 6, nt = f ? 16 : nv ? 12 : 6, comp = k => R * (1.94 - 0.2 * Math.abs((k - 5) / 5) ** 2 - (k % 2 ? 0.13 : 0)), ang = k => (k - 5) * 0.2;
+  for (let k = 0; k < NP; k++) { const a0 = ang(k), r0 = R * 0.72, L = comp(k) - r0, zf = (k % 2 ? 1 : -1) * R * 0.012, eixo = t => em(a0, r0 + L * t, zf);
+    grade(np, nt, (i, j) => { const t = j / nt, u = i / np * TAU, w = R * 0.185 * Math.max(0.04, Math.sin(Math.PI * (0.1 + 0.88 * t))) ** 0.6 * (1 + (nv ? 0.1 : 0) * (gl_(k, j, 40) - 0.5)), c = eixo(t), x = Math.cos(u) * w; return { p: [c[0] + Math.cos(a0) * x, c[1] - Math.sin(a0) * x - Math.abs(Math.cos(u)) * R * 0.03, c[2] + Math.sin(u) * R * 0.028], c, g: peso(r0 + L * t), t, d: Math.abs(Math.cos(u)) }; },
+      (q, i, j) => { const h = q.d < 0.25 && q.t < 0.93 ? 0.72 : 1, b = 0.9 + 0.1 * q.t + (gl_(i, j, k * 7) - 0.5) * 0.07; return [250, 247 - (1 - h) * 60, 240 - (1 - h) * 190].map(c => c * b * (h < 1 ? 0.93 : 1)); }); }
+  // estrelinhas douradas nas pontas das plumas maiores
+  const ns = f ? 20 : 10; for (let k = 0; k < NP; k += 2) { const a0 = ang(k), rc = comp(k) + R * 0.07, C = em(a0, rc, 0), S = R * (k === 5 ? 0.15 : 0.125);
+    grade(ns, 4, (i, j) => { const t = i / ns, w = Math.abs(((t * 5) % 1 + 1) % 1 - 0.5) * 2, r = S * (0.42 + 0.58 * w) * [0.01, 0.72, 1, 0.72, 0.01][j], b = t * TAU + a0, z = [1, 0.6, 0, -0.6, -1][j] * R * 0.05; return { p: [C[0] + Math.sin(b) * r, C[1] + Math.cos(b) * r, C[2] + z], c: C, g: peso(rc) }; }, ouro); }
+  // o ano: algarismos gordinhos, como balões dourados, em curva por cima das plumas; na frente e atrás
+  const ano = String(viradaAno()), rd_ = R * 1.33, dh = R * 0.5, dw = R * 0.3, passo = 0.37, r = R * 0.068, nc = f ? 8 : nv ? 6 : 4;
+  for (const lado of [1, -1]) [...ano].forEach((d, k) => { const L = FT_TRACO[+d], S = [0]; for (let i = 1; i < L.length; i++) S.push(S[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]));
+    const T = S[S.length - 1], n = f ? 36 : nv ? 22 : 12, tr = t => { const q = lim(t, 0, 1) * T; let i = 1; while (i < L.length - 1 && S[i] < q) i++; const g = (q - S[i - 1]) / (S[i] - S[i - 1] || 1); return [L[i - 1][0] + (L[i][0] - L[i - 1][0]) * g, L[i - 1][1] + (L[i][1] - L[i - 1][1]) * g]; };
+    const a0 = lado * (k - 1.5) * passo, C = em(a0, rd_, 0), ca = Math.cos(a0 * 0.55), sa = Math.sin(a0 * 0.55), pt = t => { const q = tr(t), x = lado * (q[0] - 0.5) * dw, y = (q[1] / 1.7 - 0.5) * dh; return [C[0] + ca * x + sa * y, C[1] - sa * x + ca * y]; };
+    for (const [gr, zz, tinta] of nv ? [[1.42, 0.042, bronze], [1, 0.085, ouro]] : [[1, 0.06, ouro]]) grade(nc, n, (i, j) => { const t = j / n, p = pt(t), p0 = pt(t - 0.025), p1 = pt(t + 0.025), tx = p1[0] - p0[0], ty = p1[1] - p0[1], l = Math.hypot(tx, ty) || 1, a = i / nc * TAU, rr = r * gr * (d === '0' ? 1 : Math.min(1, 0.02 + Math.sqrt(Math.min(t, 1 - t) * 16))), c = [p[0], p[1], cz + lado * R * zz];
+      return { p: [c[0] - ty / l * Math.cos(a) * rr, c[1] + tx / l * Math.cos(a) * rr, c[2] + Math.sin(a) * rr * (gr > 1 ? 0.45 : 1)], c, g: peso(Math.hypot(p[0] - cx, p[1] - yc)) }; }, tinta); });
 }
 
 // ---------------- gente das festas (cubinhos): um molde só, com pele, cabelo, roupa, saia, chapéu, instrumento e gesto ----------------
@@ -15632,7 +15649,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261230231924";
+  const BUILD = "v20261231114431";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
