@@ -6806,12 +6806,13 @@ function drawSkinQ(main) {
 }
 // malha de repouso do modelo na placa (uma vez): mesmos 20 bytes por vértice do resto do jogo + 8 bytes de ossos/pesos (outro buffer)
 function skinUpload(M) {
-  const { nT, IX, P, JI, JW, COL, UV } = M, n = nT * 3, buf = new ArrayBuffer(n * 20), F = new Float32Array(buf), Bb = new Int8Array(buf), U8 = new Uint8Array(buf), J = new Uint8Array(n * 8);
+  const { nT, IX, P, JI, JW, COL, UV, NV } = M, n = nT * 3, buf = new ArrayBuffer(n * 20), F = new Float32Array(buf), Bb = new Int8Array(buf), U8 = new Uint8Array(buf), J = new Uint8Array(n * 8);
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
     let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     for (let r = 0; r < 3; r++) { const vi = IX[t * 3 + r], q = vi * 3, k = t * 3 + r, oo = k * 5, bo = k * 20 + 12;
-      F[oo] = P[q]; F[oo + 1] = P[q + 1]; F[oo + 2] = P[q + 2]; Bb[bo] = Math.round(nx * 127); Bb[bo + 1] = Math.round(ny * 127); Bb[bo + 2] = Math.round(nz * 127);
+      F[oo] = P[q]; F[oo + 1] = P[q + 1]; F[oo + 2] = P[q + 2]; let mx = nx, my = ny, mz = nz; if (NV && NV[vi * 4 + 3] > 0) { const k_ = NV[vi * 4 + 3], g = vi * 4; mx += (NV[g] - mx) * k_; my += (NV[g + 1] - my) * k_; mz += (NV[g + 2] - mz) * k_; const s = Math.hypot(mx, my, mz) || 1; mx /= s; my /= s; mz /= s; }   // rosto liso (18e): normal suave
+      Bb[bo] = Math.round(mx * 127); Bb[bo + 1] = Math.round(my * 127); Bb[bo + 2] = Math.round(mz * 127);
       if (UV) { const uu = UV[t * 6 + r * 2], vv = UV[t * 6 + r * 2 + 1]; U8[bo + 3] = uu & 255; U8[bo + 4] = uu >> 8; U8[bo + 5] = vv >> 8; U8[bo + 6] = vv & 255; U8[bo + 7] = F_SKIN; }
       else { U8[bo + 3] = 0; U8[bo + 4] = COL[t * 3]; U8[bo + 5] = COL[t * 3 + 1]; U8[bo + 6] = COL[t * 3 + 2]; U8[bo + 7] = F_PLAIN; }
       for (let i = 0; i < 4; i++) { J[k * 8 + i] = JI[vi * 4 + i]; J[k * 8 + 4 + i] = JW[vi * 4 + i]; } } }
@@ -9014,7 +9015,8 @@ function l3dDraw(B, T, out, p, bike, M) {
       M.J[j] = [Jp[0] + Dp[0] * d0 + Dp[1] * d1 + Dp[2] * d2, Jp[1] + Dp[3] * d0 + Dp[4] * d1 + Dp[5] * d2, Jp[2] + Dp[6] * d0 + Dp[7] * d1 + Dp[8] * d2]; }
   }
   // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
-  const { nV, P, JI, JW, S } = M, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
+  const fv = caraKey(p), fv_ = fv && CARA.faces.get(fv), ML = fv_ && fv_.ok && fv_.slot >= 0 && rostoLiso(M) || M;   // câmera ligada: rosto liso e sem óculos (18e)
+  const { nV, JI, JW, S } = M, P = ML.P, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
     ax = T.ax, ay = T.ay, az = T.az, o = T.o;
   if (!p.car) { const g = p.sit ? null : floorAt(p.x, p.z);   // pés do 3D (meio do pé, entre o tornozelo e os dedos)
     if (g !== null) for (const S_ of ['Left', 'Right']) { const a = M.J[M.id(S_ + 'Foot')], b = M.J[M.id(S_ + 'ToeBase') >= 0 ? M.id(S_ + 'ToeBase') : M.id(S_ + 'Foot')];
@@ -9030,14 +9032,14 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (NATAL.on || FESTA.id) natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk);   // gorro de Papai Noel realista (24e)
   const FC = faceMark3d(p, M, o, ax, ay, az, f, gpuSk);   // câmera ligada: rosto pintado na malha (placa) ou oval na frente do rosto (18d)
   if (gpuSk) {
-    if (!M.gpu) M.gpu = skinUpload(M);
+    if (!ML.gpu) ML.gpu = skinUpload(ML);
     const G = p.gB || (p.gB = new Float32Array(SKB * 12)), c0 = [-az[0] * f, -az[1] * f, -az[2] * f], c1 = [ay[0] * f, ay[1] * f, ay[2] * f], c2 = [ax[0] * f, ax[1] * f, ax[2] * f];
     for (let j = 0; j < M.names.length; j++) { const D = M.D[j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[j] || M.bp[j], b = M.bp[j];
       const t0 = J[0] - (D[0] * b[0] + D[1] * b[1] + D[2] * b[2]), t1 = J[1] - (D[3] * b[0] + D[4] * b[1] + D[5] * b[2]), t2 = J[2] - (D[6] * b[0] + D[7] * b[1] + D[8] * b[2]);
       for (let r = 0; r < 3; r++) { const o4 = j * 12 + r * 4;
         G[o4] = c0[r] * D[0] + c1[r] * D[3] + c2[r] * D[6]; G[o4 + 1] = c0[r] * D[1] + c1[r] * D[4] + c2[r] * D[7]; G[o4 + 2] = c0[r] * D[2] + c1[r] * D[5] + c2[r] * D[8];
         G[o4 + 3] = o[r] + c0[r] * t0 + c1[r] * t1 + c2[r] * t2; } }
-    SKINQ.push({ M, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0, fc: FC && FC.fc, fz: FC && FC.fz, fe: FC && FC.fe }); return; }
+    SKINQ.push({ M: ML, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0, fc: FC && FC.fc, fz: FC && FC.fz, fe: FC && FC.fe }); return; }
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
     for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;
@@ -9045,7 +9047,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     S[v * 3] = o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f; S[v * 3 + 1] = o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f; S[v * 3 + 2] = o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f;
   }
   // triângulos com a cor lisa de cada um, escritos direto no buffer do Builder (sem criar arrays por triângulo)
-  const { nT, IX, COL } = M, sl = sl0, UV = sl >= 0 ? M.UV : null, FS_ = F_SKIN + sl; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
+  const { nT, IX } = M, COL = ML.COL, sl = sl0, UV = sl >= 0 ? ML.UV : null, FS_ = F_SKIN + sl; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
   const F = B.f, Bb = B.b, U = B.u;
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;
@@ -11166,7 +11168,7 @@ function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
     return [o[0] + (ax[0] * Z + ay[0] * Y - az[0] * X) * f, o[1] + (ax[1] * Z + ay[1] * Y - az[1] * X) * f, o[2] + (ax[2] * Z + ay[2] * Y - az[2] * X) * f]; };
   const A = caraAj(M.key), cyA = F.cy - A.dy * F.h, Fw = F.w * A.s * A.w, Fh = F.h * A.s;   // ajuste fino também no oval
   const n = F.n, top = [], bot = [];   // curvado: as laterais vão para trás (abraça o rosto), como uma máscara (F.zc)
-  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - Fw / 2 + Fw * u, z = F.zc[i]; top.push(P(x, cyA + Fh / 2, z)); bot.push(P(x, cyA - Fh / 2, z)); }
+  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - Fw / 2 + Fw * u, z = M.liso ? M.liso.zl[i] : F.zc[i]; top.push(P(x, cyA + Fh / 2, z)); bot.push(P(x, cyA - Fh / 2, z)); }
   CARA.q.set(key, { n, top, bot }); return null;
 }
 // ---- desenho: oval com o vídeo na frente da cabeça (depois da cena, antes do pós-processamento) ----
@@ -11360,6 +11362,56 @@ setInterval(caraTelaUI, 300);
 caraB.addEventListener('click', e => { e.stopPropagation(); if (CARA.on) caraDesliga(); else caraLiga(); });
 caraB.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 setInterval(() => { const s = CONTA_OK ? '' : 'none'; if (caraB.style.display !== s) caraBtn(); }, 1000);
+// ---------------- câmera ligada: o personagem 3D fica com o rosto liso e sem óculos, para o vídeo aparecer limpo por cima ----------------
+// Uma segunda malha por modelo (M.liso), feita na primeira vez: dentro da caixa do rosto (F.fe) cada vértice vai, só em z, para uma curva
+// suave ajustada à própria cabeça — x e y não mudam, então o vídeo cai no mesmo lugar e o ajuste fino continua valendo. Desligou a câmera, volta a malha normal.
+// Hastes dos óculos: caixa no repouso, medida a partir do centro do rosto em larguras do rosto (CARA_ROSTO) — [|x| mínimo, y0, y1, z0, z1, z a partir do qual troca a cor (antes disso é cabelo)]
+const LISO_HASTE = { lucas3d: [[0.38, 0.04, 0.19, -0.03, 0.7], [0.38, -0.06, 0.12, -0.26, -0.1]], camila3d: [[0.34, 0.17, 0.29, 0.26, 0.9, 0.44]], manoel3d: [[0.34, 0.1, 0.25, 0.02, 0.7, 0.28]] };
+function rostoLiso(M) {
+  if (M.liso !== undefined) return M.liso; const F = cara3dRosto(M), RT = CARA_ROSTO[M.key]; if (!F || !RT) return (M.liso = null);
+  const { nV, nT, IX, P, JI, JW, COL, UV } = M, [cx, cy, w] = RT, fe = F.fe, rr = (x, y) => ((x - fe[0]) * fe[2]) ** 2 + ((y - fe[1]) * fe[3]) ** 2;
+  const cab = new Uint8Array(nV); for (let v = 0; v < nV; v++) { let s = 0; for (let i = 0; i < 4; i++) if (/Head|Eye/i.test(M.names[JI[v * 4 + i]])) s += JW[v * 4 + i]; cab[v] = s >= 128 ? 1 : 0; }
+  // 1) relevo visto de frente, numa grade
+  const NX = 26, NY = 32, gx = i => fe[0] + ((i + 0.5) / NX * 2 - 1) / fe[2], gy = j => fe[1] + ((j + 0.5) / NY * 2 - 1) / fe[3], H = new Float32Array(NX * NY).fill(-1e9);
+  for (let t = 0; t < nT; t++) { const a = IX[t * 3], b = IX[t * 3 + 1], c = IX[t * 3 + 2]; if (!cab[a] || !cab[b] || !cab[c]) continue;
+    const ax = P[a * 3], ay = P[a * 3 + 1], bx = P[b * 3], by = P[b * 3 + 1], qx = P[c * 3], qy = P[c * 3 + 1], D = (bx - ax) * (qy - ay) - (qx - ax) * (by - ay); if (D <= 1e-12) continue;   // só os virados para a frente
+    const I = x => ((x - fe[0]) * fe[2] + 1) / 2 * NX - 0.5, J = y => ((y - fe[1]) * fe[3] + 1) / 2 * NY - 0.5;
+    for (let j = Math.max(0, Math.ceil(J(Math.min(ay, by, qy)))); j <= Math.min(NY - 1, J(Math.max(ay, by, qy))); j++) for (let i = Math.max(0, Math.ceil(I(Math.min(ax, bx, qx)))); i <= Math.min(NX - 1, I(Math.max(ax, bx, qx))); i++) {
+      const x = gx(i), y = gy(j), u = ((x - ax) * (qy - ay) - (qx - ax) * (y - ay)) / D, v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / D; if (u < 0 || v < 0 || u + v > 1) continue;
+      H[j * NX + i] = Math.max(H[j * NX + i], P[a * 3 + 2] * (1 - u - v) + P[b * 3 + 2] * u + P[c * 3 + 2] * v); } }
+  // 2) curva suave e simétrica que melhor acompanha a pele (nariz, óculos, cabelo e olhos pesam pouco)
+  const base = (x, y) => { const a = (x - fe[0]) / w * 2, b = (y - cy) / w * 2, q = a * a; return [1, q, q * q, b, b * b, q * b, b * b * b]; }, A = [];
+  let zm = -1e9; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) if (rr(gx(i), gy(j)) < 0.9 && H[j * NX + i] > -1e8) zm = Math.max(zm, H[j * NX + i]);
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const z = H[j * NX + i], x = gx(i), y = gy(j); if (z > zm - 0.75 * w && rr(x, y) < 0.9) A.push([base(x, y), z / w]); }
+  const N = 7; let K = new Float64Array(N); const val = (b, k) => { let s = 0; for (let i = 0; i < N; i++) s += b[i] * k[i]; return s; };
+  for (let it = 0; it < 24; it++) { const G = Array.from({ length: N }, () => new Float64Array(N + 1));
+    for (const [b, z] of A) { const e = z - val(b, K), p = it ? (e > 0 ? 0.42 : 0.58) / Math.max(0.01, Math.abs(e)) : 1; for (let r = 0; r < N; r++) { for (let c = 0; c < N; c++) G[r][c] += p * b[r] * b[c]; G[r][N] += p * b[r] * z; } }
+    for (let r = 0; r < N; r++) G[r][r] += 1e-4 * A.length;
+    for (let r = 0; r < N; r++) { let m = r; for (let q = r + 1; q < N; q++) if (Math.abs(G[q][r]) > Math.abs(G[m][r])) m = q; [G[r], G[m]] = [G[m], G[r]]; for (let q = 0; q < N; q++) if (q !== r) { const f = G[q][r] / G[r][r]; for (let c = r; c <= N; c++) G[q][c] -= f * G[r][c]; } }
+    K = G.map((l, r) => l[N] / l[r]); }
+  const S = (x, y) => val(base(x, y), K) * w;
+  // 3) achata: sobra 4% do relevo, só para as camadas não brigarem; na borda do rosto volta à forma normal
+  const P2 = P.slice(), NV = new Float32Array(nV * 4), mov = new Float32Array(nV), caixas = LISO_HASTE[M.key] || [], zo = caixas.length ? (caixas[0][4] - 0.22) * w : 1e9, el = w * 0.01;
+  const escura = t => COL[t * 3] * 0.3 + COL[t * 3 + 1] * 0.59 + COL[t * 3 + 2] * 0.11 < 88;
+  for (let v = 0; v < nV; v++) { if (!cab[v]) continue; const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], r = rr(x, y); if (r > 1.1) continue; const s = S(x, y), d = z - s; if (d < -0.3 * w) continue;
+    const oc = z > zo && d > 0.035 * w && Math.abs(y - cy - 0.1 * w) < 0.24 * w && Math.abs(x - cx) > 0.2 * w, k = oc ? 1 : (1 - sm01((r - 0.6) / 0.42)) * (1 - sm01((d / w - 0.2) / 0.15));   // muito à frente da curva = franja ou orelha: fica como está
+     if (k <= 0) continue;
+    P2[v * 3 + 2] = z + (s + d * 0.04 - z) * k; mov[v] = Math.abs(d) * k; const nx = -(S(x + el, y) - S(x - el, y)) / (2 * el), ny = -(S(x, y + el) - S(x, y - el)) / (2 * el), l = Math.hypot(nx, ny, 1); NV.set([nx / l, ny / l, 1 / l, k], v * 4); }
+  // 4) hastes: os vértices soltos da pele vão para a média dos vizinhos, e o tubo some dentro da cabeça
+  const na = v => { const X = (P[v * 3] - cx) / w, Y = (P[v * 3 + 1] - cy) / w, Z = P[v * 3 + 2] / w; return caixas.some(q => Math.abs(X) > q[0] && Y > q[1] && Y < q[2] && Z > q[3] && Z < q[4]); };
+  const livre = new Uint8Array(nV); if (caixas.length) { for (let v = 0; v < nV; v++) livre[v] = cab[v] && na(v) && !(NV[v * 4 + 3] > 0.5) ? 1 : 0; for (let t = 0; t < nT; t++) if (!escura(t)) for (let r = 0; r < 3; r++) livre[IX[t * 3 + r]] = 0;
+    const viz = new Map(); for (let t = 0; t < nT; t++) for (let r = 0; r < 3; r++) { const v = IX[t * 3 + r]; if (livre[v]) { if (!viz.has(v)) viz.set(v, new Set()); viz.get(v).add(IX[t * 3 + (r + 1) % 3]).add(IX[t * 3 + (r + 2) % 3]); } }
+    for (let it = 0; it < 400; it++) for (const [v, L] of viz) for (let c = 0; c < 3; c++) { let s = 0; for (const u of L) s += P2[u * 3 + c]; P2[v * 3 + c] = c ? s / L.size : cx + (s / L.size - cx) * 0.97; } }
+  // 5) cor: o que era óculos fica com a cor da pele mais perto
+  let UV2 = UV; const C2 = COL.slice(); if (caixas.length) { const tro = [], pele = [], cen = t => [0, 1, 2].map(c => (P2[IX[t * 3] * 3 + c] + P2[IX[t * 3 + 1] * 3 + c] + P2[IX[t * 3 + 2] * 3 + c]) / 3);
+    for (let t = 0; t < nT; t++) { const a = IX[t * 3], b = IX[t * 3 + 1], c = IX[t * 3 + 2]; if (!cab[a] || caixas[0][5] && (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3 < caixas[0][5] * w) continue; const y = (P[a * 3 + 1] - cy) / w, faixa = Math.abs(y - 0.1) < 0.26 && Math.min(P[a * 3 + 2], P[b * 3 + 2], P[c * 3 + 2]) > zo - 0.1 * w;
+      if (livre[a] || livre[b] || livre[c] || escura(t) && (na(a) || na(b) || na(c)) || faixa && Math.max(mov[a], mov[b], mov[c]) > 0.035 * w) tro.push(t); else if (!escura(t) && Math.abs(y) < 0.5 && P[a * 3 + 2] > 0) pele.push([cen(t), t]); }
+    if (UV) UV2 = UV.slice(); for (const t of tro) { const q = cen(t); let m = 1e9, k = -1; for (const [z, u] of pele) { const d = (q[0] - z[0]) ** 2 + (q[1] - z[1]) ** 2 + (q[2] - z[2]) ** 2; if (d < m) { m = d; k = u; } } if (k < 0) continue;
+      for (let c = 0; c < 3; c++) C2[t * 3 + c] = COL[k * 3 + c]; if (UV) for (let c = 0; c < 2; c++) { const g = Math.round((UV[k * 6 + c] + UV[k * 6 + 2 + c] + UV[k * 6 + 4 + c]) / 3); UV2[t * 6 + c] = UV2[t * 6 + 2 + c] = UV2[t * 6 + 4 + c] = g; } } }
+  // oval (sem vaga de textura na placa): encosta na curva lisa em vez de flutuar na frente do nariz
+  const zl = F.zc.map((_, i) => { const x = F.cx + F.w * (i / F.n - 0.5); return S(x, cy) + 0.05 * w; });
+  return (M.liso = Object.assign({}, M, { P: P2, UV: UV2, COL: C2, NV, zl, gpu: null }));
+}
 // ================= arrumação da tela: classe no body enquanto a tela de entrada está aberta =================
 // (o CSS do template esconde a ajuda de controles e os botões da câmera por baixo da tela de entrada; os lugares de cada botão
 // mudam com a tela: celular em pé = coluna no canto de cima à direita; deitado = linha em cima e botões de ação embaixo, ao lado do mapa)
@@ -16029,7 +16081,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20270101165016";
+  const BUILD = "v20270101175812";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

@@ -511,7 +511,8 @@ function l3dDraw(B, T, out, p, bike, M) {
       M.J[j] = [Jp[0] + Dp[0] * d0 + Dp[1] * d1 + Dp[2] * d2, Jp[1] + Dp[3] * d0 + Dp[4] * d1 + Dp[5] * d2, Jp[2] + Dp[6] * d0 + Dp[7] * d1 + Dp[8] * d2]; }
   }
   // pele: cada vértice segue até 4 ossos; depois vai para o mundo pelo frame do personagem (modelo: x = esquerda, z = frente)
-  const { nV, P, JI, JW, S } = M, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
+  const fv = caraKey(p), fv_ = fv && CARA.faces.get(fv), ML = fv_ && fv_.ok && fv_.slot >= 0 && rostoLiso(M) || M;   // câmera ligada: rosto liso e sem óculos (18e)
+  const { nV, JI, JW, S } = M, P = ML.P, f = k / PSC,   // T já vem com a escala da transformação (p.tfS)
     ax = T.ax, ay = T.ay, az = T.az, o = T.o;
   if (!p.car) { const g = p.sit ? null : floorAt(p.x, p.z);   // pés do 3D (meio do pé, entre o tornozelo e os dedos)
     if (g !== null) for (const S_ of ['Left', 'Right']) { const a = M.J[M.id(S_ + 'Foot')], b = M.J[M.id(S_ + 'ToeBase') >= 0 ? M.id(S_ + 'ToeBase') : M.id(S_ + 'Foot')];
@@ -527,14 +528,14 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (NATAL.on || FESTA.id) natalGorro3d(B, M, p, o, ax, ay, az, f, gpuSk);   // gorro de Papai Noel realista (24e)
   const FC = faceMark3d(p, M, o, ax, ay, az, f, gpuSk);   // câmera ligada: rosto pintado na malha (placa) ou oval na frente do rosto (18d)
   if (gpuSk) {
-    if (!M.gpu) M.gpu = skinUpload(M);
+    if (!ML.gpu) ML.gpu = skinUpload(ML);
     const G = p.gB || (p.gB = new Float32Array(SKB * 12)), c0 = [-az[0] * f, -az[1] * f, -az[2] * f], c1 = [ay[0] * f, ay[1] * f, ay[2] * f], c2 = [ax[0] * f, ax[1] * f, ax[2] * f];
     for (let j = 0; j < M.names.length; j++) { const D = M.D[j] || [1, 0, 0, 0, 1, 0, 0, 0, 1], J = M.J[j] || M.bp[j], b = M.bp[j];
       const t0 = J[0] - (D[0] * b[0] + D[1] * b[1] + D[2] * b[2]), t1 = J[1] - (D[3] * b[0] + D[4] * b[1] + D[5] * b[2]), t2 = J[2] - (D[6] * b[0] + D[7] * b[1] + D[8] * b[2]);
       for (let r = 0; r < 3; r++) { const o4 = j * 12 + r * 4;
         G[o4] = c0[r] * D[0] + c1[r] * D[3] + c2[r] * D[6]; G[o4 + 1] = c0[r] * D[1] + c1[r] * D[4] + c2[r] * D[7]; G[o4 + 2] = c0[r] * D[2] + c1[r] * D[5] + c2[r] * D[8];
         G[o4 + 3] = o[r] + c0[r] * t0 + c1[r] * t1 + c2[r] * t2; } }
-    SKINQ.push({ M, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0, fc: FC && FC.fc, fz: FC && FC.fz, fe: FC && FC.fe }); return; }
+    SKINQ.push({ M: ML, B: G, f: sl0 >= 0 ? F_SKIN + sl0 : 0, fc: FC && FC.fc, fz: FC && FC.fz, fe: FC && FC.fe }); return; }
   for (let v = 0; v < nV; v++) {
     const vx = P[v * 3], vy = P[v * 3 + 1], vz = P[v * 3 + 2]; let x = 0, y = 0, z = 0;
     for (let i = 0; i < 4; i++) { const w = JW[v * 4 + i]; if (!w) continue; const j = JI[v * 4 + i], D = M.D[j], b = M.bp[j], J = M.J[j], dx = vx - b[0], dy = vy - b[1], dz = vz - b[2], ww = w / 255;
@@ -542,7 +543,7 @@ function l3dDraw(B, T, out, p, bike, M) {
     S[v * 3] = o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f; S[v * 3 + 1] = o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f; S[v * 3 + 2] = o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f;
   }
   // triângulos com a cor lisa de cada um, escritos direto no buffer do Builder (sem criar arrays por triângulo)
-  const { nT, IX, COL } = M, sl = sl0, UV = sl >= 0 ? M.UV : null, FS_ = F_SKIN + sl; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
+  const { nT, IX } = M, COL = ML.COL, sl = sl0, UV = sl >= 0 ? ML.UV : null, FS_ = F_SKIN + sl; while (B.n + nT * 3 > B.cap) { B.cap *= 2; B._alloc(B.cap); }
   const F = B.f, Bb = B.b, U = B.u;
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3;

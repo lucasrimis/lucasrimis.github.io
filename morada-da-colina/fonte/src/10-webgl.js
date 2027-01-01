@@ -130,12 +130,13 @@ function drawSkinQ(main) {
 }
 // malha de repouso do modelo na placa (uma vez): mesmos 20 bytes por vértice do resto do jogo + 8 bytes de ossos/pesos (outro buffer)
 function skinUpload(M) {
-  const { nT, IX, P, JI, JW, COL, UV } = M, n = nT * 3, buf = new ArrayBuffer(n * 20), F = new Float32Array(buf), Bb = new Int8Array(buf), U8 = new Uint8Array(buf), J = new Uint8Array(n * 8);
+  const { nT, IX, P, JI, JW, COL, UV, NV } = M, n = nT * 3, buf = new ArrayBuffer(n * 20), F = new Float32Array(buf), Bb = new Int8Array(buf), U8 = new Uint8Array(buf), J = new Uint8Array(n * 8);
   for (let t = 0; t < nT; t++) {
     const a = IX[t * 3] * 3, b = IX[t * 3 + 1] * 3, c = IX[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
     let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     for (let r = 0; r < 3; r++) { const vi = IX[t * 3 + r], q = vi * 3, k = t * 3 + r, oo = k * 5, bo = k * 20 + 12;
-      F[oo] = P[q]; F[oo + 1] = P[q + 1]; F[oo + 2] = P[q + 2]; Bb[bo] = Math.round(nx * 127); Bb[bo + 1] = Math.round(ny * 127); Bb[bo + 2] = Math.round(nz * 127);
+      F[oo] = P[q]; F[oo + 1] = P[q + 1]; F[oo + 2] = P[q + 2]; let mx = nx, my = ny, mz = nz; if (NV && NV[vi * 4 + 3] > 0) { const k_ = NV[vi * 4 + 3], g = vi * 4; mx += (NV[g] - mx) * k_; my += (NV[g + 1] - my) * k_; mz += (NV[g + 2] - mz) * k_; const s = Math.hypot(mx, my, mz) || 1; mx /= s; my /= s; mz /= s; }   // rosto liso (18e): normal suave
+      Bb[bo] = Math.round(mx * 127); Bb[bo + 1] = Math.round(my * 127); Bb[bo + 2] = Math.round(mz * 127);
       if (UV) { const uu = UV[t * 6 + r * 2], vv = UV[t * 6 + r * 2 + 1]; U8[bo + 3] = uu & 255; U8[bo + 4] = uu >> 8; U8[bo + 5] = vv >> 8; U8[bo + 6] = vv & 255; U8[bo + 7] = F_SKIN; }
       else { U8[bo + 3] = 0; U8[bo + 4] = COL[t * 3]; U8[bo + 5] = COL[t * 3 + 1]; U8[bo + 6] = COL[t * 3 + 2]; U8[bo + 7] = F_PLAIN; }
       for (let i = 0; i < 4; i++) { J[k * 8 + i] = JI[vi * 4 + i]; J[k * 8 + 4 + i] = JW[vi * 4 + i]; } } }

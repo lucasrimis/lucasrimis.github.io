@@ -225,7 +225,7 @@ function faceMark3d(p, M, o, ax, ay, az, f, gpu) {
     return [o[0] + (ax[0] * Z + ay[0] * Y - az[0] * X) * f, o[1] + (ax[1] * Z + ay[1] * Y - az[1] * X) * f, o[2] + (ax[2] * Z + ay[2] * Y - az[2] * X) * f]; };
   const A = caraAj(M.key), cyA = F.cy - A.dy * F.h, Fw = F.w * A.s * A.w, Fh = F.h * A.s;   // ajuste fino também no oval
   const n = F.n, top = [], bot = [];   // curvado: as laterais vão para trás (abraça o rosto), como uma máscara (F.zc)
-  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - Fw / 2 + Fw * u, z = F.zc[i]; top.push(P(x, cyA + Fh / 2, z)); bot.push(P(x, cyA - Fh / 2, z)); }
+  for (let i = 0; i <= n; i++) { const u = i / n, x = F.cx - Fw / 2 + Fw * u, z = M.liso ? M.liso.zl[i] : F.zc[i]; top.push(P(x, cyA + Fh / 2, z)); bot.push(P(x, cyA - Fh / 2, z)); }
   CARA.q.set(key, { n, top, bot }); return null;
 }
 // ---- desenho: oval com o vídeo na frente da cabeça (depois da cena, antes do pós-processamento) ----
