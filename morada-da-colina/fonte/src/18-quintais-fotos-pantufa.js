@@ -322,7 +322,7 @@ function albumRender() {
   document.getElementById('albumTF').textContent = '🖼 FOTOS ' + c.ph + '/' + c.PH;
   document.getElementById('albumTV').textContent = '📼 VÍDEOS ' + c.tp + '/' + c.TP;
   document.querySelectorAll('#albumTabs .tbtn').forEach(b => b.classList.toggle('on', b.dataset.t === ALBUM.tab));
-  g.innerHTML = '';
+  g.innerHTML = ''; mfConta(); if (ALBUM.tab === 'minhas') { mfGrade(); return; }   // fotos tiradas com a câmera do celular (20c)
   if (ALBUM.tab === 'fotos') PHOTOS.forEach((o, i) => {
     const ok = fF.has(photoId(o)), d = document.createElement('div'), rot = ((i * 37) % 9 - 4) * 0.8;
     d.className = 'pola' + (ok ? '' : ' locked'); d.style.transform = 'rotate(' + rot + 'deg)';
@@ -347,7 +347,7 @@ document.getElementById('albumClose').addEventListener('click', e => { e.stopPro
 document.getElementById('albumOv').addEventListener('click', e => { if (e.target.id === 'albumOv') albumToggle(false); });
 document.getElementById('albumOv').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 document.querySelectorAll('#albumTabs .tbtn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); ALBUM.tab = b.dataset.t; albumRender(); }));
-addEventListener('keydown', e => { if (e.key === 'Escape' && ALBUM.open && !PH.open && !VHS.open) albumToggle(false); }, true);   // captura: roda antes do Esc da foto/fita, então fechar a foto não fecha o álbum junto
+addEventListener('keydown', e => { if (e.key === 'Escape' && ALBUM.open && !PH.open && !VHS.open && !MF.open) albumToggle(false); }, true);   // captura: roda antes do Esc da foto/fita, então fechar a foto não fecha o álbum junto
 function vhsClose() { VHS.open = false; document.getElementById('vhsOv').style.display = 'none'; document.getElementById('vhsTv').innerHTML = ''; }
 document.getElementById('vhsClose').addEventListener('click', vhsClose);
 document.getElementById('btnVhs').addEventListener('click', e => { e.stopPropagation(); vhsOpen(VHS.cur); });

@@ -383,7 +383,7 @@ function caraTelaUI() {
   for (const q of ['.cb0', '.cbi']) caraQ(q).style.display = CARA.cabeca ? '' : 'none';
   caraQ('.st').textContent = CARA.det || CARA.fl ? (now - CARA.seen < 1500 ? 'rosto ✓' : 'procurando seu rosto…') : CARA.detErr ? 'sem detector: fique no meio' : 'carregando…'; }
 function caraTela(on) {
-  if (on && (!CARA.on || CARA.tela || cam.fp || !player.caraP)) return; if (CARA.tela === !!on) return; CARA.tela = !!on; caraP.classList.toggle('on', CARA.tela); document.body.classList.toggle('caraaj', CARA.tela);
+  if (on && (!CARA.on || CARA.tela || FOTO.on || cam.fp || !player.caraP)) return; if (CARA.tela === !!on) return; CARA.tela = !!on; caraP.classList.toggle('on', CARA.tela); document.body.classList.toggle('caraaj', CARA.tela);
   if (!on) return; if (FONE.on) foneFecha(); for (const k in keys) keys[k] = false; caraVira(); caraTelaUI(); }
 function caraVira() {   // de cara para o muro: o personagem vira para um lado com espaço para a câmera
   if (player.car || player.sit || player.onBus) return; const livre = a => { for (let d = 0.5; d <= 2; d += 0.25) if (!freeAt(player.x + Math.cos(a) * d, player.z + Math.sin(a) * d, 0.1)) return false; return true; };

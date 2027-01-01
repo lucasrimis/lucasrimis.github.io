@@ -107,13 +107,14 @@ window.__koe = { liga: koeLiga, desliga: koeDesliga, bloqueado: koeBloqueado, ge
   escreve: () => { if (!FONE.on || FONE.tela !== 'conv' || foneEl('koeIn').disabled) return false; foneEl('koeIn').focus(); for (const k in keys) keys[k] = false; return true; } };
 // ---- o personagem tira o celular do bolso, segura olhando para ele e guarda ao fechar (campo fo no online) ----
 function foneEstado(p, EM) {   // w: quanto o braço direito obedece; r: 0 = mão no bolso, 1 = celular na frente do rosto; tem: celular na mão
-  const quer = (p === player ? FONE.on : p.fo === 1) && !EM && !p.car && p.gun === undefined, ag = performance.now(), dt = Math.min(0.1, (ag - (p.foN || ag)) / 1000); p.foN = ag;
-  const q = p.foQ = Math.max(0, Math.min(1, (p.foQ || 0) + (quer ? dt / 0.95 : -dt / 0.75))); return (p.foE = { w: sm01(q / 0.38), r: sm01((q - 0.42) / 0.58), tem: q > 0.4 }); }
+  const quer = (p === player ? FONE.on || FOTO.on : p.fo > 0) && !EM && !p.car && p.gun === undefined, ag = performance.now(), dt = Math.min(0.1, (ag - (p.foN || ag)) / 1000); p.foN = ag;
+  const q = p.foQ = Math.max(0, Math.min(1, (p.foQ || 0) + (quer ? dt / 0.95 : -dt / 0.75))); const sel = quer && (p === player ? FOTO.on && FOTO.sel : p.fo === 2), s = sm01(p.foS = Math.max(0, Math.min(1, (p.foS || 0) + (sel ? dt : -dt) / 0.4))), r = sm01((q - 0.42) / 0.58), pi = p === player ? cam.pitch : 0.12;
+  return (p.foE = { eu: p === player, w: sm01(q / 0.38), r, s, pi, cab: r * (-0.3 * (1 - s) + 0.5 * pi * s), tem: q > 0.4 && !(p === player && s > 0.5) }); }   // s: 1 = braço esticado para a selfie (20c); na própria selfie o celular é a câmera e não aparece (eu: braço mais aberto, para a mão não tapar a foto)
 function foneBraco(F, sw, el, erz, cabecao) {   // bolso da frente da calça -> na altura do peito
-  const L = (a, b, k) => a + (b - a) * k, S = cabecao ? [0.72, 0.95, 0.05] : [0.55, 1.72, 0.3]; return [L(sw, L(-0.22, S[0], F.r), F.w), L(el, L(0.8, S[1], F.r), F.w), L(erz, L(0.1, S[2], F.r), F.w)]; }
-function foneVox(out, FA) {   // celular em cubinhos (metade do tamanho), tela virada para o rosto
+  const L = (a, b, k) => a + (b - a) * k, S0 = cabecao ? [0.72, 0.95, 0.05] : [0.55, 1.72, 0.3], S = [L(S0[0], (F.eu ? 1.3 : 1.55) + F.pi * 0.8, F.s), L(S0[1], 0.12, F.s), L(S0[2], F.eu ? -0.62 : 0.12, F.s)]; return [L(sw, L(-0.22, S[0], F.r), F.w), L(el, L(0.8, S[1], F.r), F.w), L(erz, L(0.1, S[2], F.r), F.w)]; }
+function foneVox(out, FA, s) {   // celular em cubinhos (metade do tamanho), tela virada para o rosto
   const pt = vxPart('fone', (b, put) => { b(-2, 2, -9, 0, 0, 0, hex('#20242f')); b(-1, 1, -8, -1, 1, 1, hex('#6fc3e8')); b(-1, 1, -8, -8, 1, 1, hex('#f4f7fa')); b(-1, 0, -6, -5, 1, 1, hex('#f4f7fa')); b(0, 1, -3, -2, 1, 1, hex('#8fe08a')); put(0, -8, -1, hex('#c9ccd2')); });
-  out.push([pt, { R: FA.R.map(v => v * 0.5), t: vMV(FA.R, [-0.5, -3.6, 0.9]).map((x, i) => x + FA.t[i]) }]); }
+  out.push([pt, { R: (s ? vMM(FA.R, vRx(1.6 * s)) : FA.R).map(v => v * 0.5), t: vMV(FA.R, [-0.5, -3.6, 0.9]).map((x, i) => x + FA.t[i]) }]); }
 function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do modelo 3D
   const jm = M.id('RightHandMiddle1'), ji = M.id('RightHandIndex1'), J = M.J[jm >= 0 ? jm : ji >= 0 ? ji : M.id('RightHand')], e = 1 / k;
   const W_ = v => { const q = vMV(R, [v[0] * e, v[1] * e, v[2] * e]), x = J[0] + q[0], y = J[1] + q[1], z = J[2] + q[2]; return [0, 1, 2].map(i => o[i] + (ax[i] * z + ay[i] * y - az[i] * x) * f); };
@@ -127,7 +128,7 @@ function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do
 foneEl('btnFone').onclick = () => FONE.on ? foneFecha() : foneAbre('casa'); foneEl('foneX').onclick = foneFecha;
 foneEl('foneVolta').onclick = () => FONE.tela === 'cfg' && FONE.conv ? foneAbre('cfg') : foneAbre(FONE.tela === 'conv' ? 'koe' : 'casa');
 foneEl('cfgMenu').querySelectorAll('[data-cfg]').forEach(b => { b.onclick = () => foneAbre('cfg', b.dataset.cfg); });
-foneEl('fone').querySelectorAll('[data-app]').forEach(b => { b.onclick = () => { const a = b.dataset.app; if (a === 'album') { foneFecha(); albumToggle(); } else { FONE.cx = null; foneAbre(a); } }; });
+foneEl('fone').querySelectorAll('[data-app]').forEach(b => { b.onclick = () => { const a = b.dataset.app; if (a === 'album') { foneFecha(); albumToggle(); } else if (a === 'camera') fotoAbre(); else { FONE.cx = null; foneAbre(a); } }; });
 foneEl('foneVer').onclick = () => { const o = foneNet().others.get(FONE.conv); if (!o || (window.__hunt && window.__hunt.active())) return; FONE.cx = o.x; FONE.cz = o.z; foneAbre('mapa'); };
 foneEl('foneBloq').onclick = () => { const b = foneEl('foneBloq'); if (!koeBloqueado(FONE.conv) && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'CONFIRMAR?'; return; } koeBloqueia(FONE.conv); };
 foneEl('koeF').addEventListener('submit', e => { e.preventDefault(); koeManda(); }); foneEl('koeIn').addEventListener('focus', () => { for (const k in keys) keys[k] = false; });

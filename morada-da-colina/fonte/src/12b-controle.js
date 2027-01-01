@@ -25,7 +25,7 @@ function gpadFrame(dt) {
   const lx = gpZona(ax[0] || 0, 0.18), ly = gpZona(ax[1] || 0, 0.18), rx = gpZona(ax[2] || 0, 0.16), ry = gpZona(ax[3] || 0, 0.16);
   const usando = document.getElementById('lobby').style.display === 'none' && !(typeof VHS !== 'undefined' && VHS.open) && !(typeof ALBUM !== 'undefined' && ALBUM.open && false);
   GPAD.on = !!(lx || ly) && usando; GPAD.lx = lx; GPAD.ly = ly;
-  if (usando && (rx || ry)) { cam.yaw -= rx * dt * 2.6; cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, Math.min(1.45, cam.pitch + ry * dt * 1.8)); cam.follow = 1.5; }
+  if (usando && (rx || ry)) { cam.yaw -= rx * dt * 2.6 * fotoSinal(); cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, Math.min(1.45, cam.pitch + ry * dt * 1.8)); cam.follow = 1.5; }
   const run = pr(7) || pr(10); if (run !== GPAD.run) { GPAD.run = run; gpTecla('ShiftLeft', run); }
   for (let b = 0; b < bt.length; b++) { const now = pr(b), was = !!GPAD.prev[b]; if (now === was) continue; GPAD.prev[b] = now;
     if (b === 3) { gpUsar(now); continue; }

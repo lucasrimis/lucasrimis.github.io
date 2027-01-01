@@ -6,7 +6,7 @@ function frame_() {
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
   dynB.reset(); FEET.length = 0; SKINQ.length = 0;
-  if ((!cam.fp || (VIAGEM.on && VIAGEM.dist > 3)) && !player.onBus && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
+  fotoFrame(); if ((!(cam.fp || (FOTO.on && !FOTO.sel)) || (VIAGEM.on && VIAGEM.dist > 3)) && !player.onBus && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
   if (cam.fp && player.car) { const K = frame(player.x, floorAt(player.x, player.z) + 0.02, player.z, player.a), c = hex('#e3e6ea');   // guidão em primeira pessoa
     const S = BIKES[bikeKind(player)]; beam(dynB, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.035, c); }
   if (window.__net) window.__net.frame(dynB, dt);
@@ -110,14 +110,15 @@ function frame_() {
   if (window.__camOv) { eye = window.__camOv.eye; tgt = window.__camOv.tgt; }   // câmera livre (prévias e testes)
   const VG = viagemCam(eye, tgt, dt); if (VG) { eye = VG.eye; tgt = VG.tgt; } VIAGEM.dist = VG ? VG.dist : 0; const CD = VG ? VG.dist : cam.dist;   // viagem pelo mapa (21b)
   const CZ = VG ? null : caraCam(eye, tgt, dt); if (CZ) { eye = CZ[0]; tgt = CZ[1]; }   // ajuste do rosto (18d): zoom no rosto do personagem
+  const FC = VG || window.__camOv ? null : fotoCam(cv.width / cv.height, dt); if (FC) { eye = FC[0]; tgt = FC[1]; }   // câmera do celular (20c)
   CAM_EYE = eye; VIAGEM.olho = [eye, tgt];
   if (window.__net && window.__net.setCam) window.__net.setCam(eye, tgt);
-  const CAM_N = window.__camOv || CZ ? 0.03 : cam.fp ? 0.3 : 1.0, fov0 = cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, proj = persp(VG ? fov0 + (0.6 - fov0) * VG.k : fov0, cv.width / cv.height, CAM_N, 2600);
+  const CAM_N = FC ? 0.08 : window.__camOv || CZ ? 0.03 : cam.fp ? 0.3 : 1.0, fov0 = cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, proj = persp(FC ? FC[2] : VG ? fov0 + (0.6 - fov0) * VG.k : fov0, cv.width / cv.height, CAM_N, 2600);
   if (CZ) { proj[8] = -CZ[2]; proj[9] = -CZ[3]; }   // o rosto cai no meio do quadro da telinha, e não no meio da tela
   const VP = CARA.VP = mul(proj, lookAt(eye, tgt, [0, 1, 0]));
   if (window.__vhsProj) window.__vhsProj(VP);
   if (window.__skyProj) window.__skyProj(VP);
-  let fogR = cam.fp && !VG ? [220, 760] : [Math.max(220, CD * 3), Math.max(760, CD * 6)];
+  let fogR = (cam.fp || FOTO.on) && !VG ? [220, 760] : [Math.max(220, CD * 3), Math.max(760, CD * 6)];
   if (LITE) fogR = [fogR[0] * 0.55, fogR[1] * 0.55];
   if (WX.rain > 0.02) fogR = [fogR[0] * (1 - 0.45 * WX.rain), fogR[1] * (1 - 0.3 * WX.rain)];   // chuva: tudo mais enevoado   // modo leve: neblina mais perto = muito menos coisa desenhada
 

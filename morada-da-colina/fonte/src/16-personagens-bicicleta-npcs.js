@@ -157,7 +157,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
-  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 - 0.3 * FO.r)));
+  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 + FO.cab)));
   if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
   out.push([head, hd]);
   for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
@@ -190,12 +190,12 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
-    if (FO.tem && sd < 0 && !armed) foneVox(out, off(fa));
+    if (FO.tem && sd < 0 && !armed) foneVox(out, off(fa), FO.s);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxFeet(p, T, !!BK);
   const hdc = NATAL.on || FESTA.id ? natalGorroVox(out, head, hd, sk, p) : head;   // gorro de Papai Noel (24e); o rosto da câmera fica abaixo da barra
-  vxDraw(B, T, out); faceMark(p, T, hdc, hd);   // câmera ligada: rosto na frente da cabeça (18d)
+  vxDraw(B, T, out); faceMark(p, T, hdc, hd); fotoCabVox(p, T, hd);   // câmera ligada: rosto na frente da cabeça (18d)
 }
 // ================= Lucas 3D (low poly, gerado no Meshy a partir da imagem do Lucas) =================
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
@@ -440,7 +440,7 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
-  if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, g('RfArm'));
+  fotoCab3d(p, M, o, ax, ay, az, f); if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, vMM(g('RfArm'), vRx(1.6 * FO.s)));
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
   const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
@@ -553,7 +553,7 @@ function rigVox(B, p, Pt, shX) {
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
-  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 - 0.3 * FO.r)));   // correndo: cabeça olha para a frente
+  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 + FO.cab)));   // correndo: cabeça olha para a frente
   out.push([head, hdM]); if (glasses && !mascaraDe(p)) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {
@@ -581,12 +581,12 @@ function rigVox(B, p, Pt, shX) {
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
-    if (FO.tem && sd < 0 && !armed && !Pt.pose3d) foneVox(out, off(fa));
+    if (FO.tem && sd < 0 && !armed && !Pt.pose3d) foneVox(out, off(fa), FO.s);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (!Pt.pose3d) vxFeet(p, T, !!BK);
   const hdc = (NATAL.on || FESTA.id) && !Pt.pose3d ? natalGorroVox(out, head, hdM, BASE_OF_3D[charOf(p)] || charOf(p) || 'lucas', p) : head;   // gorro de Papai Noel (24e)
-  if (!Pt.pose3d) faceMark(p, T, hdc, hdM);   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
+  if (!Pt.pose3d) { faceMark(p, T, hdc, hdM); fotoCabVox(p, T, hdM); }   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }

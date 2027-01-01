@@ -376,6 +376,18 @@
   #caraPrev .bt{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px} #caraPrev .ok{background:#2f8f4c}
   body.caraaj #toast{top:calc(6px + env(safe-area-inset-top))!important;left:50%!important;transform:translateX(-50%)!important;z-index:13;font-size:15px}
   body.caraaj #labels,body.caraaj #help,body.caraaj #touch,body.caraaj #btnFone,body.caraaj #btnCara,body.caraaj #hud,body.caraaj #online,body.caraaj #tour,body.caraaj #dica,body.caraaj #chatLog{visibility:hidden}
+  /* câmera do celular (20c-camera.js): a tela inteira é o visor */
+  #foto{position:fixed;inset:0;z-index:12;display:none;pointer-events:none;color:#fff;font:13px 'Silkscreen',monospace;user-select:none;-webkit-user-select:none} body.fotoon #foto{display:block} body.fotoon{background:#0b0d12}
+  body.fotoon>*:not(canvas):not(#foto):not(#toast){visibility:hidden!important} body.fotoon #joy{visibility:visible!important} canvas.espelho{transform:scaleX(-1)}
+  #foto button{pointer-events:auto;cursor:pointer;padding:0;color:#fff;background:#1b1f2b;border:3px solid #0d1018;box-shadow:inset 0 0 0 2px #4a5470;font:20px/1 'Silkscreen',monospace;-webkit-tap-highlight-color:transparent}
+  #foto .ft{position:absolute;left:0;right:0;top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;padding:0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left))} #foto .ft button{width:46px;height:46px} #foto .ft b{padding:5px 10px;background:rgba(13,16,24,.6);font-weight:normal;color:#ffd84a}
+  #foto i{position:absolute;width:26px;height:26px;border:0 solid rgba(255,255,255,.8)} #foto .c1{left:7%;top:16%;border-width:4px 0 0 4px} #foto .c2{right:7%;top:16%;border-width:4px 4px 0 0} #foto .c3{left:7%;bottom:24%;border-width:0 0 4px 4px} #foto .c4{right:7%;bottom:24%;border-width:0 4px 4px 0}
+  #foto .fbx{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:56px 76px 56px;align-items:center;gap:30px} #fotoAlb{width:56px;height:56px;background-size:cover!important;background-position:center!important} #foto #fotoBt{width:76px;height:76px;background:#f4f4ef;border:5px solid #0d1018;box-shadow:inset 0 0 0 5px #c9ccd2} #foto #fotoBt:active{background:#ffb0a0}
+  #foto .fz{position:absolute;left:50%;bottom:calc(106px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px} #foto .fz button{width:40px;height:34px} #foto .fz span{width:52px;text-align:center;padding:6px 0;background:rgba(13,16,24,.6)}
+  #fotoFl{position:absolute;inset:0;background:#fff;opacity:0} #fotoFl.on{animation:fotofl .35s ease-out} @keyframes fotofl{from{opacity:.95}to{opacity:0}}
+  @media (max-height:480px){ #foto .fbx{left:auto;right:calc(14px + env(safe-area-inset-right));bottom:50%;transform:translateY(50%);grid-template-columns:76px;justify-items:center;gap:12px} #foto .fbx span{display:none} #foto #fotoBt{order:-1} #foto .fz{bottom:12px} #foto .c3,#foto .c4{bottom:16%} #foto .c2,#foto .c4{right:calc(7% + 90px)} }
+  #mfOv{position:fixed;inset:0;z-index:19;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;box-sizing:border-box;background:rgba(5,7,12,.92);color:#f6ead2;font:12px 'Silkscreen',monospace} #mfOv.on{display:flex} #mfIm{min-height:0;max-width:100%;max-height:calc(100% - 96px);box-sizing:border-box;border:8px solid #f6f2e6;border-bottom-width:22px} #mfTx{text-align:center}
+  #mfOv .mb{display:flex;gap:6px} #mfOv .tbtn{box-sizing:border-box;height:40px;padding:0 10px;font-size:12px;line-height:34px;text-decoration:none;white-space:nowrap} #albumTabs{flex-wrap:wrap} #albumGrid .vazio{grid-column:1/-1;padding:30px 10px;text-align:center;color:#5b3a22;line-height:1.5} .pola.minha{padding-bottom:30px}
   #toast{width:max-content;max-width:min(92vw,560px);box-sizing:border-box;line-height:1.25}
   body.inlobby #help,body.inlobby #btnCara,body.inlobby #caraPrev{display:none!important}
   #lobby .lcol,#lobby .rcol{min-width:0}
@@ -424,7 +436,7 @@
 <div id="fone" data-t="casa">
   <div class="fb"><span id="foneHora"></span><span>▂▄▆ ▮▮▯</span></div>
   <div class="fh"><button id="foneVolta" aria-label="Voltar">◀</button><div id="foneTit"></div><button id="foneVer" title="Ver no mapa">📍</button><button id="foneBloq">BLOQUEAR</button><button id="foneX" aria-label="Fechar">✕</button></div>
-  <div id="foneCasa"><button data-app="mapa"><i style="background:#5e9b3b">📍</i>MAPA</button><button data-app="koe"><i class="kico"><b>K</b></i>KOÉ<span id="foneNk" class="selo" style="display:none"></span></button><button data-app="album"><i style="background:#8a5a2b">📔</i>ÁLBUM</button><button data-app="cfg"><i style="background:#69748a">⚙</i>AJUSTES</button></div>
+  <div id="foneCasa"><button data-app="mapa"><i style="background:#5e9b3b">📍</i>MAPA</button><button data-app="koe"><i class="kico"><b>K</b></i>KOÉ<span id="foneNk" class="selo" style="display:none"></span></button><button data-app="camera"><i style="background:#3a4156">📷</i>CÂMERA</button><button data-app="album"><i style="background:#8a5a2b">📔</i>ÁLBUM</button><button data-app="cfg"><i style="background:#69748a">⚙</i>AJUSTES</button></div>
   <div id="foneMapa"><div id="foneMv"><div class="sem">SEM SINAL<br>NA SERRINHA</div><canvas id="mini"></canvas><div class="zb"><button id="foneMais" aria-label="Aproximar">+</button><button id="foneMenos" aria-label="Afastar">−</button><button id="foneEu" aria-label="Onde estou">◎</button></div></div><div id="mapSide"></div></div>
   <div id="koeL"></div>
   <div id="gearPanel"><div id="cfgMenu"><button data-cfg="tela"><i style="background:#6fa8d8">🖥</i><div><b>TELA E GRÁFICO</b><span id="cfg_tela"></span></div><em>▸</em></button><button data-cfg="som"><i style="background:#d88a6f">🔊</i><div><b>SOM</b><span id="cfg_som"></span></div><em>▸</em></button><button data-cfg="ctl"><i style="background:#8fbf6f">🎮</i><div><b>CONTROLES</b><span id="cfg_ctl"></span></div><em>▸</em></button><button data-cfg="conta"><i style="background:#d8b24a">👤</i><div><b>CONTA E PROGRESSO</b><span id="cfg_conta"></span></div><em>▸</em></button></div>
@@ -467,7 +479,9 @@
   </div>
   <div id="koeC"><div id="koeM"></div><form id="koeF"><input id="koeIn" maxlength="300" autocomplete="off" enterkeyhint="send"><button id="koeVai" aria-label="Enviar">➤</button></form></div>
 </div>
-<div id="albumOv"><div id="albumBox"><div class="ah"><span class="at">📔 ÁLBUM DE MEMÓRIAS</span><button class="tbtn" id="albumClose">✕</button></div><div class="as" id="albumSub"></div><div id="albumTabs"><button class="tbtn on" data-t="fotos" id="albumTF"></button><button class="tbtn" data-t="fitas" id="albumTV"></button></div><div id="albumGrid"></div></div></div>
+<div id="albumOv"><div id="albumBox"><div class="ah"><span class="at">📔 ÁLBUM DE MEMÓRIAS</span><button class="tbtn" id="albumClose">✕</button></div><div class="as" id="albumSub"></div><div id="albumTabs"><button class="tbtn on" data-t="fotos" id="albumTF"></button><button class="tbtn" data-t="fitas" id="albumTV"></button><button class="tbtn" data-t="minhas" id="albumTM"></button></div><div id="albumGrid"></div></div></div>
+<div id="foto"><div class="ft"><button id="fotoX" aria-label="Fechar a câmera">✕</button><b id="fotoTit">CÂMERA</b><button id="fotoVira" aria-label="Trocar de câmera">🔄</button></div><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><div class="fz"><button id="fotoMenos" aria-label="Afastar">−</button><span id="fotoZ">1,0x</span><button id="fotoMais" aria-label="Aproximar">+</button></div><div class="fbx"><button id="fotoAlb" aria-label="Minhas fotos">🖼</button><button id="fotoBt" aria-label="Tirar foto"></button><span></span></div><div id="fotoFl"></div></div>
+<div id="mfOv"><img id="mfIm" alt="Foto"><div id="mfTx"></div><div class="mb"><button class="tbtn" id="mfAnt" aria-label="Foto anterior">◀</button><a class="tbtn" id="mfBaixa">⬇ BAIXAR</a><button class="tbtn" id="mfApaga">🗑 APAGAR</button><button class="tbtn" id="mfX" aria-label="Fechar">✕</button><button class="tbtn" id="mfProx" aria-label="Próxima foto">▶</button></div></div>
 <div id="tour"><div class="who"><canvas id="tourFace" width="12" height="12"></canvas><span>PORTELA, O PORTEIRO</span></div><div id="tourTxt"></div><div class="ft"><span class="dots" id="tourDots"></span><button class="tbtn" id="tourSkip">PULAR</button><button class="tbtn" id="tourNext">PRÓXIMO ▸</button></div></div>
 <div id="dica"></div>
 <div id="liteAsk" class="panel"><span>O jogo está lento neste aparelho. Ligar o modo leve?</span><button class="tbtn" id="liteYes">LIGAR</button><button class="tbtn" id="liteNo">NÃO</button></div>
@@ -7295,6 +7309,7 @@ addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   if (document.getElementById('lobby').style.display !== 'none') return;
   if (VIAGEM.on) { if (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); viagemFim(); } return; }   // viajando pelo mapa (21b)
+  if (MF.open) return; if (fotoTecla(e)) return;   // câmera do celular (20c)
   if (typeof VHS !== 'undefined' && VHS.open) return;
   if (typeof PH !== 'undefined' && PH.open) return;
   if (e.code === 'KeyB' && typeof albumToggle !== 'undefined') { albumToggle(); return; }
@@ -7339,9 +7354,9 @@ document.addEventListener('mousemove', e => {
   if (document.pointerLockElement !== cv) return;
   cam.yaw -= e.movementX * 0.0035; cam.pitch = Math.max(-1.35, Math.min(1.45, cam.pitch + e.movementY * 0.0035)); cam.follow = 1.5;
 });
-cv.addEventListener('pointermove', e => { if (!drag) return; cam.yaw -= (e.clientX - drag.x) * 0.006; cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, Math.min(1.45, cam.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; cam.follow = 1.5; });
+cv.addEventListener('pointermove', e => { if (!drag) return; cam.yaw -= (e.clientX - drag.x) * 0.006 * fotoSinal(); cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, Math.min(1.45, cam.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; cam.follow = 1.5; });
 cv.addEventListener('pointerup', () => { drag = null; });
-cv.addEventListener('wheel', e => { e.preventDefault(); if (cam.fp) { if (e.deltaY > 0) { setFP(false); cam.dist = 7.5; } return; } if (e.deltaY < 0 && cam.dist <= 7.05) { cam.zin = (cam.zin || 0) - e.deltaY; if (cam.zin > 120) { cam.zin = 0; setFP(true); } return; } cam.zin = 0; cam.dist = Math.max(7, Math.min(260, cam.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });   // zoom: aproximar ao máximo entra em 1ª pessoa
+cv.addEventListener('wheel', e => { e.preventDefault(); if (FOTO.on) { fotoZoom(Math.exp(-e.deltaY * 0.0012)); return; } if (cam.fp) { if (e.deltaY > 0) { setFP(false); cam.dist = 7.5; } return; } if (e.deltaY < 0 && cam.dist <= 7.05) { cam.zin = (cam.zin || 0) - e.deltaY; if (cam.zin > 120) { cam.zin = 0; setFP(true); } return; } cam.zin = 0; cam.dist = Math.max(7, Math.min(260, cam.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });   // zoom: aproximar ao máximo entra em 1ª pessoa
 function toggleCar() {
   if (window.__hunt && window.__hunt.active() && !player.car) return;   // sem bicicleta no esconde-esconde
   if (!player.car && (player.jy > 0 || player.sit)) return;
@@ -7362,7 +7377,7 @@ cv.addEventListener('touchstart', e => {
     if (t.identifier === joy.id || t.identifier === look.id || t.identifier === pinch.id2) continue;
     // pinça (zoom) só na metade direita da tela: o dedo que gira a câmera + um segundo dedo, ambos à direita
     if (look.id !== null && t.clientX >= innerWidth * 0.5 && look.x >= innerWidth * 0.5 && pinch.id2 == null) { pinch.d = null; pinch.id2 = t.identifier; pinch.zin = 1; continue; }
-    if (t.clientX < innerWidth * 0.45 && joy.id === null) { joy.t0 = performance.now(); joy.id = t.identifier; joy.x = t.clientX; joy.y = t.clientY; joy.dx = joy.dy = 0; jEl.style.left = (t.clientX - 70) + 'px'; jEl.style.top = (t.clientY - 70) + 'px'; jEl.classList.remove('run'); jEl.style.display = 'block'; jKnob.style.transform = 'translate(0px,0px)'; }
+    if (t.clientX < innerWidth * 0.45 && joy.id === null && !(FOTO.on && FOTO.sel)) { joy.t0 = performance.now(); joy.id = t.identifier; joy.x = t.clientX; joy.y = t.clientY; joy.dx = joy.dy = 0; jEl.style.left = (t.clientX - 70) + 'px'; jEl.style.top = (t.clientY - 70) + 'px'; jEl.classList.remove('run'); jEl.style.display = 'block'; jKnob.style.transform = 'translate(0px,0px)'; }
     else if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; }
 
   }
@@ -7373,8 +7388,8 @@ cv.addEventListener('touchmove', e => {
     if (t.identifier === joy.id) { let dx = t.clientX - joy.x, dy = t.clientY - joy.y; const l = Math.hypot(dx, dy); const R = 60 * CTL; if (l > R) { dx *= R / l; dy *= R / l; } joy.dx = dx / R; joy.dy = dy / R; jKnob.style.transform = `translate(${dx / CTL}px,${dy / CTL}px)`; jEl.classList.toggle('run', Math.hypot(joy.dx, joy.dy) > 0.82); }
     else if (t.identifier === look.id) {
       const t2 = [...e.touches].find(q => q.identifier === pinch.id2);
-      if (t2) { const d = Math.hypot(t.clientX - t2.clientX, t.clientY - t2.clientY); if (pinch.d) { if (cam.fp) { if (d < pinch.d * 0.75) { setFP(false); cam.dist = 7.5; pinch.d = d; } } else { const nd = cam.dist * pinch.d / d; if (nd < 7 && cam.dist <= 7.05) { pinch.zin = (pinch.zin || 1) * d / pinch.d; if (pinch.zin > 1.35) { pinch.zin = 1; setFP(true); } } else pinch.zin = 1; cam.dist = Math.max(7, Math.min(260, nd)); } } if (!cam.fp || !pinch.d) pinch.d = d; }
-      else { cam.yaw -= (t.clientX - look.x) * 0.008; cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, Math.min(1.45, cam.pitch + (t.clientY - look.y) * 0.006)); cam.follow = 1.5; }
+      if (t2) { const d = Math.hypot(t.clientX - t2.clientX, t.clientY - t2.clientY); if (pinch.d) { if (FOTO.on) { fotoZoom(d / pinch.d); pinch.d = d; } else if (cam.fp) { if (d < pinch.d * 0.75) { setFP(false); cam.dist = 7.5; pinch.d = d; } } else { const nd = cam.dist * pinch.d / d; if (nd < 7 && cam.dist <= 7.05) { pinch.zin = (pinch.zin || 1) * d / pinch.d; if (pinch.zin > 1.35) { pinch.zin = 1; setFP(true); } } else pinch.zin = 1; cam.dist = Math.max(7, Math.min(260, nd)); } } if (!cam.fp || !pinch.d) pinch.d = d; }
+      else { cam.yaw -= (t.clientX - look.x) * 0.008 * fotoSinal(); cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, Math.min(1.45, cam.pitch + (t.clientY - look.y) * 0.006)); cam.follow = 1.5; }
       look.x = t.clientX; look.y = t.clientY;
     }
   }
@@ -7577,7 +7592,7 @@ function gpadFrame(dt) {
   const lx = gpZona(ax[0] || 0, 0.18), ly = gpZona(ax[1] || 0, 0.18), rx = gpZona(ax[2] || 0, 0.16), ry = gpZona(ax[3] || 0, 0.16);
   const usando = document.getElementById('lobby').style.display === 'none' && !(typeof VHS !== 'undefined' && VHS.open) && !(typeof ALBUM !== 'undefined' && ALBUM.open && false);
   GPAD.on = !!(lx || ly) && usando; GPAD.lx = lx; GPAD.ly = ly;
-  if (usando && (rx || ry)) { cam.yaw -= rx * dt * 2.6; cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, Math.min(1.45, cam.pitch + ry * dt * 1.8)); cam.follow = 1.5; }
+  if (usando && (rx || ry)) { cam.yaw -= rx * dt * 2.6 * fotoSinal(); cam.pitch = Math.max(cam.fp ? -1.35 : -1.1, Math.min(1.45, cam.pitch + ry * dt * 1.8)); cam.follow = 1.5; }
   const run = pr(7) || pr(10); if (run !== GPAD.run) { GPAD.run = run; gpTecla('ShiftLeft', run); }
   for (let b = 0; b < bt.length; b++) { const now = pr(b), was = !!GPAD.prev[b]; if (now === was) continue; GPAD.prev[b] = now;
     if (b === 3) { gpUsar(now); continue; }
@@ -8645,7 +8660,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
-  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 - 0.3 * FO.r)));
+  const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 + FO.cab)));
   if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
   out.push([head, hd]);
   for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
@@ -8678,12 +8693,12 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
-    if (FO.tem && sd < 0 && !armed) foneVox(out, off(fa));
+    if (FO.tem && sd < 0 && !armed) foneVox(out, off(fa), FO.s);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC);
   vxFeet(p, T, !!BK);
   const hdc = NATAL.on || FESTA.id ? natalGorroVox(out, head, hd, sk, p) : head;   // gorro de Papai Noel (24e); o rosto da câmera fica abaixo da barra
-  vxDraw(B, T, out); faceMark(p, T, hdc, hd);   // câmera ligada: rosto na frente da cabeça (18d)
+  vxDraw(B, T, out); faceMark(p, T, hdc, hd); fotoCabVox(p, T, hd);   // câmera ligada: rosto na frente da cabeça (18d)
 }
 // ================= Lucas 3D (low poly, gerado no Meshy a partir da imagem do Lucas) =================
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
@@ -8928,7 +8943,7 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
-  if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, g('RfArm'));
+  fotoCab3d(p, M, o, ax, ay, az, f); if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, vMM(g('RfArm'), vRx(1.6 * FO.s)));
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
   const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
@@ -9041,7 +9056,7 @@ function rigVox(B, p, Pt, shX) {
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
-  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 - 0.3 * FO.r)));   // correndo: cabeça olha para a frente
+  const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 + FO.cab)));   // correndo: cabeça olha para a frente
   out.push([head, hdM]); if (glasses && !mascaraDe(p)) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {
@@ -9069,12 +9084,12 @@ function rigVox(B, p, Pt, shX) {
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
-    if (FO.tem && sd < 0 && !armed && !Pt.pose3d) foneVox(out, off(fa));
+    if (FO.tem && sd < 0 && !armed && !Pt.pose3d) foneVox(out, off(fa), FO.s);
   }
   const T = scaleT(frame(p.x, p.sit ? p.sit.y - 0.755 * PSC : floorAt(p.x, p.z) + 0.02 + (p.car ? 0 : (p.jy || 0) + (p.climbY || 0) + (p.by || 0)), p.z, p.a), PSC * (p.tfS ?? 1));
   if (!Pt.pose3d) vxFeet(p, T, !!BK);
   const hdc = (NATAL.on || FESTA.id) && !Pt.pose3d ? natalGorroVox(out, head, hdM, BASE_OF_3D[charOf(p)] || charOf(p) || 'lucas', p) : head;   // gorro de Papai Noel (24e)
-  if (!Pt.pose3d) faceMark(p, T, hdc, hdM);   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
+  if (!Pt.pose3d) { faceMark(p, T, hdc, hdM); fotoCabVox(p, T, hdM); }   // no 3D o rosto vai pelo osso da cabeça (faceMark3d, no l3dDraw)
   if (Pt.pose3d) return Pt.pose3d(B, T, out, p, BK);   // modelo 3D com esqueleto: usa os mesmos ângulos das juntas
   vxDraw(B, T, out);
 }
@@ -10244,7 +10259,7 @@ function albumRender() {
   document.getElementById('albumTF').textContent = '🖼 FOTOS ' + c.ph + '/' + c.PH;
   document.getElementById('albumTV').textContent = '📼 VÍDEOS ' + c.tp + '/' + c.TP;
   document.querySelectorAll('#albumTabs .tbtn').forEach(b => b.classList.toggle('on', b.dataset.t === ALBUM.tab));
-  g.innerHTML = '';
+  g.innerHTML = ''; mfConta(); if (ALBUM.tab === 'minhas') { mfGrade(); return; }   // fotos tiradas com a câmera do celular (20c)
   if (ALBUM.tab === 'fotos') PHOTOS.forEach((o, i) => {
     const ok = fF.has(photoId(o)), d = document.createElement('div'), rot = ((i * 37) % 9 - 4) * 0.8;
     d.className = 'pola' + (ok ? '' : ' locked'); d.style.transform = 'rotate(' + rot + 'deg)';
@@ -10269,7 +10284,7 @@ document.getElementById('albumClose').addEventListener('click', e => { e.stopPro
 document.getElementById('albumOv').addEventListener('click', e => { if (e.target.id === 'albumOv') albumToggle(false); });
 document.getElementById('albumOv').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 document.querySelectorAll('#albumTabs .tbtn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); ALBUM.tab = b.dataset.t; albumRender(); }));
-addEventListener('keydown', e => { if (e.key === 'Escape' && ALBUM.open && !PH.open && !VHS.open) albumToggle(false); }, true);   // captura: roda antes do Esc da foto/fita, então fechar a foto não fecha o álbum junto
+addEventListener('keydown', e => { if (e.key === 'Escape' && ALBUM.open && !PH.open && !VHS.open && !MF.open) albumToggle(false); }, true);   // captura: roda antes do Esc da foto/fita, então fechar a foto não fecha o álbum junto
 function vhsClose() { VHS.open = false; document.getElementById('vhsOv').style.display = 'none'; document.getElementById('vhsTv').innerHTML = ''; }
 document.getElementById('vhsClose').addEventListener('click', vhsClose);
 document.getElementById('btnVhs').addEventListener('click', e => { e.stopPropagation(); vhsOpen(VHS.cur); });
@@ -11151,7 +11166,7 @@ function caraTelaUI() {
   for (const q of ['.cb0', '.cbi']) caraQ(q).style.display = CARA.cabeca ? '' : 'none';
   caraQ('.st').textContent = CARA.det || CARA.fl ? (now - CARA.seen < 1500 ? 'rosto ✓' : 'procurando seu rosto…') : CARA.detErr ? 'sem detector: fique no meio' : 'carregando…'; }
 function caraTela(on) {
-  if (on && (!CARA.on || CARA.tela || cam.fp || !player.caraP)) return; if (CARA.tela === !!on) return; CARA.tela = !!on; caraP.classList.toggle('on', CARA.tela); document.body.classList.toggle('caraaj', CARA.tela);
+  if (on && (!CARA.on || CARA.tela || FOTO.on || cam.fp || !player.caraP)) return; if (CARA.tela === !!on) return; CARA.tela = !!on; caraP.classList.toggle('on', CARA.tela); document.body.classList.toggle('caraaj', CARA.tela);
   if (!on) return; if (FONE.on) foneFecha(); for (const k in keys) keys[k] = false; caraVira(); caraTelaUI(); }
 function caraVira() {   // de cara para o muro: o personagem vira para um lado com espaço para a câmera
   if (player.car || player.sit || player.onBus) return; const livre = a => { for (let d = 0.5; d <= 2; d += 0.25) if (!freeAt(player.x + Math.cos(a) * d, player.z + Math.sin(a) * d, 0.1)) return false; return true; };
@@ -11650,7 +11665,7 @@ window.__net = (function () {
       if (o.et !== undefined && v.et && v.et !== o.et && typeof v.em === 'string' && EMOTES[v.em]) { o.em = v.em; o.emT = performance.now(); }
       o.et = typeof v.et === 'number' ? v.et : 0;
       o.bp = v.bp === 'd' || v.bp === 'h' ? v.bp : ''; o.bl = Array.isArray(v.bl) && v.bl.length === 4 && v.bl.every(n => typeof n === 'number' && isFinite(n)) ? v.bl : null; if (!o.bl) o.blP = null;
-      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.mo = v.mo === 1 ? 1 : 0; o.fo = v.fo === 1 ? 1 : 0; o.bu = typeof v.bu === 'string' ? v.bu : ''; o.byT = typeof v.by === 'number' ? Math.max(0, Math.min(2, v.by)) : 0; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
+      o.sit = typeof v.si === 'number' && v.si ? { y: v.si } : null; o.ob = !!v.ob; o.mo = v.mo === 1 ? 1 : 0; o.fo = v.fo === 1 || v.fo === 2 ? v.fo : 0; o.bu = typeof v.bu === 'string' ? v.bu : ''; o.byT = typeof v.by === 'number' ? Math.max(0, Math.min(2, v.by)) : 0; o.tx = v.x; o.tz = v.z; o.ta = v.a || 0;
       if (typeof v.ts === 'number') { const Bf = o.buf || (o.buf = []), last = Bf[Bf.length - 1];   // posições com hora: o desenho interpola entre elas
         if (!last || v.ts > last.ts) { const rt = Date.now() + N.offset - N.IDELAY, b4 = Bf.length ? N.interp(Bf, rt, o.a) : null;
           Bf.push({ ts: v.ts, x: v.x, z: v.z, a: v.a || 0, vx: typeof v.vx === 'number' ? v.vx : 0, vz: typeof v.vz === 'number' ? v.vz : 0 }); while (Bf.length > 30) Bf.shift();
@@ -11810,7 +11825,7 @@ window.__net = (function () {
       N.lpx = player.x; N.lpz = player.z; }
     const mvx = Math.hypot(N.pvx, N.pvz) < 0.15 || player.sit ? 0 : +N.pvx.toFixed(2), mvz = mvx === 0 ? 0 : +N.pvz.toFixed(2);
     if (N.online && (now - lastSend > 100 || (lastSent && (lastSent.vx || lastSent.vz) && !mvx && !mvz))) {
-      const st = Object.assign({ k: MY_CHAR || 'morador', vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0, mo: mascaraMinha() ? 1 : 0, fo: FONE.on ? 1 : 0, bu: BUS.bu || '', by: +(player.busAnim && player.by || 0).toFixed(2) }, H.fields());
+      const st = Object.assign({ k: MY_CHAR || 'morador', vx: mvx, vz: mvz, ts: Math.round(Date.now() + N.offset), x: +player.x.toFixed(2), z: +player.z.toFixed(2), a: +player.a.toFixed(3), car: player.car ? 1 : 0, jt: player.jt || 0, em: player.em || '', et: player.emN || 0, bp: player.bp || '', bl: typeof bolaNet === 'function' ? bolaNet() : 0, si: player.sit ? +player.sit.y.toFixed(3) : 0, ob: player.onBus ? 1 : 0, mo: mascaraMinha() ? 1 : 0, fo: FOTO.on ? (FOTO.sel ? 2 : 1) : FONE.on ? 1 : 0, bu: BUS.bu || '', by: +(player.busAnim && player.by || 0).toFixed(2) }, H.fields());
       const hk = JSON.stringify(H.fields());
       const moved = N.force || !lastSent || (st.vx !== lastSent.vx && (!st.vx || !lastSent.vx)) || Math.abs(st.x - lastSent.x) > 0.02 || Math.abs(st.z - lastSent.z) > 0.02 || Math.abs(st.a - lastSent.a) > 0.02 || st.car !== lastSent.car || st.k !== lastSent.k || st.jt !== lastSent.jt || st.et !== lastSent.et || st.bp !== lastSent.bp || st.si !== lastSent.si || st.ob !== lastSent.ob || st.mo !== lastSent.mo || st.fo !== lastSent.fo || st.bu !== lastSent.bu || st.by !== lastSent.by || String(st.bl) !== String(lastSent.bl) || hk !== lastSent.hk;
       if (moved || now - lastSend > 5000) { N.force = false; const path = N.base + 'players/' + N.uid; st.t = firebase.database.ServerValue.TIMESTAMP; N.db.ref(path).update(st).catch(() => N.online && N.db.ref(path).set(N.full())); lastSent = Object.assign({ hk }, st); lastSend = now; }
@@ -12501,13 +12516,14 @@ window.__koe = { liga: koeLiga, desliga: koeDesliga, bloqueado: koeBloqueado, ge
   escreve: () => { if (!FONE.on || FONE.tela !== 'conv' || foneEl('koeIn').disabled) return false; foneEl('koeIn').focus(); for (const k in keys) keys[k] = false; return true; } };
 // ---- o personagem tira o celular do bolso, segura olhando para ele e guarda ao fechar (campo fo no online) ----
 function foneEstado(p, EM) {   // w: quanto o braço direito obedece; r: 0 = mão no bolso, 1 = celular na frente do rosto; tem: celular na mão
-  const quer = (p === player ? FONE.on : p.fo === 1) && !EM && !p.car && p.gun === undefined, ag = performance.now(), dt = Math.min(0.1, (ag - (p.foN || ag)) / 1000); p.foN = ag;
-  const q = p.foQ = Math.max(0, Math.min(1, (p.foQ || 0) + (quer ? dt / 0.95 : -dt / 0.75))); return (p.foE = { w: sm01(q / 0.38), r: sm01((q - 0.42) / 0.58), tem: q > 0.4 }); }
+  const quer = (p === player ? FONE.on || FOTO.on : p.fo > 0) && !EM && !p.car && p.gun === undefined, ag = performance.now(), dt = Math.min(0.1, (ag - (p.foN || ag)) / 1000); p.foN = ag;
+  const q = p.foQ = Math.max(0, Math.min(1, (p.foQ || 0) + (quer ? dt / 0.95 : -dt / 0.75))); const sel = quer && (p === player ? FOTO.on && FOTO.sel : p.fo === 2), s = sm01(p.foS = Math.max(0, Math.min(1, (p.foS || 0) + (sel ? dt : -dt) / 0.4))), r = sm01((q - 0.42) / 0.58), pi = p === player ? cam.pitch : 0.12;
+  return (p.foE = { eu: p === player, w: sm01(q / 0.38), r, s, pi, cab: r * (-0.3 * (1 - s) + 0.5 * pi * s), tem: q > 0.4 && !(p === player && s > 0.5) }); }   // s: 1 = braço esticado para a selfie (20c); na própria selfie o celular é a câmera e não aparece (eu: braço mais aberto, para a mão não tapar a foto)
 function foneBraco(F, sw, el, erz, cabecao) {   // bolso da frente da calça -> na altura do peito
-  const L = (a, b, k) => a + (b - a) * k, S = cabecao ? [0.72, 0.95, 0.05] : [0.55, 1.72, 0.3]; return [L(sw, L(-0.22, S[0], F.r), F.w), L(el, L(0.8, S[1], F.r), F.w), L(erz, L(0.1, S[2], F.r), F.w)]; }
-function foneVox(out, FA) {   // celular em cubinhos (metade do tamanho), tela virada para o rosto
+  const L = (a, b, k) => a + (b - a) * k, S0 = cabecao ? [0.72, 0.95, 0.05] : [0.55, 1.72, 0.3], S = [L(S0[0], (F.eu ? 1.3 : 1.55) + F.pi * 0.8, F.s), L(S0[1], 0.12, F.s), L(S0[2], F.eu ? -0.62 : 0.12, F.s)]; return [L(sw, L(-0.22, S[0], F.r), F.w), L(el, L(0.8, S[1], F.r), F.w), L(erz, L(0.1, S[2], F.r), F.w)]; }
+function foneVox(out, FA, s) {   // celular em cubinhos (metade do tamanho), tela virada para o rosto
   const pt = vxPart('fone', (b, put) => { b(-2, 2, -9, 0, 0, 0, hex('#20242f')); b(-1, 1, -8, -1, 1, 1, hex('#6fc3e8')); b(-1, 1, -8, -8, 1, 1, hex('#f4f7fa')); b(-1, 0, -6, -5, 1, 1, hex('#f4f7fa')); b(0, 1, -3, -2, 1, 1, hex('#8fe08a')); put(0, -8, -1, hex('#c9ccd2')); });
-  out.push([pt, { R: FA.R.map(v => v * 0.5), t: vMV(FA.R, [-0.5, -3.6, 0.9]).map((x, i) => x + FA.t[i]) }]); }
+  out.push([pt, { R: (s ? vMM(FA.R, vRx(1.6 * s)) : FA.R).map(v => v * 0.5), t: vMV(FA.R, [-0.5, -3.6, 0.9]).map((x, i) => x + FA.t[i]) }]); }
 function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do modelo 3D
   const jm = M.id('RightHandMiddle1'), ji = M.id('RightHandIndex1'), J = M.J[jm >= 0 ? jm : ji >= 0 ? ji : M.id('RightHand')], e = 1 / k;
   const W_ = v => { const q = vMV(R, [v[0] * e, v[1] * e, v[2] * e]), x = J[0] + q[0], y = J[1] + q[1], z = J[2] + q[2]; return [0, 1, 2].map(i => o[i] + (ax[i] * z + ay[i] * y - az[i] * x) * f); };
@@ -12521,7 +12537,7 @@ function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do
 foneEl('btnFone').onclick = () => FONE.on ? foneFecha() : foneAbre('casa'); foneEl('foneX').onclick = foneFecha;
 foneEl('foneVolta').onclick = () => FONE.tela === 'cfg' && FONE.conv ? foneAbre('cfg') : foneAbre(FONE.tela === 'conv' ? 'koe' : 'casa');
 foneEl('cfgMenu').querySelectorAll('[data-cfg]').forEach(b => { b.onclick = () => foneAbre('cfg', b.dataset.cfg); });
-foneEl('fone').querySelectorAll('[data-app]').forEach(b => { b.onclick = () => { const a = b.dataset.app; if (a === 'album') { foneFecha(); albumToggle(); } else { FONE.cx = null; foneAbre(a); } }; });
+foneEl('fone').querySelectorAll('[data-app]').forEach(b => { b.onclick = () => { const a = b.dataset.app; if (a === 'album') { foneFecha(); albumToggle(); } else if (a === 'camera') fotoAbre(); else { FONE.cx = null; foneAbre(a); } }; });
 foneEl('foneVer').onclick = () => { const o = foneNet().others.get(FONE.conv); if (!o || (window.__hunt && window.__hunt.active())) return; FONE.cx = o.x; FONE.cz = o.z; foneAbre('mapa'); };
 foneEl('foneBloq').onclick = () => { const b = foneEl('foneBloq'); if (!koeBloqueado(FONE.conv) && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'CONFIRMAR?'; return; } koeBloqueia(FONE.conv); };
 foneEl('koeF').addEventListener('submit', e => { e.preventDefault(); koeManda(); }); foneEl('koeIn').addEventListener('focus', () => { for (const k in keys) keys[k] = false; });
@@ -12530,6 +12546,97 @@ for (const id of ['fone', 'btnFone', 'foneAviso']) foneEl(id).addEventListener('
 if (window.visualViewport) { const vv = window.visualViewport, aj = () => { const f = foneEl('fone').style; f.setProperty('--vh', vv.height + 'px'); f.setProperty('--vt', vv.offsetTop + 'px'); if (FONE.on && FONE.tela === 'conv') foneEl('koeM').scrollTop = 1e9; }; vv.addEventListener('resize', aj); vv.addEventListener('scroll', aj); aj(); }   // teclado do celular aberto: o aparelho encolhe junto
 function foneHora(h) { const t = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0'); if (FONE.hora !== t) { FONE.hora = t; foneEl('foneHr').textContent = foneEl('foneHora').textContent = t; } }
 foneSelo();
+// ================= CÂMERA do celular: traseira, selfie e MINHAS FOTOS =================
+// A tela inteira vira o visor. Traseira: a vista sai do celular, na frente do personagem. Selfie: o celular fica no braço esticado, olhando para o rosto;
+// o visor aparece espelhado (CSS no canvas), mas a foto é salva do lado certo, para dar para ler placas e camisas.
+// As fotos ficam só neste aparelho (IndexedDB mdc_minhas), até FOTO_MAX. Nada vai para o online, só a pose (fo = 2).
+const FOTO = { on: false, sel: false, z: 1, zs: 1, C: null, c: null, r: 1, ult: 0, antes: null, salvando: false, asent: 0 }, FOTO_MAX = 60, MF = { open: false, L: [], i: 0, urls: [] };
+const fotoAviso = (m, ms) => (CARA.toast || (() => {}))(m, ms || 3000);
+const fotoSinal = () => FOTO.on && FOTO.sel ? -1 : 1;   // no visor espelhado, arrastar também vale ao contrário
+const fotoPode = () => !player.car && !player.onBus && !player.busAnim && !VIAGEM.on && !(window.__hunt && window.__hunt.active());
+const fotoYaw = a => Math.atan2(-Math.cos(a), -Math.sin(a));   // câmera olhando para onde o personagem olha
+function fotoAbre() {
+  if (FOTO.on) return; foneFecha();
+  if (!fotoPode()) { fotoAviso(player.car ? '📷 Desça da bicicleta para usar a câmera.' : '📷 Agora não dá para usar a câmera.'); return; }
+  if (CARA.tela) caraTela(false); if (document.pointerLockElement) document.exitPointerLock();
+  FOTO.antes = { fp: cam.fp, pitch: cam.pitch, dist: cam.dist }; cam.fp = false; document.body.classList.remove('fp'); for (const k in keys) keys[k] = false;
+  FOTO.on = true; FOTO.sel = false; FOTO.z = FOTO.zs = 1; FOTO.c = null; cam.yaw = fotoYaw(player.a); cam.pitch = 0.03; document.body.classList.add('fotoon'); fotoUI(); fotoMini(); }
+function fotoFecha() {
+  if (!FOTO.on) return; const A = FOTO.antes; if (FOTO.sel) cam.yaw += Math.PI; FOTO.on = FOTO.sel = false; cam.pitch = A.pitch; cam.dist = A.dist; cam.fp = A.fp; document.body.classList.toggle('fp', cam.fp);
+  document.body.classList.remove('fotoon'); cv.classList.remove('espelho'); joy.id = null; joy.dx = joy.dy = 0; jEl.style.display = 'none'; for (const k in keys) keys[k] = false; }
+function fotoTroca() {
+  FOTO.sel = !FOTO.sel; FOTO.z = FOTO.zs = 1; FOTO.c = null; for (const k in keys) keys[k] = false; joy.id = null; joy.dx = joy.dy = 0; jEl.style.display = 'none';
+  if (FOTO.sel) { if (!player.sit) caraVira(); cam.yaw = fotoYaw(player.a) + Math.PI - 0.25; cam.pitch = 0.12; } else { cam.yaw = fotoYaw(player.a); cam.pitch = 0.03; }
+  cv.classList.toggle('espelho', FOTO.sel); fotoUI(); }
+function fotoZoom(k) { FOTO.z = Math.max(FOTO.sel ? 0.75 : 1, Math.min(FOTO.sel ? 1.6 : 4, FOTO.z * k)); fotoUI(); }
+function fotoUI() { foneEl('fotoZ').textContent = FOTO.z.toFixed(1).replace('.', ',') + 'x'; foneEl('fotoTit').textContent = FOTO.sel ? 'SELFIE' : 'CÂMERA'; }
+function fotoTecla(e) {   // verdadeiro = a câmera usou (ou segurou) a tecla
+  if (!FOTO.on) return false; const c = e.code;
+  if (c === 'Space' || c === 'Enter') { e.preventDefault(); if (!e.repeat) fotoTira(); return true; }
+  if (c === 'KeyV' && !e.repeat) { fotoTroca(); return true; } if (c === 'Escape' || c === 'KeyC' || c === 'KeyK') { fotoFecha(); return true; }
+  if (c === 'Equal' || c === 'NumpadAdd') { fotoZoom(1.15); return true; } if (c === 'Minus' || c === 'NumpadSubtract') { fotoZoom(1 / 1.15); return true; }
+  return !/^(Key[WASDQERF]|Arrow|Shift)/.test(c); }
+function fotoFrame() {   // antes de montar o personagem: ele acompanha a mira
+  if (!FOTO.on) return; if (!fotoPode()) { fotoFecha(); return; }
+  cam.dist = 7; cam.follow = 1.5; if (FOTO.sel) cam.pitch = Math.max(-0.45, Math.min(0.85, cam.pitch));
+  if (player.sit) { if (FOTO.sel) { const b = fotoYaw(player.a) + Math.PI - 0.25, d = Math.atan2(Math.sin(cam.yaw - b), Math.cos(cam.yaw - b)); cam.yaw = b + Math.max(-0.7, Math.min(0.7, d)); } }
+  else player.a = FOTO.sel ? Math.atan2(Math.cos(cam.yaw), Math.sin(cam.yaw)) - 0.25 : Math.atan2(-Math.cos(cam.yaw), -Math.sin(cam.yaw)); }
+// centro e altura da cabeça do jogador no mundo (o boneco acabou de ser montado)
+function fotoCabVox(p, T, hd) {
+  if (!FOTO.on || p !== player) return; const l = vMV(hd.R, [0, 4.2, 0]), m = [0, 1, 2].map(i => (hd.t[i] + l[i]) * VX), u = vMV(hd.R, [0, 8.5 * VX, 0]), e = Math.hypot(...T.ay);
+  FOTO.C = { c: [0, 1, 2].map(i => T.o[i] + T.ax[i] * m[2] + T.ay[i] * m[1] - T.az[i] * m[0]), h: Math.hypot(...u) * e }; }
+function fotoCab3d(p, M, o, ax, ay, az, f) {
+  if (!FOTO.on || p !== player) return; const F = cara3dRosto(M), j = F ? F.j : M.id('Head'), D = M.D[j], J = M.J[j], b = M.bp[j], q = vMV(D, F ? [F.tcx - b[0], F.tcy - b[1], 0] : [0, 0.1, 0]), X = J[0] + q[0], Y = J[1] + q[1], Z = J[2] + q[2];
+  FOTO.C = { c: [0, 1, 2].map(i => o[i] + (ax[i] * Z + ay[i] * Y - az[i] * X) * f), h: (F ? F.th * 1.35 : 0.27) * f * Math.hypot(...ay) }; }
+function fotoCam(asp, dt) {   // para o 25: [olho, alvo, abertura]
+  if (!FOTO.on) return null; FOTO.zs += (FOTO.z - FOTO.zs) * Math.min(1, dt * 10); const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  if (!FOTO.sel) { const y = player.sit ? player.sit.y + 0.72 * PSC : camY + 1.45 * PSC, e = [player.x - sy * 0.22, y, player.z - cy * 0.22];
+    return [e, [e[0] - sy * cp, e[1] - sp, e[2] - cy * cp], 2 * Math.atan(Math.max(0.5, 0.3 / asp) / FOTO.zs)]; }
+  const F = FOTO.C || { c: [player.x, camY + 1.6 * PSC, player.z], h: 0.5 }; if (!FOTO.c) FOTO.c = F.c.slice(); const k = Math.min(1, dt * 7); for (let i = 0; i < 3; i++) FOTO.c[i] += (F.c[i] - FOTO.c[i]) * k;
+  const C = FOTO.c, D = F.h * 2.5 / FOTO.zs; let L = D; for (let d = 0.2; d <= D + 0.15; d += 0.08) if (!freeAt(player.x + sy * cp * d, player.z + cy * cp * d, 0.24)) { L = Math.max(F.h * 0.9, d - 0.15); break; }   // o celular não entra na parede
+  FOTO.r += (L / D - FOTO.r) * Math.min(1, dt * 8); const R = D * Math.min(1, FOTO.r), e = [C[0] + sy * cp * R, C[1] + sp * R, C[2] + cy * cp * R]; e[1] = Math.max(e[1], floorAt(e[0], e[2]) + 0.15);
+  return [e, [C[0], C[1] - F.h * 0.04, C[2]], 2 * Math.atan(Math.max(0.54, 0.42 / asp))]; }
+// ---- tirar e guardar ----
+const mfDB = (modo, fn) => new Promise(res => { try { const rq = indexedDB.open('mdc_minhas', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f', { keyPath: 't' }); rq.onerror = () => res(null);
+  rq.onsuccess = () => { const db = rq.result; try { const tx = db.transaction('f', modo), r = fn(tx.objectStore('f')); tx.oncomplete = () => { res({ r: r.result }); db.close(); }; tx.onerror = tx.onabort = () => { res(null); db.close(); }; } catch (e) { res(null); db.close(); } }; } catch (e) { res(null); } });
+function fotoSom() {
+  if (!AMB.ac || AMB.ac.state !== 'running' || !AMB.on) return; const t = AMB.ac.currentTime + 0.01; ambNoiseHit(t, 0.35); ambNoiseHit(t + 0.09, 0.25); }
+async function fotoTira() {
+  const ag = performance.now(); if (!FOTO.on || FOTO.salvando || ag - FOTO.ult < 500) return; FOTO.ult = ag; FOTO.salvando = true;
+  try {
+    const n = await mfDB('readonly', s => s.count()); if (!n) { fotoAviso('📷 Este navegador não deixou guardar a foto (janela anônima?).'); return; }
+    if (n.r >= FOTO_MAX) { fotoAviso('📷 O álbum está cheio (' + FOTO_MAX + ' fotos). Apague alguma em MINHAS FOTOS.', 4500); return; }
+    const w = cv.width, h = cv.height, G = Math.max(w, h), px = G < Math.max(innerWidth, innerHeight) * 0.9, k = px ? Math.max(1, Math.round(1280 / G)) : Math.min(1, 1600 / G), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const x = c.getContext('2d'); x.fillStyle = '#0b0d12'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = !px; x.drawImage(cv, 0, 0, c.width, c.height);   // o buraco do telão (vídeo do YouTube) não pode ser copiado: sai escuro
+    const f = foneEl('fotoFl'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); fotoSom();
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)), ok = b && await mfDB('readwrite', s => s.put({ t: Date.now(), b, l: String(hudStreet.textContent || 'Morada da Colina').slice(0, 60), s: FOTO.sel ? 1 : 0 }));
+    if (!ok) fotoAviso('📷 Não deu para guardar a foto: o aparelho pode estar sem espaço.', 4500); else if (n.r + 1 >= FOTO_MAX - 5) fotoAviso('📷 Foto ' + (n.r + 1) + ' de ' + FOTO_MAX + '.'); fotoMini(); if (ALBUM.open && ALBUM.tab === 'minhas') { mfConta(); mfGrade(); }   // abriu o álbum antes de a foto terminar de ser guardada
+  } finally { FOTO.salvando = false; } }
+async function fotoMini() {   // miniatura da última foto no canto do visor
+  const q = await mfDB('readonly', s => s.getAllKeys()), b = foneEl('fotoAlb'), t = q && q.r.length ? q.r[q.r.length - 1] : null, d = t && await mfDB('readonly', s => s.get(t)); if (MF.mini) URL.revokeObjectURL(MF.mini); MF.mini = d && d.r ? URL.createObjectURL(d.r.b) : null;
+  b.style.backgroundImage = MF.mini ? 'url(' + MF.mini + ')' : ''; b.textContent = MF.mini ? '' : '🖼'; }
+// ---- aba MINHAS FOTOS do álbum ----
+const mfData = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+async function mfConta() { const n = await mfDB('readonly', s => s.count()); foneEl('albumTM').textContent = '📷 MINHAS FOTOS ' + (n ? n.r : 0) + '/' + FOTO_MAX; }
+async function mfGrade() {
+  const q = await mfDB('readonly', s => s.getAll()); if (!ALBUM.open || ALBUM.tab !== 'minhas') return; const g = foneEl('albumGrid'); MF.urls.forEach(u => URL.revokeObjectURL(u)); MF.L = q ? q.r.reverse() : []; MF.urls = MF.L.map(f => URL.createObjectURL(f.b)); g.textContent = '';
+  foneEl('albumSub').textContent = 'As fotos que você tirou ficam guardadas só neste aparelho';
+  if (!MF.L.length) g.append(foneNo('div', 'vazio', 'Nenhuma foto ainda. Abra a CÂMERA no celular (tecla K) e tire a primeira!'));
+  MF.L.forEach((f, i) => { const d = foneNo('div', 'pola minha'), im = foneNo('img'); im.alt = 'Foto de ' + mfData(f.t); im.src = MF.urls[i]; d.style.transform = 'rotate(' + ((i * 37) % 9 - 4) * 0.5 + 'deg)'; d.append(foneNo('span', 'tp'), im, foneNo('div', 'nm', f.l + ' · ' + mfData(f.t).slice(0, 10))); d.onclick = () => mfVe(i); g.append(d); }); }
+function mfVe(i) {
+  const f = MF.L[i]; if (!f) { mfFecha(); return; } MF.open = true; MF.i = i; foneEl('mfOv').classList.add('on'); foneEl('mfIm').src = MF.urls[i]; foneEl('mfTx').textContent = f.l + ' · ' + mfData(f.t);
+  const a = foneEl('mfBaixa'); a.href = MF.urls[i]; a.download = 'morada-da-colina-' + new Date(f.t - new Date(f.t).getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.jpg';
+  foneEl('mfApaga').textContent = '🗑 APAGAR'; delete foneEl('mfApaga').dataset.sure; foneEl('mfAnt').style.visibility = i > 0 ? '' : 'hidden'; foneEl('mfProx').style.visibility = i < MF.L.length - 1 ? '' : 'hidden'; }
+function mfFecha() { MF.open = false; foneEl('mfOv').classList.remove('on'); foneEl('mfIm').removeAttribute('src'); }
+foneEl('mfX').onclick = mfFecha; foneEl('mfAnt').onclick = () => mfVe(MF.i - 1); foneEl('mfProx').onclick = () => mfVe(MF.i + 1); foneEl('mfOv').addEventListener('click', e => { if (e.target.id === 'mfOv') mfFecha(); });
+foneEl('mfApaga').onclick = async () => { const b = foneEl('mfApaga'), i = MF.i, f = MF.L[i]; if (!f) return; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'APAGAR MESMO?'; return; }
+  if (!await mfDB('readwrite', s => s.delete(f.t))) { fotoAviso('Não deu para apagar a foto.'); return; } await mfGrade(); mfConta(); if (MF.L.length) mfVe(Math.min(i, MF.L.length - 1)); else mfFecha(); };
+addEventListener('keydown', e => { if (!MF.open) return; if (e.key === 'Escape') mfFecha(); else if (e.key === 'ArrowLeft' && MF.i > 0) mfVe(MF.i - 1); else if (e.key === 'ArrowRight' && MF.i < MF.L.length - 1) mfVe(MF.i + 1); });
+// ---- botões do visor ----
+const fotoBts = { fotoX: fotoFecha, fotoVira: fotoTroca, fotoBt: fotoTira, fotoMais: () => fotoZoom(1.25), fotoMenos: () => fotoZoom(0.8), fotoAlb: () => { fotoFecha(); ALBUM.tab = 'minhas'; albumToggle(true); } };
+for (const id in fotoBts) foneEl(id).addEventListener('click', e => { e.stopPropagation(); foneEl(id).blur(); fotoBts[id](); });
+for (const id of ['foto', 'mfOv']) foneEl(id).addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+window.__foto = { FOTO, MF, abre: fotoAbre, fecha: fotoFecha, troca: fotoTroca, tira: fotoTira, db: mfDB };
 // ---------------- loop ----------------
 let last = performance.now(), T0 = last, frames = 0, fpsT = 0, fps = 0;
 function step(dt) {
@@ -12552,7 +12659,7 @@ function step(dt) {
   const jl = Math.max(joy.id !== null ? Math.min(1, Math.hypot(joy.dx, joy.dy)) : 0, GPAD.on ? Math.min(1, Math.hypot(GPAD.lx, GPAD.ly)) : 0);
   const run = keys.ShiftLeft || keys.ShiftRight || jl > 0.82;
   player.running = run && (jl > 0.05 || ix || iy);
-  if (player.onBus || player.busAnim || VIAGEM.on) { ix = iy = 0; }
+  if (player.onBus || player.busAnim || VIAGEM.on || (FOTO.on && FOTO.sel)) { ix = iy = 0; }
   if (player.sit) {   // sentado no banco: mexer levanta
     if (ix || iy || jl > 0.3 || player.car) { standUp(); }
     else { player.x = player.sit.x; player.z = player.sit.z; player.a = player.sit.a; player.speed = 0; ix = iy = 0; }
@@ -15522,7 +15629,7 @@ function frame_() {
   const t = (nowMs() / 1000) % 3600;   // tempo das animações vem do relógio compartilhado
   // dynamic mesh
   dynB.reset(); FEET.length = 0; SKINQ.length = 0;
-  if ((!cam.fp || (VIAGEM.on && VIAGEM.dist > 3)) && !player.onBus && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
+  fotoFrame(); if ((!(cam.fp || (FOTO.on && !FOTO.sel)) || (VIAGEM.on && VIAGEM.dist > 3)) && !player.onBus && !(window.__net && window.__net.drawMe && window.__net.drawMe(dynB))) buildPlayer(dynB, player, MY_LOOK);
   if (cam.fp && player.car) { const K = frame(player.x, floorAt(player.x, player.z) + 0.02, player.z, player.a), c = hex('#e3e6ea');   // guidão em primeira pessoa
     const S = BIKES[bikeKind(player)]; beam(dynB, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.035, c); }
   if (window.__net) window.__net.frame(dynB, dt);
@@ -15626,14 +15733,15 @@ function frame_() {
   if (window.__camOv) { eye = window.__camOv.eye; tgt = window.__camOv.tgt; }   // câmera livre (prévias e testes)
   const VG = viagemCam(eye, tgt, dt); if (VG) { eye = VG.eye; tgt = VG.tgt; } VIAGEM.dist = VG ? VG.dist : 0; const CD = VG ? VG.dist : cam.dist;   // viagem pelo mapa (21b)
   const CZ = VG ? null : caraCam(eye, tgt, dt); if (CZ) { eye = CZ[0]; tgt = CZ[1]; }   // ajuste do rosto (18d): zoom no rosto do personagem
+  const FC = VG || window.__camOv ? null : fotoCam(cv.width / cv.height, dt); if (FC) { eye = FC[0]; tgt = FC[1]; }   // câmera do celular (20c)
   CAM_EYE = eye; VIAGEM.olho = [eye, tgt];
   if (window.__net && window.__net.setCam) window.__net.setCam(eye, tgt);
-  const CAM_N = window.__camOv || CZ ? 0.03 : cam.fp ? 0.3 : 1.0, fov0 = cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, proj = persp(VG ? fov0 + (0.6 - fov0) * VG.k : fov0, cv.width / cv.height, CAM_N, 2600);
+  const CAM_N = FC ? 0.08 : window.__camOv || CZ ? 0.03 : cam.fp ? 0.3 : 1.0, fov0 = cam.fp ? 0.95 : cam.dist > 60 ? 0.6 : 0.75, proj = persp(FC ? FC[2] : VG ? fov0 + (0.6 - fov0) * VG.k : fov0, cv.width / cv.height, CAM_N, 2600);
   if (CZ) { proj[8] = -CZ[2]; proj[9] = -CZ[3]; }   // o rosto cai no meio do quadro da telinha, e não no meio da tela
   const VP = CARA.VP = mul(proj, lookAt(eye, tgt, [0, 1, 0]));
   if (window.__vhsProj) window.__vhsProj(VP);
   if (window.__skyProj) window.__skyProj(VP);
-  let fogR = cam.fp && !VG ? [220, 760] : [Math.max(220, CD * 3), Math.max(760, CD * 6)];
+  let fogR = (cam.fp || FOTO.on) && !VG ? [220, 760] : [Math.max(220, CD * 3), Math.max(760, CD * 6)];
   if (LITE) fogR = [fogR[0] * 0.55, fogR[1] * 0.55];
   if (WX.rain > 0.02) fogR = [fogR[0] * (1 - 0.45 * WX.rain), fogR[1] * (1 - 0.3 * WX.rain)];   // chuva: tudo mais enevoado   // modo leve: neblina mais perto = muito menos coisa desenhada
 
@@ -15761,7 +15869,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20261231120048";
+  const BUILD = "v20270101135845";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
