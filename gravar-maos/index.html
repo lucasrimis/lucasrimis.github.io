@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Gravar gestos das mãos</title>
+<style>
+:root { --fundo:#10151f; --painel:#1a2231; --linha:#2f3b52; --texto:#eef2f8; --fraco:#a9b4c7; --ouro:#ffce4a; --verde:#6fd58a; --vermelho:#ff6b5e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--fundo); color:var(--texto); font:16px/1.5 system-ui, sans-serif; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); }
+main { max-width:1040px; margin:0 auto; display:grid; gap:16px; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); align-items:start; }
+header { grid-column:1 / -1; } h1 { font-size:24px; margin:0 0 4px; } p { margin:0 0 8px; } .fraco { color:var(--fraco); font-size:14px; }
+.painel { background:var(--painel); border:1px solid var(--linha); border-radius:10px; padding:14px; }
+#palco { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio:4 / 3; }
+#palco video, #palco canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transform:scaleX(-1); }
+#conta { position:absolute; inset:0; display:grid; place-items:center; font-size:110px; font-weight:800; text-shadow:0 2px 14px #000; pointer-events:none; }
+#estado { position:absolute; left:10px; top:10px; background:#000b; border-radius:6px; padding:3px 10px; font-size:14px; }
+#barra { position:absolute; left:0; bottom:0; height:8px; width:0; background:var(--vermelho); }
+#palco.gravando { outline:3px solid var(--vermelho); }
+button { font:inherit; font-weight:700; min-height:46px; padding:8px 18px; border-radius:8px; border:1px solid var(--linha); background:#26324a; color:var(--texto); cursor:pointer; }
+button.forte { background:var(--ouro); border-color:var(--ouro); color:#241a00; } button:disabled { opacity:.45; cursor:default; } button:focus-visible { outline:3px solid #8fc4ff; outline-offset:2px; }
+.linha { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; } #nome { font-size:20px; margin:0 0 4px; }
+ol { list-style:none; margin:0; padding:0; } ol button { width:100%; display:flex; justify-content:space-between; gap:10px; text-align:left; font-weight:500; margin-bottom:6px; background:transparent; }
+ol button[aria-current=true] { border-color:var(--ouro); background:#26324a; } .ok { color:var(--verde); } .ruim { color:var(--ouro); }
+@media (max-width:760px) { main { grid-template-columns:minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Gravar gestos das mãos</h1>
+  <p>Seus gestos viram o movimento dos dedos dos personagens 3D do Morada da Colina.</p>
+  <p class="fraco">O vídeo não é gravado nem enviado. O arquivo final guarda só a posição de 21 pontos da mão, e fica no seu aparelho até você me mandar.</p>
+</header>
+<section>
+  <div id="palco"><video id="v" playsinline muted></video><canvas id="c"></canvas><div id="conta" aria-live="assertive"></div><div id="estado" role="status">Câmera desligada</div><div id="barra"></div></div>
+  <div class="painel" style="margin-top:12px">
+    <h2 id="nome"></h2><p id="dica"></p>
+    <div class="linha"><button id="ligar" class="forte">LIGAR A CÂMERA</button><button id="gravar" class="forte" hidden>GRAVAR</button><button id="pular" hidden>PRÓXIMO GESTO</button></div>
+  </div>
+</section>
+<section class="painel">
+  <ol id="lista"></ol>
+  <p class="fraco" id="resumo"></p>
+  <div class="linha"><button id="baixar" disabled>BAIXAR O ARQUIVO</button><button id="limpar" disabled>APAGAR TUDO</button></div>
+  <p class="fraco" style="margin-top:12px">Use a <b>mão direita</b>, com boa luz e a mão inteira na imagem. Faça cada gesto devagar e do seu jeito, repetindo até a barra acabar.</p>
+</section>
+</main>
+<script type="module">
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', MODELO = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const GESTOS = [
+  ['abre_fecha', 'Abrir e fechar', 6, 'Palma para a câmera. Abra bem os dedos, feche a mão em punho e repita. Este serve de medida para todos os outros.'],
+  ['solta', 'Mão solta', 8, 'Deixe a mão relaxada, de lado para a câmera, sem fazer força. Pequenos movimentos são bem-vindos.'],
+  ['acenar', 'Acenar', 5, 'Dê um tchau como você daria a um amigo.'],
+  ['corrida', 'Mão de quem corre', 5, 'Mão meio fechada, balançando como numa corrida.'],
+  ['comemorar', 'Comemorar', 5, 'Feche o punho com vontade, como num gol, e solte. Repita.'],
+  ['celular', 'Usar o celular', 8, 'Segure um celular com a mão direita e toque na tela com o polegar. Mostre o lado do polegar para a câmera.'],
+  ['guidao', 'Segurar o guidão', 6, 'Segure um cabo de vassoura ou parecido, como um guidão. Aperte e solte um pouco, como no freio.'],
+  ['bola', 'Quicar a bola', 6, 'Mão aberta para baixo, com os dedos afastados, empurrando uma bola de basquete imaginária.'],
+  ['dancar', 'Dançar', 8, 'Mexa a mão e os dedos à vontade, como se estivesse dançando.'],
+  ['carinho', 'Carinho no cachorro', 6, 'Mão para baixo, coçando a cabeça de um cachorro com a ponta dos dedos.'],
+  ['livro', 'Segurar um livro', 5, 'Segure um livro pela lombada, com o braço para baixo.']
+].map(([id, nome, s, dica]) => ({ id, nome, s, dica }));
+const OSSOS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const $ = id => document.getElementById(id), v = $('v'), c = $('c'), g = c.getContext('2d'), CH = 'gestos_maos_v1';
+let det = null, atual = 0, rec = null, conta = 0, ultimo = -1, antes = 0, feitos = {};
+try { feitos = JSON.parse(localStorage.getItem(CH) || '{}'); } catch (e) { feitos = {}; }
+const r4 = x => Math.round(x * 1e4) / 1e4, falta = () => GESTOS.filter(x => !feitos[x.id]).length;
+function guarda() { try { localStorage.setItem(CH, JSON.stringify(feitos)); return true; } catch (e) { return false; } }   // sem espaço: continua valendo até fechar a página
+function tela() {
+  const q = GESTOS[atual], ocupado = !!rec || conta > 0; $('nome').textContent = (atual + 1) + '. ' + q.nome; $('dica').textContent = q.dica;
+  $('gravar').textContent = (feitos[q.id] ? 'GRAVAR DE NOVO' : 'GRAVAR') + ' (' + q.s + ' s)'; $('gravar').disabled = $('pular').disabled = ocupado;
+  $('lista').replaceChildren(...GESTOS.map((x, i) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), e = document.createElement('span'), f = feitos[x.id];
+    n.textContent = (i + 1) + '. ' + x.nome; e.textContent = !f ? 'falta' : f.boa >= 0.8 ? 'pronto' : 'refazer'; e.className = !f ? 'fraco' : f.boa >= 0.8 ? 'ok' : 'ruim'; b.append(n, e); b.setAttribute('aria-current', i === atual); b.disabled = ocupado; b.onclick = () => { atual = i; tela(); }; li.append(b); return li; }));
+  const n = GESTOS.length - falta(); $('resumo').textContent = n + ' de ' + GESTOS.length + ' gestos gravados.' + (n && falta() ? ' Dá para baixar mesmo sem gravar todos.' : ''); $('baixar').disabled = $('limpar').disabled = !n || ocupado; $('baixar').classList.toggle('forte', n === GESTOS.length);
+}
+function diz(t) { if ($('estado').textContent !== t) $('estado').textContent = t; }
+async function liga() {
+  $('ligar').disabled = true; diz('Abrindo a câmera…');
+  try { v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false }); await v.play(); }
+  catch (e) { diz(e && e.name === 'NotAllowedError' ? 'A câmera está bloqueada. Libere nas permissões do navegador e tente de novo.' : 'Não consegui abrir a câmera. Veja se outro programa está usando.'); $('ligar').disabled = false; return; }
+  diz('Baixando o detector de mãos…');
+  try { const mp = await import(MP + '/vision_bundle.mjs'), fs = await mp.FilesetResolver.forVisionTasks(MP + '/wasm'), cria = d => mp.HandLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODELO, delegate: d }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    try { det = await cria('GPU'); } catch (e) { det = await cria('CPU'); } }
+  catch (e) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; diz('Não consegui baixar o detector. Confira a internet e tente de novo.'); $('ligar').disabled = false; return; }
+  $('palco').style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight; $('ligar').hidden = true; $('gravar').hidden = $('pular').hidden = false; tela(); requestAnimationFrame(quadro);
+}
+function quadro() {
+  requestAnimationFrame(quadro); if (v.readyState < 2 || v.currentTime === ultimo) return;
+  const ag = performance.now(); if (ag - antes < 30) return; antes = ag; ultimo = v.currentTime; let R = null; try { R = det.detectForVideo(v, ag); } catch (e) { return; }
+  if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; } g.clearRect(0, 0, c.width, c.height);
+  const L = R.landmarks[0], W = R.worldLandmarks[0], lado = (R.handednesses || R.handedness || [])[0];
+  if (L) { const e = c.width / 320; g.lineWidth = 1.6 * e; g.strokeStyle = '#ffce4a'; g.beginPath(); for (const [a, b] of OSSOS) { g.moveTo(L[a].x * c.width, L[a].y * c.height); g.lineTo(L[b].x * c.width, L[b].y * c.height); } g.stroke(); g.fillStyle = '#6fd58a'; for (const p of L) { g.beginPath(); g.arc(p.x * c.width, p.y * c.height, 2.4 * e, 0, 7); g.fill(); } }
+  if (rec) { const t = (ag - rec.t0) / 1000; rec.total++; if (W) rec.q.push({ t: r4(t), m: W.flatMap(p => [r4(p.x), r4(p.y), r4(p.z)]), i: L.flatMap(p => [r4(p.x), r4(p.y)]), l: lado && lado[0] ? lado[0].categoryName : '', c: lado && lado[0] ? r4(lado[0].score) : 0 });
+    $('barra').style.width = Math.min(100, t / rec.s * 100) + '%'; diz('Gravando… ' + Math.max(0, Math.ceil(rec.s - t)) + ' s' + (W ? '' : ' · não vejo a mão')); if (t >= rec.s) termina(); }
+  else if (!conta) diz(W ? 'Mão encontrada' : 'Mostre a mão direita');
+}
+function termina() {
+  const x = GESTOS[atual], boa = rec.total ? rec.q.length / rec.total : 0; $('palco').classList.remove('gravando'); $('barra').style.width = 0;
+  if (rec.q.length >= 10) { feitos[x.id] = { s: rec.s, boa: r4(boa), larg: v.videoWidth, alt: v.videoHeight, quadros: rec.q }; guarda(); }
+  rec = null; if (boa >= 0.8 && atual < GESTOS.length - 1) atual++; tela();
+  $('conta').textContent = ''; if (boa < 0.8) $('dica').textContent = 'A mão sumiu em parte da gravação. Afaste um pouco da câmera, melhore a luz e grave de novo.';
+}
+function grava() { conta = 3; tela(); const passo = () => { $('conta').textContent = conta || ''; if (conta) { diz('Prepare o gesto'); conta--; setTimeout(passo, 900); } else { rec = { t0: performance.now(), s: GESTOS[atual].s, q: [], total: 0 }; $('palco').classList.add('gravando'); tela(); } }; passo(); }
+function baixa() { const b = new Blob([JSON.stringify({ tipo: 'gestos-maos', versao: 1, ordem: 'm: 21 pontos x,y,z em metros (MediaPipe worldLandmarks); i: 21 pontos x,y na imagem; imagem sem espelhar', gestos: feitos })], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gestos-maos.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+$('ligar').onclick = liga; $('gravar').onclick = grava; $('pular').onclick = () => { atual = (atual + 1) % GESTOS.length; tela(); }; $('baixar').onclick = baixa;
+$('limpar').onclick = () => { if (confirm('Apagar todos os gestos gravados neste aparelho?')) { feitos = {}; localStorage.removeItem(CH); atual = 0; tela(); } };
+const primeiro = GESTOS.findIndex(x => !feitos[x.id]); atual = Math.max(0, primeiro); tela();
+if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { diz('Este navegador não deixa usar a câmera.'); $('ligar').disabled = true; }
+</script>
+</body>
+</html>
