@@ -8704,7 +8704,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
 // O modelo tem esqueleto do Mixamo (46 ossos, com dedos) e cor lisa por triângulo (personagens/lucas3d.bin, feito por fonte/modelos/prep_lucas3d.py).
 // Não tem animação própria: cada osso copia a rotação da peça equivalente do boneco de cubinhos (rigVox), então anda, corre, pula,
 // senta, pedala e faz emotes igual aos outros personagens.
-const M3D_V = {"biblia3d": "0c0a48807b", "camila3d": "b4fd76c84c", "carlos3d": "10f064e259", "kiko3d": "26f029a3ab", "lucas3d": "6a74e16227", "manoel3d": "7a99d783b0", "miguel3d": "84e546544b"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
+const M3D_V = {"biblia3d": "4bfe940ceb", "camila3d": "1394342a5a", "carlos3d": "d4d0c2023e", "kiko3d": "d3ece73f9b", "lucas3d": "9998451d07", "manoel3d": "8afc7075bc", "miguel3d": "0ee95a4246"};   // versão (hash) de cada arquivo personagens/<nome>.bin: o ?v muda quando o arquivo muda (o service worker guarda personagens/ para sempre)
 const BASE_OF_3D = { lucas3d: 'lucas', kiko3d: 'kiko', manoel3d: 'manoel', carlos3d: 'carlos', biblia3d: 'biblia', camila3d: 'camila', miguel3d: 'miguel' }, TO_3D = { lucas: 'lucas3d', kiko: 'kiko3d', manoel: 'manoel3d', carlos: 'carlos3d', biblia: 'biblia3d', camila: 'camila3d', miguel: 'miguel3d' };   // personagem de cubinhos <-> versão 3D
 const M3D = {}; window.__m3d = M3D;   // depuração
 const L3D_ALT = 1.1;   // o 3D fica 10% mais alto que o boneco de cubinhos (pedido do Lucas: parecia pequeno)
@@ -8746,7 +8746,7 @@ function l3dParse(buf, slot) {
   const COL = new Uint8Array(buf, o, nT * 3).slice(); o += nT * 3;
   const UV = dv.getUint8(3) >= 51 ? new Uint16Array(buf.slice(o, o + nT * 12)) : null; if (UV) o += nT * 12; slot.albedo = dv.getUint8(3) === 52;   // L3D4: textura só de cor (do próprio modelo), leva a luz inteira   // L3D3: coordenada de textura de cada canto (16 bits)
   const par = [], bp = [];
-  const fax = [], fgr = [];   // dedos: eixo de dobrar (no espaço da pose T) e grupo (1 polegar 2 indicador 3 médio 4 anelar; +16 = mão direita)
+  const fax = [], fgr = [];   // dedos: eixo de dobrar (no espaço da pose T) e grupo (1 polegar 2 indicador 3 médio 4 anelar 5 mindinho; +16 = mão direita)
   for (let j = 0; j < nJ; j++) { par.push(dv.getInt8(o)); bp.push([dv.getFloat32(o + 1, true), dv.getFloat32(o + 5, true), dv.getFloat32(o + 9, true)]);
     fax.push([dv.getFloat32(o + 13, true), dv.getFloat32(o + 17, true), dv.getFloat32(o + 21, true)]); fgr.push(dv.getUint8(o + 25)); o += 26; }
   const names = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o)));
@@ -8775,8 +8775,14 @@ function l3dParse(buf, slot) {
     align[id(S + 'UpLeg')] = rot(dirTo(S + 'UpLeg', S + 'Leg'), [0, -1, 0]); align[id(S + 'Leg')] = rot(dirTo(S + 'Leg', S + 'Foot'), [0, -1, 0]);
   }
   const seg = names.map(n => +(n.match(/(\d)$/) || [0, 0])[1]);   // 1 = junta da mão, 3 = ponta
+  const fsp = names.map(() => null), fsa = [0, 0, 1, 0.15, -0.6, -1.25], pal = {};   // abrir os dedos de lado: giro em volta da palma (indicador para o lado do polegar, mindinho para o outro)
+  for (const S of ['Left', 'Right']) { const a = id(S + 'HandIndex1'), b = id(S + 'HandPinky1'); if (a < 0 || b < 0) continue;
+    const d = dirTo(S + 'HandIndex1', S + 'HandIndex2'), e = fax[a], n = [e[1] * d[2] - e[2] * d[1], e[2] * d[0] - e[0] * d[2], e[0] * d[1] - e[1] * d[0]], l = Math.hypot(...n), c = [n[1] * d[2] - n[2] * d[1], n[2] * d[0] - n[0] * d[2], n[0] * d[1] - n[1] * d[0]];
+    pal[S] = n.map(v => v / l);
+    const sg = (c[0] * (bp[a][0] - bp[b][0]) + c[1] * (bp[a][1] - bp[b][1]) + c[2] * (bp[a][2] - bp[b][2])) > 0 ? 1 / l : -1 / l;
+    for (const q of ['Index1', 'Middle1', 'Ring1', 'Pinky1']) { const j = id(S + 'Hand' + q); if (j >= 0) fsp[j] = n.map(v => v * sg); } }
   let top = 0; for (let v = 1; v < nV * 3; v += 3) top = Math.max(top, P[v]);   // altura do modelo: k deixa ele da altura do boneco de cubinhos (33 cubinhos = 1,74 m)
-  const M = { nV, nT, P, JI, JW, IX, COL, UV, par, bp, names, order, align, id, fax, fgr, seg, aa: rotAA, k: L3D_ALT * 33 * VX * PSC / top, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
+  const M = { nV, nT, P, JI, JW, IX, COL, UV, par, bp, names, order, align, id, fax, fgr, fsp, fsa, pal, seg, aa: rotAA, k: L3D_ALT * 33 * VX * PSC / top, S: new Float32Array(nV * 3), D: names.map(() => null), J: names.map(() => [0, 0, 0]) };
   // marcadores: o rigVox devolve [marcador, {R, t}] para cada peça; daqui só se usam as rotações (e a altura do quadril)
   const mk = k => ({ k });
   const PT = { pelvis: mk('pelvis'), torso: mk('torso'), head: mk('head'), thigh: mk('thigh'), shin: mk('shin'), foot: mk('foot'), uArm: mk('uArm'), fArmL: mk('fArmL'), fArmR: mk('fArmR'), fArmGun: mk('fArmR'), skin: hex('#d8a888'),
@@ -8881,6 +8887,51 @@ function l3aMat(A, j) {   // rotação do osso j que as animações mandam (matr
   const o = A.idx[j] * 4, Q = A.Q, l = Math.hypot(Q[o], Q[o + 1], Q[o + 2], Q[o + 3]) || 1;
   return m3([Q[o] / l, Q[o + 1] / l, Q[o + 2] / l, Q[o + 3] / l]);
 }
+// ---- dedos dos personagens 3D ----
+// O polegar dos modelos já aponta para fora da palma: número negativo fecha contra os dedos, positivo abre para o pulso.
+// Cada mão é uma lista de 11 números: [base, pontas] do polegar, indicador, médio, anelar e mindinho (radianos de dobra) e o quanto os dedos abrem de lado.
+const DEDOS = {
+  solta: [0.16, 0.2, 0.2, 0.28, 0.27, 0.34, 0.33, 0.4, 0.38, 0.46, 0.05], corrida: [-0.05, 0.1, 0.72, 0.85, 0.8, 0.95, 0.86, 1.0, 0.9, 1.02, 0],
+  aberta: [-0.12, 0.02, 0.02, 0.05, 0, 0.05, 0.03, 0.07, 0.06, 0.1, 0.19], punho: [-0.25, -0.1, 1.3, 1.4, 1.35, 1.45, 1.35, 1.45, 1.35, 1.4, 0],
+  salve: [0.85, 0.85, 1.45, 1.35, 0, 0, 1.45, 1.35, 1.45, 1.35, 0], guidao: [-0.3, -0.25, 0.85, 1.05, 0.9, 1.1, 0.92, 1.12, 0.9, 1.1, 0],
+  fone: [0.08, 0.02, 0.16, 0.34, 0.2, 0.38, 0.24, 0.44, 0.3, 0.6, 0.06], bola: [0.05, 0.1, 0.16, 0.24, 0.14, 0.24, 0.18, 0.27, 0.22, 0.3, 0.2],
+  colo: [0.1, 0.12, 0.1, 0.16, 0.12, 0.2, 0.14, 0.22, 0.18, 0.26, 0.08], livro: [0.16, 0.1, 0.04, 0.05, 0.02, 0.05, 0.04, 0.06, 0.08, 0.1, 0.06] };
+function l3dDedos(p, M, EM, FO, bike) {
+  const ag = performance.now() / 1000, sp = p.speed || 0, Q = p.dgQ || (p.dgQ = { v: new Float32Array(22), n: 0, fase: Math.random() * 60 }), novo = !Q.n || ag - Q.n > 1, dt = Math.min(0.1, ag - Q.n); Q.n = ag;
+  const t = ag + Q.fase, cor = sm01((sp - 2.5) / 4), k = EM ? EM.k : '', f = EM ? EM.f : 0, festa = k === 'gol' || k === 'cesta2' || k === 'cesta3', livro = M.key === 'biblia3d', cao = !bike && !p.car && sp < 0.6 && DOGS.some(d => d.pet && Math.hypot(d.x - p.x, d.z - p.z) < 1.9);
+  for (let h = 0; h < 2; h++) {   // 0 = esquerda, 1 = direita
+    const o = h * 11, dir = h === 1; let A = DEDOS.solta, B = DEDOS.corrida, w = cor, vivo = 1 - cor, vel = 9;
+    if (bike) { B = DEDOS.guidao; w = 1; vivo = 0.25; } else if (p.car || p.sit) { B = DEDOS.colo; w = 1; }
+    else if (k === 'salve' && dir) { B = DEDOS.salve; w = f; vivo = 1 - f; vel = 14; }
+    else if (k === 'acenar' && dir) { B = DEDOS.aberta; w = f; vivo = 0.6; }
+    else if (k === 'rir') { B = DEDOS.colo; w = f * 0.7; }
+    else if (k === 'dancar') { B = DEDOS.aberta; w = f * (0.45 + 0.4 * Math.sin(t * 4 + h * 2.1)); vivo = 2; }
+    else if (festa) { B = DEDOS.punho; w = f; vivo = 0; vel = 14; }
+    else if (k === 'bp_h' || k === 'arremesso' || k === 'bp_d' && dir) { B = DEDOS.bola; w = f; vivo = 0.5; vel = 14; }
+    else if (cao && dir) { B = DEDOS.aberta; w = 0.5; vivo = 1; }
+    if (FO && dir) { A = w > 0 ? DEDOS.solta : A; B = DEDOS.fone; w = FO.r; vivo = 1 - 0.85 * FO.r; }
+    if (livro && !dir) { B = DEDOS.livro; w = 1; vivo = 0.1; }   // a mão do Bruno que segura a Bíblia
+    const q = novo ? 1 : 1 - Math.exp(-dt * vel);
+    for (let i = 0; i < 11; i++) {
+      let a = A[i] + (B[i] - A[i]) * w; const d = i >> 1;
+      if (i < 10) { a += vivo * (0.045 * Math.sin(t * (0.55 + d * 0.13) + d * 1.9 + h * 2.6) + 0.03 * Math.sin(t * (1.27 - d * 0.11) + d * 4.1 + h)) * (i & 1 ? 1 : 0.7);
+        if (cao && dir && k === '' && d > 0) a += 0.22 * (1 + Math.sin(t * 11 - d * 0.7)) * (i & 1 ? 1 : 0.5);   // coçando o cachorro
+        if (FO && dir && d === 0) { const c = t * (FO.s > 0.5 ? 0.45 : 1.9), g = c % 1, toca = (FO.s > 0.5 || Math.sin(Math.floor(c) * 12.9898) > -0.35) ? Math.exp(-Math.pow((g - 0.5) / 0.13, 2)) : 0; a -= FO.r * toca * (i ? 0.1 : 0.3); } }   // polegar tocando a tela (na selfie, apertando o botão da foto)
+      Q.v[o + i] += (a - Q.v[o + i]) * (FO && dir && i < 2 ? Math.max(q, 1 - Math.exp(-dt * 24)) : q); } }
+  return Q.v;
+}
+// na bicicleta a mão vai até a manopla de verdade: palma em cima do guidão, e o ombro e o cotovelo se ajeitam para o pulso chegar lá
+const l3dVira = (M, u, v) => { const c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], s = Math.hypot(...c); return s < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : M.aa(c.map(x => x / s), Math.atan2(s, u[0] * v[0] + u[1] * v[1] + u[2] * v[2])); };   // menor giro de u até v
+function l3dGuidao(M, S, J, D0, bar, k) {   // J: ombro; D0: giro que o braço teria; devolve os giros do braço, antebraço e mão (tudo no espaço do modelo)
+  const b = n => M.bp[M.id(S + n)], sub = (a, c) => [a[0] - c[0], a[1] - c[1], a[2] - c[2]], uni = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); }, dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2], cr = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
+  const sx = S === 'Left' ? 1 : -1, u1 = sub(b('ForeArm'), b('Arm')), u2 = sub(b('Hand'), b('ForeArm')), L1 = Math.hypot(...u1), L2 = Math.hypot(...u2), hm = sub(b('HandMiddle1'), b('Hand')), d0 = uni(hm), n1 = M.pal[S], n0 = uni(n1.map((x, i) => x - d0[i] * dot(n1, d0))), l0 = cr(d0, n0);
+  const dt = uni([-sx * 0.12, -0.3, 0.95]), nt0 = [0, -1, -0.2], nt = uni(nt0.map((x, i) => x - dt[i] * dot(nt0, dt))), lt = cr(dt, nt), Dh = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => dt[r] * d0[c] + nt[r] * n0[c] + lt[r] * l0[c]));
+  const hl = Math.hypot(...hm) * 0.86, W = [sx * (bar[2] - 0.045) / k, bar[1] / k, bar[0] / k].map((x, i) => x - dt[i] * hl - nt[i] * 0.036 / k);
+  const w = sub(W, J), falta = (Math.hypot(...w) - (L1 + L2) * 0.965) * k; if (falta > 0) M.incl = Math.min(0.6, (M.incl || 0) + falta * 0.6);   // braço curto para este guidão: o tronco inclina mais um pouco (acerta em poucos quadros e fica guardado no modelo)
+  const dd = Math.min(Math.hypot(...w), (L1 + L2) * 0.995), e = uni(w), a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)), q0 = [sx * 0.55, -1, -0.2], q = uni(q0.map((x, i) => x - e[i] * dot(q0, e)));   // cotovelo para baixo e um pouco para fora
+  const E = [0, 1, 2].map(i => e[i] * a + q[i] * h), f = uni([0, 1, 2].map(i => e[i] * dd - E[i])), Da = vMM(l3dVira(M, uni(vMV(D0, u1)), uni(E)), D0), Df = vMM(l3dVira(M, uni(vMV(Da, u2)), f), Da), Dg = vMM(l3dVira(M, uni(vMV(Dh, u2)), f), Dh);
+  return { Arm: Da, ForeArm: rMix(Df, Dg, 0.6), Hand: Dh };   // o antebraço acompanha parte do giro da mão (como os dois ossos dele fazem), para o pulso não torcer
+}
 function l3dDraw(B, T, out, p, bike, M) {
   const R = {}; let nLeg = 0, nArm = 0, root = null;   // 1ª perna/braço que aparece é o lado direito (sd = -1)
   for (const [pt, X] of out) {
@@ -8902,29 +8953,32 @@ function l3dDraw(B, T, out, p, bike, M) {
     const L = l3dBike(p, M, k); hip[1] = L.hipY; hip[2] = L.hipZ;
     R.Rthigh = L.legs[0][0]; R.Rshin = L.legs[0][1]; R.Rfoot = L.legs[0][2]; R.Lthigh = L.legs[1][0]; R.Lshin = L.legs[1][1]; R.Lfoot = L.legs[1][2];
     R.RuArm = L.arms[0][0]; R.RfArm = L.arms[0][1]; R.LuArm = L.arms[1][0]; R.LfArm = L.arms[1][1];
+    if (M.incl && R.torso) R.torso = vMM(vRx(-M.incl), R.torso);
+    if (M.key === 'biblia3d') { R.LuArm = vMM(vRz(0.3), vRx(-0.1)); R.LfArm = vMM(R.LuArm, vRx(0.3)); }   // o Bruno guia com uma mão só: a outra leva a Bíblia
   }
   const drive = {
     Hips: g('pelvis'), Spine: rMix(g('pelvis'), g('torso'), 0.35), Spine1: rMix(g('pelvis'), g('torso'), 0.7), Spine2: g('torso'),
     Neck: rMix(g('torso'), g('head'), 0.5), Head: g('head'), LeftShoulder: g('torso'), RightShoulder: g('torso'),
     LeftArm: g('LuArm'), LeftForeArm: g('LfArm'), LeftHand: g('LfArm'), RightArm: g('RuArm'), RightForeArm: g('RfArm'), RightHand: g('RfArm'),
     LeftUpLeg: g('Lthigh'), LeftLeg: g('Lshin'), LeftFoot: g('Lfoot'), LeftToeBase: g('Lfoot'), RightUpLeg: g('Rthigh'), RightLeg: g('Rshin'), RightFoot: g('Rfoot'), RightToeBase: g('Rfoot') };
-  // mãos: dedos meio dobrados (relaxados); no gesto "salve" a mão direita fecha e só o dedo do meio fica em pé, com as costas da mão para a frente
-  const EM = p.car || p.sit ? null : emoteOf(p), salve = EM && EM.k === 'salve' ? EM.f : 0, grip = bike ? 1 : 0;
+  // mãos: os dedos vêm do l3dDedos; no gesto "salve" a mão direita fecha e só o dedo do meio fica em pé, com as costas da mão para a frente
+  const EM = p.car || p.sit ? null : emoteOf(p), salve = EM && EM.k === 'salve' ? EM.f : 0;
   const FO = p.foE && p.foE.w > 0 && !bike && p.gun === undefined ? p.foE : null, foG = FO ? M.aa([0, 1, 0], -Math.PI / 2 * FO.r) : null;   // celular na mão direita (20b): a palma vira para o rosto e os dedos seguram
-  const curl = (gr, sg) => { const right = gr >= 16, f = gr & 15;
-    let c = f === 1 ? 0.18 : 0.28 + 0.05 * sg; if (grip) c = f === 1 ? 0.5 : 1.0;
-    if (right && salve) c = c + ((f === 3 ? 0 : f === 1 ? 0.85 : sg === 1 ? 1.45 : 1.35) - c) * salve;
-    if (right && FO) c += ((f === 1 ? 0.45 : 0.62) - c) * FO.r;
-    return c; };
+  const DG = l3dDedos(p, M, EM, FO, bike);   // quanto cada dedo dobra e abre agora
   const twist = salve ? M.aa([0, 1, 0], (1.45 - Math.PI) * salve) : null;   // meia volta a mais: as costas da mão (não a palma) para quem olha
   const AW = bike ? 0 : l3aPose(p, M), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
   if (AW) { const H0 = M.bp[M.id('Hips')]; for (let i = 0; i < 3; i++) hip[i] = hip[i] * (1 - AW) + (H0[i] + A.off[i]) * AW; }
+  const GB = bike && !p.sit && M.pal.Left ? {} : null, BAR = GB && BIKES[bikeKind(p)].bar;
   for (const j of M.order) {   // rotação de cada osso (peça do boneco x ajuste de repouso; dedos: dobra sobre o osso de cima) e posição da junta
     const nm = M.names[j]; let D;
-    if (M.fgr[j]) D = vMM(M.D[M.par[j]], M.aa(M.fax[j], curl(M.fgr[j], M.seg[j])));
+    if (M.fgr[j]) { const gr = M.fgr[j], i = (gr >= 16 ? 11 : 0) + ((gr & 15) - 1) * 2, sg = M.seg[j], ab = sg === 1 && M.fsp[j] ? DG[(gr >= 16 ? 11 : 0) + 10] * M.fsa[gr & 15] : 0, Rd = M.aa(M.fax[j], DG[i + (sg === 1 ? 0 : 1)] * (sg === 3 ? 0.8 : 1));
+      D = vMM(M.D[M.par[j]], ab ? vMM(M.aa(M.fsp[j], ab), Rd) : Rd); }
     else if (twist && nm === 'RightHand') D = vMM(drive[nm], vMM(twist, M.align[j]));
     else if (foG && nm === 'RightHand') D = vMM(drive[nm], vMM(foG, M.align[j]));
     else D = vMM(drive[nm] || I3, M.align[j]);
+    if (GB) { const S = nm === 'LeftArm' ? 'Left' : nm === 'RightArm' ? 'Right' : '';
+      if (S && !(S === 'Left' && M.key === 'biblia3d')) { const q = M.par[j], v = vMV(M.D[q], M.bp[j].map((x, i) => x - M.bp[q][i])), G = l3dGuidao(M, S, v.map((x, i) => x + M.J[q][i]), D, BAR, k); for (const b in G) GB[S + b] = G[b]; }
+      if (GB[nm]) D = GB[nm]; }
     const Df = FO && /^Right(Arm|ForeArm|Hand)$/.test(nm) ? D : null;
     if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); if (Df) D = rMix(D, Df, FO.w); }   // andando com o celular: só o braço direito sai da animação
     M.D[j] = D;
@@ -9170,7 +9224,7 @@ function bikeMesh(B, p, look) {
     beam(B, rear, crank, 0.04, fr); beam(B, rear, seat, 0.04, fr); beam(B, crank, seat, 0.05, fr); beam(B, crank, head, 0.055, fr); beam(B, seat, head, 0.05, fr); beam(B, head, front, 0.04, chrome);
     box(B, K, S.seat[0] - 0.12, S.seat[0] + 0.12, S.seat[1] - 0.06, S.seat[1] - 0.01, -0.06, 0.06, tire, tire);
     beam(B, head, P(K, S.bar[0], S.bar[1], 0), 0.035, chrome); beam(B, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.035, chrome);
-    for (const sv of [-S.bar[2], S.bar[2]]) beam(B, P(K, S.bar[0], S.bar[1], sv), P(K, S.bar[0] - 0.06, S.bar[1], sv), 0.05, tire);
+    for (const sv of [-S.bar[2], S.bar[2]]) beam(B, P(K, S.bar[0], S.bar[1], sv), P(K, S.bar[0], S.bar[1], sv - Math.sign(sv) * 0.1), 0.05, tire);   // manoplas ao longo do guidão, onde as mãos seguram
     pedals(S.ped[0], S.ped[1], S.pr, 0.07);
     return;
   }
@@ -9186,7 +9240,7 @@ function bikeMesh(B, p, look) {
   box(B, K, -0.32 * k, -0.08 * k, sTop - 0.06 * k, sTop, -0.07, 0.07, tire, tire);
   beam(B, P(K, 0.42 * k, 0.95 * k, 0), P(K, S.bar[0], S.bar[1], 0), 0.03, steel);
   beam(B, P(K, S.bar[0], S.bar[1], -S.bar[2]), P(K, S.bar[0], S.bar[1], S.bar[2]), 0.03, steel);
-  for (const sv of [-S.bar[2], S.bar[2]]) beam(B, P(K, S.bar[0], S.bar[1], sv), P(K, S.bar[0] - 0.06, S.bar[1], sv), 0.045, tire);
+  for (const sv of [-S.bar[2], S.bar[2]]) beam(B, P(K, S.bar[0], S.bar[1], sv), P(K, S.bar[0], S.bar[1], sv - Math.sign(sv) * 0.1), 0.045, tire);
   pedals(S.ped[0], S.ped[1], S.pr, 0.08);
 }
 function bikeRig(p) {   // em cubinhos (escala PSC): quadril no selim, bola do pé no pedal (ponta do pé desce no fundo da pedalada), mãos no guidão
@@ -12527,7 +12581,7 @@ function foneVox(out, FA, s) {   // celular em cubinhos (metade do tamanho), tel
 function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do modelo 3D
   const jm = M.id('RightHandMiddle1'), ji = M.id('RightHandIndex1'), J = M.J[jm >= 0 ? jm : ji >= 0 ? ji : M.id('RightHand')], e = 1 / k;
   const W_ = v => { const q = vMV(R, [v[0] * e, v[1] * e, v[2] * e]), x = J[0] + q[0], y = J[1] + q[1], z = J[2] + q[2]; return [0, 1, 2].map(i => o[i] + (ax[i] * z + ay[i] * y - az[i] * x) * f); };
-  const cx = 0, cy = -0.03, cz = 0.035, cx1 = 0.038, cy1 = 0.078, cz1 = 0.005, P_ = (a, b, c) => W_([cx + a * cx1, cy + b * cy1, cz + c * cz1]), N_ = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };
+  const cx = 0, cy = 0.005, cz = 0.034, cx1 = 0.038, cy1 = 0.078, cz1 = 0.005, P_ = (a, b, c) => W_([cx + a * cx1, cy + b * cy1, cz + c * cz1]), N_ = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };
   const O = W_([cx, cy, cz]), face = (a, b, c, d, n, col, fl) => B.quad(P_(...a), P_(...b), P_(...c), P_(...d), N_(O, W_([cx + n[0], cy + n[1], cz + n[2]])), col, fl), PR = [34, 37, 46], CZ = [150, 155, 165];
   face([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], [0, 0, 1], PR, F_PLAIN); face([1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1], [0, 0, -1], PR, F_PLAIN);
   face([1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1], [1, 0, 0], CZ, F_PLAIN); face([-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, 0, 0], CZ, F_PLAIN);
@@ -15869,7 +15923,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20270101135845";
+  const BUILD = "v20270101155025";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;

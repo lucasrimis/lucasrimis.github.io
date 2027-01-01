@@ -118,7 +118,7 @@ function foneVox(out, FA, s) {   // celular em cubinhos (metade do tamanho), tel
 function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do modelo 3D
   const jm = M.id('RightHandMiddle1'), ji = M.id('RightHandIndex1'), J = M.J[jm >= 0 ? jm : ji >= 0 ? ji : M.id('RightHand')], e = 1 / k;
   const W_ = v => { const q = vMV(R, [v[0] * e, v[1] * e, v[2] * e]), x = J[0] + q[0], y = J[1] + q[1], z = J[2] + q[2]; return [0, 1, 2].map(i => o[i] + (ax[i] * z + ay[i] * y - az[i] * x) * f); };
-  const cx = 0, cy = -0.03, cz = 0.035, cx1 = 0.038, cy1 = 0.078, cz1 = 0.005, P_ = (a, b, c) => W_([cx + a * cx1, cy + b * cy1, cz + c * cz1]), N_ = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };
+  const cx = 0, cy = 0.005, cz = 0.034, cx1 = 0.038, cy1 = 0.078, cz1 = 0.005, P_ = (a, b, c) => W_([cx + a * cx1, cy + b * cy1, cz + c * cz1]), N_ = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };
   const O = W_([cx, cy, cz]), face = (a, b, c, d, n, col, fl) => B.quad(P_(...a), P_(...b), P_(...c), P_(...d), N_(O, W_([cx + n[0], cy + n[1], cz + n[2]])), col, fl), PR = [34, 37, 46], CZ = [150, 155, 165];
   face([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], [0, 0, 1], PR, F_PLAIN); face([1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1], [0, 0, -1], PR, F_PLAIN);
   face([1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1], [1, 0, 0], CZ, F_PLAIN); face([-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, 0, 0], CZ, F_PLAIN);
