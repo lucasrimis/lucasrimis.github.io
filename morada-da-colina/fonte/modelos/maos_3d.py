@@ -131,6 +131,8 @@ def troca(rb, rt, db, dt, ob, ot, lados=('Left', 'Right'), corte=-.012, livro=Fa
         for j, nm in enumerate(D['names']):
             if nm.startswith(S + 'Hand') and nm != S + 'Hand': i = R['names'].index(nm); R['bp'][i] = (D['bp'][j] - hD) @ G.T * s + des; R['fax'][i] = uni(G @ D['fax'][j])
         # emenda: anda nos dois anéis pelo ângulo em volta do braço
+        if CORTE.get('m'):   # manga comprida: o punho da roupa segue só o antebraço (com peso da mão ele se rasgava quando o pulso dobra)
+            q = A[0] - pA.mean(0); q = np.linalg.norm(q - np.outer(q @ ax, ax), axis=1); i = q > 1.12 * np.linalg.norm(pA - pA.mean(0), axis=1).max(); kh = [j for j, x in enumerate(R['names']) if x.startswith(S + 'Hand')]; A[1][i, R['names'].index(S + 'ForeArm')] += A[1][i][:, kh].sum(1); A[1][np.ix_(i, kh)] = 0; print(S, 'manga:', i.sum(), 'vértices só no antebraço')
         cA = pA.mean(0); ang = lambda P_, c, r: np.unwrap([np.arctan2((P_[v] - c) @ e2, (P_[v] - c) @ e1) for v, _ in r])
         def arruma(P_, c, r):
             a = ang(P_, c, r)
@@ -220,6 +222,7 @@ if __name__ == '__main__':
     for x in [x for x in a if x.startswith('--')]:
         a.remove(x); k, v = x[2:].split('='); 
         if k == 'tom': TOM = [float(c) for c in v.split(',')]
+        elif k == 'manga': CORTE['m'] = True
         elif k == 'livro': CORTE['l'] = True; LIV[:] = [float(c) for c in v.split(',')]
         else: CORTE['c'] = float(v)
     if a[0] == 'mindinho': mindinho(a[1], a[2])
