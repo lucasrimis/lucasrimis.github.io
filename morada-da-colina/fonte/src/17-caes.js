@@ -11,6 +11,7 @@ const DOGDEF = {
 };
 // cães em cubinhos (~3,5 cm), no mesmo estilo dos personagens: as partes são montadas em metros e viram voxels
 const DS = 0.035;
+const auSobe = d => d.auS = (d.auS || 0) + ((d.pet ? 0.2 : 0) - (d.auS || 0)) * 0.08;   // no carinho a auréola sobe, para a mão caber embaixo
 // olhos dos cães: o desenho da cabeça guarda onde ficaram os olhos (EYEPOS); o brilho branco é um quadradinho de 40% de cubinho no canto de cima
 // da frente do olho, do mesmo lado nos dois olhos (fica fofo sem aumentar o olho nem tapar o preto)
 let EYEPOS = null;
@@ -68,10 +69,11 @@ function buildDog(B, d, t) {
   { const ha = d.a + (d.look || 0); H.ax = [Math.cos(ha), 0, Math.sin(ha)]; H.az = [-Math.sin(ha), 0, Math.cos(ha)]; }
   { // auréola dourada flutuando em cima da cabeça
     const small = k.startsWith('yorkie'), up = { beagle: 0.36, pitbull: 0.46, bull: 0.46, labrador: 0.42, pastor: 0.5, golden: 0.43 }[k] || 0.38, R = small ? 0.085 : 0.12, GOLD = [255, 214, 90];
-    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
+    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + auSobe(d) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2, p0 = [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], p1 = [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R];
       beam(B, p0, p1, 0.016, GOLD, F_GLOW); }
   }
+  d.cab = d.thump && !d.pet ? P(T, -L * 0.3, yb + bh, 0) : P(H, CAB_CAO[k][0], CAB_CAO[k][1], 0);
   const eyes = (m, u, y, vs) => {   // olho: 1 cubinho escuro saindo da cara (os dois espelhados); o brilho, menor que um cubinho, vem depois (olhoBrilho)
     const mv = (u0, u1, y0, y1, x0, x1, c) => m(u0 * DS, (u1 + 1) * DS, y0 * DS, (y1 + 1) * DS, -(x1 + 1) * DS, -x0 * DS, c);
     const ua = Math.round((u - 0.03) / DS), ub = Math.max(ua, Math.round((u + 0.035) / DS) - 1), yi = Math.round(y / DS), k = Math.max(0, Math.floor(vs / DS));
@@ -253,8 +255,9 @@ function buildDog2(B, d, t) {
   const look = d.look || 0, H = { o: P(T, hu, hy, 0) };
   { const ha = d.a + look; H.ax = [Math.cos(ha), 0, Math.sin(ha)]; H.ay = [0, 1, 0]; H.az = [-Math.sin(ha), 0, Math.cos(ha)]; }
   { const small = k.startsWith('yorkie'), up = { beagle: 0.36, pitbull: 0.46, bull: 0.46, labrador: 0.42, pastor: 0.5, golden: 0.43 }[k] || 0.38, R = small ? 0.085 : 0.12, GOLD = [255, 214, 90];
-    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
+    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + auSobe(d) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2; beam(B, [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R], 0.016, GOLD, F_GLOW); } }
+  d.cab = d.thump && !d.pet ? P(T, -L * 0.3, rideY + bh + 0.01, 0) : P(H, CAB_CAO[k][0] - (NATAL.on || FESTA.id ? 0.07 : 0), CAB_CAO[k][1] - (NATAL.on || FESTA.id ? 0.03 : 0), 0);   // onde a mão encosta no carinho (17a)
   const hp = -sn * 0.6, HR = vMM(vRy(-look), vRx(hp)), pant = !walk && !d.sniff && !sit ? 0 : 0;
   const eyes = (m, u, y, vs) => {   // olho: 1 cubinho escuro saindo da cara (os dois espelhados); o brilho, menor que um cubinho, vem depois (olhoBrilho)
     const mv = (u0, u1, y0, y1, x0, x1, c) => m(u0 * DS, (u1 + 1) * DS, y0 * DS, (y1 + 1) * DS, -(x1 + 1) * DS, -x0 * DS, c);

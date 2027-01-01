@@ -154,11 +154,14 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
   const EM = BK ? null : emoteOf(p); emoteRoot(EM, root); const FO = foneEstado(p, EM);   // celular na mão (20b)
+  const CR = carinhoEstado(p, EM, FO), KC = CR ? carinhoCorpo(CR, sk === 'carlos' ? Object.assign(carinhoDims(null), { cabecao: true }) : carinhoDims(null)) : null; if (KC) { root.t[1] -= KC.H / (VX * PSC); root.t[2] -= KC.tras / (VX * PSC); }   // carinho no cachorro (17a)
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
+  if (KC) tor.R = vMM(tor.R, vRx(-KC.incl));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
   const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 + FO.cab)));
+  if (KC) hd.R = vMM(hd.R, vRx(KC.incl * 0.35));
   if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
   out.push([head, hd]);
   for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
@@ -171,6 +174,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
       if (rn > 0) {   // passada de corrida
         const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
         hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
+    if (KC) { const q_ = carinhoPernas(KC, sd), k_ = Math.min(1, CR.w * 3); hip += (q_[0] - hip) * k_; knee += (q_[1] - knee) * k_; ank += (q_[2] - ank) * k_; }
     const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
     out.push([thigh, th], [shin, shn], [foot, ft]); (p.ftV || (p.ftV = []))[sd < 0 ? 0 : 1] = ft;
     const armed = p.gun !== undefined && sd < 0, bib = sk === 'biblia' && sd > 0;
@@ -184,10 +188,12 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     else if (sk === 'carlos' && sw > 0.8) {   // cabeção do Carlos: braço erguido abre para o lado, por fora da cabeça, e o antebraço não dobra para dentro dela
       const k = Math.min(1, (sw - 0.8) / 1.2); erz += sd * 1.05 * k; el = Math.min(el, 1.5 - 0.9 * k); }
     if (sd < 0 && !armed && FO.w > 0) [sw, el, erz] = foneBraco(FO, sw, el, erz, /^carlos/.test(charOf(p) || ''));
+    if (KC && sd > 0) { sw += (0.1 + KC.incl - sw) * CR.w; el += (0.45 - el) * CR.w; }   // a outra mão descansa perto do joelho
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
     const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
+    if (CR && sd < 0 && !armed) { const v_ = VX * PSC, G = bracoAte(ua.t, [CR.al[0] / v_, CR.al[1] / v_ + 0.6, CR.al[2] / v_], 4.5, 4.6, [-0.9, -0.1, -0.5], ua.R); ua.R = rMix(ua.R, G[0], CR.m); fa.R = rMix(fa.R, G[1], CR.m); fa.t = vMV(ua.R, [0, -4.5, 0]).map((x, i) => x + ua.t[i]); }
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
@@ -393,20 +399,21 @@ const DEDOS = {
   solta: [0.16, 0.2, 0.2, 0.28, 0.27, 0.34, 0.33, 0.4, 0.38, 0.46, 0.05], corrida: [-0.05, 0.1, 0.72, 0.85, 0.8, 0.95, 0.86, 1.0, 0.9, 1.02, 0],
   aberta: [-0.12, 0.02, 0.02, 0.05, 0, 0.05, 0.03, 0.07, 0.06, 0.1, 0.19], punho: [-0.28, 0.4, 1.3, 1.4, 1.35, 1.45, 1.35, 1.45, 1.35, 1.4, 0],
   salve: [-0.28, 0.4, 1.34, 1.5, -0.04, 0.05, 1.3, 1.5, 1.38, 1.42, 0], guidao: [-0.3, -0.25, 0.85, 1.05, 0.9, 1.1, 0.92, 1.12, 0.9, 1.1, 0],
-  fone: [0.08, 0.02, 0.16, 0.34, 0.2, 0.38, 0.24, 0.44, 0.3, 0.6, 0.06], bola: [0.05, 0.1, 0.16, 0.24, 0.14, 0.24, 0.18, 0.27, 0.22, 0.3, 0.2],
+  fone: [0.45, -0.05, 0.2, 0.35, 0.2, 0.4, 0.2, 0.45, 0.25, 0.5, 0.04], selfie: [0.08, 0.02, 0.16, 0.34, 0.2, 0.38, 0.24, 0.44, 0.3, 0.6, 0.06], bola: [0.05, 0.1, 0.16, 0.24, 0.14, 0.24, 0.18, 0.27, 0.22, 0.3, 0.2],
   danca: [0, 0, 0.1, 0.2, 0.2, 0.3, 0.3, 0.4, 0.3, 0.4, 0.1], carinho: [0, 0, 0.2, 0.3, 0.2, 0.3, 0.2, 0.3, 0.2, 0.3, 0.1], colo: [0.1, 0.12, 0.1, 0.16, 0.12, 0.2, 0.14, 0.22, 0.18, 0.26, 0.08], livro: [0.16, 0.1, 0.04, 0.05, 0.02, 0.05, 0.04, 0.06, 0.08, 0.1, 0.06] };
 // Gestos gravados com a mão do Lucas (16a): [clipe, quanto da pose gravada vale no lugar da pose da tabela, quanto do movimento vale, limite do movimento]
 const DEDOS_G = { solta: ['solta', 1, 1, 9], corrida: ['corrida', 0.45, 0.8, 9], aberta: ['acenar', 0.8, 1.2, 9], punho: ['comemorar', 1, 1, 9], danca: ['dancar', 1, 1, 9], carinho: ['carinho', 1, 1, 9], bola: ['bola', 0.35, 0.6, 0.3],
-  guidao: ['guidao', 0, 0.3, 0.1], fone: ['celular', 0, 0.3, 0.1], livro: ['livro', 0, 0.2, 0.06] };   // segurando algo, a pose da tabela encosta no objeto e a gravação só dá vida a ela
+  guidao: ['guidao', 0, 0.3, 0.1], fone: ['celular', 0, 0.3, 0.07], selfie: ['celular', 0, 0.3, 0.1], livro: ['livro', 0, 0.2, 0.06] };   // segurando algo, a pose da tabela encosta no objeto e a gravação só dá vida a ela
 const DG_A = new Float32Array(11), DG_B = new Float32Array(11), DG_T = new Float32Array(11);
 function dedosPose(nome, t, out) {
   const P = DEDOS[nome], g = DEDOS_G[nome]; if (!g) { for (let i = 0; i < 11; i++) out[i] = P[i]; return out; }
   const m = GESTO_MED[g[0]]; gestoEm(g[0], t, DG_T); for (let i = 0; i < 11; i++) out[i] = P[i] + (m[i] - P[i]) * (nome === 'punho' && i < 2 ? 0 : g[1]) + Math.max(-g[3], Math.min(g[3], (DG_T[i] - m[i]) * g[2])); return out;
 }
+const FONE_X = 1.15, FONE_M = { lucas3d: { d: 0.4, z: 0.033 }, carlos3d: { x: 0.85, z: 0.03 } };   // polegar por cima da tela do celular; por modelo: d = quanto dobrar os dedos, x = polegar, z = distância do celular à palma
 const POLEGAR_X = -0.95;   // giro do polegar por cima dos dedos, com a mão fechada
 function l3dDedos(p, M, EM, FO, bike) {
   const ag = performance.now() / 1000, sp = p.speed || 0, Q = p.dgQ || (p.dgQ = { v: new Float32Array(24), n: 0, fase: Math.random() * 60 }), novo = !Q.n || ag - Q.n > 1, dt = Math.min(0.1, ag - Q.n); Q.n = ag;
-  const t = ag + Q.fase, cor = sm01((sp - 2.5) / 4), k = EM ? EM.k : '', f = EM ? EM.f : 0, festa = k === 'gol' || k === 'cesta2' || k === 'cesta3', livro = M.key === 'biblia3d', cao = !bike && !p.car && sp < 0.6 && DOGS.some(d => d.pet && Math.hypot(d.x - p.x, d.z - p.z) < 1.9);
+  const t = ag + Q.fase, cor = sm01((sp - 2.5) / 4), k = EM ? EM.k : '', f = EM ? EM.f : 0, festa = k === 'gol' || k === 'cesta2' || k === 'cesta3', livro = M.key === 'biblia3d', cao = !bike && p.cr && p.cr.e ? p.cr.e.m : 0;
   for (let h = 0; h < 2; h++) {   // 0 = esquerda, 1 = direita
     const o = h * 11, dir = h === 1; let A = 'solta', B = 'corrida', w = cor, vel = 12, tb = t + h * 1.7;   // a esquerda segue a mesma gravação, fora de compasso
     if (bike) { B = 'guidao'; w = 1; } else if (p.car || p.sit) { B = 'colo'; w = 0.75; }
@@ -416,28 +423,30 @@ function l3dDedos(p, M, EM, FO, bike) {
     else if (k === 'dancar') { B = 'danca'; w = f; tb = EM.t + h * 1.7; vel = 18; }
     else if (festa) { B = 'punho'; w = f; tb = EM.t; vel = 18; }
     else if (k === 'bp_h' || k === 'arremesso' || k === 'bp_d' && dir) { B = 'bola'; w = f; vel = 16; }
-    else if (cao && dir) { B = 'carinho'; w = 1; vel = 18; }
-    if (FO && dir) { B = 'fone'; w = FO.r; }
+    else if (cao > 0 && dir) { B = 'carinho'; w = cao; vel = 18; }
+    if (FO && dir) { B = FO.s > 0.5 ? 'selfie' : 'fone'; w = FO.r; }
     if (livro && !dir) { B = 'livro'; w = 1; }   // a mão do Bruno que segura a Bíblia
     const PA = w < 1 ? dedosPose(A, t + h * 3.1, DG_A) : DG_A, PB = w > 0 ? dedosPose(B, tb, DG_B) : DG_B, q = novo ? 1 : 1 - Math.exp(-dt * vel);
+    if (B === 'fone' && FONE_M[M.key]?.d) for (let i = 2; i < 10; i++) PB[i] *= FONE_M[M.key].d;
     if (B === 'salve') { const u = 1 - sm01((EM.t - 0.3) / 0.16), tr = salveTranco(EM.t); PB[4] += 1.3 * u - 0.05 * tr; PB[5] += 1.4 * u + 0.05 * Math.sin(t * 5); for (const i of [2, 6, 8]) PB[i] += 0.07 * tr; }   // sobe em punho fechado, o dedo do meio estala para cima e os outros apertam a cada tranco
     const fe = B === 'salve' ? 1 : B === 'punho' ? Math.min(1, Math.max(0, PB[6])) : 0; PB[10] -= 0.3 * fe;   // quanto a mão está fechada: os dedos se juntam
     for (let i = 0; i < 11; i++) {
       let a = w >= 1 ? PB[i] : w <= 0 ? PA[i] : PA[i] + (PB[i] - PA[i]) * w; const d = i >> 1;
       if (FO && dir && i < 2) { const c = t * (FO.s > 0.5 ? 0.45 : 1.9), g = c % 1, toca = (FO.s > 0.5 || Math.sin(Math.floor(c) * 12.9898) > -0.35) ? Math.exp(-Math.pow((g - 0.5) / 0.13, 2)) : 0; a -= FO.r * toca * (i ? 0.1 : 0.3); }   // polegar tocando a tela (na selfie, apertando o botão da foto)
       Q.v[o + i] += (a - Q.v[o + i]) * (FO && dir && i < 2 ? Math.max(q, 1 - Math.exp(-dt * 24)) : q); }
-    Q.v[22 + h] += (POLEGAR_X * (fe * w + 0.5 * (B === 'corrida' || B === 'danca' || B === 'carinho' || B === 'colo' ? 1 : 1 - w)) - Q.v[22 + h]) * q; }   // polegar atravessando a palma, por cima dos dedos fechados
+    Q.v[22 + h] += (POLEGAR_X * (B === 'fone' ? (FONE_M[M.key]?.x || FONE_X) * w : fe * w + 0.5 * (B === 'corrida' || B === 'danca' || B === 'carinho' || B === 'colo' ? 1 : 1 - w)) - Q.v[22 + h]) * q; }   // polegar atravessando a palma, por cima dos dedos fechados
   return Q.v;
 }
 // na bicicleta a mão vai até a manopla de verdade: palma em cima do guidão, e o ombro e o cotovelo se ajeitam para o pulso chegar lá
 const l3dVira = (M, u, v) => { const c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], s = Math.hypot(...c); return s < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : M.aa(c.map(x => x / s), Math.atan2(s, u[0] * v[0] + u[1] * v[1] + u[2] * v[2])); };   // menor giro de u até v
-function l3dGuidao(M, S, J, D0, bar, k) {   // J: ombro; D0: giro que o braço teria; devolve os giros do braço, antebraço e mão (tudo no espaço do modelo)
+function l3dGuidao(M, S, J, D0, bar, k, cr_) {   // J: ombro; D0: giro que o braço teria; devolve os giros do braço, antebraço e mão (tudo no espaço do modelo)
   const b = n => M.bp[M.id(S + n)], sub = (a, c) => [a[0] - c[0], a[1] - c[1], a[2] - c[2]], uni = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); }, dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2], cr = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
   const sx = S === 'Left' ? 1 : -1, u1 = sub(b('ForeArm'), b('Arm')), u2 = sub(b('Hand'), b('ForeArm')), L1 = Math.hypot(...u1), L2 = Math.hypot(...u2), hm = sub(b('HandMiddle1'), b('Hand')), d0 = uni(hm), n1 = M.pal[S], n0 = uni(n1.map((x, i) => x - d0[i] * dot(n1, d0))), l0 = cr(d0, n0);
-  const dt = uni([-sx * 0.12, -0.3, 0.95]), nt0 = [0, -1, -0.2], nt = uni(nt0.map((x, i) => x - dt[i] * dot(nt0, dt))), lt = cr(dt, nt), Dh = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => dt[r] * d0[c] + nt[r] * n0[c] + lt[r] * l0[c]));
-  const hl = Math.hypot(...hm) * 0.86, W = [sx * (bar[2] - 0.045) / k, bar[1] / k, bar[0] / k].map((x, i) => x - dt[i] * hl - nt[i] * 0.036 / k);
-  const w = sub(W, J), falta = (Math.hypot(...w) - (L1 + L2) * 0.965) * k; if (falta > 0) M.incl = Math.min(0.6, (M.incl || 0) + falta * 0.6);   // braço curto para este guidão: o tronco inclina mais um pouco (acerta em poucos quadros e fica guardado no modelo)
-  const dd = Math.min(Math.hypot(...w), (L1 + L2) * 0.995), e = uni(w), a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)), q0 = [sx * 0.55, -1, -0.2], q = uni(q0.map((x, i) => x - e[i] * dot(q0, e)));   // cotovelo para baixo e um pouco para fora
+  const dt = uni(cr_ ? [-sx * 0.3, -0.25, 0.9] : [-sx * 0.12, -0.3, 0.95]), nt0 = cr_ ? [0, -1, -0.15] : [0, -1, -0.2], nt = uni(nt0.map((x, i) => x - dt[i] * dot(nt0, dt))), lt = cr(dt, nt), Dh = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => dt[r] * d0[c] + nt[r] * n0[c] + lt[r] * l0[c]));
+  const hl = Math.hypot(...hm) * 0.86, W = (cr_ ? cr_.al.map(x => x / k) : [sx * (bar[2] - 0.045) / k, bar[1] / k, bar[0] / k]).map((x, i) => x - dt[i] * hl - nt[i] * 0.036 / k);
+  const w = sub(W, J), falta = (Math.hypot(...w) - (L1 + L2) * 0.965) * k; if (cr_) { const C = cr_.C; C.f = Math.max(0, Math.min(0.7, (C.f || 0) + (falta > 0 ? falta : falta < -0.03 ? -0.01 : 0) * cr_.m)); }   // mão ainda longe do cão: agacha mais
+  else if (falta > 0) M.incl = Math.min(0.6, (M.incl || 0) + falta * 0.6);   // braço curto para este guidão: o tronco inclina mais um pouco (acerta em poucos quadros e fica guardado no modelo)
+  const dd = Math.min(Math.hypot(...w), (L1 + L2) * 0.995), e = uni(w), a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)), q0 = cr_ ? [sx * 0.9, -0.25, -0.45] : [sx * 0.55, -1, -0.2], q = uni(q0.map((x, i) => x - e[i] * dot(q0, e)));   // cotovelo para baixo e um pouco para fora
   const E = [0, 1, 2].map(i => e[i] * a + q[i] * h), f = uni([0, 1, 2].map(i => e[i] * dd - E[i])), Da = vMM(l3dVira(M, uni(vMV(D0, u1)), uni(E)), D0), Df = vMM(l3dVira(M, uni(vMV(Da, u2)), f), Da), Dg = vMM(l3dVira(M, uni(vMV(Dh, u2)), f), Dh);
   return { Arm: Da, ForeArm: rMix(Df, Dg, 0.6), Hand: Dh };   // o antebraço acompanha parte do giro da mão (como os dois ossos dele fazem), para o pulso não torcer
 }
@@ -475,19 +484,24 @@ function l3dDraw(B, T, out, p, bike, M) {
   const FO = p.foE && p.foE.w > 0 && !bike && p.gun === undefined ? p.foE : null, foG = FO ? M.aa([0, 1, 0], -Math.PI / 2 * FO.r) : null;   // celular na mão direita (20b): a palma vira para o rosto e os dedos seguram
   const DG = l3dDedos(p, M, EM, FO, bike);   // quanto cada dedo dobra e abre agora
   const twist = salve ? M.aa([0, 1, 0], (1.45 - Math.PI) * salve) : null;   // meia volta a mais: as costas da mão (não a palma) para quem olha
-  const AW = bike ? 0 : l3aPose(p, M), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
+  const CR = !bike && p.cr ? p.cr.e : null, AW = bike ? 0 : l3aPose(p, M) * (1 - (CR ? CR.w : 0)), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
   if (AW) { const H0 = M.bp[M.id('Hips')]; for (let i = 0; i < 3; i++) hip[i] = hip[i] * (1 - AW) + (H0[i] + A.off[i]) * AW; }
+  if (CR) { const Q = carinhoPernas3d(M, hip, CR.C.s * carinhoDims(M).max * CR.w), q_ = Math.min(1, CR.w * 3); for (const n in Q) drive[n] = rMix(drive[n], Q[n], q_); }   // agachado: pés plantados
+  let GC = null;
   const GB = bike && !p.sit && M.pal.Left ? {} : null, BAR = GB && BIKES[bikeKind(p)].bar;
   for (const j of M.order) {   // rotação de cada osso (peça do boneco x ajuste de repouso; dedos: dobra sobre o osso de cima) e posição da junta
     const nm = M.names[j]; let D;
     if (M.fgr[j]) { const gr = M.fgr[j], i = (gr >= 16 ? 11 : 0) + ((gr & 15) - 1) * 2, sg = M.seg[j], ab = sg === 1 && M.fsp[j] ? (gr & 15) === 1 ? DG[gr >= 16 ? 23 : 22] : DG[(gr >= 16 ? 11 : 0) + 10] * M.fsa[gr & 15] : 0, Rd = M.aa(M.fax[j], DG[i + (sg === 1 ? 0 : 1)] * (sg === 3 ? 0.8 : 1));
       D = vMM(M.D[M.par[j]], ab ? vMM(M.aa(M.fsp[j], ab), Rd) : Rd); }
     else if (twist && nm === 'RightHand') D = vMM(drive[nm], vMM(twist, M.align[j]));
-    else if (foG && nm === 'RightHand') D = vMM(drive[nm], vMM(foG, M.align[j]));
+    else if (foG && nm === 'RightHand') D = vMM(drive[nm], vMM(FO.s > 0 && !FO.eu ? vMM(vRx(1.3 * FO.s), foG) : foG, M.align[j]));   // selfie: o pulso dobra e a mão segura o celular em pé (na minha própria foto a mão fica fora do quadro)
     else D = vMM(drive[nm] || I3, M.align[j]);
     if (GB) { const S = nm === 'LeftArm' ? 'Left' : nm === 'RightArm' ? 'Right' : '';
       if (S && !(S === 'Left' && M.key === 'biblia3d')) { const q = M.par[j], v = vMV(M.D[q], M.bp[j].map((x, i) => x - M.bp[q][i])), G = l3dGuidao(M, S, v.map((x, i) => x + M.J[q][i]), D, BAR, k); for (const b in G) GB[S + b] = G[b]; }
       if (GB[nm]) D = GB[nm]; }
+    if (CR && CR.m > 0 && M.pal.Right && /^Right(Arm|ForeArm|Hand)$/.test(nm)) {   // a mão pousa na cabeça do cão, com a palma para baixo
+      if (nm === 'RightArm') { const q = M.par[j], v = vMV(M.D[q], M.bp[j].map((x, i) => x - M.bp[q][i])), G = l3dGuidao(M, 'Right', v.map((x, i) => x + M.J[q][i]), D, null, k, CR); GC = { RightArm: G.Arm, RightForeArm: G.ForeArm, RightHand: G.Hand }; }
+      if (GC) D = rMix(D, GC[nm], CR.m); }
     const Df = FO && /^Right(Arm|ForeArm|Hand)$/.test(nm) ? D : null;
     if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); if (Df) D = rMix(D, Df, FO.w); }   // andando com o celular: só o braço direito sai da animação
     M.D[j] = D;
@@ -506,7 +520,7 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
-  fotoCab3d(p, M, o, ax, ay, az, f); if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, vMM(g('RfArm'), vRx(1.6 * FO.s)));
+  fotoCab3d(p, M, o, ax, ay, az, f); if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, vMM(g('RfArm'), vRx(1.6 * FO.s)), FO.s);
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
   const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
@@ -615,11 +629,14 @@ function rigVox(B, p, Pt, shX) {
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
   const EM = BK ? null : emoteOf(p); emoteRoot(EM, root); const FO = foneEstado(p, EM);   // celular na mão (20b)
+  const CR = carinhoEstado(p, EM, FO), KC = CR ? carinhoCorpo(CR, carinhoDims(Pt.pose3d ? M3D[charOf(p)].M : null)) : null; if (KC) { root.t[1] -= KC.H / (VX * PSC); root.t[2] -= KC.tras / (VX * PSC); }   // carinho no cachorro (17a)
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
+  if (KC) tor.R = vMM(tor.R, vRx(-KC.incl));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
   const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 + FO.cab)));   // correndo: cabeça olha para a frente
+  if (KC) hdM.R = vMM(hdM.R, vRx(KC.incl * 0.35));
   out.push([head, hdM]); if (glasses && !mascaraDe(p)) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {
@@ -631,6 +648,7 @@ function rigVox(B, p, Pt, shX) {
     else { hip = w * ls * 0.48; knee = w * (0.08 + 0.75 * Math.max(0, -Math.sin(q - 0.5)) ** 1.4) + (1 - w) * 0.03; ank = knee - hip + w * 0.18 * Math.max(0, Math.cos(q));
       if (rn > 0) { const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
         hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
+    if (KC) { const q_ = carinhoPernas(KC, sd), k_ = Math.min(1, CR.w * 3); hip += (q_[0] - hip) * k_; knee += (q_[1] - knee) * k_; ank += (q_[2] - ank) * k_; }
     const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
     out.push([thigh, th], [shin, shn], [foot, ft]); if (Pt.coat) out.push([Pt.coat, th]); if (!BK && !p.sit) (p.ftV || (p.ftV = []))[sd < 0 ? 0 : 1] = ft;
     const armed = p.gun !== undefined && sd < 0;
@@ -641,9 +659,11 @@ function rigVox(B, p, Pt, shX) {
     if (BK) { sw = BK.sw; el = BK.el; }
     let erz = 0; if (!armed) [sw, el, erz] = emoteArm(EM, sd, sw, el);
     if (sd < 0 && !armed && FO.w > 0) [sw, el, erz] = foneBraco(FO, sw, el, erz, /^carlos/.test(charOf(p) || ''));
+    if (KC && sd > 0) { sw += (0.1 + KC.incl - sw) * CR.w; el += (0.45 - el) * CR.w; }   // a outra mão descansa perto do joelho
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
+    if (CR && sd < 0 && !armed) { const v_ = VX * PSC, G = bracoAte(ua.t, [CR.al[0] / v_, CR.al[1] / v_ + 0.6, CR.al[2] / v_], 4.5, 4.6, [-0.9, -0.1, -0.5], ua.R); ua.R = rMix(ua.R, G[0], CR.m); fa.R = rMix(fa.R, G[1], CR.m); fa.t = vMV(ua.R, [0, -4.5, 0]).map((x, i) => x + ua.t[i]); }
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));

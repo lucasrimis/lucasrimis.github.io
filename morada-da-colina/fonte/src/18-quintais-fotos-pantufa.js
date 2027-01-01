@@ -623,13 +623,13 @@ function skyMsgFrame(B, t) {
   for (const sg of [-1, 1]) for (const [u, y, sz, hy] of lumps) { const uu = sg * off + u * sg; box(B, T, uu - sz, uu + sz, y - hy, y + hy, 2.5 - sz * 0.6, 2.5 + sz * 0.6, WC, SC, F_SKYF, true); }
   if (S.seen && el > L + 6.9) SKYMSG = null;
 }
-function beaglePetAt(x, z) { const R = BEAGLE; if (!R.d || R.scratch > 0) return; R.scratch = 3.5; R.d.a = Math.atan2(R.d.z - z, R.d.x - x); }
+function beaglePetAt(x, z) { const R = BEAGLE; if (!R.d || R.scratch > 0) return; R.scratch = 4.5; R.d.a = Math.atan2(R.d.z - z, R.d.x - x); }
 function beaglePet() { if (!BEAGLE.near || BEAGLE.scratch > 0 || (BEAGLE.d && BEAGLE.d.thump)) return;
   if (WORLD_PUPPET && window.__net && window.__net.worldEvent) window.__net.worldEvent({ k: 'pet', x: +player.x.toFixed(2), z: +player.z.toFixed(2) });   // pede ao dono do mundo
   else beaglePetAt(player.x, player.z); }
 // ---------------- carinho nos cachorros dos quintais (a Pantufa tem o dela, com a patinha) ----------------
 const PET = { target: null, hearts: [], label: '' };
-function dogPetAt(i, x, z) { const d = DOGS[i]; if (!d || d.mode === 'escape' || d.mode === 'enter' || d.petT > 0) return; d.petT = 3.5; d.pet = true; d.petA = Math.atan2(z - d.z, x - d.x); d.folT = 22; d.chaseT = 0; }
+function dogPetAt(i, x, z) { const d = DOGS[i]; if (!d || d.mode === 'escape' || d.mode === 'enter' || d.petT > 0) return; d.petT = 4.5; d.petGo = 1.8; d.pet = true; d.petA = Math.atan2(z - d.z, x - d.x); d.folT = 22; d.chaseT = 0; }
 function petFrame(B, dt) {
   // quem está mais perto: a Pantufa ou um cachorro de quintal
   let best = null, bd = 2.4;
@@ -637,7 +637,7 @@ function petFrame(B, dt) {
     if (BEAGLE.near && BEAGLE.myd < bd) { bd = BEAGLE.myd; best = { beagle: true }; }
     DOGS.forEach((d, i) => { if (d.pet || d.mode === 'escape' || d.mode === 'enter') return; const dd = Math.hypot(player.x - d.x, player.z - d.z); if (dd < bd) { bd = dd; best = { i }; } });
   }
-  PET.target = best;
+  PET.target = best; carinhoPasso(dt);
   const btn = document.getElementById('btnPet');
   if (btn) {
     btn.style.display = best ? '' : 'none';
@@ -718,6 +718,7 @@ function dogsFrame(B, dt, t) {
     // o Bob (yorkshire de roupinha) sorri quando alguém chega perto dele dentro do quintal da 116
     if (d.kind === 'yorkieRoupa') { const [pu, pv] = loc(PP.x, PP.z); d.smile = pd < 4 && pu > Y.u0 - 0.5 && pu < Y.u1 + 0.5 && pv > Y.v0 - 0.5 && pv < Y.v1 + 0.5 && !(pu > Y.nu0 && pu < Y.nu1 && pv < Y.nv); }
     if (d.petT > 0) {        // ganhando carinho: fica parado, olhando para quem faz carinho, abanando o rabo sem parar
+      if (d.petGo > 0) { d.petGo -= dt; if (pd > 1.15 + D.L / 2 && pd < 4 && goTo(PP.x, PP.z, D.spd * 1.2)) { d.petA = Math.atan2(PP.z - d.z, PP.x - d.x); d.wag = 1; d.pet = true; d.look = (d.look || 0) * (1 - Math.min(1, dt * 5)); drawDog(B, d, t); continue; } }   // primeiro chega perto de quem chamou
       d.petT -= dt; d.pet = d.petT > 0; d.spd = 0; d.sit = false; d.wag = 1; d.wait = Math.max(d.wait, 2);
       if (d.petA !== undefined) { let tr = d.petA - d.a; while (tr > Math.PI) tr -= 2 * Math.PI; while (tr < -Math.PI) tr += 2 * Math.PI; d.a += Math.max(-dt * 4, Math.min(dt * 4, tr)); }
       d.look = (d.look || 0) * (1 - Math.min(1, dt * 5)); drawDog(B, d, t); continue;

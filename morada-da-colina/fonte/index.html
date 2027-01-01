@@ -8657,11 +8657,14 @@ function buildPlayerVox(B, p, look, sk, SKN) {
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
   const EM = BK ? null : emoteOf(p); emoteRoot(EM, root); const FO = foneEstado(p, EM);   // celular na mão (20b)
+  const CR = carinhoEstado(p, EM, FO), KC = CR ? carinhoCorpo(CR, sk === 'carlos' ? Object.assign(carinhoDims(null), { cabecao: true }) : carinhoDims(null)) : null; if (KC) { root.t[1] -= KC.H / (VX * PSC); root.t[2] -= KC.tras / (VX * PSC); }   // carinho no cachorro (17a)
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.015)));
+  if (KC) tor.R = vMM(tor.R, vRx(-KC.incl));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
   const hd = vX(tor, [0, 8, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 + FO.cab)));
+  if (KC) hd.R = vMM(hd.R, vRx(KC.incl * 0.35));
   if (sk === 'carlos') hd.R = hd.R.map(v => v * 2);
   out.push([head, hd]);
   for (const sd of [-1, 1]) {   // sd = +1: lado esquerdo do personagem (x+)
@@ -8674,6 +8677,7 @@ function buildPlayerVox(B, p, look, sk, SKN) {
       if (rn > 0) {   // passada de corrida
         const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
         hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
+    if (KC) { const q_ = carinhoPernas(KC, sd), k_ = Math.min(1, CR.w * 3); hip += (q_[0] - hip) * k_; knee += (q_[1] - knee) * k_; ank += (q_[2] - ank) * k_; }
     const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
     out.push([thigh, th], [shin, shn], [foot, ft]); (p.ftV || (p.ftV = []))[sd < 0 ? 0 : 1] = ft;
     const armed = p.gun !== undefined && sd < 0, bib = sk === 'biblia' && sd > 0;
@@ -8687,10 +8691,12 @@ function buildPlayerVox(B, p, look, sk, SKN) {
     else if (sk === 'carlos' && sw > 0.8) {   // cabeção do Carlos: braço erguido abre para o lado, por fora da cabeça, e o antebraço não dobra para dentro dela
       const k = Math.min(1, (sw - 0.8) / 1.2); erz += sd * 1.05 * k; el = Math.min(el, 1.5 - 0.9 * k); }
     if (sd < 0 && !armed && FO.w > 0) [sw, el, erz] = foneBraco(FO, sw, el, erz, /^carlos/.test(charOf(p) || ''));
+    if (KC && sd > 0) { sw += (0.1 + KC.incl - sw) * CR.w; el += (0.45 - el) * CR.w; }   // a outra mão descansa perto do joelho
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     if (bib) { sw = 0.45 + br * 0.02; el = 1.25; }
     const ua = vX(tor, [sd * 4.5, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : 0.06 + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
+    if (CR && sd < 0 && !armed) { const v_ = VX * PSC, G = bracoAte(ua.t, [CR.al[0] / v_, CR.al[1] / v_ + 0.6, CR.al[2] / v_], 4.5, 4.6, [-0.9, -0.1, -0.5], ua.R); ua.R = rMix(ua.R, G[0], CR.m); fa.R = rMix(fa.R, G[1], CR.m); fa.t = vMV(ua.R, [0, -4.5, 0]).map((x, i) => x + ua.t[i]); }
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : bib ? fArmBib : fArm, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && !bib && EM.f > 0.6) salveHand(out, off(fa), SKN);
@@ -8896,20 +8902,21 @@ const DEDOS = {
   solta: [0.16, 0.2, 0.2, 0.28, 0.27, 0.34, 0.33, 0.4, 0.38, 0.46, 0.05], corrida: [-0.05, 0.1, 0.72, 0.85, 0.8, 0.95, 0.86, 1.0, 0.9, 1.02, 0],
   aberta: [-0.12, 0.02, 0.02, 0.05, 0, 0.05, 0.03, 0.07, 0.06, 0.1, 0.19], punho: [-0.28, 0.4, 1.3, 1.4, 1.35, 1.45, 1.35, 1.45, 1.35, 1.4, 0],
   salve: [-0.28, 0.4, 1.34, 1.5, -0.04, 0.05, 1.3, 1.5, 1.38, 1.42, 0], guidao: [-0.3, -0.25, 0.85, 1.05, 0.9, 1.1, 0.92, 1.12, 0.9, 1.1, 0],
-  fone: [0.08, 0.02, 0.16, 0.34, 0.2, 0.38, 0.24, 0.44, 0.3, 0.6, 0.06], bola: [0.05, 0.1, 0.16, 0.24, 0.14, 0.24, 0.18, 0.27, 0.22, 0.3, 0.2],
+  fone: [0.45, -0.05, 0.2, 0.35, 0.2, 0.4, 0.2, 0.45, 0.25, 0.5, 0.04], selfie: [0.08, 0.02, 0.16, 0.34, 0.2, 0.38, 0.24, 0.44, 0.3, 0.6, 0.06], bola: [0.05, 0.1, 0.16, 0.24, 0.14, 0.24, 0.18, 0.27, 0.22, 0.3, 0.2],
   danca: [0, 0, 0.1, 0.2, 0.2, 0.3, 0.3, 0.4, 0.3, 0.4, 0.1], carinho: [0, 0, 0.2, 0.3, 0.2, 0.3, 0.2, 0.3, 0.2, 0.3, 0.1], colo: [0.1, 0.12, 0.1, 0.16, 0.12, 0.2, 0.14, 0.22, 0.18, 0.26, 0.08], livro: [0.16, 0.1, 0.04, 0.05, 0.02, 0.05, 0.04, 0.06, 0.08, 0.1, 0.06] };
 // Gestos gravados com a mão do Lucas (16a): [clipe, quanto da pose gravada vale no lugar da pose da tabela, quanto do movimento vale, limite do movimento]
 const DEDOS_G = { solta: ['solta', 1, 1, 9], corrida: ['corrida', 0.45, 0.8, 9], aberta: ['acenar', 0.8, 1.2, 9], punho: ['comemorar', 1, 1, 9], danca: ['dancar', 1, 1, 9], carinho: ['carinho', 1, 1, 9], bola: ['bola', 0.35, 0.6, 0.3],
-  guidao: ['guidao', 0, 0.3, 0.1], fone: ['celular', 0, 0.3, 0.1], livro: ['livro', 0, 0.2, 0.06] };   // segurando algo, a pose da tabela encosta no objeto e a gravação só dá vida a ela
+  guidao: ['guidao', 0, 0.3, 0.1], fone: ['celular', 0, 0.3, 0.07], selfie: ['celular', 0, 0.3, 0.1], livro: ['livro', 0, 0.2, 0.06] };   // segurando algo, a pose da tabela encosta no objeto e a gravação só dá vida a ela
 const DG_A = new Float32Array(11), DG_B = new Float32Array(11), DG_T = new Float32Array(11);
 function dedosPose(nome, t, out) {
   const P = DEDOS[nome], g = DEDOS_G[nome]; if (!g) { for (let i = 0; i < 11; i++) out[i] = P[i]; return out; }
   const m = GESTO_MED[g[0]]; gestoEm(g[0], t, DG_T); for (let i = 0; i < 11; i++) out[i] = P[i] + (m[i] - P[i]) * (nome === 'punho' && i < 2 ? 0 : g[1]) + Math.max(-g[3], Math.min(g[3], (DG_T[i] - m[i]) * g[2])); return out;
 }
+const FONE_X = 1.15, FONE_M = { lucas3d: { d: 0.4, z: 0.033 }, carlos3d: { x: 0.85, z: 0.03 } };   // polegar por cima da tela do celular; por modelo: d = quanto dobrar os dedos, x = polegar, z = distância do celular à palma
 const POLEGAR_X = -0.95;   // giro do polegar por cima dos dedos, com a mão fechada
 function l3dDedos(p, M, EM, FO, bike) {
   const ag = performance.now() / 1000, sp = p.speed || 0, Q = p.dgQ || (p.dgQ = { v: new Float32Array(24), n: 0, fase: Math.random() * 60 }), novo = !Q.n || ag - Q.n > 1, dt = Math.min(0.1, ag - Q.n); Q.n = ag;
-  const t = ag + Q.fase, cor = sm01((sp - 2.5) / 4), k = EM ? EM.k : '', f = EM ? EM.f : 0, festa = k === 'gol' || k === 'cesta2' || k === 'cesta3', livro = M.key === 'biblia3d', cao = !bike && !p.car && sp < 0.6 && DOGS.some(d => d.pet && Math.hypot(d.x - p.x, d.z - p.z) < 1.9);
+  const t = ag + Q.fase, cor = sm01((sp - 2.5) / 4), k = EM ? EM.k : '', f = EM ? EM.f : 0, festa = k === 'gol' || k === 'cesta2' || k === 'cesta3', livro = M.key === 'biblia3d', cao = !bike && p.cr && p.cr.e ? p.cr.e.m : 0;
   for (let h = 0; h < 2; h++) {   // 0 = esquerda, 1 = direita
     const o = h * 11, dir = h === 1; let A = 'solta', B = 'corrida', w = cor, vel = 12, tb = t + h * 1.7;   // a esquerda segue a mesma gravação, fora de compasso
     if (bike) { B = 'guidao'; w = 1; } else if (p.car || p.sit) { B = 'colo'; w = 0.75; }
@@ -8919,28 +8926,30 @@ function l3dDedos(p, M, EM, FO, bike) {
     else if (k === 'dancar') { B = 'danca'; w = f; tb = EM.t + h * 1.7; vel = 18; }
     else if (festa) { B = 'punho'; w = f; tb = EM.t; vel = 18; }
     else if (k === 'bp_h' || k === 'arremesso' || k === 'bp_d' && dir) { B = 'bola'; w = f; vel = 16; }
-    else if (cao && dir) { B = 'carinho'; w = 1; vel = 18; }
-    if (FO && dir) { B = 'fone'; w = FO.r; }
+    else if (cao > 0 && dir) { B = 'carinho'; w = cao; vel = 18; }
+    if (FO && dir) { B = FO.s > 0.5 ? 'selfie' : 'fone'; w = FO.r; }
     if (livro && !dir) { B = 'livro'; w = 1; }   // a mão do Bruno que segura a Bíblia
     const PA = w < 1 ? dedosPose(A, t + h * 3.1, DG_A) : DG_A, PB = w > 0 ? dedosPose(B, tb, DG_B) : DG_B, q = novo ? 1 : 1 - Math.exp(-dt * vel);
+    if (B === 'fone' && FONE_M[M.key]?.d) for (let i = 2; i < 10; i++) PB[i] *= FONE_M[M.key].d;
     if (B === 'salve') { const u = 1 - sm01((EM.t - 0.3) / 0.16), tr = salveTranco(EM.t); PB[4] += 1.3 * u - 0.05 * tr; PB[5] += 1.4 * u + 0.05 * Math.sin(t * 5); for (const i of [2, 6, 8]) PB[i] += 0.07 * tr; }   // sobe em punho fechado, o dedo do meio estala para cima e os outros apertam a cada tranco
     const fe = B === 'salve' ? 1 : B === 'punho' ? Math.min(1, Math.max(0, PB[6])) : 0; PB[10] -= 0.3 * fe;   // quanto a mão está fechada: os dedos se juntam
     for (let i = 0; i < 11; i++) {
       let a = w >= 1 ? PB[i] : w <= 0 ? PA[i] : PA[i] + (PB[i] - PA[i]) * w; const d = i >> 1;
       if (FO && dir && i < 2) { const c = t * (FO.s > 0.5 ? 0.45 : 1.9), g = c % 1, toca = (FO.s > 0.5 || Math.sin(Math.floor(c) * 12.9898) > -0.35) ? Math.exp(-Math.pow((g - 0.5) / 0.13, 2)) : 0; a -= FO.r * toca * (i ? 0.1 : 0.3); }   // polegar tocando a tela (na selfie, apertando o botão da foto)
       Q.v[o + i] += (a - Q.v[o + i]) * (FO && dir && i < 2 ? Math.max(q, 1 - Math.exp(-dt * 24)) : q); }
-    Q.v[22 + h] += (POLEGAR_X * (fe * w + 0.5 * (B === 'corrida' || B === 'danca' || B === 'carinho' || B === 'colo' ? 1 : 1 - w)) - Q.v[22 + h]) * q; }   // polegar atravessando a palma, por cima dos dedos fechados
+    Q.v[22 + h] += (POLEGAR_X * (B === 'fone' ? (FONE_M[M.key]?.x || FONE_X) * w : fe * w + 0.5 * (B === 'corrida' || B === 'danca' || B === 'carinho' || B === 'colo' ? 1 : 1 - w)) - Q.v[22 + h]) * q; }   // polegar atravessando a palma, por cima dos dedos fechados
   return Q.v;
 }
 // na bicicleta a mão vai até a manopla de verdade: palma em cima do guidão, e o ombro e o cotovelo se ajeitam para o pulso chegar lá
 const l3dVira = (M, u, v) => { const c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], s = Math.hypot(...c); return s < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : M.aa(c.map(x => x / s), Math.atan2(s, u[0] * v[0] + u[1] * v[1] + u[2] * v[2])); };   // menor giro de u até v
-function l3dGuidao(M, S, J, D0, bar, k) {   // J: ombro; D0: giro que o braço teria; devolve os giros do braço, antebraço e mão (tudo no espaço do modelo)
+function l3dGuidao(M, S, J, D0, bar, k, cr_) {   // J: ombro; D0: giro que o braço teria; devolve os giros do braço, antebraço e mão (tudo no espaço do modelo)
   const b = n => M.bp[M.id(S + n)], sub = (a, c) => [a[0] - c[0], a[1] - c[1], a[2] - c[2]], uni = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); }, dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2], cr = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
   const sx = S === 'Left' ? 1 : -1, u1 = sub(b('ForeArm'), b('Arm')), u2 = sub(b('Hand'), b('ForeArm')), L1 = Math.hypot(...u1), L2 = Math.hypot(...u2), hm = sub(b('HandMiddle1'), b('Hand')), d0 = uni(hm), n1 = M.pal[S], n0 = uni(n1.map((x, i) => x - d0[i] * dot(n1, d0))), l0 = cr(d0, n0);
-  const dt = uni([-sx * 0.12, -0.3, 0.95]), nt0 = [0, -1, -0.2], nt = uni(nt0.map((x, i) => x - dt[i] * dot(nt0, dt))), lt = cr(dt, nt), Dh = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => dt[r] * d0[c] + nt[r] * n0[c] + lt[r] * l0[c]));
-  const hl = Math.hypot(...hm) * 0.86, W = [sx * (bar[2] - 0.045) / k, bar[1] / k, bar[0] / k].map((x, i) => x - dt[i] * hl - nt[i] * 0.036 / k);
-  const w = sub(W, J), falta = (Math.hypot(...w) - (L1 + L2) * 0.965) * k; if (falta > 0) M.incl = Math.min(0.6, (M.incl || 0) + falta * 0.6);   // braço curto para este guidão: o tronco inclina mais um pouco (acerta em poucos quadros e fica guardado no modelo)
-  const dd = Math.min(Math.hypot(...w), (L1 + L2) * 0.995), e = uni(w), a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)), q0 = [sx * 0.55, -1, -0.2], q = uni(q0.map((x, i) => x - e[i] * dot(q0, e)));   // cotovelo para baixo e um pouco para fora
+  const dt = uni(cr_ ? [-sx * 0.3, -0.25, 0.9] : [-sx * 0.12, -0.3, 0.95]), nt0 = cr_ ? [0, -1, -0.15] : [0, -1, -0.2], nt = uni(nt0.map((x, i) => x - dt[i] * dot(nt0, dt))), lt = cr(dt, nt), Dh = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => dt[r] * d0[c] + nt[r] * n0[c] + lt[r] * l0[c]));
+  const hl = Math.hypot(...hm) * 0.86, W = (cr_ ? cr_.al.map(x => x / k) : [sx * (bar[2] - 0.045) / k, bar[1] / k, bar[0] / k]).map((x, i) => x - dt[i] * hl - nt[i] * 0.036 / k);
+  const w = sub(W, J), falta = (Math.hypot(...w) - (L1 + L2) * 0.965) * k; if (cr_) { const C = cr_.C; C.f = Math.max(0, Math.min(0.7, (C.f || 0) + (falta > 0 ? falta : falta < -0.03 ? -0.01 : 0) * cr_.m)); }   // mão ainda longe do cão: agacha mais
+  else if (falta > 0) M.incl = Math.min(0.6, (M.incl || 0) + falta * 0.6);   // braço curto para este guidão: o tronco inclina mais um pouco (acerta em poucos quadros e fica guardado no modelo)
+  const dd = Math.min(Math.hypot(...w), (L1 + L2) * 0.995), e = uni(w), a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)), q0 = cr_ ? [sx * 0.9, -0.25, -0.45] : [sx * 0.55, -1, -0.2], q = uni(q0.map((x, i) => x - e[i] * dot(q0, e)));   // cotovelo para baixo e um pouco para fora
   const E = [0, 1, 2].map(i => e[i] * a + q[i] * h), f = uni([0, 1, 2].map(i => e[i] * dd - E[i])), Da = vMM(l3dVira(M, uni(vMV(D0, u1)), uni(E)), D0), Df = vMM(l3dVira(M, uni(vMV(Da, u2)), f), Da), Dg = vMM(l3dVira(M, uni(vMV(Dh, u2)), f), Dh);
   return { Arm: Da, ForeArm: rMix(Df, Dg, 0.6), Hand: Dh };   // o antebraço acompanha parte do giro da mão (como os dois ossos dele fazem), para o pulso não torcer
 }
@@ -8978,19 +8987,24 @@ function l3dDraw(B, T, out, p, bike, M) {
   const FO = p.foE && p.foE.w > 0 && !bike && p.gun === undefined ? p.foE : null, foG = FO ? M.aa([0, 1, 0], -Math.PI / 2 * FO.r) : null;   // celular na mão direita (20b): a palma vira para o rosto e os dedos seguram
   const DG = l3dDedos(p, M, EM, FO, bike);   // quanto cada dedo dobra e abre agora
   const twist = salve ? M.aa([0, 1, 0], (1.45 - Math.PI) * salve) : null;   // meia volta a mais: as costas da mão (não a palma) para quem olha
-  const AW = bike ? 0 : l3aPose(p, M), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
+  const CR = !bike && p.cr ? p.cr.e : null, AW = bike ? 0 : l3aPose(p, M) * (1 - (CR ? CR.w : 0)), A = M.anim;   // animações do Mixamo por cima do que vem do boneco de cubinhos
   if (AW) { const H0 = M.bp[M.id('Hips')]; for (let i = 0; i < 3; i++) hip[i] = hip[i] * (1 - AW) + (H0[i] + A.off[i]) * AW; }
+  if (CR) { const Q = carinhoPernas3d(M, hip, CR.C.s * carinhoDims(M).max * CR.w), q_ = Math.min(1, CR.w * 3); for (const n in Q) drive[n] = rMix(drive[n], Q[n], q_); }   // agachado: pés plantados
+  let GC = null;
   const GB = bike && !p.sit && M.pal.Left ? {} : null, BAR = GB && BIKES[bikeKind(p)].bar;
   for (const j of M.order) {   // rotação de cada osso (peça do boneco x ajuste de repouso; dedos: dobra sobre o osso de cima) e posição da junta
     const nm = M.names[j]; let D;
     if (M.fgr[j]) { const gr = M.fgr[j], i = (gr >= 16 ? 11 : 0) + ((gr & 15) - 1) * 2, sg = M.seg[j], ab = sg === 1 && M.fsp[j] ? (gr & 15) === 1 ? DG[gr >= 16 ? 23 : 22] : DG[(gr >= 16 ? 11 : 0) + 10] * M.fsa[gr & 15] : 0, Rd = M.aa(M.fax[j], DG[i + (sg === 1 ? 0 : 1)] * (sg === 3 ? 0.8 : 1));
       D = vMM(M.D[M.par[j]], ab ? vMM(M.aa(M.fsp[j], ab), Rd) : Rd); }
     else if (twist && nm === 'RightHand') D = vMM(drive[nm], vMM(twist, M.align[j]));
-    else if (foG && nm === 'RightHand') D = vMM(drive[nm], vMM(foG, M.align[j]));
+    else if (foG && nm === 'RightHand') D = vMM(drive[nm], vMM(FO.s > 0 && !FO.eu ? vMM(vRx(1.3 * FO.s), foG) : foG, M.align[j]));   // selfie: o pulso dobra e a mão segura o celular em pé (na minha própria foto a mão fica fora do quadro)
     else D = vMM(drive[nm] || I3, M.align[j]);
     if (GB) { const S = nm === 'LeftArm' ? 'Left' : nm === 'RightArm' ? 'Right' : '';
       if (S && !(S === 'Left' && M.key === 'biblia3d')) { const q = M.par[j], v = vMV(M.D[q], M.bp[j].map((x, i) => x - M.bp[q][i])), G = l3dGuidao(M, S, v.map((x, i) => x + M.J[q][i]), D, BAR, k); for (const b in G) GB[S + b] = G[b]; }
       if (GB[nm]) D = GB[nm]; }
+    if (CR && CR.m > 0 && M.pal.Right && /^Right(Arm|ForeArm|Hand)$/.test(nm)) {   // a mão pousa na cabeça do cão, com a palma para baixo
+      if (nm === 'RightArm') { const q = M.par[j], v = vMV(M.D[q], M.bp[j].map((x, i) => x - M.bp[q][i])), G = l3dGuidao(M, 'Right', v.map((x, i) => x + M.J[q][i]), D, null, k, CR); GC = { RightArm: G.Arm, RightForeArm: G.ForeArm, RightHand: G.Hand }; }
+      if (GC) D = rMix(D, GC[nm], CR.m); }
     const Df = FO && /^Right(Arm|ForeArm|Hand)$/.test(nm) ? D : null;
     if (AW && A.idx[j] >= 0 && !M.fgr[j]) { const Dc = l3aMat(A, j); D = AW > 0.999 ? Dc : rMix(D, Dc, AW); if (Df) D = rMix(D, Df, FO.w); }   // andando com o celular: só o braço direito sai da animação
     M.D[j] = D;
@@ -9009,7 +9023,7 @@ function l3dDraw(B, T, out, p, bike, M) {
   if (p.l3q && AW) { const q = p.l3q, mj = S_ => M.J[M.id(S_ + 'HandMiddle1') >= 0 ? M.id(S_ + 'HandMiddle1') : M.id(S_ + 'Hand')], J1 = mj(q.both ? 'Left' : q.c.mao), J2 = mj(q.both ? 'Right' : q.c.mao),   // onde está a mão que quica (ou o meio das duas, no arremesso): a bola segue
     x = (J1[0] + J2[0]) / 2, y = (J1[1] + J2[1]) / 2, z = (J1[2] + J2[2]) / 2;
     p.l3h = { x: o[0] + (ax[0] * z + ay[0] * y - az[0] * x) * f, y: o[1] + (ax[1] * z + ay[1] * y - az[1] * x) * f, z: o[2] + (ax[2] * z + ay[2] * y - az[2] * x) * f, c: q.c, fr: q.fr, t: performance.now() }; }
-  fotoCab3d(p, M, o, ax, ay, az, f); if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, vMM(g('RfArm'), vRx(1.6 * FO.s)));
+  fotoCab3d(p, M, o, ax, ay, az, f); if (FO && FO.tem) fone3d(B, M, o, ax, ay, az, f, k, vMM(g('RfArm'), vRx(1.6 * FO.s)), FO.s);
   // pele na placa de vídeo: só manda os ossos (já levando ao mundo); a malha de repouso fica guardada na placa (skinUpload). Sem vaga de textura
   // para um modelo com textura, ou placa sem uniforms suficientes, segue o caminho antigo (pele calculada aqui)
   const sl0 = M.UV ? skinSlot(M) : -1, gpuSk = GPU_SKIN && (sl0 >= 0 || !M.UV) && M.names.length <= SKB;
@@ -9118,11 +9132,14 @@ function rigVox(B, p, Pt, shX) {
   const BK = p.car ? bikeRig(p) : null;
   const root = BK ? { R: vRy(0), t: [0, BK.y, BK.z] } : { R: vMM(vRy(w * s_ * 0.12), vRz(w * c_ * 0.035)), t: [0, 12 + bob, 0] };
   const EM = BK ? null : emoteOf(p); emoteRoot(EM, root); const FO = foneEstado(p, EM);   // celular na mão (20b)
+  const CR = carinhoEstado(p, EM, FO), KC = CR ? carinhoCorpo(CR, carinhoDims(Pt.pose3d ? M3D[charOf(p)].M : null)) : null; if (KC) { root.t[1] -= KC.H / (VX * PSC); root.t[2] -= KC.tras / (VX * PSC); }   // carinho no cachorro (17a)
   const out = [[pelvis, root]];
   const tor = vX(root, [0, 3, 0], BK ? vRx(-BK.lean) : vMM(vRy(-w * s_ * (0.22 + 0.1 * rn)), vRx(-0.06 * w + 0.3 * rn + br * 0.02)));
+  if (KC) tor.R = vMM(tor.R, vRx(-KC.incl));
   out.push([torso, tor]);
   const CH = caraCab(p);   // câmera ligada com 🙂 CABEÇA: a cabeça segue a da pessoa (18d)
   const hdM = vX(tor, [0, 9, 0], CH || vMM(vRy(w * s_ * 0.12 * (1 - rn * 0.5)), vRx(0.04 * w * Math.abs(c_) - 0.22 * rn - br * 0.02 + FO.cab)));   // correndo: cabeça olha para a frente
+  if (KC) hdM.R = vMM(hdM.R, vRx(KC.incl * 0.35));
   out.push([head, hdM]); if (glasses && !mascaraDe(p)) out.push([glasses, { R: hdM.R.map(v => v * 0.5), t: hdM.t }]);
   if (Pt.extraTor) out.push([Pt.extraTor, tor]);
   for (const sd of [-1, 1]) {
@@ -9134,6 +9151,7 @@ function rigVox(B, p, Pt, shX) {
     else { hip = w * ls * 0.48; knee = w * (0.08 + 0.75 * Math.max(0, -Math.sin(q - 0.5)) ** 1.4) + (1 - w) * 0.03; ank = knee - hip + w * 0.18 * Math.max(0, Math.cos(q));
       if (rn > 0) { const hR = 0.15 + ls * 0.8 + 0.25 * Math.max(0, Math.cos(q)), kR = 0.25 + 1.55 * Math.max(0, -Math.sin(q - 0.9)) ** 1.2 + 0.5 * Math.max(0, ls), aR = kR - hR - 0.15;
         hip = hip * (1 - rn) + hR * rn; knee = knee * (1 - rn) + kR * rn; ank = ank * (1 - rn) + aR * rn; } }
+    if (KC) { const q_ = carinhoPernas(KC, sd), k_ = Math.min(1, CR.w * 3); hip += (q_[0] - hip) * k_; knee += (q_[1] - knee) * k_; ank += (q_[2] - ank) * k_; }
     const th = vX(root, [sd * 2, 0, 0], vRx(hip)), shn = vX(th, [0, -6, 0], vRx(-knee)), ft = vX(shn, [0, -3, 0], vRx(p.sit ? 0 : ank));
     out.push([thigh, th], [shin, shn], [foot, ft]); if (Pt.coat) out.push([Pt.coat, th]); if (!BK && !p.sit) (p.ftV || (p.ftV = []))[sd < 0 ? 0 : 1] = ft;
     const armed = p.gun !== undefined && sd < 0;
@@ -9144,9 +9162,11 @@ function rigVox(B, p, Pt, shX) {
     if (BK) { sw = BK.sw; el = BK.el; }
     let erz = 0; if (!armed) [sw, el, erz] = emoteArm(EM, sd, sw, el);
     if (sd < 0 && !armed && FO.w > 0) [sw, el, erz] = foneBraco(FO, sw, el, erz, /^carlos/.test(charOf(p) || ''));
+    if (KC && sd > 0) { sw += (0.1 + KC.incl - sw) * CR.w; el += (0.45 - el) * CR.w; }   // a outra mão descansa perto do joelho
     if (armed) { sw = Math.PI / 2 + p.gun; el = 0; }
     const ua = vX(tor, [sd * shX, 6, 0], vMM(vRx(sw), vRz(sd * (armed ? 0 : (shX > 5 ? 0.14 : 0.06) + 0.02 * br) + erz)));
     const fa = vX(ua, [0, -4.5, 0], vRx(el));
+    if (CR && sd < 0 && !armed) { const v_ = VX * PSC, G = bracoAte(ua.t, [CR.al[0] / v_, CR.al[1] / v_ + 0.6, CR.al[2] / v_], 4.5, 4.6, [-0.9, -0.1, -0.5], ua.R); ua.R = rMix(ua.R, G[0], CR.m); fa.R = rMix(fa.R, G[1], CR.m); fa.t = vMV(ua.R, [0, -4.5, 0]).map((x, i) => x + ua.t[i]); }
     const off = M => ({ R: M.R, t: vMV(M.R, [0.5, 0, 0]).map((x, i) => x + M.t[i]) });
     out.push([uArm, off(ua)], [armed ? fArmGun : sd > 0 ? fArmL : fArmR, off(fa)]);
     if (EM && EM.k === 'salve' && sd < 0 && !armed && EM.f > 0.6) salveHand(out, off(fa), Pt.skin || hex('#c9946f'));
@@ -9573,6 +9593,7 @@ const DOGDEF = {
 };
 // cães em cubinhos (~3,5 cm), no mesmo estilo dos personagens: as partes são montadas em metros e viram voxels
 const DS = 0.035;
+const auSobe = d => d.auS = (d.auS || 0) + ((d.pet ? 0.2 : 0) - (d.auS || 0)) * 0.08;   // no carinho a auréola sobe, para a mão caber embaixo
 // olhos dos cães: o desenho da cabeça guarda onde ficaram os olhos (EYEPOS); o brilho branco é um quadradinho de 40% de cubinho no canto de cima
 // da frente do olho, do mesmo lado nos dois olhos (fica fofo sem aumentar o olho nem tapar o preto)
 let EYEPOS = null;
@@ -9630,10 +9651,11 @@ function buildDog(B, d, t) {
   { const ha = d.a + (d.look || 0); H.ax = [Math.cos(ha), 0, Math.sin(ha)]; H.az = [-Math.sin(ha), 0, Math.cos(ha)]; }
   { // auréola dourada flutuando em cima da cabeça
     const small = k.startsWith('yorkie'), up = { beagle: 0.36, pitbull: 0.46, bull: 0.46, labrador: 0.42, pastor: 0.5, golden: 0.43 }[k] || 0.38, R = small ? 0.085 : 0.12, GOLD = [255, 214, 90];
-    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
+    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + auSobe(d) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2, p0 = [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], p1 = [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R];
       beam(B, p0, p1, 0.016, GOLD, F_GLOW); }
   }
+  d.cab = d.thump && !d.pet ? P(T, -L * 0.3, yb + bh, 0) : P(H, CAB_CAO[k][0], CAB_CAO[k][1], 0);
   const eyes = (m, u, y, vs) => {   // olho: 1 cubinho escuro saindo da cara (os dois espelhados); o brilho, menor que um cubinho, vem depois (olhoBrilho)
     const mv = (u0, u1, y0, y1, x0, x1, c) => m(u0 * DS, (u1 + 1) * DS, y0 * DS, (y1 + 1) * DS, -(x1 + 1) * DS, -x0 * DS, c);
     const ua = Math.round((u - 0.03) / DS), ub = Math.max(ua, Math.round((u + 0.035) / DS) - 1), yi = Math.round(y / DS), k = Math.max(0, Math.floor(vs / DS));
@@ -9815,8 +9837,9 @@ function buildDog2(B, d, t) {
   const look = d.look || 0, H = { o: P(T, hu, hy, 0) };
   { const ha = d.a + look; H.ax = [Math.cos(ha), 0, Math.sin(ha)]; H.ay = [0, 1, 0]; H.az = [-Math.sin(ha), 0, Math.cos(ha)]; }
   { const small = k.startsWith('yorkie'), up = { beagle: 0.36, pitbull: 0.46, bull: 0.46, labrador: 0.42, pastor: 0.5, golden: 0.43 }[k] || 0.38, R = small ? 0.085 : 0.12, GOLD = [255, 214, 90];
-    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
+    const c = P(H, small ? 0.06 : 0.1, up + gorroAlto(small) + auSobe(d) + Math.sin(t * 2.4 + d.x) * 0.02, 0); d.hy = c[1]; d.hc = c;
     for (let i = 0; i < 14; i++) { const a0 = i / 14 * Math.PI * 2, a1 = (i + 1) / 14 * Math.PI * 2; beam(B, [c[0] + Math.cos(a0) * R, c[1], c[2] + Math.sin(a0) * R], [c[0] + Math.cos(a1) * R, c[1], c[2] + Math.sin(a1) * R], 0.016, GOLD, F_GLOW); } }
+  d.cab = d.thump && !d.pet ? P(T, -L * 0.3, rideY + bh + 0.01, 0) : P(H, CAB_CAO[k][0] - (NATAL.on || FESTA.id ? 0.07 : 0), CAB_CAO[k][1] - (NATAL.on || FESTA.id ? 0.03 : 0), 0);   // onde a mão encosta no carinho (17a)
   const hp = -sn * 0.6, HR = vMM(vRy(-look), vRx(hp)), pant = !walk && !d.sniff && !sit ? 0 : 0;
   const eyes = (m, u, y, vs) => {   // olho: 1 cubinho escuro saindo da cara (os dois espelhados); o brilho, menor que um cubinho, vem depois (olhoBrilho)
     const mv = (u0, u1, y0, y1, x0, x1, c) => m(u0 * DS, (u1 + 1) * DS, y0 * DS, (y1 + 1) * DS, -(x1 + 1) * DS, -x0 * DS, c);
@@ -9846,6 +9869,56 @@ function buildDog2(B, d, t) {
   }
   if (NATAL.on || FESTA.id) natalGorroCao(B, d, t, T, hu, hy, HR);   // gorro de Papai Noel (24a)
   vxDraw(B, Tv, out);
+}
+// ---------------- carinho no cachorro: quem faz carinho chega perto, se agacha só o necessário e põe a mão na cabeça dele ----------------
+// Nada novo vai pela internet: cada aparelho descobre quem está fazendo carinho pela direção para onde o cão está virado.
+const CAB_CAO = { beagle: [0.08, 0.235], labrador: [0.09, 0.275], golden: [0.09, 0.275], pastor: [0.1, 0.25], pitbull: [0.13, 0.295], bull: [0.1, 0.265], yorkie: [0.08, 0.245], yorkieRoupa: [0.08, 0.245] };   // alto da cabeça (frente, altura), em metros
+const angDif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+function carinhoCao(p) {   // o cão que está ganhando carinho desta pessoa: { d, c: ponto onde a mão encosta, r: direção do cão para a pessoa }
+  let best = null, bd = 2.3; const L = DOGS.filter(d => d.pet); if (BEAGLE.d && BEAGLE.d.thump) L.push(BEAGLE.d);
+  for (const d of L) { if (!d.cab) continue; const D = Math.hypot(p.x - d.x, p.z - d.z); if (D > bd) continue;
+    const ref = d.thump && !d.pet ? d.a + Math.PI : WORLD_PUPPET || d.petA === undefined ? d.a : d.petA, r = Math.atan2(p.z - d.z, p.x - d.x); if (D > 0.3 && Math.abs(angDif(r, ref)) > 0.7) continue;
+    let livre = true; for (let i = 1; i < 8 && livre; i++) livre = !blocked(p.x + (d.cab[0] - p.x) * i / 8, p.z + (d.cab[2] - p.z) * i / 8);   // muro ou grade no meio: fica só nos coraçõezinhos
+    if (livre) { bd = D; best = { d, c: d.cab, r: ref }; } }
+  return best;
+}
+const carinhoDist = (p, d) => { const c = charOf(p) || ''; return (BASE_OF_3D[c] ? 0.55 : 0.5) + (c.startsWith('carlos') ? 0.07 : 0) - (d.kind.startsWith('yorkie') ? 0.08 : 0); };   // distância boa entre a pessoa e a cabeça do cão
+function carinhoEstado(p, EM, FO) {   // chamado uma vez por quadro no desenho da pessoa; null = sem carinho
+  const C = p.cr || (p.cr = { q: 0, n: 0, s: 0.4, c: null, e: null }), ag = performance.now() / 1000, dt = Math.min(0.1, ag - C.n); C.n = ag;
+  const pode = !EM && !p.car && !p.sit && !(FO && FO.w > 0) && p.gun === undefined && !((p.jy || 0) > 0.02) && !((p.climbY || 0) < -0.05) && (p.speed || 0) < 1.3, A = pode ? carinhoCao(p) : null;
+  if (A && Math.hypot(A.c[0] - p.x, A.c[2] - p.z) < 0.95) { C.q = Math.min(1, C.q + dt / 0.55); const k = C.c ? 1 - Math.exp(-dt * 12) : 1; C.c = A.c.map((v, i) => C.c ? C.c[i] + (v - C.c[i]) * k : v); }
+  else C.q = Math.max(0, C.q - dt / 0.5);
+  if (C.q <= 0) { C.c = null; C.f = 0; return C.e = null; }
+  const dx = C.c[0] - p.x, dz = C.c[2] - p.z, c = Math.cos(p.a), s = Math.sin(p.a), m = sm01((C.q - 0.25) / 0.75), y0 = floorAt(p.x, p.z) + 0.02;
+  return C.e = { w: sm01(C.q / 0.8), m, dt, C, al: [dx * s - dz * c, C.c[1] - y0 + 0.012 * Math.cos(ag * 5.2) - 0.012 + (1 - m) * 0.1, dx * c + dz * s + 0.045 * Math.sin(ag * 5.2) * m] };   // no frame da pessoa: esquerda, altura, frente; a mão vai e volta no pelo
+}
+// corpo: o menor agachamento que deixa a mão alcançar. d (metros): h = altura da base do tronco, sh = da base ao ombro, arm = ombro à palma, sx = meia largura dos ombros, max = quanto pode descer
+function carinhoCorpo(E, d) {
+  let s = 0.3; for (; s < 1; s += 0.05) { const l = d.cabecao ? 0.15 + 0.35 * s : 0.3 + 0.6 * s, y = d.h - s * d.max + d.sh * Math.cos(l), z = -0.13 * s + d.sh * Math.sin(l); if (Math.hypot(E.al[0] + d.sx, E.al[1] + 0.03 - y, E.al[2] - z) < d.arm * 0.94) break; }
+  const C = E.C; s = Math.min(1.35, s + (C.f || 0)); C.s = E.w < 0.05 ? s : C.s + (s - C.s) * (1 - Math.exp(-E.dt * 8)); return { H: C.s * d.max * E.w, tras: 0.13 * C.s * E.w, incl: (d.cabecao ? 0.15 + 0.35 * C.s : 0.3 + 0.6 * C.s) * E.w };
+}
+function bracoAte(S, W, L1, L2, polo, R0) {   // dois ossos que em repouso apontam para baixo: giros para a ponta chegar em W (polo: para onde o cotovelo aponta)
+  const M_ = { aa: rotAA }, w = [W[0] - S[0], W[1] - S[1], W[2] - S[2]], l = Math.hypot(...w) || 1, dd = Math.min(l, (L1 + L2) * 0.995), e = w.map(x => x / l), a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const k = polo[0] * e[0] + polo[1] * e[1] + polo[2] * e[2], q = polo.map((x, i) => x - e[i] * k), ql = Math.hypot(...q) || 1, E = e.map((x, i) => x * a + q[i] / ql * h), f = e.map((x, i) => x * dd - E[i]), n = v => { const t = Math.hypot(...v) || 1; return v.map(x => x / t); };
+  const Ra = vMM(l3dVira(M_, n(vMV(R0, [0, -1, 0])), n(E)), R0); return [Ra, vMM(l3dVira(M_, n(vMV(Ra, [0, -1, 0])), n(f)), Ra)];
+}
+function carinhoDims(M) {   // medidas do modelo 3D (ou do boneco de cubinhos), em metros
+  if (!M) { const v = VX * PSC; return { h: 15 * v, sh: 6 * v, arm: 9.1 * v, sx: 4.5 * v, max: 4.6 * v, cabecao: false }; }
+  if (M.crD) return M.crD; const k = M.k, b = n => M.bp[M.id(n)], d3 = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]) * k;
+  return M.crD = { cabecao: M.key === 'carlos3d', h: b('Hips')[1] * k, sh: (b('RightArm')[1] - b('Hips')[1]) * k, arm: d3(b('RightArm'), b('RightForeArm')) + d3(b('RightForeArm'), b('RightHand')) + 0.07, sx: Math.abs(b('RightArm')[0]) * k, max: (b('RightUpLeg')[1] - b('RightFoot')[1]) * k * 0.42 };
+}
+function carinhoPernas(K, sd) { const v = VX * PSC, [th, al, kb] = ik2(6, 3, sd * 1.1 * Math.min(1, K.H / v / 2) + K.tras / v, -(9 - K.H / v)), hip = th + al; return [hip, kb, kb - hip]; }   // cubinhos: pés plantados (o esquerdo um pouco à frente)
+function carinhoPernas3d(M, hip, H) {   // 3D: idem, com as pernas do próprio modelo
+  const R = {}, k = M.k, b = n => M.bp[M.id(n)], d3 = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]) * k;
+  for (const [S, sd] of [['Right', -1], ['Left', 1]]) { const U = b(S + 'UpLeg'), F = b(S + 'Foot'), P0 = b('Hips'), [th, al, kb] = ik2(d3(U, b(S + 'Leg')), d3(b(S + 'Leg'), F), (F[2] - hip[2] - (U[2] - P0[2])) * k + sd * 0.07 * Math.min(1, H / 0.12), (F[1] - hip[1] - (U[1] - P0[1])) * k);
+    R[S + 'UpLeg'] = vRx(th + al); R[S + 'Leg'] = vRx(th + al - kb); R[S + 'Foot'] = R[S + 'ToeBase'] = vRx(0); }
+  return R;
+}
+function carinhoPasso(dt) {   // meu personagem: vira para o cão e dá o passo que falta (ou que sobra)
+  const p = player; if (p.car || p.sit || p.onBus || (p.speed || 0) >= 1.3) return; const A = carinhoCao(p); if (!A) return;
+  const g = carinhoDist(p, A.d) + Math.hypot(A.c[0] - A.d.x, A.c[2] - A.d.z), tx = A.d.x + Math.cos(A.r) * g, tz = A.d.z + Math.sin(A.r) * g, dx = tx - p.x, dz = tz - p.z, l = Math.hypot(dx, dz);
+  p.a += angDif(Math.atan2(A.c[2] - p.z, A.c[0] - p.x), p.a) * Math.min(1, dt * 8);
+  if (l > 0.04) { const v = Math.min(1.1, l * 4), st = Math.min(l, v * dt), nx = p.x + dx / l * st, nz = p.z + dz / l * st; if (freeAt(nx, nz, 0.3) && Math.abs(floorAt(nx, nz) - floorAt(p.x, p.z)) < 0.3) { p.x = nx; p.z = nz; if (l > 0.12) { p.speed = Math.max(p.speed || 0, Math.min(1, v)); p.walk += dt * 2.6; } } }
 }
 // ---------------- cavalos, bois e vacas nas baias do Parque de Exposições ----------------
 // Cada bicho vive numa baia (EXPO_BICHOS, montado no 08b): come o capim, bebe no cocho, olha em volta, anda e vira dentro da baia,
@@ -10644,13 +10717,13 @@ function skyMsgFrame(B, t) {
   for (const sg of [-1, 1]) for (const [u, y, sz, hy] of lumps) { const uu = sg * off + u * sg; box(B, T, uu - sz, uu + sz, y - hy, y + hy, 2.5 - sz * 0.6, 2.5 + sz * 0.6, WC, SC, F_SKYF, true); }
   if (S.seen && el > L + 6.9) SKYMSG = null;
 }
-function beaglePetAt(x, z) { const R = BEAGLE; if (!R.d || R.scratch > 0) return; R.scratch = 3.5; R.d.a = Math.atan2(R.d.z - z, R.d.x - x); }
+function beaglePetAt(x, z) { const R = BEAGLE; if (!R.d || R.scratch > 0) return; R.scratch = 4.5; R.d.a = Math.atan2(R.d.z - z, R.d.x - x); }
 function beaglePet() { if (!BEAGLE.near || BEAGLE.scratch > 0 || (BEAGLE.d && BEAGLE.d.thump)) return;
   if (WORLD_PUPPET && window.__net && window.__net.worldEvent) window.__net.worldEvent({ k: 'pet', x: +player.x.toFixed(2), z: +player.z.toFixed(2) });   // pede ao dono do mundo
   else beaglePetAt(player.x, player.z); }
 // ---------------- carinho nos cachorros dos quintais (a Pantufa tem o dela, com a patinha) ----------------
 const PET = { target: null, hearts: [], label: '' };
-function dogPetAt(i, x, z) { const d = DOGS[i]; if (!d || d.mode === 'escape' || d.mode === 'enter' || d.petT > 0) return; d.petT = 3.5; d.pet = true; d.petA = Math.atan2(z - d.z, x - d.x); d.folT = 22; d.chaseT = 0; }
+function dogPetAt(i, x, z) { const d = DOGS[i]; if (!d || d.mode === 'escape' || d.mode === 'enter' || d.petT > 0) return; d.petT = 4.5; d.petGo = 1.8; d.pet = true; d.petA = Math.atan2(z - d.z, x - d.x); d.folT = 22; d.chaseT = 0; }
 function petFrame(B, dt) {
   // quem está mais perto: a Pantufa ou um cachorro de quintal
   let best = null, bd = 2.4;
@@ -10658,7 +10731,7 @@ function petFrame(B, dt) {
     if (BEAGLE.near && BEAGLE.myd < bd) { bd = BEAGLE.myd; best = { beagle: true }; }
     DOGS.forEach((d, i) => { if (d.pet || d.mode === 'escape' || d.mode === 'enter') return; const dd = Math.hypot(player.x - d.x, player.z - d.z); if (dd < bd) { bd = dd; best = { i }; } });
   }
-  PET.target = best;
+  PET.target = best; carinhoPasso(dt);
   const btn = document.getElementById('btnPet');
   if (btn) {
     btn.style.display = best ? '' : 'none';
@@ -10739,6 +10812,7 @@ function dogsFrame(B, dt, t) {
     // o Bob (yorkshire de roupinha) sorri quando alguém chega perto dele dentro do quintal da 116
     if (d.kind === 'yorkieRoupa') { const [pu, pv] = loc(PP.x, PP.z); d.smile = pd < 4 && pu > Y.u0 - 0.5 && pu < Y.u1 + 0.5 && pv > Y.v0 - 0.5 && pv < Y.v1 + 0.5 && !(pu > Y.nu0 && pu < Y.nu1 && pv < Y.nv); }
     if (d.petT > 0) {        // ganhando carinho: fica parado, olhando para quem faz carinho, abanando o rabo sem parar
+      if (d.petGo > 0) { d.petGo -= dt; if (pd > 1.15 + D.L / 2 && pd < 4 && goTo(PP.x, PP.z, D.spd * 1.2)) { d.petA = Math.atan2(PP.z - d.z, PP.x - d.x); d.wag = 1; d.pet = true; d.look = (d.look || 0) * (1 - Math.min(1, dt * 5)); drawDog(B, d, t); continue; } }   // primeiro chega perto de quem chamou
       d.petT -= dt; d.pet = d.petT > 0; d.spd = 0; d.sit = false; d.wag = 1; d.wait = Math.max(d.wait, 2);
       if (d.petA !== undefined) { let tr = d.petA - d.a; while (tr > Math.PI) tr -= 2 * Math.PI; while (tr < -Math.PI) tr += 2 * Math.PI; d.a += Math.max(-dt * 4, Math.min(dt * 4, tr)); }
       d.look = (d.look || 0) * (1 - Math.min(1, dt * 5)); drawDog(B, d, t); continue;
@@ -12604,13 +12678,15 @@ function foneEstado(p, EM) {   // w: quanto o braço direito obedece; r: 0 = mã
   const q = p.foQ = Math.max(0, Math.min(1, (p.foQ || 0) + (quer ? dt / 0.95 : -dt / 0.75))); const sel = quer && (p === player ? FOTO.on && FOTO.sel : p.fo === 2), s = sm01(p.foS = Math.max(0, Math.min(1, (p.foS || 0) + (sel ? dt : -dt) / 0.4))), r = sm01((q - 0.42) / 0.58), pi = p === player ? cam.pitch : 0.12;
   return (p.foE = { eu: p === player, w: sm01(q / 0.38), r, s, pi, cab: r * (-0.3 * (1 - s) + 0.5 * pi * s), tem: q > 0.4 && !(p === player && s > 0.5) }); }   // s: 1 = braço esticado para a selfie (20c); na própria selfie o celular é a câmera e não aparece (eu: braço mais aberto, para a mão não tapar a foto)
 function foneBraco(F, sw, el, erz, cabecao) {   // bolso da frente da calça -> na altura do peito
-  const L = (a, b, k) => a + (b - a) * k, S0 = cabecao ? [0.72, 0.95, 0.05] : [0.55, 1.72, 0.3], S = [L(S0[0], (F.eu ? 1.3 : 1.55) + F.pi * 0.8, F.s), L(S0[1], 0.12, F.s), L(S0[2], F.eu ? -0.62 : 0.12, F.s)]; return [L(sw, L(-0.22, S[0], F.r), F.w), L(el, L(0.8, S[1], F.r), F.w), L(erz, L(0.1, S[2], F.r), F.w)]; }
+  const L = (a, b, k) => a + (b - a) * k, S0 = cabecao ? [0.72, 0.95, 0.05] : [0.5, 1.8, -0.5], S = [L(S0[0], (F.eu ? 1.3 : 1.55) + F.pi * 0.8, F.s), L(S0[1], 0.12, F.s), L(S0[2], F.eu ? -0.62 : 0.12, F.s)]; return [L(sw, L(-0.22, S[0], F.r), F.w), L(el, L(0.8, S[1], F.r), F.w), L(erz, L(0.1, S[2], F.r), F.w)]; }
 function foneVox(out, FA, s) {   // celular em cubinhos (metade do tamanho), tela virada para o rosto
   const pt = vxPart('fone', (b, put) => { b(-2, 2, -9, 0, 0, 0, hex('#20242f')); b(-1, 1, -8, -1, 1, 1, hex('#6fc3e8')); b(-1, 1, -8, -8, 1, 1, hex('#f4f7fa')); b(-1, 0, -6, -5, 1, 1, hex('#f4f7fa')); b(0, 1, -3, -2, 1, 1, hex('#8fe08a')); put(0, -8, -1, hex('#c9ccd2')); });
   out.push([pt, { R: (s ? vMM(FA.R, vRx(1.6 * s)) : FA.R).map(v => v * 0.5), t: vMV(FA.R, [-0.5, -3.6, 0.9]).map((x, i) => x + FA.t[i]) }]); }
-function fone3d(B, M, o, ax, ay, az, f, k, R) {   // celular realista na mão do modelo 3D
+const FONE_POS = { g: -0.7, x: -0.012, y: -0.022, z: 0.024, t: 0.4 };   // como na foto do Lucas: o celular fica em diagonal com o braço (g), apoiado nos dedos, e quase em pé para quem olha
+function fone3d(B, M, o, ax, ay, az, f, k, R, sel) {   // celular realista na mão do modelo 3D; sel: 1 = selfie
   const jm = M.id('RightHandMiddle1'), ji = M.id('RightHandIndex1'), J = M.J[jm >= 0 ? jm : ji >= 0 ? ji : M.id('RightHand')], e = 1 / k;
-  const W_ = v => { const q = vMV(R, [v[0] * e, v[1] * e, v[2] * e]), x = J[0] + q[0], y = J[1] + q[1], z = J[2] + q[2]; return [0, 1, 2].map(i => o[i] + (ax[i] * z + ay[i] * y - az[i] * x) * f); };
+  const S1 = 1 - (sel || 0), cg = Math.cos(FONE_POS.g * S1), sg = Math.sin(FONE_POS.g * S1), ct = Math.cos(FONE_POS.t * S1), st = Math.sin(FONE_POS.t * S1);
+  const W_ = u => { const vx = u[0] * cg - u[1] * sg + FONE_POS.x * S1, vy = u[0] * sg + u[1] * cg + FONE_POS.y * S1, vz = u[2] - 0.034 * S1, v = [vx, vy * ct + vz * st, vz * ct - vy * st + (FONE_M[M.key]?.z || FONE_POS.z) * S1], q = vMV(R, [v[0] * e, v[1] * e, v[2] * e]), x = J[0] + q[0], y = J[1] + q[1], z = J[2] + q[2]; return [0, 1, 2].map(i => o[i] + (ax[i] * z + ay[i] * y - az[i] * x) * f); };
   const cx = 0, cy = 0.005, cz = 0.034, cx1 = 0.038, cy1 = 0.078, cz1 = 0.005, P_ = (a, b, c) => W_([cx + a * cx1, cy + b * cy1, cz + c * cz1]), N_ = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };
   const O = W_([cx, cy, cz]), face = (a, b, c, d, n, col, fl) => B.quad(P_(...a), P_(...b), P_(...c), P_(...d), N_(O, W_([cx + n[0], cy + n[1], cz + n[2]])), col, fl), PR = [34, 37, 46], CZ = [150, 155, 165];
   face([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], [0, 0, 1], PR, F_PLAIN); face([1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1], [0, 0, -1], PR, F_PLAIN);
@@ -15953,7 +16029,7 @@ window.__game = { aedbGates: () => AEDB_GATES, botico: () => BOTICO, floorAt: (x
 <script>
 // ---------- App instalável (PWA), igual ao jogo dos gorilas ----------
 (() => {
-  const BUILD = "v20270101162713";
+  const BUILD = "v20270101165016";
   const host = location.hostname;
   const hosted = /github\.io$|pages\.dev$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   let reg = null;
